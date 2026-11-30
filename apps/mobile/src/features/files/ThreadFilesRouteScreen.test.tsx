@@ -106,7 +106,7 @@ vi.mock("./AudioFilePreview", () => ({ AudioFilePreview: stub }));
 vi.mock("./EpubFilePreview", () => ({ EpubFilePreview: stub }));
 vi.mock("./FilePreviewFeedback", () => ({ FilePreviewLoading: stub, FilePreviewNotice: stub }));
 vi.mock("./FileMarkdownPreview", () => ({ FileMarkdownPreview: stub }));
-vi.mock("./MdxDocumentView.loom", () => ({ MdxDocumentView: stub })); // loom
+vi.mock("./MdxDocumentView.loom", () => ({ MdxDocumentView: stub })); // loom: Loom's MDX viewer (DL-2649)
 vi.mock("./FileTreeBrowser", () => ({ FileTreeBrowser: stub }));
 vi.mock("./preload-workspace-file", () => ({ preloadWorkspaceFileContents: () => {} }));
 vi.mock("./SourceFileSurface", () => ({ SourceFileSurface: stub }));
