@@ -114,7 +114,8 @@ const server = await createServer({
   // Only `--out` needs a stylesheet, and compiling Tailwind costs a second.
   plugins: outFile ? (await import("@tailwindcss/vite")).default() : [],
   server: { middlewareMode: true, hmr: false, watch: null },
-  resolve: { alias: { "~": NodePath.join(webRoot, "src") } },
+  // Upstream reaches `@pierre/words/core` and `/wasm` through tsconfig `paths` (not in its `exports`).
+  resolve: { tsconfigPaths: true, alias: { "~": NodePath.join(webRoot, "src") } },
   optimizeDeps: { noDiscovery: true },
   // `lucide` (reached via ChatMarkdown) ships CJS `main` with no `exports`; vite-plus
   // inlines it into the ESM runner ("exports is not defined"). Node loads it natively.
