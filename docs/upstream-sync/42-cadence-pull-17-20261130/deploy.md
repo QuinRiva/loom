@@ -34,8 +34,8 @@ In the order Carl would act:
    (DL-2725), and, since the catch-up merge (DL-2740), #631 (a usage-limited
    pi thread waits for its quota reset; a pooled model reads available only
    on an account that can serve it) and #632 (a working thread is no longer
-   flagged as stuck, and a stale flag clears itself), which ride along
-   unless Carl deploys `main` first. None has a migration. So `loom-deploy
+   flagged as stuck, and a stale flag clears itself), which Carl also
+   ruled ride along (DL-2729). None has a migration. So `loom-deploy
    back` from the pull's release also removes #631 and #632 and returns to
    pi 1.5.1 as well as to pre-pull code, and a pi-shaped regression after
    the deploy may be the bump's rather than upstream's (since pi 1.6.0,
@@ -178,7 +178,7 @@ In the order Carl would act:
   4.1.6 by itself; the launcher stays protocol 4, and the protocol-4
   launcher has still never started (restart the cockpit once, watched,
   before or after the deploy).
-- **Rides along unless deployed first:** #629, Loom's bundled pi 1.6.1, so
+- **Rides along (Carl ruled, DL-2725 and DL-2729):** #629, Loom's bundled pi 1.6.1, so
   `back` also returns to pi 1.5.1; and #631 and #632 (usage-limit waits,
   the stuck-thread flag), which `back` also removes.
 
