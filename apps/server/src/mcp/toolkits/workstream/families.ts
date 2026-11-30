@@ -19,6 +19,7 @@ import { PullRequestsToolkit } from "../pullRequests/tools.ts";
 import { ThemeToolkit } from "../theme/tools.ts";
 import { ThreadToolkit } from "../thread/tools.ts";
 import { ToolSearchToolkit } from "../toolSearch/tools.ts";
+import { WorkflowToolkit } from "../workflow/tools.ts";
 import { WorktreeToolkit } from "../worktree/tools.ts";
 
 /** The name upstream's bridge registers an MCP tool under in pi. */
@@ -130,6 +131,8 @@ export const UPSTREAM_WITHHELD_TOOLS = [
     FeedbackToolkit,
     ThemeToolkit,
     MessageToolkit,
+    // Pull 17 §4: outside clients and the CLI only (hiddenFromThreads); classification only.
+    WorkflowToolkit,
   ),
   ...namesOf(PullRequestsToolkit).filter(
     (name) => !(PULL_REQUESTS as ReadonlyArray<string>).includes(name),

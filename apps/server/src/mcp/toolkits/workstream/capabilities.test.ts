@@ -76,6 +76,8 @@ it.effect(
             // Upstream's link path locates the PR's repository among every project.
             listShells: () => Effect.succeed([project]),
           },
+          // Upstream's link path reads the thread's project through the PR service.
+          pullRequests: { addressedProject: () => Effect.succeed(project) },
         },
         { threadId: LOOM_TEST_THREAD, capabilities: ["workstream", "pull-requests"] },
       );

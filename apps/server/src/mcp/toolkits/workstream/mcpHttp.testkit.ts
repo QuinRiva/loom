@@ -76,6 +76,7 @@ export interface McpServiceStubs {
   /** Upstream's tool access reads the caller here (`loadCaller`) before any handler runs. */
   readonly threadManagement?: Partial<ThreadManagementService.ThreadManagementService["Service"]>;
   readonly scheduledTasks?: Partial<ScheduledTaskService.ScheduledTaskService["Service"]>;
+  readonly pullRequests?: Partial<PullRequestService["Service"]>;
   readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
   readonly loomStore?: Pick<
     Partial<LoomStore.LoomStoreV2["Service"]>,
@@ -127,7 +128,7 @@ const stubServices = (stubs: McpServiceStubs) =>
     Layer.mock(GitManager)({}),
     Layer.mock(IssueService)({}),
     Layer.mock(ThreadIssueService)({}),
-    Layer.mock(PullRequestService)({}),
+    Layer.mock(PullRequestService)(stubs.pullRequests ?? {}),
     Layer.mock(TaskFolders)({}),
     Layer.mock(HostResources.HostResources)({}),
     Layer.mock(MilestoneHub.MilestoneHub)({}),
