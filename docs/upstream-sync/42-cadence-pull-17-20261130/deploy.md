@@ -7,7 +7,8 @@ after the merge. Nothing here is run by a session of this pull.
 
 In the order Carl would act:
 
-1. **Optional, before the deploy: restart the cockpit once, watched.** The
+1. **Before the deploy: restart the cockpit once, watched** (Carl ruled
+   to do it himself, DL-2724). The
    service launcher running today is still the process started on 17 Nov
    from release `b0e4fd7` (pre-pull-16, protocol 3, on the old Node binary;
    its release folder has since been pruned from the store). Pull 16's
@@ -26,8 +27,8 @@ In the order Carl would act:
    Expect about 30 s of "reconnecting". If skipped, the deploy below still
    works: it goes through the old launcher, as the 23, 24 and 25 Nov deploys
    did.
-2. **`main`'s two newer Loom PRs ride with this pull's deploy unless Carl
-   deploys them first.** The cockpit runs `20261125-035828-ef40088` (#627).
+2. **`main`'s two newer Loom PRs ride with this pull's deploy** (Carl
+   ruled, DL-2725). The cockpit runs `20261125-035828-ef40088` (#627).
    The branch carries #628 (documents only) and #629 (Loom's bundled pi
    1.5.1 → 1.6.1: GPT-6.2 Sol and Astra, Codex prompt-cache fixes), neither
    with a migration. So `loom-deploy back` from the pull's release returns
@@ -75,16 +76,10 @@ In the order Carl would act:
    `purgedRowCount`. From now on, Delete removes a thread's history at once,
    and because Loom deletes a root's live children with it, deleting a root
    removes its whole workstream's conversations (child reports on disk and
-   Loom's own tables stay). **Carl's call, §8.1 (the deleted-history row):**
-   under the recommendation, before the deploy and outside Loom's sessions,
-   copy the 97 deleted threads' rows into a file on `/mnt/fast` through a
-   read-only `ATTACH` (`file:…statev2.sqlite?mode=ro`) and `CREATE TABLE …
-   AS SELECT` for each of upstream's `DELETED_THREAD_CONTENT_TABLES`
-   (`apps/server/src/orchestration-v2/ProjectionMaintenance.ts`), filtered to
-   `thread_id IN (SELECT thread_id FROM orchestration_v2_projection_threads
-   WHERE deleted_at IS NOT NULL)`, plus those threads' `orchestration_events`
-   rows (the purge also drops events past the tombstone); never a whole-file
-   copy.
+   Loom's own tables stay). **Carl ruled (DL-2720): take it as shipped,
+   with no copy of the 97 beforehand** ("Nah, I deleted them, I thought
+   they were already deleted"). Nothing to do before the deploy; the
+   post-deploy session confirms the log line.
 8. **At first boot Carl is asked nothing.** Browsers, the phone app and the
    Slack bridge stay signed in. The bridge restarts by itself after the
    switch on the new release's contracts and Effect 4.1.6 (it links both

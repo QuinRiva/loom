@@ -2,6 +2,8 @@
 
 Loom is a fork of [T3 Code](https://github.com/pingdotgg/t3code), the open-source "agent harness control surface". It keeps T3 Code's server, web app and agent-driving core, and adds what you need once agents are doing real work unattended: a clear view of what every agent is doing and what it costs, a control plane that notices when one goes wrong, and cheap ways to step in.
 
+Loom is an unofficial fork, not affiliated with or endorsed by T3 Tools, Inc.
+
 Loom drives agents through [pi](https://github.com/badlogic/pi-mono). Codex, Claude, Cursor and the other vendors' models are reached through pi rather than their own CLIs.
 
 <img src="./docs/screenshots/readme/workstream-graph.png" width="100%" alt="A workstream graph" />
