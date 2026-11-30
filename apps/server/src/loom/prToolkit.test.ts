@@ -1,9 +1,8 @@
 /**
- * A PR-watch wake reaches a Loom thread holding `awaiting_acceptance` without clearing the hold;
- * a done shipper settles once its run ends, never a child that has not handed back nor a root
- * with unfinished children (DL-2721). Every
- * Loom child has `subagent` lineage, which upstream refuses PR watches for, so a Loom sidecar row
- * exempts it; an upstream subagent with no row is still refused.
+ * A PR-watch wake leaves a Loom thread's `awaiting_acceptance` hold; a done shipper settles once
+ * its run ends, never a child that has not handed back nor a root with unfinished children.
+ * Loom children have `subagent` lineage, which upstream refuses PR watches for: a Loom sidecar
+ * row exempts one; an upstream subagent with no row is still refused.
  */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";

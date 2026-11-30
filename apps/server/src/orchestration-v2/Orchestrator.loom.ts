@@ -431,8 +431,8 @@ const settleView = (
   if (workstream.attention.includes("awaiting_orchestrator")) {
     return { blocker: `Thread ${threadId} is awaiting its orchestrator.`, finishedRootAt: null };
   }
-  // Upstream settles a subagent once its run ends (#43558); a child still on its brief keeps
-  // its automatic resume, which skips settled threads (DL-2721).
+  // Upstream settles a subagent once its run ends; a child still on its brief keeps its
+  // automatic resume, which skips settled threads (DL-2721).
   if (workstream.parentThreadId !== null && workstream.outcome === null) {
     return { blocker: `Thread ${threadId} has not handed back yet.`, finishedRootAt: null };
   }

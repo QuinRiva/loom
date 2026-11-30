@@ -80,7 +80,7 @@ const runWith = <A, E, R>(
             Layer.mock(TerminalManager.TerminalManager)({
               subscribe: () => Effect.succeed(() => undefined),
               closeIdle: () => Effect.void,
-              // Upstream's setup run closes a surviving setup shell first (#30773).
+              // Upstream's setup run closes a surviving setup shell first.
               close: () => Effect.void,
               getShell: () => Effect.succeed("/bin/bash"),
               ...terminal,

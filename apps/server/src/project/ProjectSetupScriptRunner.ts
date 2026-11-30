@@ -749,7 +749,7 @@ export const make = Effect.gen(function* () {
       terminalId,
       cwd,
       async: script.async !== false,
-      // loom: breadcrumb; a caller that cancels still stops the setup (#30773)
+      // loom: breadcrumb; a caller that cancels still stops the setup
       ...(run
         ? { completion: Fiber.join(run).pipe(Effect.onInterrupt(() => Fiber.interrupt(run))) }
         : {}),
