@@ -258,6 +258,8 @@ export interface ProviderSessionManagerV2Shape {
     readonly resumeFromSession?: OrchestrationV2ProviderSession;
     readonly initialNativeThreadId?: string;
     readonly initialProviderItemIdentityVersion?: 2;
+    // loom: idle release for a session an MCP app panel creates; its first turn restores the normal one.
+    readonly mcpAppWakeIdleMs?: number;
   }) => Effect.Effect<
     ProviderAdapter.ProviderAdapterV2SessionRuntime,
     ProviderSessionManagerV2Error
@@ -351,6 +353,7 @@ interface LiveSessionEntry {
   readonly idleFiber: Fiber.Fiber<void, never> | null;
   readonly pinnedSinceMs: number | null;
   readonly idleTimeoutMs?: number; // loom: per-thread idle release from the composer (1-hour roots)
+  readonly mcpAppWakeIdleMs?: number | undefined; // loom: panel-woken session, cleared by markBusy
   /** Keyed by native thread: a fresh session leaves the replaced one to unload on its own timer. */
   readonly idleThreadUnloads: ReadonlyMap<ProviderThreadId, IdleThreadUnload>;
 }
@@ -1710,7 +1713,9 @@ export const layerWithOptions = (
                 pinnedForMs: now - pinnedSinceMs,
               });
               // Recheck on this fiber; scheduleIdleReleaseInternal would interrupt it and self-deadlock.
-              yield* Effect.sleep(Duration.millis(entry.idleTimeoutMs ?? idleTimeoutMs)); // loom: per-thread
+              yield* Effect.sleep(
+                Duration.millis(entry.mcpAppWakeIdleMs ?? entry.idleTimeoutMs ?? idleTimeoutMs), // loom: panel wake, per-thread
+              );
               return yield* releaseIfStillIdle(input);
             }
             yield* Effect.logWarning("orchestration-v2.driver-session.idle-release-pin-expired", {
@@ -1781,7 +1786,7 @@ export const layerWithOptions = (
         yield* cancelIdleFiber(entry.idleFiber);
         const generation = entry.idleGeneration + 1;
         const idleFiber = yield* Effect.sleep(
-          Duration.millis(entry.idleTimeoutMs ?? idleTimeoutMs), // loom: per-thread
+          Duration.millis(entry.mcpAppWakeIdleMs ?? entry.idleTimeoutMs ?? idleTimeoutMs), // loom: panel wake, per-thread
         ).pipe(
           Effect.andThen(releaseIfStillIdle({ providerSessionId, generation })),
           Effect.forkIn(layerScope),
@@ -2047,6 +2052,7 @@ export const layerWithOptions = (
                 busyTurns: new Set(entry.busyTurns).add(turnKey),
                 idleFiber: null,
                 pinnedSinceMs: null,
+                mcpAppWakeIdleMs: undefined, // loom: a real turn restores the normal idle release
               });
               return [{ idleFiber: entry.idleFiber }, updated] as const;
             });
@@ -3410,6 +3416,7 @@ export const layerWithOptions = (
                 idleFiber: null,
                 pinnedSinceMs: null,
                 ...(loom.idleTimeoutMs === undefined ? {} : { idleTimeoutMs: loom.idleTimeoutMs }), // loom: per-thread idle release
+                mcpAppWakeIdleMs: input.mcpAppWakeIdleMs, // loom: panel wake
                 idleThreadUnloads: new Map(),
               };
               yield* Ref.update(sessions, (current) => {

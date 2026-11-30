@@ -399,6 +399,7 @@ const layerMcpAppRequestsProvided = McpAppRequests.layer.pipe(
       layerOrchestratorProvided,
       layerThreadManagementProvided,
       layerProviderSessionManagerProvided,
+      layerRuntimePolicyProvided, // loom: quiet wake opens stopped Pi sessions
     ),
   ),
 );
