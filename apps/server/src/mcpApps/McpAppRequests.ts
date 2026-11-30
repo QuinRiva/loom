@@ -16,17 +16,21 @@ import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
+import { RuntimePolicyV2 } from "../orchestration-v2/RuntimePolicy.ts"; // loom: quiet wake
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as McpAppModelContext from "./McpAppModelContext.ts";
+import { makeMcpAppWake } from "./McpAppWake.loom.ts"; // loom: quiet wake for stopped Pi threads
 
-/** Reports stopped sessions without starting them; app views must not spend provider turns. */
+/**
+ * App views must not spend provider turns. loom: a stopped Pi thread's session reopens quietly
+ * (McpAppWake.loom.ts); other providers' stopped sessions are reported, not started.
+ */
 export class McpAppRequests extends Context.Service<
   McpAppRequests,
   {
@@ -61,6 +65,12 @@ const make = Effect.gen(function* () {
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
   const modelContext = yield* McpAppModelContext.McpAppModelContext;
+  // loom: quiet wake for stopped Pi threads
+  const wake = makeMcpAppWake({
+    providerSessions,
+    threadManagement,
+    runtimePolicy: yield* RuntimePolicyV2,
+  });
 
   const fail = (threadId: ThreadId, reason: McpAppRequestError["reason"], cause?: unknown) =>
     new McpAppRequestError({ threadId, reason, ...(cause === undefined ? {} : { cause }) });
@@ -100,11 +110,8 @@ const make = Effect.gen(function* () {
     if (providerThread?.providerSessionId == null) {
       return yield* fail(input.threadId, "session-stopped");
     }
-    const runtime = Option.getOrUndefined(
-      yield* providerSessions
-        .get(providerThread.providerSessionId)
-        .pipe(Effect.mapError((cause) => fail(input.threadId, "request-failed", cause))),
-    );
+    // loom: opens a stopped Pi thread's session instead of reporting it stopped
+    const runtime = yield* wake.runtimeFor({ threadId: input.threadId, providerThread });
     if (runtime === undefined) return yield* fail(input.threadId, "session-stopped");
     const mcpApps: ProviderAdapter.ProviderAdapterV2McpApps | undefined = runtime.mcpApps;
     if (mcpApps === undefined) return yield* fail(input.threadId, "provider-unsupported");

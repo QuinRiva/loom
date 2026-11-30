@@ -92,13 +92,14 @@ const load = async (
     },
   };
   const source = NodeModule.stripTypeScriptTypes(
-    assembleLoomExtensionSource(LOOM_EXTENSION_PARTS).replace(
-      "export default function",
-      "function",
-    ),
+    assembleLoomExtensionSource(LOOM_EXTENSION_PARTS)
+      .replace("export default function", "function")
+      .replace(/^import \* as PiCodingAgent .*$/m, ""),
   );
   NodeVM.runInNewContext(`${source}\nloomExtension(pi)`, {
     pi,
+    // No createMcpExtension, so the mcp-apps part stands down (PiMcpApps.contract.test.ts runs it).
+    PiCodingAgent: {},
     process: {
       env: { T3_MCP_URL: "http://127.0.0.1:4100/mcp", T3_MCP_BEARER_TOKEN: "token-1" },
       pid: 1,

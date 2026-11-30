@@ -61,6 +61,12 @@ import {
   type ProviderAdapterV2Event,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import { makePiAdapterV2 } from "@t3tools/provider-pi/server/adapter";
+import {
+  decodeLoomMcpAppPayload,
+  LOOM_MCP_APP_COMMAND,
+  LOOM_MCP_APP_STATUS_KEY,
+} from "@t3tools/provider-pi/server/loom";
+import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 import { PiAdapterV2Driver } from "@t3tools/provider-pi/server";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import { makePiRpcConnection, type PiRpcRecord } from "@t3tools/provider-pi/server/rpc";
@@ -128,6 +134,12 @@ const makeFakePi = Effect.gen(function* () {
   const switchedFiles: Array<string | null> = [];
   // The `--session` file's bytes at the moment pi was spawned on it.
   const spawnedFiles: Array<string | null> = [];
+  // A test's own answer to a request: records pi writes first, then the response's data.
+  const answers: {
+    custom?: (
+      record: PiRpcRecord,
+    ) => { readonly before: ReadonlyArray<PiRpcRecord>; readonly data: unknown } | undefined;
+  } = {};
   const emit = (record: PiRpcRecord) =>
     Queue.offer(stdout, new TextEncoder().encode(`${JSON.stringify(record)}\n`));
   const spawner = ChildProcessSpawner.make((command) =>
@@ -166,15 +178,19 @@ const makeFakePi = Effect.gen(function* () {
                       requests.filter((request) => request["type"] === "prompt").length,
                     )
                   : Effect.void;
+              const custom = answers.custom?.(record);
               return Effect.andThen(
                 prompted,
-                emit({
-                  type: "response",
-                  id: record["id"],
-                  command: String(record["type"]),
-                  success: true,
-                  data: RPC_DATA[String(record["type"])],
-                }),
+                Effect.andThen(
+                  Effect.forEach(custom?.before ?? [], emit),
+                  emit({
+                    type: "response",
+                    id: record["id"],
+                    command: String(record["type"]),
+                    success: true,
+                    data: custom === undefined ? RPC_DATA[String(record["type"])] : custom.data,
+                  }),
+                ),
               );
             },
             { discard: true },
@@ -190,7 +206,17 @@ const makeFakePi = Effect.gen(function* () {
   );
   // pi's stdout ends: the process went away.
   const close = Queue.end(stdout);
-  return { spawner, emit, close, requests, promptCounts, spawns, switchedFiles, spawnedFiles };
+  return {
+    spawner,
+    emit,
+    close,
+    requests,
+    promptCounts,
+    spawns,
+    switchedFiles,
+    spawnedFiles,
+    answers,
+  };
 });
 
 const openRuntime = Effect.fnUntraced(function* (
@@ -1214,5 +1240,153 @@ describe("PiRpc (loom) — worktree-local node_modules/.bin", () => {
       }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
       assert.equal(spawnedPath, "/w/tree/node_modules/.bin:/release/node_modules/.bin:/usr/bin");
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+});
+
+// ── MCP App panels: a panel tool's page is captured, and panel notes reach the agent ─────────
+
+describe("PiAdapterV2 (loom) — MCP App panels", () => {
+  it.effect("captures a marked panel result and sends unsent panel notes ahead of a prompt", () =>
+    Effect.gen(function* () {
+      const reference = {
+        attachmentId: "thread-pi-loom-abc-html",
+        server: "mcp-app-probe",
+        tool: "show-card",
+        resourceUri: "ui://mcp-app-probe/card",
+      };
+      const page = [
+        { uri: reference.resourceUri, mimeType: "text/html;profile=mcp-app", text: "<p>card</p>" },
+      ];
+      const snapshots: Array<unknown> = [];
+      const { fake, runtime, events } = yield* openRuntime(undefined, {
+        ...passthroughLoomPiAdapterHooks,
+        snapshotMcpApp: (input) => Effect.sync(() => (snapshots.push(input), reference)),
+      });
+      fake.answers.custom = (record) => {
+        if (record["type"] === "get_commands")
+          return { before: [], data: { commands: [{ name: LOOM_MCP_APP_COMMAND }] } };
+        const message = String(record["message"]);
+        if (record["type"] !== "prompt" || !message.startsWith(`/${LOOM_MCP_APP_COMMAND} `))
+          return undefined;
+        const request = decodeLoomMcpAppPayload(message.split(" ")[1]!) as { id: string };
+        const reply = { id: request.id, ok: true, result: { contents: page } };
+        return {
+          before: [
+            {
+              type: "extension_ui_request",
+              id: "status-1",
+              method: "setStatus",
+              statusKey: LOOM_MCP_APP_STATUS_KEY,
+              statusText: Buffer.from(JSON.stringify(reply)).toString("base64url"),
+            },
+          ],
+          data: { disposition: "handled" },
+        };
+      };
+      const providerThread = yield* runtime.ensureThread({
+        threadId: THREAD_ID,
+        modelSelection,
+        runtimePolicy,
+      });
+      const runId = RunId.make(`run:${THREAD_ID}:mcp-app`);
+      const note = { key: "mcp_app_item-1", text: "picked: Ann" };
+      yield* runtime.startTurn({
+        appThread: yield* appThread,
+        threadId: THREAD_ID,
+        runId,
+        runOrdinal: 1,
+        providerTurnOrdinal: 1,
+        attemptId: RunAttemptId.make(`run-attempt:${runId}:1`),
+        rootNodeId: NodeId.make(`node:${runId}:root`),
+        providerThread,
+        message: {
+          messageId: `message:${THREAD_ID}:mcp-app` as never,
+          text: "Show the card",
+          attachments: [],
+          createdBy: "user",
+          creationSource: "web",
+        },
+        modelSelection,
+        runtimePolicy,
+        appContext: [note],
+      });
+      let providerTurnId: string | undefined;
+      while (providerTurnId === undefined) {
+        const event = yield* Queue.take(events);
+        if (event.type === "provider_turn.updated") providerTurnId = event.providerTurn.id;
+      }
+      yield* fake.emit({ type: "agent_start" });
+      const toolName = "mcp__mcp_app_probe__show_card";
+      yield* fake.emit({ type: "tool_execution_start", toolCallId: "call-1", toolName, args: {} });
+      yield* fake.emit({
+        type: "tool_execution_end",
+        toolCallId: "call-1",
+        toolName,
+        isError: false,
+        result: {
+          content: [{ type: "text", text: "Card for Ann" }],
+          details: {
+            server: reference.server,
+            tool: reference.tool,
+            loomMcpApp: { resourceUri: reference.resourceUri, resultMeta: { nonce: "n-1" } },
+          },
+          structuredContent: {
+            content: [{ type: "text", text: "Card for Ann" }],
+            structuredContent: { name: "Ann" },
+          },
+        },
+      });
+      let output: unknown;
+      while (output === undefined) {
+        const event = yield* Queue.take(events);
+        if (
+          event.type === "turn_item.updated" &&
+          event.turnItem.type === "dynamic_tool" &&
+          event.turnItem.status === "completed"
+        )
+          output = event.turnItem.output;
+      }
+      assert.deepEqual(output, {
+        t3McpApp: reference,
+        result: {
+          content: [{ type: "text", text: "Card for Ann" }],
+          structuredContent: { name: "Ann" },
+          _meta: { nonce: "n-1" },
+        },
+      });
+      assert.deepEqual(snapshots, [
+        {
+          threadId: THREAD_ID,
+          server: reference.server,
+          tool: reference.tool,
+          resourceUri: reference.resourceUri,
+          contents: page,
+        },
+      ]);
+      assert.deepEqual(mcpAppFromToolItem({ toolName, output }), reference);
+      // The note went with the turn once; a steer carrying the same note does not repeat it.
+      yield* runtime.steerTurn({
+        threadId: THREAD_ID,
+        runId,
+        providerThread,
+        providerTurnId: providerTurnId as never,
+        message: {
+          messageId: `message:${THREAD_ID}:mcp-app-steer` as never,
+          text: "and again",
+          attachments: [],
+          createdBy: "user",
+          creationSource: "web",
+        },
+        appContext: [note],
+      });
+      const sent = (yield* prompts(fake, 3)).filter(
+        (prompt) => !prompt.startsWith(`/${LOOM_MCP_APP_COMMAND}`),
+      );
+      assert.lengthOf(sent, 2);
+      assert.isTrue(
+        sent[0]!.startsWith("<external_mcp_app_item-1>picked: Ann</external_mcp_app_item-1>\n\n"),
+      );
+      assert.notInclude(sent[1]!, "external_");
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 });

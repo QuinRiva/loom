@@ -8,7 +8,8 @@ import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import type * as Path from "effect/Path";
 
-import type * as ServerConfig from "../config.ts";
+import * as ServerConfig from "../config.ts";
+import { snapshotMcpApp } from "../mcpApps/McpAppSnapshot.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import {
   LoomPiAdapterHooks,
@@ -115,6 +116,12 @@ const LoomPiAdapterHooksLive = Layer.effect(
       },
       cache: cache.update,
       promptTemplates: [CATCHUP_TEMPLATE_PATH],
+      snapshotMcpApp: (input) =>
+        ServerConfig.ServerConfig.pipe(
+          Effect.flatMap(({ attachmentsDir }) => snapshotMcpApp({ ...input, attachmentsDir })),
+          Effect.provide(stashContext),
+          Effect.orDie, // the Pi adapter logs a failed capture and shows a plain row
+        ),
     } satisfies LoomPiAdapterHooksShape;
   }),
 );

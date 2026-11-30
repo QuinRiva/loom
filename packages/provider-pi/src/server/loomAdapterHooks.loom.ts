@@ -15,6 +15,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import type { McpAppReference } from "@t3tools/shared/mcpApp";
 
 import { piRecordField, type PiRpcRecord } from "./rpc.ts";
 
@@ -65,6 +66,14 @@ export interface LoomPiAdapterHooksShape {
   /** Loom's shipped prompt templates (`/catchup`), passed to the slash-menu discovery pi so the
    * menu lists what every session receives from the composer. */
   readonly promptTemplates: ReadonlyArray<string>;
+  /** Saves an MCP App's `ui://` page as a thread attachment (`McpAppSnapshot.ts`); none, no panel. */
+  readonly snapshotMcpApp: (input: {
+    readonly threadId: ThreadId;
+    readonly server: string;
+    readonly tool: string;
+    readonly resourceUri: string;
+    readonly contents: ReadonlyArray<unknown>;
+  }) => Effect.Effect<McpAppReference | undefined>;
 }
 
 export const passthroughLoomPiAdapterHooks: LoomPiAdapterHooksShape = {
@@ -77,6 +86,7 @@ export const passthroughLoomPiAdapterHooks: LoomPiAdapterHooksShape = {
   },
   cache: () => Effect.void,
   promptTemplates: [],
+  snapshotMcpApp: () => Effect.undefined,
 };
 
 export class LoomPiAdapterHooks extends Context.Reference<LoomPiAdapterHooksShape>(
