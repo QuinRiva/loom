@@ -78,7 +78,7 @@ pnpm build
 pnpm cockpit   # serves on port 13900 with state in ~/.t3/cockpit
 ```
 
-For development, `vp run dev` starts the server and web app against a worktree-local `.t3`. See [docs/operations/development.md](./docs/operations/development.md).
+For development, `vp run dev` starts the server and web app against a worktree-local `.t3`. See [docs/operations/00_development.md](./docs/operations/00_development.md).
 
 ## Staying in sync with upstream
 
@@ -86,7 +86,7 @@ Loom pulls from upstream regularly. Every Loom change to an upstream file is mar
 
 ## Documentation
 
-T3 Code's [user docs](./docs/user/) still apply to everything Loom inherits. Loom's own design is in [docs/design/](./docs/design/), [docs/architecture/](./docs/architecture/) and [docs/operations/](./docs/operations/). Building from source? Start at [docs/internals/overview.md](./docs/internals/overview.md).
+T3 Code's [user docs](./docs/user/) still apply to everything Loom inherits. Loom's own design is in [docs/design/](./docs/design/), [docs/architecture/](./docs/architecture/) and [docs/operations/](./docs/operations/). Building from source? Start at [docs/internals/01_architecture.md](./docs/internals/01_architecture.md).
 
 ## Contributing
 

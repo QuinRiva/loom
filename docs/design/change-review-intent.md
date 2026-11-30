@@ -101,7 +101,7 @@ set of sources: the worktree repo, nested repos found inside it, declared artefa
 - `docs/user/source-control.md` "Review turn changes" describes today's per-turn semantics.
 - `docs/architecture/checkpoint-git-isolation.md` for how checkpoints avoid touching the
   user's git state; any nested-repo capture must respect the same isolation.
-- `docs/internals/overview.md` "Turn completion and checkpoints".
+- `docs/internals/01_architecture.md` "Turn completion and checkpoints".
 - Loom's "By coder" scope: `diffPanelStore.ts` (`kind: "coder"`, marker `3d-4`), the
   previous attempt at making delegation visible in the panel.
 

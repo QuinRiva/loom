@@ -90,6 +90,8 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "terminal.splitVertical",
   "terminal.new",
   "terminal.close",
+  "terminal.previous",
+  "terminal.next",
   "rightPanel.toggle",
   ...TAB_KEYBINDING_COMMANDS, // loom: thread tabs
   "rightPanel.new",

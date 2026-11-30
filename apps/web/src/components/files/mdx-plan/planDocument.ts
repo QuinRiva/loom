@@ -29,6 +29,6 @@ export const PlanDocumentContext = createContext<PlanDocumentLocation | null>(nu
 export function documentBaseDir(relativePath: string, cwd: string): string {
   const lastSeparator = Math.max(relativePath.lastIndexOf("/"), relativePath.lastIndexOf("\\"));
   return lastSeparator >= 0
-    ? resolvePathLinkTarget(relativePath.slice(0, lastSeparator), cwd)
+    ? resolvePathLinkTarget(relativePath.slice(0, lastSeparator + 1), cwd)
     : cwd;
 }

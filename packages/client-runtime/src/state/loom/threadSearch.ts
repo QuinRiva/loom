@@ -107,12 +107,12 @@ export const ThreadSearchFilterScopeFields = {
   rootThreadId: Schema.optionalKey(ThreadId),
 };
 
-/** What a search request carries for a scope's switches and project choice. */
+/** What a search request carries for a scope's switches; upstream's request line carries its projects. */
 export function threadSearchFilterInput(
   scope: ThreadSearchScope,
 ): Pick<
   OrchestrationSearchThreadsInput,
-  "includeArchived" | "scope" | "subThreadRows" | "projectIds" | "rootThreadId"
+  "includeArchived" | "scope" | "subThreadRows" | "rootThreadId"
 > {
   const subThreads = scope.subThreads === true || scope.rootThreadId !== undefined;
   const switched = scope.subThreads !== undefined || scope.archived !== undefined || subThreads;
@@ -124,7 +124,6 @@ export function threadSearchFilterInput(
           subThreadRows: subThreads,
         }
       : {}),
-    ...(scope.projectIds === undefined ? {} : { projectIds: scope.projectIds }),
     ...(scope.rootThreadId === undefined ? {} : { rootThreadId: scope.rootThreadId }),
   };
 }

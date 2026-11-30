@@ -262,6 +262,14 @@ export function deriveProviderThread(input: {
   );
 }
 
+export function deriveReimportedProviderThread(
+  providerThreadId: ProviderThreadId,
+  threadId: ThreadId,
+): ProviderThreadId {
+  // loom: digest form, see deriveId.
+  return ProviderThreadId.make(deriveId("provider-thread", "reimport", threadId, providerThreadId));
+}
+
 // loom: the uuid alone is the identity; the scope parts were labels nobody read, and they
 // re-encoded nested ids (an event id carried its thread, command and session ids).
 const randomId =
