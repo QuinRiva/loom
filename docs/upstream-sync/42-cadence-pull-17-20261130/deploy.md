@@ -27,7 +27,7 @@ In the order Carl would act:
    Expect about 30 s of "reconnecting". If skipped, the deploy below still
    works: it goes through the old launcher, as the 23, 24 and 25 Nov deploys
    did.
-2. **`main`'s four newer Loom PRs ride with this pull's deploy.** The
+2. **`main`'s five newer Loom PRs ride with this pull's deploy.** The
    cockpit runs `20261125-035828-ef40088` (#627). The branch carries #628
    (documents only) and #629 (Loom's bundled pi 1.5.1 → 1.6.1: GPT-6.2 Sol
    and Astra, Codex prompt-cache fixes), which Carl ruled ride along
@@ -35,8 +35,12 @@ In the order Carl would act:
    pi thread waits for its quota reset; a pooled model reads available only
    on an account that can serve it) and #632 (a working thread is no longer
    flagged as stuck, and a stale flag clears itself), which Carl also
-   ruled ride along (DL-2729). None has a migration. So `loom-deploy
-   back` from the pull's release also removes #631 and #632 and returns to
+   ruled ride along (DL-2729). #633 (MCP app panels in Pi threads: a
+   Pi thread's MCP App shows its panel, and a stopped Pi thread's agent
+   restarts quietly when a panel needs it) landed on `main` after that
+   answer and rides with the ship too, through the second catch-up merge
+   (DL-2742). None has a migration. So `loom-deploy back` from the pull's
+   release also removes #631, #632 and #633 and returns to
    pi 1.5.1 as well as to pre-pull code, and a pi-shaped regression after
    the deploy may be the bump's rather than upstream's (since pi 1.6.0,
    extension events reach Loom's pi adapter during a session switch). The
