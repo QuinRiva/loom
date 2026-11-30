@@ -75,9 +75,9 @@ In the order Carl would act:
    threads) the twelve ran in 0.10 to 0.17 s in all (111, the run-attempt
    index, the longest at 0.07 s), with the twelve `Upgrading database (n of
    12)` lines; the built server answered HTTP 8.1 s after spawn on a home
-   the release had already used, as the cockpit's is. <S4: seconds from the
-   hand-off to `Listening on` in `journalctl --user -u loom-cockpit`, and
-   the `progress: n of 12` lines.>
+   the release had already used, as the cockpit's is. S4 runs no deploy, so the
+   post-deploy session reads the seconds from the hand-off to `Listening on`
+   in `journalctl --user -u loom-cockpit`, and the `progress: n of 12` lines.
 7. **One minute after the boot, the server purges the 97 deleted threads.**
    Upstream now removes a deleted thread's conversation (turn items,
    messages, nodes, runs, events past its tombstone; the row stays, titled
@@ -150,6 +150,23 @@ In the order Carl would act:
     is a restart. After the deploy, read one thread that was steered during
     the switch: answered once, no "1 queued · … · Send now" row for a steer
     the resumed turn already answered.
+    S4 ran it on a dev restart: a steer sent during `sleep 40` was answered
+    once by the resumed turn, with nothing held.
+14. **What S4 found for the deploy to watch** (`s4-record.md`):
+    - **Usage asks once.** The Usage page shows "Show agent usage?" for Pi
+      until Carl clicks Allow (DL-2723); the answer is stored in Pi's
+      `providerInstances` entry in `settings.json` (`usageAccess`) and the
+      question does not come back. The hub's five accounts list under Limits.
+    - **Terminal keys off macOS.** On a Linux or Windows browser, Ctrl+Alt+[
+      and ] in a focused terminal switch thread tabs, not terminals, because
+      the cockpit's `keybindings.json` predates the merge (follow-up row 7).
+      The first boot adds the `terminal.previous` and `terminal.next` lines to
+      that file (item 12 notes `back` keeps them).
+    - **"Open in → Zed (remote)"** needs `LOOM_ZED_SSH_HOST` in the service's
+      environment, as today; the merged build lists it when set.
+    - **Two S4 fixes ride along** (`2dd2925076`): a file from another
+      worktree keeps its scroll position across a thread switch, and wide
+      tables in a Markdown file over 1 MB bleed as in smaller ones.
 
 ### On the host (headline bullets)
 
