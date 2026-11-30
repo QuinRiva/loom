@@ -111,10 +111,10 @@ export const matches = (mark: ExhaustionMark, accountKey: string, modelId?: stri
   (mark.modelScope === ACCOUNT_WIDE_SCOPE || mark.modelScope === modelId);
 
 /**
- * Collapse an instance's pooled accounts into one view: the router fails over between them, so
- * the instance is exhausted only when every account is. Per window label, keep the windows of the
- * one account whose worst window is lowest (ties: earliest reset); a per-window minimum across
- * accounts reads two half-spent accounts as healthy. `limitReached` counts only when all set it.
+ * Pooled accounts as one view, exhausted only when every account is: per window label, the account
+ * with most room across its windows together, a scoped window counting its account-wide ones too
+ * (Fable is free only on an account that can serve it); all spent, the one usable soonest, with
+ * that reset. A per-window minimum would read two half-spent accounts as healthy.
  */
 export const aggregateAccountsBestRemaining = (
   snapshots: ReadonlyArray<AccountUsageSnapshot>,
@@ -128,25 +128,52 @@ export const aggregateAccountsBestRemaining = (
   const label = (window: AccountUsageWindow): string => window.scope?.displayName ?? "";
   const resetMs = (window: AccountUsageWindow): number =>
     window.resetsAt === null ? Infinity : Date.parse(window.resetsAt);
+  type Candidate = {
+    readonly usedPercent: number;
+    readonly spent: boolean;
+    readonly usableMs: number;
+  };
+  // Unspent beats spent; then least used; ties, and spent accounts, by soonest usable.
+  const roomier = (a: Candidate, b: Candidate): boolean =>
+    a.spent !== b.spent
+      ? !a.spent
+      : !a.spent && a.usedPercent !== b.usedPercent
+        ? a.usedPercent < b.usedPercent
+        : a.usableMs < b.usableMs;
   return Array.from(groups.values(), (group) => {
     if (group.length === 1) return group[0] as AccountUsageSnapshot;
     const freshest = group.reduce((a, b) => (b.observedAt > a.observedAt ? b : a));
-    const windows = [...new Set(group.flatMap((s) => s.windows.map(label)))].flatMap(
-      (name) =>
-        group
-          .map((s) => s.windows.filter((window) => label(window) === name))
-          .filter((accountWindows) => accountWindows.length > 0)
-          .map((accountWindows) => ({
-            accountWindows,
-            worst: accountWindows.reduce((a, b) => (b.usedPercent > a.usedPercent ? b : a)),
-          }))
-          .reduce((a, b) =>
-            b.worst.usedPercent < a.worst.usedPercent ||
-            (b.worst.usedPercent === a.worst.usedPercent && resetMs(b.worst) < resetMs(a.worst))
-              ? b
-              : a,
-          ).accountWindows,
-    );
+    const windows = [...new Set(group.flatMap((s) => s.windows.map(label)))].flatMap((name) => {
+      const best = group
+        .flatMap((s) => {
+          const own = s.windows.filter((window) => label(window) === name);
+          if (own.length === 0) return [];
+          const binding =
+            name === ""
+              ? own
+              : [...own, ...s.windows.filter((window) => window.scope === undefined)];
+          const worst = binding.reduce((a, b) => (b.usedPercent > a.usedPercent ? b : a));
+          const spent = worst.usedPercent >= EXHAUSTION_THRESHOLD_PERCENT;
+          const usableMs = spent
+            ? Math.max(
+                ...binding
+                  .filter((window) => window.usedPercent >= EXHAUSTION_THRESHOLD_PERCENT)
+                  .map(resetMs),
+              )
+            : resetMs(worst);
+          return [{ own, usedPercent: worst.usedPercent, spent, usableMs }];
+        })
+        .reduce((a, b) => (roomier(b, a) ? b : a));
+      return name === ""
+        ? best.own
+        : best.own.map((window) => ({
+            ...window,
+            usedPercent: best.usedPercent,
+            resetsAt: Number.isFinite(best.usableMs)
+              ? DateTime.formatIso(DateTime.makeUnsafe(best.usableMs))
+              : null,
+          }));
+    });
     return {
       providerName: freshest.providerName,
       providerInstanceId: freshest.providerInstanceId,
