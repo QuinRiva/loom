@@ -11,6 +11,7 @@ import {
 } from "./htmlRender.ts";
 import {
   claudeMcpToolName,
+  isPiMcpToolName, // loom: Pi's MCP tool names
   MCP_APP_OUTPUT_KEY,
   readMcpAppReference,
   type McpAppReference,
@@ -317,7 +318,8 @@ export function mcpAppFromToolItem(item: {
   const app = compactDynamicToolOutput(item.output)?.[MCP_APP_OUTPUT_KEY];
   return app !== undefined &&
     (item.toolName === `${app.server}.${app.tool}` ||
-      item.toolName === claudeMcpToolName(app.server, app.tool))
+      item.toolName === claudeMcpToolName(app.server, app.tool) ||
+      (item.toolName != null && isPiMcpToolName(item.toolName, app.server, app.tool))) // loom: Pi
     ? app
     : undefined;
 }

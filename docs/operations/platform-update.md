@@ -204,10 +204,10 @@ Run once per bump, against the **pristine** tarball
 is proof, not plausibility — retiring a patch that is still needed fails
 silently.
 
-| Patch                        | Retire when                                                                                                                                                        | Proof standard                                                                                                                                                                                                                                                                      |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0001 `--cwd` headless resume | `grep -n '"--cwd"' dist/cli/args.js` hits **and** `cwdOverride` reaches `dist/main.js`                                                                             | `apps/server/src/provider/Layers/Pi/PiCwdOverride.contract.test.ts` passes against **stock** — the README's bump order installs the new version unpatched before regenerating the pnpm patch; run the test at that moment. A native flag with different semantics still means keep. |
-| 0002 atomic `auth.json`      | `grep -n "writeFileSync\|renameSync" dist/core/auth-storage.js` shows `renameSync` (or any write-then-rename) on **both** the `withLock` and `withLockAsync` paths | `atomic-window.mjs` (§7) reports all zeros against stock.                                                                                                                                                                                                                           |
+| Patch                        | Retire when                                                                                                                                                        | Proof standard                                                                                                                                                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0001 `--cwd` headless resume | `grep -n '"--cwd"' dist/cli/args.js` hits **and** `cwdOverride` reaches `dist/main.js`                                                                             | `apps/server/src/provider/Drivers/Pi/PiCwdOverride.contract.test.ts` passes against **stock** — the README's bump order installs the new version unpatched before regenerating the pnpm patch; run the test at that moment. A native flag with different semantics still means keep. |
+| 0002 atomic `auth.json`      | `grep -n "writeFileSync\|renameSync" dist/core/auth-storage.js` shows `renameSync` (or any write-then-rename) on **both** the `withLock` and `withLockAsync` paths | `atomic-window.mjs` (§7) reports all zeros against stock.                                                                                                                                                                                                                            |
 
 Record the outcome in the README's patch section either way. So far: both kept
 at 0.86.0, 0.87.1, 0.99.2, 1.0.2, 1.1.0, 1.3.0, 1.5.1 and 1.6.1.
@@ -222,11 +222,21 @@ question** — global `pi`, or the resolved bundle
 **Contract test (bundle, `--cwd` patch)**
 
 ```bash
-vp test run apps/server/src/provider/Layers/Pi/PiCwdOverride.contract.test.ts   # 6 passed, 0 skipped
+vp test run apps/server/src/provider/Drivers/Pi/PiCwdOverride.contract.test.ts   # 9 passed, 0 skipped
 ```
 
 It drives the resolved `bin.pi` over RPC, so a pass means the _bundle_ is
 patched. A skip means it could not find the bundled pi — that is a failure.
+
+**Contract test (bundle, MCP Apps route)**
+
+```bash
+vp test run apps/server/src/provider/Drivers/Pi/PiMcpApps.contract.test.ts   # 8 passed
+```
+
+If it fails because pi moved its default MCP transport (`createDefaultTransport`
+in `dist/extensions/mcp/runtime.js`), update `PI_MCP_RUNTIME_PATH` in
+`apps/server/src/provider/Drivers/Pi/loomExtensionParts/mcpApps.ts`.
 
 **Atomic write (auth patch)** — readers must be **separate processes**;
 in-process readers are serialised against the writer by Node's sync I/O and
