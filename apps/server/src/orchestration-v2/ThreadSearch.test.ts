@@ -590,8 +590,8 @@ it.layer(layerTest)("ThreadSearch filters before it ranks", (it) => {
       yield* addNewer("exact-close:", "missing the osprey files", 2000);
       // Nor when the index can read only one of the phrase's words.
       assert.sameMembers(yield* threadIds('"osprey is"'), [together]);
-      yield* addNewer("exact-apart:", apartText, 10_000);
-      assert.sameMembers(yield* threadIds('"missing osprey files"'), [together, wrapped]);
+      // loom: upstream's 10,000-message check of the candidates its index reads is dropped with
+      // that index, which 1065 removes (Rule T, DL-2615).
     }),
   );
 

@@ -393,8 +393,12 @@ seam(
     assert.equal(live.id, NEXT.id);
     const state = await scene.stateWhen((state) => state.update?.status === "committed");
     assert.equal(state.activeVersion, NEXT.version);
-    assert.isFalse(NodeFS.existsSync(NodePath.join(homePaths(scene.config).backups, updateId)));
-    assert.isTrue(NodeFS.lstatSync(homePaths(scene.config).backups).isSymbolicLink());
+    // Upstream drops the backup after answering the commit (#42659), so it goes a moment later.
+    const backups = homePaths(scene.config).backups;
+    await whenChanged(NodeFS.realpathSync(backups), () =>
+      NodeFS.existsSync(NodePath.join(backups, updateId)) ? undefined : true,
+    );
+    assert.isTrue(NodeFS.lstatSync(backups).isSymbolicLink());
     assert.equal(
       NodeFS.readFileSync(NodePath.join(keptDir(scene.config), updateId, "database"), "utf8"),
       "before",

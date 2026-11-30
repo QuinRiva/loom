@@ -263,6 +263,14 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-d
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-resumable-" });
       const sharedHome = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-home-" });
       const database = yield* createFixtureSource(dir);
+      // loom: the fixture's pending effect is the source's; a seed never holds it (the slice clears it).
+      yield* withDatabase(
+        database,
+        Effect.flatMap(
+          SqlClient.SqlClient,
+          (sql) => sql`DELETE FROM orchestration_v2_effect_outbox`,
+        ),
+      );
 
       assert.equal(yield* dropResumableFamilies(database, { sharedHome }), 4);
       const { threads, sessions } = yield* withDatabase(

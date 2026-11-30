@@ -454,9 +454,10 @@ const contentRowCount = (threadId: ThreadId) =>
 const searchMatches = (text: string) =>
   Effect.flatMap(
     SqlClient.SqlClient,
+    // loom: Loom's thread-search index replaces upstream's message index (migration 1065, DL-2239)
     (sql) => sql<{ readonly count: number }>`
-      SELECT COUNT(*) AS count FROM orchestration_v2_message_search
-      WHERE orchestration_v2_message_search MATCH ${`"${text}"`}
+      SELECT COUNT(*) AS count FROM loom_thread_search
+      WHERE loom_thread_search MATCH ${`"${text}"`} AND kind <> 'title'
     `,
   ).pipe(Effect.map((rows) => rows[0]?.count ?? 0));
 

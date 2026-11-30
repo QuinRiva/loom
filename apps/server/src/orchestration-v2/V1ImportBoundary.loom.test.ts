@@ -14,6 +14,8 @@ const legacyReaderFiles: Record<string, string> = {
   "serverSettings.ts": "one-time provider history for settings migration",
   "persistence/DatabaseMaintenance.ts":
     "upstream's legacy-database removal counts V1 threads not yet in V2 before deleting it",
+  "orchestration-v2/ProjectionMaintenance.ts":
+    "upstream's deleted-thread purge (#42119) blanks a legacy thread's title and transcript",
   // loom: Loom survivors that name V1 tables (DL-179), each recorded in doc 29.
   "workspace/foreignHomeGuard.loom.ts": "boot detection over copied V1 worktree paths (DL-81)",
   "cli/loomMigrate.loom.ts":

@@ -95,7 +95,11 @@ const orchestrationAdapter = {
         status: "ready" as const,
         cwd: "/workspace/loom-test",
         model: testModelSelection.model,
-        capabilities: CodexProviderCapabilitiesV2,
+        // As pi's: no native resume, so upstream's 2-minute idle release (#41174) leaves it be.
+        capabilities: {
+          ...CodexProviderCapabilitiesV2,
+          turns: { ...CodexProviderCapabilitiesV2.turns, supportsNativeResume: false },
+        },
         createdAt: now,
         updatedAt: now,
         lastError: null,

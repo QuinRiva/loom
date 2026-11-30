@@ -173,7 +173,9 @@ it.layer(services, { excludeTestServices: true })("terminal startup deadlines", 
 
       if (fallback) {
         expect(snapshots).toEqual([expect.objectContaining({ status: "running" })]);
-        expect(spawned).toEqual([{ shell: "local-shell", path: "/usr/bin" }]);
+        // loom: the terminal's own node_modules/.bin is prepended (withLocalNodeModulesBin, DL-178)
+        const withLocalBin = `${path.join(cwd, "node_modules", ".bin")}:/usr/bin`;
+        expect(spawned).toEqual([{ shell: "local-shell", path: withLocalBin }]);
       } else {
         expect(snapshots).toEqual([
           expect.objectContaining({

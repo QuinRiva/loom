@@ -1911,7 +1911,8 @@ describe("AssetAccess", () => {
 
       expect(
         yield* resolveAsset(suffix.slice(0, separatorIndex), suffix.slice(separatorIndex + 1)),
-      ).toEqual({ kind: "file", path: attachmentPath });
+        // loom: Loom's resolved assets say whether they can change (assetCacheControl)
+      ).toEqual({ kind: "file", path: attachmentPath, mutable: false });
     }).pipe(Effect.provide(layerTest)),
   );
   it.effect("issues project favicon capabilities with a signed fallback", () =>
@@ -2047,13 +2048,16 @@ describe("AssetAccess", () => {
         expect(yield* resolveIssued(issued.relativeUrl)).toEqual({
           kind: "file",
           path: path.join(root, "real.svg"),
+          mutable: true, // loom: workspace-backed assets revalidate (assetCacheControl)
         });
 
         yield* fs.remove(link);
         yield* fs.symlink(path.join(root, "page.xhtml"), link);
         // An outside icon's URL names its target, so repointing the link cannot change it.
         expect(yield* resolveIssued(issued.relativeUrl)).toEqual(
-          link.startsWith(pictures) ? { kind: "file", path: path.join(root, "real.svg") } : null,
+          link.startsWith(pictures)
+            ? { kind: "file", path: path.join(root, "real.svg"), mutable: true } // loom: as above
+            : null,
         );
         yield* fs.remove(link);
       }
