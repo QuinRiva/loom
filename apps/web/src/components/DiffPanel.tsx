@@ -1673,7 +1673,10 @@ export default function DiffPanel({
             <FlaskConicalOffIcon className="size-3.5" />
           </SharedTooltipTrigger>
         )}
-        <AuthorshipToggle authors={loomAuthors} /> {/* loom: diff author query */}
+        {/* loom: diff author query; gives way at phone width so the base picker stays clickable */}
+        <span className="contents @max-[30rem]/diff-header:hidden">
+          <AuthorshipToggle authors={loomAuthors} />
+        </span>
         {diffFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={

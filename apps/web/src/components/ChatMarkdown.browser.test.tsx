@@ -942,8 +942,13 @@ describe("ChatMarkdown inline code selection", () => {
     // Desktop on macOS and Windows makes local file chips draggable for native file drags.
     nativeFileDrag.enabled = true;
     filesystemMetadata.mockResolvedValue(AsyncResult.success({ entries: [{ kind: "file" }] }));
+    // loom: Loom chips a bare span with a known extension (not `.example`) once its file is found.
+    __setMetadataFetcherForTests((_environmentId, paths) =>
+      Promise.resolve(new Map(paths.map((path) => [path, { kind: "file" as const }]))),
+    );
+    using _verify = { [Symbol.dispose]: () => __setMetadataFetcherForTests(null) }; // loom:
     await using screen = await renderText(
-      "The template (`config/app.yaml.example`) and two docs still say 5 fps.",
+      "The template (`config/app.yaml`) and two docs still say 5 fps.", // loom: see above
       {
         threadRef: {
           environmentId: EnvironmentId.make("workspace"),
