@@ -27,12 +27,17 @@ In the order Carl would act:
    Expect about 30 s of "reconnecting". If skipped, the deploy below still
    works: it goes through the old launcher, as the 23, 24 and 25 Nov deploys
    did.
-2. **`main`'s two newer Loom PRs ride with this pull's deploy** (Carl
-   ruled, DL-2725). The cockpit runs `20261125-035828-ef40088` (#627).
-   The branch carries #628 (documents only) and #629 (Loom's bundled pi
-   1.5.1 → 1.6.1: GPT-6.2 Sol and Astra, Codex prompt-cache fixes), neither
-   with a migration. So `loom-deploy back` from the pull's release returns
-   to pi 1.5.1 as well as to pre-pull code, and a pi-shaped regression after
+2. **`main`'s four newer Loom PRs ride with this pull's deploy.** The
+   cockpit runs `20261125-035828-ef40088` (#627). The branch carries #628
+   (documents only) and #629 (Loom's bundled pi 1.5.1 → 1.6.1: GPT-6.2 Sol
+   and Astra, Codex prompt-cache fixes), which Carl ruled ride along
+   (DL-2725), and, since the catch-up merge (DL-2740), #631 (a usage-limited
+   pi thread waits for its quota reset; a pooled model reads available only
+   on an account that can serve it) and #632 (a working thread is no longer
+   flagged as stuck, and a stale flag clears itself), which ride along
+   unless Carl deploys `main` first. None has a migration. So `loom-deploy
+   back` from the pull's release also removes #631 and #632 and returns to
+   pi 1.5.1 as well as to pre-pull code, and a pi-shaped regression after
    the deploy may be the bump's rather than upstream's (since pi 1.6.0,
    extension events reach Loom's pi adapter during a session switch). The
    rollback itself is safe: the global pi on this host is already 1.6.1 and
@@ -53,7 +58,9 @@ In the order Carl would act:
    stays 4 (`SupportedLauncherProtocol` is still 3 or 4), so the hand
    procedure in `deploy/README.md` ("A launcher protocol change") is not
    needed. Upstream changed `serviceLauncher.ts` and `pinnedRuntime.ts`, so
-   S3 ran `apps/server/src/loom/deploy/launcherSeam.test.ts`: <S3: result>.
+   S3 ran `apps/server/src/loom/deploy/launcherSeam.test.ts`: 12/12 pass at
+   protocol 4, from a fresh install with the agent shell's launcher context
+   unset (DL-2694).
    If the new runner refuses the context, the launcher puts back the old
    release and the old database by itself.
 6. **First boot runs upstream migrations 109 to 120** (the live database is
@@ -63,7 +70,12 @@ In the order Carl would act:
    **about 30 s of "reconnecting"** in all, as on 25 Nov (29 s: the stop
    and the launcher's 5.5 GB database copy, then 5 s to listen), against
    the deploy's 240 s limit; pull 16's switch, with 28 migrations, took
-   38 s. Nothing a Loom migration created is touched. <S4: seconds from the
+   38 s. Nothing a Loom migration created is touched. **S3 measured
+   (DL-2694):** on a 2.2 GB `migrate-dev-db` slice of the cockpit (2,494
+   threads) the twelve ran in 0.10 to 0.17 s in all (111, the run-attempt
+   index, the longest at 0.07 s), with the twelve `Upgrading database (n of
+   12)` lines; the built server answered HTTP 8.1 s after spawn on a home
+   the release had already used, as the cockpit's is. <S4: seconds from the
    hand-off to `Listening on` in `journalctl --user -u loom-cockpit`, and
    the `progress: n of 12` lines.>
 7. **One minute after the boot, the server purges the 97 deleted threads.**
@@ -127,8 +139,13 @@ In the order Carl would act:
     switch, and the deleted threads' history comes back with the copy (the
     purge runs again within six hours of the next forward deploy, since its
     new stamp file survives the return). `back` lands on `ef40088` with pi 1.5.1 if #629 rode along
-    (item 2). Old code started by hand on the migrated database would log
-    that 109 to 120 are unknown to it and ignore their tables and columns.
+    (item 2). Old code started by hand on the migrated database logs that
+    109 to 120 are unknown to it and ignores their tables and columns: S3
+    booted `ef40088`'s server on the migrated slice and it answered HTTP in
+    5.6 s, with that one warning and one "ignoring invalid keybinding
+    entry" warning for each of the `terminal.previous` and `terminal.next`
+    bindings the new build adds to `keybindings.json`, which `back` does not
+    restore (DL-2694).
 13. **Steers across the switch** (pull 16 S4, issue #613 item 6). The switch
     is a restart. After the deploy, read one thread that was steered during
     the switch: answered once, no "1 queued · … · Send now" row for a steer
@@ -145,7 +162,8 @@ In the order Carl would act:
   launcher has still never started (restart the cockpit once, watched,
   before or after the deploy).
 - **Rides along unless deployed first:** #629, Loom's bundled pi 1.6.1, so
-  `back` also returns to pi 1.5.1.
+  `back` also returns to pi 1.5.1; and #631 and #632 (usage-limit waits,
+  the stuck-thread flag), which `back` also removes.
 
 ### Risks S3 must clear or check on disk first
 
@@ -157,3 +175,13 @@ In the order Carl would act:
 | The bridge cannot decode the new contracts | The 21 contract names and 6 `WS_METHODS` keys exist in the merged `packages/contracts` (grep, as in Appendix A) | All present |
 | Disk for the build and the switch copy | `df -h / /mnt/fast` | `/` has room for a 5.3 G release (111 G free on 30 Nov); `/mnt/fast` for a 5.5 G copy (85 G free) |
 | The new settlement arm settles Loom children at the first sweep | §6.1; count with the read-only query in Appendix A | Carl's ruling recorded (or the recommendation applied) and S2a's guard test passes |
+
+**S3 cleared all six on 1 Dec (DL-2694, `s3-record.md`):** `Migrations.ts`
+is byte-identical to `46f558a487`'s; `launcherSeam.test.ts` 12/12 at
+protocol 4; `LoomMigrations.ts` head 1072, and the migrated slice's
+`loom_sql_migrations` still 72 rows to 1072; all 21 contract names and the 6
+`WS_METHODS` keys the bridge uses are in the merged `packages/contracts`;
+`/` had 82 to 102 GB free (other threads move it) and `/mnt/fast` 83 to
+85 GB through the run;
+S2a's settlement guard test (`prToolkit.test.ts`) passes in the full server
+run.
