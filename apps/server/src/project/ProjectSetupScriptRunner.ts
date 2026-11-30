@@ -722,7 +722,9 @@ export const make = Effect.gen(function* () {
     // idle-shell close happen whether or not the caller consumes `completion`;
     // callers join that same run. The breadcrumb alone gives up after
     // SETUP_STATE_TIMEOUT — nothing here settles a script that hangs.
-    const run = completion ? yield* Effect.forkDetach(completion) : undefined;
+    const run = completion
+      ? yield* Effect.forkDetach(completion, { startImmediately: true })
+      : undefined;
     if (run) {
       yield* Fiber.join(run).pipe(
         Effect.timeoutOption(SETUP_STATE_TIMEOUT),
@@ -731,6 +733,9 @@ export const make = Effect.gen(function* () {
             ...setupStateBase,
             ...settledWorktreeSetupState(result),
           }),
+        ),
+        Effect.onInterrupt(() =>
+          writeSetupState({ ...setupStateBase, status: "failed", detail: "Setup was cancelled." }),
         ),
         Effect.forkDetach,
       );
@@ -744,7 +749,10 @@ export const make = Effect.gen(function* () {
       terminalId,
       cwd,
       async: script.async !== false,
-      ...(run ? { completion: Fiber.join(run) } : {}), // loom: breadcrumb
+      // loom: breadcrumb; a caller that cancels still stops the setup (#30773)
+      ...(run
+        ? { completion: Fiber.join(run).pipe(Effect.onInterrupt(() => Fiber.interrupt(run))) }
+        : {}),
     } as const;
   });
 
