@@ -5,6 +5,7 @@
  * projector's full-row upsert never touches it. Reads see committed state only.
  */
 import {
+  type EventId,
   GoalId,
   GoalTaskId,
   HandoffOrigin,
@@ -327,6 +328,8 @@ export interface LoomStoreV2Shape {
     readonly newsSince: IsoDateTime;
     readonly threadIds: ReadonlyArray<ThreadId>;
   }) => Op<ReadonlyArray<LoomThreadWorkstream>>;
+  /** The command id an orchestration event was committed under (an attention episode's raise), or null. */
+  readonly eventCommandId: (eventId: EventId) => Op<string | null>;
   /** Threads with a `running` V2 run. */
   readonly listThreadsWithRunningRun: () => Op<ReadonlyArray<ThreadId>>;
   /** Loom threads with a held queued V2 run. */
@@ -809,6 +812,13 @@ const make = Effect.gen(function* () {
           )
         ORDER BY w.created_at ASC, w.thread_id ASC
       `.pipe(Effect.flatMap(decodeWorkstreamRows), run("listPassInput")),
+    eventCommandId: (eventId) =>
+      sql<{ readonly commandId: string | null }>`
+        SELECT command_id AS "commandId" FROM orchestration_events WHERE event_id = ${eventId}
+      `.pipe(
+        Effect.map((rows) => rows[0]?.commandId ?? null),
+        run("eventCommandId"),
+      ),
     listThreadsWithRunningRun: () =>
       sql<{ readonly threadId: ThreadId }>`
         SELECT DISTINCT thread_id AS "threadId" FROM orchestration_v2_projection_runs

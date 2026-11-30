@@ -18,6 +18,7 @@ import { renderOpenBranch } from "../../../../loom/goals/goalTaskRender.ts";
 import { resolveThreadAnchor } from "../../../../loom/goals/goalTaskTree.ts";
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";
 import { humanSpokeInTurn } from "../../../../loom/orchestration/turns.ts";
+import { attentionHoldingCompletion } from "../../../../loom/orchestration/wedgeFlag.ts";
 import {
   NO_RESPONSE_BLOCK,
   SUBMIT_REFUSED_WHILE_HELD,
@@ -122,7 +123,9 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
         )
       : false;
   const erased = holdErasedByCompletion({
-    attention: row.attention,
+    attention: completes
+      ? yield* asToolError(attentionHoldingCompletion(store, row))
+      : row.attention,
     decision: routing.decision,
     humanInTurn,
   });
