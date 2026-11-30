@@ -1,7 +1,7 @@
 /**
  * Ephemeral exhaustion marks keyed `(accountKey, modelScope)` (`"*"` = account-wide), from Codex
- * `limitReached`, any window >=99% (until `resetsAt`) or classified errors (30-min TTL). They lapse
- * at `until`, drop on fresh telemetry <97%, and are not persisted: a restart repopulates on poll.
+ * `limitReached`, any window >=99% (until `resetsAt`) or classified errors ({@link nextErrorMarkTtlMs}).
+ * They lapse at `until`, drop on fresh telemetry <97%, and are not persisted.
  *
  * @module ProviderHealthRegistry
  */
@@ -25,8 +25,27 @@ import {
 const EXHAUSTION_THRESHOLD_PERCENT = 99;
 /** Percent below which fresh telemetry clears a mark (window reset / rounding). */
 const CLEAR_THRESHOLD_PERCENT = 97;
-/** TTL for error-sourced marks with no known resetsAt — bounded blast radius. */
+/** TTL for a first error-sourced mark with no known resetsAt — bounded blast radius. */
 const ERROR_MARK_DEFAULT_TTL_MS = 30 * 60_000;
+/** Ceiling of the doubling TTL for a key that fails again soon after its no-reset mark lapses. */
+const ERROR_MARK_MAX_TTL_MS = 5 * 3_600_000;
+
+/** A key's last no-reset error mark: its TTL, and when it lapses. */
+interface ErrorMarkBackoff {
+  readonly ttlMs: number;
+  readonly untilMs: number;
+}
+
+/**
+ * TTL for a no-reset error mark: a re-mark while the last one is active keeps its TTL; one within
+ * a TTL of its lapse doubles it (a resume into the same limit), capped; else it starts over.
+ */
+const nextErrorMarkTtlMs = (previous: ErrorMarkBackoff | undefined, nowMs: number) =>
+  previous === undefined || nowMs >= previous.untilMs + previous.ttlMs
+    ? ERROR_MARK_DEFAULT_TTL_MS
+    : nowMs < previous.untilMs
+      ? previous.ttlMs
+      : Math.min(previous.ttlMs * 2, ERROR_MARK_MAX_TTL_MS);
 
 export const ACCOUNT_WIDE_SCOPE = "*";
 
@@ -92,10 +111,10 @@ export const matches = (mark: ExhaustionMark, accountKey: string, modelId?: stri
   (mark.modelScope === ACCOUNT_WIDE_SCOPE || mark.modelScope === modelId);
 
 /**
- * Collapse an instance's pooled accounts into one view: the router fails over between them, so
- * the instance is exhausted only when every account is. Per window label, keep the windows of the
- * one account whose worst window is lowest (ties: earliest reset); a per-window minimum across
- * accounts reads two half-spent accounts as healthy. `limitReached` counts only when all set it.
+ * Pooled accounts as one view, exhausted only when every account is: per window label, the account
+ * with most room across its windows together, a scoped window counting its account-wide ones too
+ * (Fable is free only on an account that can serve it); all spent, the one usable soonest, with
+ * that reset. A per-window minimum would read two half-spent accounts as healthy.
  */
 export const aggregateAccountsBestRemaining = (
   snapshots: ReadonlyArray<AccountUsageSnapshot>,
@@ -109,25 +128,52 @@ export const aggregateAccountsBestRemaining = (
   const label = (window: AccountUsageWindow): string => window.scope?.displayName ?? "";
   const resetMs = (window: AccountUsageWindow): number =>
     window.resetsAt === null ? Infinity : Date.parse(window.resetsAt);
+  type Candidate = {
+    readonly usedPercent: number;
+    readonly spent: boolean;
+    readonly usableMs: number;
+  };
+  // Unspent beats spent; then least used; ties, and spent accounts, by soonest usable.
+  const roomier = (a: Candidate, b: Candidate): boolean =>
+    a.spent !== b.spent
+      ? !a.spent
+      : !a.spent && a.usedPercent !== b.usedPercent
+        ? a.usedPercent < b.usedPercent
+        : a.usableMs < b.usableMs;
   return Array.from(groups.values(), (group) => {
     if (group.length === 1) return group[0] as AccountUsageSnapshot;
     const freshest = group.reduce((a, b) => (b.observedAt > a.observedAt ? b : a));
-    const windows = [...new Set(group.flatMap((s) => s.windows.map(label)))].flatMap(
-      (name) =>
-        group
-          .map((s) => s.windows.filter((window) => label(window) === name))
-          .filter((accountWindows) => accountWindows.length > 0)
-          .map((accountWindows) => ({
-            accountWindows,
-            worst: accountWindows.reduce((a, b) => (b.usedPercent > a.usedPercent ? b : a)),
-          }))
-          .reduce((a, b) =>
-            b.worst.usedPercent < a.worst.usedPercent ||
-            (b.worst.usedPercent === a.worst.usedPercent && resetMs(b.worst) < resetMs(a.worst))
-              ? b
-              : a,
-          ).accountWindows,
-    );
+    const windows = [...new Set(group.flatMap((s) => s.windows.map(label)))].flatMap((name) => {
+      const best = group
+        .flatMap((s) => {
+          const own = s.windows.filter((window) => label(window) === name);
+          if (own.length === 0) return [];
+          const binding =
+            name === ""
+              ? own
+              : [...own, ...s.windows.filter((window) => window.scope === undefined)];
+          const worst = binding.reduce((a, b) => (b.usedPercent > a.usedPercent ? b : a));
+          const spent = worst.usedPercent >= EXHAUSTION_THRESHOLD_PERCENT;
+          const usableMs = spent
+            ? Math.max(
+                ...binding
+                  .filter((window) => window.usedPercent >= EXHAUSTION_THRESHOLD_PERCENT)
+                  .map(resetMs),
+              )
+            : resetMs(worst);
+          return [{ own, usedPercent: worst.usedPercent, spent, usableMs }];
+        })
+        .reduce((a, b) => (roomier(b, a) ? b : a));
+      return name === ""
+        ? best.own
+        : best.own.map((window) => ({
+            ...window,
+            usedPercent: best.usedPercent,
+            resetsAt: Number.isFinite(best.usableMs)
+              ? DateTime.formatIso(DateTime.makeUnsafe(best.usableMs))
+              : null,
+          }));
+    });
     return {
       providerName: freshest.providerName,
       providerInstanceId: freshest.providerInstanceId,
@@ -146,9 +192,12 @@ export const deriveFromTelemetry = (
 ): {
   readonly telemetry: ReadonlyMap<string, ExhaustionMark>;
   readonly error: ReadonlyMap<string, ExhaustionMark>;
+  /** Keys fresh telemetry reads as healthy (below the clear threshold). */
+  readonly healthy: ReadonlySet<string>;
 } => {
   const telemetry = new Map<string, ExhaustionMark>();
   const error = new Map(errorMarks);
+  const healthy = new Set<string>();
   // Prune error marks whose TTL has passed regardless of telemetry.
   for (const [key, mark] of error) if (!isActive(mark, now)) error.delete(key);
 
@@ -164,21 +213,22 @@ export const deriveFromTelemetry = (
       // Unscoped is account-wide ("*"); a scoped window whose name mapped to no modelId is
       // display-only: it must never mark (an unmapped "Fable" at 100% would exhaust the account)
       // nor clear the account-wide error mark.
-      const routingScope =
-        window.scope === undefined ? ACCOUNT_WIDE_SCOPE : (window.scope.modelId ?? null);
-      if (routingScope === null) continue;
-      if (window.usedPercent >= EXHAUSTION_THRESHOLD_PERCENT) {
-        telemetry.set(markKey(accountKey, routingScope), {
-          accountKey,
-          modelScope: routingScope,
-          until: window.resetsAt,
-          source: "telemetry",
-          windowLabel: windowKindLabel(window.kind),
-          ...(window.scope?.displayName ? { displayName: window.scope.displayName } : {}),
-        });
-      } else if (window.usedPercent < CLEAR_THRESHOLD_PERCENT) {
-        // Window reset (or the percent was wrong): drop error marks for this key.
-        error.delete(markKey(accountKey, routingScope));
+      for (const routingScope of window.scope?.modelIds ?? [ACCOUNT_WIDE_SCOPE]) {
+        const key = markKey(accountKey, routingScope);
+        if (window.usedPercent >= EXHAUSTION_THRESHOLD_PERCENT) {
+          telemetry.set(key, {
+            accountKey,
+            modelScope: routingScope,
+            until: window.resetsAt,
+            source: "telemetry",
+            windowLabel: windowKindLabel(window.kind),
+            ...(window.scope?.displayName ? { displayName: window.scope.displayName } : {}),
+          });
+        } else if (window.usedPercent < CLEAR_THRESHOLD_PERCENT) {
+          // Window reset (or the percent was wrong): drop error marks for this key.
+          error.delete(key);
+          healthy.add(key);
+        }
       }
     }
     if (snapshot.limitReached === true) {
@@ -190,7 +240,7 @@ export const deriveFromTelemetry = (
       });
     }
   }
-  return { telemetry, error };
+  return { telemetry, error, healthy };
 };
 
 export const activeMarks = (
@@ -214,6 +264,7 @@ export const ProviderHealthRegistryLive = Layer.effect(
     const usageRef = yield* Ref.make<ReadonlyMap<string, AccountUsageSnapshot>>(new Map());
     const telemetryRef = yield* Ref.make<ReadonlyMap<string, ExhaustionMark>>(new Map());
     const errorRef = yield* Ref.make<ReadonlyMap<string, ExhaustionMark>>(new Map());
+    const backoffRef = yield* Ref.make<ReadonlyMap<string, ErrorMarkBackoff>>(new Map());
     const changesPubSub = yield* Effect.acquireRelease(
       PubSub.unbounded<ReadonlyArray<ExhaustionMark>>(),
       PubSub.shutdown,
@@ -258,18 +309,16 @@ export const ProviderHealthRegistryLive = Layer.effect(
       "ProviderHealthRegistry.markExhausted",
     )(function* (mark) {
       const nowMs = yield* Clock.currentTimeMillis;
-      const resolved: ExhaustionMark =
-        mark.source === "error" && mark.until === null
-          ? {
-              ...mark,
-              until: DateTime.formatIso(DateTime.makeUnsafe(nowMs + ERROR_MARK_DEFAULT_TTL_MS)),
-            }
-          : mark;
-      yield* Ref.update(errorRef, (marks) => {
-        const next = new Map(marks);
-        next.set(markKey(resolved.accountKey, resolved.modelScope), resolved);
-        return next;
-      });
+      const key = markKey(mark.accountKey, mark.modelScope);
+      let resolved = mark;
+      if (mark.source === "error" && mark.until === null) {
+        const ttlMs = nextErrorMarkTtlMs((yield* Ref.get(backoffRef)).get(key), nowMs);
+        yield* Ref.update(backoffRef, (backoff) =>
+          new Map(backoff).set(key, { ttlMs, untilMs: nowMs + ttlMs }),
+        );
+        resolved = { ...mark, until: DateTime.formatIso(DateTime.makeUnsafe(nowMs + ttlMs)) };
+      }
+      yield* Ref.update(errorRef, (marks) => new Map(marks).set(key, resolved));
       yield* publish;
     });
 
@@ -290,6 +339,11 @@ export const ProviderHealthRegistryLive = Layer.effect(
       const derived = deriveFromTelemetry(snapshots, yield* Ref.get(errorRef), nowMs);
       yield* Ref.set(telemetryRef, derived.telemetry);
       yield* Ref.set(errorRef, derived.error);
+      yield* Ref.update(backoffRef, (backoff) => {
+        const next = new Map(backoff);
+        for (const key of derived.healthy) next.delete(key);
+        return next;
+      });
       yield* publish;
     });
 

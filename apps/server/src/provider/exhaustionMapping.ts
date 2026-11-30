@@ -1,10 +1,3 @@
-const PI_SUBSCRIPTION_ACCOUNT_NAMESPACES: Record<string, ReadonlyArray<string>> = {
-  claudeAgent: ["anthropic"],
-  anthropic: ["anthropic"],
-  codex: ["openai-codex"],
-  "openai-codex": ["openai-codex"],
-};
-
 // pi driver slug namespace → subscription account key (the health registry's key
 // space: providerInstanceId ?? providerName). `google-vertex-claude` is
 // API-billed — no subscription window, so it never maps to an account key and
@@ -14,12 +7,27 @@ const PI_SLUG_NAMESPACE_TO_ACCOUNT_KEY: Record<string, string> = {
   "openai-codex": "codex",
 };
 
+const namespaceOfModelSlug = (slug: string): string => {
+  const slash = slug.indexOf("/");
+  return slash === -1 ? slug : slug.slice(0, slash);
+};
+
 /** Subscription account key for a pi model slug, or null when API-billed. */
 function accountKeyForModelSlug(slug: string): string | null {
-  const slash = slug.indexOf("/");
-  const namespace = slash === -1 ? slug : slug.slice(0, slash);
-  return PI_SLUG_NAMESPACE_TO_ACCOUNT_KEY[namespace] ?? null;
+  return PI_SLUG_NAMESPACE_TO_ACCOUNT_KEY[namespaceOfModelSlug(slug)] ?? null;
 }
+
+/** pi namespaces billed per token, so no subscription window or allowance applies to them, even on
+ * an instance that also pools subscriptions (e.g. Vertex Fable beside the proxy's Fable). */
+const API_BILLED_SLUG_NAMESPACES = new Set([
+  "google-vertex-claude",
+  "google-vertex",
+  "amazon-bedrock",
+  "openai",
+]);
+
+export const isApiBilledModelSlug = (slug: string): boolean =>
+  API_BILLED_SLUG_NAMESPACES.has(namespaceOfModelSlug(slug));
 
 /** The subscription account keys the health registry tracks (v1: the two pi
  * subscription pools). Derived from the namespace map's values so there is one
@@ -123,28 +131,30 @@ export const classifiesAsQuota = (message: string): boolean => PI_QUOTA_ERROR_RE
 const normaliseModelScopeName = (value: string): string =>
   value.toLowerCase().replace(/[^a-z0-9]+/g, "");
 
-export function scopedDisplayNameToModelId(input: {
+/**
+ * The model ids a scoped window (e.g. "Fable") limits on `accountKey`, keyed as
+ * {@link subscriptionScopeForSelection} keys them: an account's own-namespace slugs by tail, a
+ * pooled instance's other subscription slugs in full. Every match counts (family-wide allowance).
+ */
+export const scopedDisplayNameToModelIds = (input: {
   readonly displayName: string;
   readonly modelSlugs: ReadonlyArray<string>;
-  readonly accountKey?: string;
-  readonly namespaces?: ReadonlyArray<string>;
-}): string | null {
+  readonly accountKey: string;
+}): ReadonlyArray<string> => {
   const needle = normaliseModelScopeName(input.displayName);
-  if (needle.length === 0) return null;
-  const namespaces = new Set(
-    input.namespaces ??
-      (input.accountKey ? PI_SUBSCRIPTION_ACCOUNT_NAMESPACES[input.accountKey] : []),
-  );
-  const matches = new Set(
-    input.modelSlugs.flatMap((slug) => {
-      const slash = slug.indexOf("/");
-      const provider = slash === -1 ? "" : slug.slice(0, slash);
-      const modelId = slash === -1 ? slug : slug.slice(slash + 1);
-      return (namespaces.size === 0 || namespaces.has(provider)) &&
-        normaliseModelScopeName(modelId).includes(needle)
-        ? [modelId]
-        : [];
-    }),
-  );
-  return matches.size === 1 ? (Array.from(matches)[0] ?? null) : null;
-}
+  if (needle.length === 0) return [];
+  const pooled = !SUBSCRIPTION_ACCOUNT_KEYS.has(input.accountKey);
+  return [
+    ...new Set(
+      input.modelSlugs.flatMap((slug) => {
+        const slugAccount = accountKeyForModelSlug(slug);
+        const meteredHere = pooled
+          ? slugAccount === null && !isApiBilledModelSlug(slug)
+          : slugAccount === input.accountKey;
+        return meteredHere && normaliseModelScopeName(modelIdForModelSlug(slug)).includes(needle)
+          ? [pooled ? slug : modelIdForModelSlug(slug)]
+          : [];
+      }),
+    ),
+  ];
+};

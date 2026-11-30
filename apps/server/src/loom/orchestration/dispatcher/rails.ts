@@ -1,8 +1,8 @@
 /**
- * The dispatcher's wake rails. Decision-bearing wakes (attention, yield, brief-needed, deadlock,
- * notify) are `steered`; the digest is `fyi`. Every id is deterministic, so a receipt makes each
- * episode exactly-once; the FYI rails read "already told" back from the parent's stored control
- * messages (`PassContext.delivered`), never from dispatcher state. No rail clears a hold.
+ * The dispatcher's wake rails: decision-bearing wakes are `steered`, the digest `fyi`. Ids are
+ * deterministic, so a receipt makes each episode exactly-once; the FYI rails read "already told"
+ * from the parent's stored control messages, never dispatcher state. No rail clears a hold, save
+ * the deferred-wake rail's own wedge flag once the thread beats again.
  */
 import {
   CommandId,
@@ -44,8 +44,10 @@ import {
   notifyMarkCommandId,
   wakeDeferredCommandId,
   wakeNotification,
+  wedgeHealCommandId,
   yieldCommandId,
 } from "./controlMessage.ts";
+import { isWedgeFlagged } from "../wedgeFlag.ts";
 import { buildDeadlockMessage, deadlockEpisode } from "./deadlock.ts";
 import {
   buildDigestPayload,
@@ -771,22 +773,49 @@ export const notifyDelivery: PassStep = {
 };
 
 /**
- * Deferred-wake visibility: a thread FYI wakes waited on this pass that reads busy at pass start,
- * shows no activity for `DEFERRED_WAKE_SILENCE_MS` and has nothing running is wrongly busy. Raise
- * `needs_guidance` on it once per silence episode (keyed by the silence start) and steer its
- * parent, if any, the wedge notice under that episode's attention id.
+ * Deferred-wake visibility: a busy thread FYI wakes waited on, with no activity (liveness heartbeat
+ * included) for `DEFERRED_WAKE_SILENCE_MS` and nothing running, gets `needs_guidance` once per
+ * silence episode and its parent the wedge notice. The flag heals on the thread's next beat.
  */
 export const surfaceDeferredWakes: PassStep = {
   name: "deferredWakes",
   run: Effect.fn("loom.dispatcher.deferredWakes")(function* (ctx: PassContext) {
     const orchestrator = yield* OrchestratorV2;
     const loomStore = yield* LoomStoreV2;
+    for (const [threadId, shell] of ctx.shells) {
+      const flags = shell.workstream;
+      // The heartbeat's floor is never past `startedAtMs`, so only a real beat clears this bar.
+      if (
+        flags?.outcome !== null ||
+        !flags.attention.includes("needs_guidance") ||
+        ctx.lastHeartbeatMs(threadId) <= Math.max(ctx.startedAtMs, Date.parse(flags.updatedAt))
+      )
+        continue;
+      yield* perThread(
+        "wedgeHeal",
+        threadId,
+        Effect.gen(function* () {
+          const row = yield* loomStore.getWorkstream(threadId);
+          if (row === null || !(yield* isWedgeFlagged(loomStore, row))) return;
+          yield* ctx.dispatch("wedge-heal", {
+            type: "thread.attention.clear",
+            commandId: CommandId.make(
+              wedgeHealCommandId(threadId, row.attentionEpisodes.needs_guidance!),
+            ),
+            threadId,
+            createdAt: createdAt(ctx),
+            reason: "needs_guidance",
+          });
+        }),
+      );
+    }
     for (const [threadId, rails] of ctx.deferredWakes) {
       const waiting = [...rails].filter(([rail]) => rail === "digest");
       const shell = ctx.shells.get(threadId);
       if (waiting.length === 0 || shell?.activityRunStatus == null) continue;
       const lastActivityMs = Math.max(
         ctx.startedAtMs,
+        ctx.lastHeartbeatMs(threadId),
         ...[
           shell.activityRunStartedAt,
           shell.latestUserMessageAt,

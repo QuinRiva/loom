@@ -2586,6 +2586,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                   message: recordString(message, "errorMessage") ?? "Pi reported a model error.",
                   class: "provider_error",
                 }),
+                false,
               );
             }
             return;
@@ -2729,6 +2730,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 class: "provider_error",
                 retryable: false,
               }),
+              true,
             );
             const attempt = Math.max(1, Math.trunc(recordNumber(event, "attempt") ?? 1));
             const current = turn.activeProviderRetry;

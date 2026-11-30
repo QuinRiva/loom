@@ -42,6 +42,7 @@ import { forkParked } from "../../../serverActivation.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import { type LoomStoreError, LoomStoreV2 } from "../../projection/LoomStore.ts";
 import { kickoffContext, kickoffText } from "../../prompt/childPrompt.ts";
+import { LoomHeartbeat, LoomHeartbeatLive } from "../liveness/heartbeat.ts";
 import { readWorkstreamReportAt } from "../../workstream/report.ts";
 import {
   dispatchServerCommand,
@@ -173,6 +174,8 @@ export interface PassContext {
   readonly grace: { readonly controlStartedMs: number; readonly humanStartedMs: number | null };
   /** When this dispatcher started (ms): floors the deferred-wake silence clock. */
   readonly startedAtMs: number;
+  /** The liveness sweep's heartbeat (ms): floored at its own start, never later than `startedAtMs`. */
+  readonly lastHeartbeatMs: (threadId: ThreadId) => number;
   /** Items of the Loom control messages `threadId` has received, oldest first (cached until its next delivery). */
   readonly delivered: (
     threadId: ThreadId,
@@ -355,6 +358,7 @@ interface DispatcherMemory {
     { readonly stamp: string; readonly items: ReadonlyArray<DeliveredItem> }
   >;
   readonly startedAtMs: number;
+  readonly lastHeartbeatMs: (threadId: ThreadId) => number;
 }
 
 /** Builds the pass context: the pass input, its rows' archived dependencies, the shells it reads. */
@@ -413,6 +417,7 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
       humanStartedMs: settings.quiescenceHumanGraceMs,
     },
     startedAtMs: memory.startedAtMs,
+    lastHeartbeatMs: memory.lastHeartbeatMs,
     delivered: Effect.fn("WorkstreamDispatcher.delivered")(function* (threadId) {
       const stamp = String(shells.get(threadId)?.latestUserMessageAt ?? null);
       const cached = memory.deliveredCache.get(threadId);
@@ -491,12 +496,14 @@ export class WorkstreamDispatcher extends Context.Service<
 const make = Effect.gen(function* () {
   const services = yield* Effect.context<PassServices>();
   const orchestrator = yield* OrchestratorV2;
+  const heartbeat = yield* LoomHeartbeat;
   const memory: DispatcherMemory = {
     deadEpisodes: new Set(),
     advisories: new Map(),
     leftStashes: new Map(),
     deliveredCache: new Map(),
     startedAtMs: DateTime.toEpochMillis(yield* DateTime.now),
+    lastHeartbeatMs: heartbeat.lastHeartbeatMs,
   };
   const lastDeferredWakes = yield* Ref.make<ReadonlyMap<ThreadId, ReadonlyMap<string, number>>>(
     new Map(),
@@ -546,8 +553,13 @@ const make = Effect.gen(function* () {
   } satisfies WorkstreamDispatcherShape;
 });
 
-/** The dispatcher service (not started); tests drive `runPass`. */
-export const WorkstreamDispatcherLive = Layer.effect(WorkstreamDispatcher, make);
+/**
+ * The dispatcher service (not started); tests drive `runPass`. Its heartbeat is the liveness
+ * sweep's: the same layer reference, so one server builds one.
+ */
+export const WorkstreamDispatcherLive = Layer.effect(WorkstreamDispatcher, make).pipe(
+  Layer.provideMerge(LoomHeartbeatLive),
+);
 
 /** The dispatcher, started post-activation: the production layer. */
 export const WorkstreamDispatcherStartedLive = Layer.effectDiscard(

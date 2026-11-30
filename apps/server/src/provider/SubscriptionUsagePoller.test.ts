@@ -49,7 +49,7 @@ const windows: ReadonlyArray<AccountUsageWindow> = [
     usedPercent: 100,
     resetsAt: null,
     windowDurationMins: null,
-    scope: { displayName: "Opus" },
+    scope: { displayName: "Opus", modelIds: [] },
   },
 ];
 
@@ -167,6 +167,14 @@ const accountsOf = (limits: ServerProviderUsageLimits | undefined) =>
 
 const EVERY_ACCOUNT = ["carl@", "claudeAgent", "codex", "jacob@"];
 
+/** The pooled proxy's slugs meter under the instance; `anthropic/*` meters under `claudeAgent`. */
+const PI_MODEL_SLUGS = [
+  "cliproxy/claude-fable-5-1",
+  "cliproxy/claude-fable-5-2",
+  "cliproxy/claude-opus-5-5",
+  "anthropic/claude-fable-5-2",
+];
+
 /**
  * Runs the real poller layer over a stubbed disk, HTTP, health registry and
  * instance registry, so the body can step whole poll cycles and watch what
@@ -218,7 +226,11 @@ const withPoller = (
       }),
       Layer.mock(ProviderRegistry)({
         getProviders: Effect.succeed([
-          { driver: "pi", instanceId: PI, models: [] },
+          {
+            driver: "pi",
+            instanceId: PI,
+            models: PI_MODEL_SLUGS.map((slug) => ({ slug })),
+          },
         ] as unknown as ReadonlyArray<ServerProvider>),
       }),
       Layer.succeed(
@@ -301,7 +313,13 @@ describe("the cliproxy hub stand-down", () => {
             checkedAt: HUB_READ_AT,
             windows: [
               { id: "five_hour", kind: "session", label: "Session", usedPercent: 99.5 },
-              { id: "seven_day_fable", kind: "weekly", label: "Weekly · Fable", usedPercent: 40 },
+              {
+                id: "seven_day_fable",
+                kind: "weekly",
+                label: "Weekly · Fable",
+                usedPercent: 100,
+                resetsAt: "2026-09-21T11:00:00.000Z",
+              },
             ],
           }),
           // A read that failed past carry-forward has no reading to feed.
@@ -327,12 +345,17 @@ describe("the cliproxy hub stand-down", () => {
           observedAt: HUB_READ_AT,
           windows: [
             { kind: "primary", usedPercent: 99.5, resetsAt: null, windowDurationMins: null },
+            // The hub's Fable allowance limits every pooled Fable slug, keyed as the classifier
+            // keys a pooled failure, and not the `anthropic/*` slug metered elsewhere.
             {
               kind: "secondary",
-              usedPercent: 40,
-              resetsAt: null,
+              usedPercent: 100,
+              resetsAt: "2026-09-21T11:00:00.000Z",
               windowDurationMins: null,
-              scope: { displayName: "Fable", modelId: null },
+              scope: {
+                displayName: "Fable",
+                modelIds: ["cliproxy/claude-fable-5-1", "cliproxy/claude-fable-5-2"],
+              },
             },
           ],
         });

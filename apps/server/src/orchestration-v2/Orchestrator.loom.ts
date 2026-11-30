@@ -48,6 +48,7 @@ import * as Schema from "effect/Schema";
 
 import { humanSpokeInTurn } from "../loom/orchestration/turns.ts";
 import type { LoomStoreV2 } from "../loom/projection/LoomStore.ts";
+import { attentionHoldingCompletion } from "../loom/orchestration/wedgeFlag.ts";
 import { SUBMIT_REFUSED_WHILE_HELD, SUBMIT_REFUSED_WHILE_RAISED } from "../loom/prompt/prose.ts";
 import { LoomAskWaiters } from "../loom/userInput/askWaiters.ts";
 import type { OrchestrationEffectRequestV2 } from "./EffectOutbox.ts";
@@ -727,10 +728,10 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
       submit.rework,
     );
     if (refusal !== null) return yield* fail(refusal);
+    const completes = routing.decision === "terminal" || routing.decision === "resolve";
     // Who spoke in this turn is read only when it decides: a completion over a standing hold.
     const turn =
-      (routing.decision === "terminal" || routing.decision === "resolve") &&
-      row.attention.includes("awaiting_acceptance")
+      completes && row.attention.includes("awaiting_acceptance")
         ? yield* read(
             projectionStore.getThreadRecords(submit.threadId, ["runs", "messages"], {
               messageRoles: ["user"],
@@ -738,7 +739,9 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
           )
         : null;
     const erased = holdErasedByCompletion({
-      attention: row.attention,
+      attention: completes
+        ? yield* read(attentionHoldingCompletion(loomStore, row))
+        : row.attention,
       decision: routing.decision,
       humanInTurn: turn !== null && humanSpokeInTurn(turn.runs, turn.messages),
     });

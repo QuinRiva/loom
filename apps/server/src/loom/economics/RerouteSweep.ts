@@ -1,6 +1,6 @@
 /**
  * Loom's additions to upstream's usage-limit recovery for pi threads: reroute onto a healthy
- * other-vendor fallback, move back once the intended account recovers, and resume a failure with
+ * fallback of another vendor or model family, move back once the intended model recovers, and resume a failure with
  * no reset time and no fallback (a known reset with no fallback stays upstream's). Command ids are
  * deterministic per thread and failed run, so a receipted step replays as a no-op.
  */
@@ -229,7 +229,7 @@ export const runRerouteSweepPass = Effect.fn("loom.reroute.pass")(function* () {
             isExhausted: (slug) => exhausted({ instanceId: intended.instanceId, model: slug }),
           });
 
-    // Clause 1: the cross-vendor reroute.
+    // Clause 1: the failover reroute.
     if (fallback !== undefined) {
       const idBase = rerouteCommandId(threadId, runId);
       const reroutedSelection = { instanceId: intended.instanceId, model: fallback };

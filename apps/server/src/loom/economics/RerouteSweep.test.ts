@@ -1,5 +1,5 @@
 /**
- * The reroute sweep on the real orchestrator: cross-vendor reroute, move-back, no-reset resume, and
+ * The reroute sweep on the real orchestrator: failover reroute, move-back, no-reset resume, and
  * upstream's limit-resume on a cancelled Loom thread as a no-op. The testkit's `codex` instance
  * stands in for pi: the fake registry reports driver `pi` with a two-vendor catalogue.
  */
@@ -48,13 +48,15 @@ import { insertReroute, listReroutes } from "./rerouteRecord.ts";
 const INSTANCE = ProviderInstanceId.make("codex");
 const INTENDED: ModelSelection = { instanceId: INSTANCE, model: "openai-codex/gpt-6.1-sol" };
 const FALLBACK: ModelSelection = { instanceId: INSTANCE, model: "cliproxy/claude-opus-5-5" };
+/** Behind the same proxy as the fallback, so metered under the (pooled) instance. */
+const FABLE: ModelSelection = { instanceId: INSTANCE, model: "cliproxy/claude-fable-5-2" };
 
 const FakePiProviders = Layer.mock(ProviderRegistry)({
   getProviders: Effect.succeed([
     {
       instanceId: INSTANCE,
       driver: "pi",
-      models: [{ slug: INTENDED.model }, { slug: FALLBACK.model }],
+      models: [{ slug: INTENDED.model }, { slug: FALLBACK.model }, { slug: FABLE.model }],
     } as unknown as ServerProvider,
   ]),
 });
@@ -84,11 +86,32 @@ const exhaust = (selection: ModelSelection) =>
     });
   });
 
+/** The hub's pooled reading as the poller maps it: its Fable window limits the pooled Fable slug. */
+const hubFable = (usedPercent: number) =>
+  Effect.gen(function* () {
+    yield* (yield* ProviderHealthRegistry).applyUsage({
+      providerName: "pi",
+      providerInstanceId: INSTANCE,
+      accountLabel: "jacob@",
+      observedAt: yield* inMs(0),
+      windows: [
+        {
+          kind: "secondary",
+          usedPercent,
+          resetsAt: yield* inMs(3_600_000),
+          windowDurationMins: 10080,
+          scope: { displayName: "Fable", modelIds: [FABLE.model] },
+        },
+      ],
+    });
+  });
+
 /** A thread on the intended model whose only run failed on a usage limit. */
 const seedLimited = Effect.fn("test.seedLimited")(function* (
   threadId: ThreadId,
   resetAt: IsoDateTime | null,
   loomParent?: ThreadId,
+  intended: ModelSelection = INTENDED,
 ) {
   if (loomParent === undefined) yield* seedThread({ threadId });
   else yield* spawnChild({ parentThreadId: loomParent, threadId });
@@ -96,7 +119,7 @@ const seedLimited = Effect.fn("test.seedLimited")(function* (
     type: "thread.model-selection.set",
     commandId: CommandId.make(`test:select:${threadId}`),
     threadId,
-    modelSelection: INTENDED,
+    modelSelection: intended,
   });
   const ids = yield* seedRunningRun({ threadId, live: true });
   const projection = yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(threadId);
@@ -197,6 +220,60 @@ it.layer(Layer.merge(LoomOrchestratorTestLayer, FakePiProviders))("Loom reroute 
         const row = (yield* listReroutes).find((entry) => entry.threadId === threadId);
         assert.deepEqual(row?.intendedSelection, INTENDED);
         assert.deepEqual(row?.reroutedSelection, FALLBACK);
+      }),
+    ),
+  );
+
+  it.effect("reroutes a Fable thread on the hub's spent Fable allowance to Opus, and back", () =>
+    withHealth(
+      Effect.gen(function* () {
+        const threadId = ThreadId.make("reroute-fable");
+        yield* hubFable(100);
+        const { runId } = yield* seedLimited(threadId, yield* inMs(3_600_000), undefined, FABLE);
+        yield* pass;
+        assert.deepEqual((yield* shellOf(threadId)).modelSelection, FALLBACK);
+        assert.deepEqual(
+          (yield* sweepMessages(threadId)).map((message) => message.id),
+          [`message:server:loom:reroute:${threadId}:${runId}`],
+        );
+        const row = (yield* listReroutes).find((entry) => entry.threadId === threadId);
+        assert.deepEqual(row?.intendedSelection, FABLE);
+
+        // Fable resets mid-turn on Opus: the turn is not interrupted.
+        yield* hubFable(2);
+        yield* pass;
+        assert.deepEqual((yield* shellOf(threadId)).modelSelection, FALLBACK);
+      }),
+    ),
+  );
+
+  it.effect("moves an idle Opus fallback back to Fable once the hub reads Fable reset", () =>
+    withHealth(
+      Effect.gen(function* () {
+        const threadId = ThreadId.make("reroute-fable-back");
+        yield* seedThread({ threadId });
+        yield* dispatch({
+          type: "thread.model-selection.set",
+          commandId: CommandId.make(`test:select:${threadId}`),
+          threadId,
+          modelSelection: FALLBACK,
+        });
+        yield* insertReroute({
+          threadId,
+          intendedSelection: FABLE,
+          reroutedSelection: FALLBACK,
+          reroutedAt: yield* inMs(-60_000),
+          windowLabel: "weekly",
+          resetAt: yield* inMs(3_600_000),
+        });
+        yield* hubFable(100);
+        yield* pass;
+        assert.deepEqual((yield* shellOf(threadId)).modelSelection, FALLBACK);
+
+        yield* hubFable(2);
+        yield* pass;
+        assert.deepEqual((yield* shellOf(threadId)).modelSelection, FABLE);
+        assert.isFalse((yield* listReroutes).some((entry) => entry.threadId === threadId));
       }),
     ),
   );
@@ -458,7 +535,7 @@ it.layer(Layer.merge(LoomOrchestratorTestLayer, FakePiProviders))("Loom reroute 
 it.effect("the live classifier marks a no-reset usage limit for the registry's default TTL", () =>
   Effect.gen(function* () {
     const hooks = yield* LoomPiAdapterHooks;
-    const classified = yield* hooks.classifier("You have hit your usage limit.", INTENDED);
+    const classified = yield* hooks.classifier("You have hit your usage limit.", INTENDED, false);
     assert.isTrue(classified.usageLimit);
     assert.isUndefined(classified.resetAt);
     const [mark] = yield* (yield* ProviderHealthRegistry).snapshot;

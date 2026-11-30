@@ -93,6 +93,9 @@ export const notifyExpireCommandId = (recordId: string) =>
 /** The `needs_guidance` raise on a thread that reads busy but silent while FYI wakes wait on it. */
 export const wakeDeferredCommandId = (threadId: ThreadId, silentSince: string) =>
   `server:workstream-wake-deferred:${threadId}:${silentSince}`;
+/** The clear of that raise once the thread beats again, keyed on the flag's episode. */
+export const wedgeHealCommandId = (threadId: ThreadId, episodeEventId: string) =>
+  `server:workstream-wedge-heal:${threadId}:${episodeEventId}`;
 /** `thread.fork.prepare` on a forkFrom child, issued at promotion (P3-28). */
 export const forkPrepareCommandId = (childId: ThreadId) => `server:loom:fork-prepare:${childId}`;
 /** The `needs_guidance` park on a child whose brief file cannot be read at promotion. */
