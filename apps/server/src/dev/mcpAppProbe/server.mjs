@@ -31,7 +31,7 @@ pre { white-space: pre-wrap; background: rgba(127,127,127,.12); padding: 6px; }
 <p>Nonce: <code id="nonce">none</code></p>
 <ul id="proposals"></ul>
 <label>Draft <textarea id="draft" rows="3"></textarea></label>
-<button id="load">Load state</button><button id="send">Send</button>
+<button id="load">Load state</button><button id="send">Send</button><button id="full">Full screen</button>
 <label>Note for the agent <input id="note"></label><button id="tell">Tell the agent</button>
 <pre id="out"></pre>
 <script>
@@ -47,7 +47,7 @@ const request = (method, params) => new Promise((resolve, reject) => {
 });
 const call = async (name, args) => {
   const result = await request("tools/call", { name, arguments: args });
-  out(result.structuredContent ?? result.content?.map((block) => block.text).join("\n") ?? result);
+  out(result.structuredContent ?? result.content?.map((block) => block.text).join("\\n") ?? result);
   return result;
 };
 const showResult = (result) => {
@@ -78,6 +78,11 @@ $("load").onclick = async () => {
   if (state?.draft !== undefined) $("draft").value = state.draft;
 };
 $("send").onclick = () => call("send-reply", { text: $("draft").value }).catch((error) => out(error.message));
+let displayMode = "inline";
+$("full").onclick = async () => {
+  ({ mode: displayMode } = await request("ui/request-display-mode", { mode: displayMode === "fullscreen" ? "inline" : "fullscreen" }));
+  $("full").textContent = displayMode === "fullscreen" ? "Exit full screen" : "Full screen";
+};
 $("tell").onclick = () =>
   request("ui/update-model-context", { content: [{ type: "text", text: "Note from the reply card: " + $("note").value }] })
     .then(() => out("Note sent to the agent."), (error) => out(error.message));
@@ -86,7 +91,7 @@ new ResizeObserver(() => post({ method: "ui/notifications/size-changed", params:
 request("ui/initialize", {
   protocolVersion: "2026-01-26",
   appInfo: { name: "mcp-app-probe-card", version: "1.0.0" },
-  appCapabilities: {},
+  appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
 }).then(() => post({ method: "ui/notifications/initialized", params: {} }));
 </script></body></html>`;
 
