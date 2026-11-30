@@ -29,7 +29,7 @@ manager_sessions:
 />
 
 <Callout tone="decision" title="What the reviewer approves" focus>
-The route out of Pi (§1, §2), the Pi adapter's side (§3), the quiet restart (§4), the three tests behind "a check fails before it ships" (§5), and **three coder nodes** with disjoint files (§6). Nothing here crosses a line Carl decided. Two consequences are sharper than the brief worded them; both are in §8.
+The route out of Pi (§1, §2), the Pi adapter's side (§3), the quiet restart (§4), the tests behind "a check fails before it ships" (§5), and **three coder nodes** with disjoint files (§6). Nothing here crosses a line Carl decided. Two consequences are sharper than the brief worded them; both are in §8.
 
 - **Showing** an old card, not only tapping it, starts its thread's agent, because the panel host asks for the tool's details as the card opens.
 - With Carl's full set of personal Pi packages the first wake takes **12 to 15 s**. Opening the thread starts it, so the tap itself usually finds the agent running.
@@ -142,7 +142,10 @@ New logic goes in `packages/provider-pi/src/server/mcpApps.loom.ts`; the upstrea
 2. **The adapter's `mcpApps`.** `makePiMcpAppBridge` returns the three methods of `ProviderAdapterV2McpApps` (`packages/provider-core/src/server/ProviderAdapter.ts`). Each checks once per Pi process that `get_commands` lists `loom-mcp-app`, and fails with a protocol error if not, **before** sending anything: an unknown slash command would otherwise reach the model as a message and start a turn. It then sends the `prompt`, expects disposition `handled`, and waits up to 90 s for the reply. `openSession` in `adapter.ts` creates the bridge, passes its route function to every connection it starts (the process can be replaced on a workspace handoff), and returns `mcpApps` on the session runtime.
 3. **Capture in `emitToolItem`.** At `phase === "end"`, for a result that is not an error and whose `details` carry `loomMcpApp`, the adapter reads the page with `readResource` and saves it through a new Loom hook `snapshotMcpApp`. It emits the item with output `{ t3McpApp: reference, result: { content, structuredContent?, isError?, _meta? } }`. That is the shape the Claude adapter emits and the provider-neutral host reads. `structuredContent` is the server's, which `piToolOutput` already unwraps. Calls from codemode scripts arrive as their own items with `parentToolCallId`, so both direct and script calls are captured. A 20 s limit; any failure logs a warning and emits the plain row, as Claude does.
 4. **The snapshot hook.** `LoomPiAdapterHooksShape` in `loomAdapterHooks.loom.ts` gains `snapshotMcpApp(input)`; the passthrough returns nothing, so there are no panels without Loom's hooks. `LoomPiAdapterHooksLive` in `apps/server/src/loom/serverLayers.ts` calls the existing `snapshotMcpApp` with `ServerConfig.attachmentsDir`. <Sidenote>McpAppSnapshot.ts</Sidenote> The Pi package cannot import `apps/server`, which is what this seam is for.
-5. **Panel notes reach the agent.** `startTurn` and `steerTurn` put new or changed notes from `appContext` ahead of the message, each as an `<external_KEY>text</external_KEY>` text block, the form Claude and Codex use. "Changed" is against what this provider thread was last sent, kept in memory once Pi accepts the prompt. After a Loom restart a note is sent once more, which is harmless.
+5. **Panel notes reach the agent.** Pi's RPC `prompt` takes one message string, so `startTurn` and `steerTurn` prepend new or changed notes from `appContext` to the message text, each as an `<external_KEY>text</external_KEY>` block, the form Claude and Codex use. "Changed" is against what this provider thread was last sent, kept in memory once Pi accepts the prompt. A message that starts with `/` gets no notes, because a prefix would stop Pi expanding a skill or prompt template; they wait for the next message, as Claude's do. After a Loom restart a note is sent once more, which is harmless.
+6. **Pi's tool names pass the panel identity check.** Server, web and phone all decide whether a tool item is an app with `mcpAppFromToolItem`. <Sidenote>packages/shared/src/toolOutput.ts</Sidenote> It accepts a stored panel only when the item's tool name is derived from the panel's own server and tool, so one server's output cannot pose as another's panel. Today it knows two forms, `server.tool` and Claude's `mcp__server__tool`, and Claude keeps `-`. Pi turns every character outside `[A-Za-z0-9_]` into `_`. <Sidenote>@earendil-works/pi-mcp naming.js</Sidenote> Without a change, a server named `reply-assistant` (Pi name `mcp__reply_assistant__show_card`) **never shows a panel**.
+
+   The fix is a helper beside `claudeMcpToolName` in `packages/shared/src/mcpApp.ts`, plus one `// loom:` alternative in `mcpAppFromToolItem`. The helper builds Pi's name from the panel's own server and tool: `mcp__<server>__<tool>` with `[^A-Za-z0-9_]` replaced by `_`. It accepts that name exactly, or Pi's suffixed form: the first 55 characters of it, then `_` and 8 lowercase hex digits. Pi uses the suffixed form for names over 64 characters or that collide after sanitising. The hash is not recomputed, because sha256 is not synchronous in the browser; the 55-character prefix already pins the server, since Pi refuses two servers whose names differ only in `-` and `_`. The anti-forgery binding holds, and web and mobile need no code change because they already call this function.
 
 ## 4. The quiet restart
 
@@ -163,25 +166,26 @@ Today `McpAppRequests.resolve` (`apps/server/src/mcpApps/McpAppRequests.ts`) ret
 <Step at="06:50" title="Agent calls the card tool" tone="neutral">The card is saved as a page in Loom's attachments, as for Claude and Codex. It renders from that saved page from now on.</Step>
 <Step at="07:20" title="Pi agent stops after 30 minutes idle" tone="neutral">Or a deploy stops it. The thread keeps its provider thread and session record.</Step>
 <Step at="21:00" title="Carl opens the thread" tone="info">The card mounts and the host asks for the tool's details. `runtimeFor` opens the session marked for a 5-minute idle; Pi boots in the background (about 1 s bare, 12 to 15 s with Carl's packages).</Step>
-<Step at="21:00+" title="Carl taps Send" tone="success" badge="confirm">The host asks "Allow probe to run send_reply?"; Carl confirms; the call goes over Pi's connection. No message, no turn.</Step>
+<Step at="21:00+" title="Carl taps Send" tone="success" badge="confirm">The host asks "Allow mcp-app-probe to run send-reply?"; Carl confirms; the call goes over Pi's connection. No message, no turn.</Step>
 <Step at="21:05+" title="Five quiet minutes later the session stops" tone="neutral">Unless Carl sent a message, which gives it the normal idle.</Step>
 </Steps>
 
 ## 5. The check that fails before it ships
 
-Carl's rule is that tests are rare; the brief makes this line its explicit exception. Three tests, each covering a break nothing else would catch:
+Carl's rule is that tests are rare; the brief makes this line its explicit exception. Three tests and one added case, each covering a break nothing else would catch. The probe's names contain hyphens on purpose, so every test and the live check go through Pi's renaming (§3 step 6):
 
 <Table
   density="compact"
   columns={["Test", "Breaks when", "Node"]}
   rows={[
     [{ md: "**`apps/server/src/provider/Drivers/Pi/PiMcpApps.contract.test.ts`** (new). Drives the bundled Pi from `resolveBundledPiCliPath()` over RPC with the assembled extension of just the `mcpApps` part, the probe server, and a no-network fake model the test writes to a temp dir. Asserts: `listTools` returns all three tools with `_meta`; `readResource` returns the page as `text/html;profile=mcp-app`; `callTool` on the panel-only tool returns its `_meta`; a direct model call and a codemode script call to the panel tool both end with `details.loomMcpApp` holding the address and the nonce; a model call to the panel-only tool ends in `not found`. Never skips, like `PiCwdOverride.contract.test.ts`." }, "A Pi bump moves `runtime.js` or `createDefaultTransport`, changes `createMcpExtension`, the transport interface, the `/mcp` replacement rule, how commands run, or what a tool result carries. The wrapper stands down and the assertions fail.", "Pi bridge"],
-    [{ md: "**One case in `apps/server/src/orchestration-v2/Adapters/PiAdapterV2.loom.test.ts`** (Loom's existing adapter test, with its in-process fake Pi). The fake Pi ends a `mcp__probe__show_card` call carrying `details.loomMcpApp`; the test answers the adapter's `/loom-mcp-app` readResource with a `setStatus` reply; the emitted item's output has `t3McpApp` and `result._meta`." }, "An upstream pull drops or mangles the adapter's capture, the reply routing in `rpc.ts`, or the snapshot hook.", "Pi adapter and finish"],
-    [{ md: "**`apps/server/src/mcpApps/McpAppWake.loom.test.ts`** (new), two cases through `McpAppRequests`: a stopped Pi thread's `callTool` opens its session with `mcpAppWakeIdleMs` and reaches the adapter; a stopped Claude thread still gets `session-stopped` and nothing opens." }, "An upstream pull rewrites `McpAppRequests.resolve` and the wake hunk is lost, or Pi-only gating breaks the must-not on Claude and Codex.", "Quiet wake"],
+    [{ md: "**One case in `apps/server/src/orchestration-v2/Adapters/PiAdapterV2.loom.test.ts`** (Loom's existing adapter test, with its in-process fake Pi). The fake Pi ends a `mcp__mcp_app_probe__show_card` call (server `mcp-app-probe`, tool `show-card`) carrying `details.loomMcpApp`; the test answers the adapter's `/loom-mcp-app` readResource with a `setStatus` reply; the emitted item's output has `t3McpApp` and `result._meta`." }, "An upstream pull drops or mangles the adapter's capture, the reply routing in `rpc.ts`, or the snapshot hook.", "Pi adapter and finish"],
+    [{ md: "**One case in `packages/shared/src/mcpApp.test.ts`**, beside the forged-name cases: Pi's names for `mcp-app-probe` / `show-card`, plain and hash-suffixed, are accepted for their own reference; the same names against a reference for another server are refused." }, "An upstream pull of `toolOutput.ts` or `mcpApp.ts` drops Pi's name form, and Pi panels silently become plain rows.", "Pi adapter and finish"],
+    [{ md: "**`apps/server/src/mcpApps/McpAppWake.loom.test.ts`** (new), two cases through `McpAppRequests`: a stopped Pi thread's `callTool` on an item named `mcp__mcp_app_probe__show_card` opens its session with `mcpAppWakeIdleMs` and reaches the adapter; a stopped Claude thread still gets `session-stopped` and nothing opens." }, "An upstream pull rewrites `McpAppRequests.resolve` and the wake hunk is lost, or Pi-only gating breaks the must-not on Claude and Codex.", "Quiet wake"],
   ]}
 />
 
-CI runs the whole suite on every PR, so the monthly Pi bump PR and every upstream-pull PR run all three. `docs/operations/platform-update.md` §7 gains the contract test beside `PiCwdOverride`, with one line: if it fails because Pi moved its default transport, update the path in the `mcpApps` part. The 5-minute idle is checked live (§7), not by a test.
+CI runs the whole suite on every PR, so the monthly Pi bump PR and every upstream-pull PR run all of them. `docs/operations/platform-update.md` §7 gains the contract test beside `PiCwdOverride`, with one line: if it fails because Pi moved its default transport, update the path in the `mcpApps` part. While there, fix that doc's two stale `apps/server/src/provider/Layers/Pi/` paths to `Drivers/Pi/`. The 5-minute idle is checked live (§7), not by a test.
 
 ## 6. Coder nodes
 
@@ -191,13 +195,13 @@ Three nodes with disjoint files. **Pi bridge** and **Quiet wake** run in paralle
   density="compact"
   columns={["Node", "Owns", "Done when"]}
   rows={[
-    [{ md: "**Pi bridge**" }, "`packages/provider-pi/src/server/mcpAppsWire.loom.ts` (new) and its re-export in `packages/provider-pi/src/server/loom.ts`; `apps/server/src/provider/Drivers/Pi/loomExtensionParts/mcpApps.ts` (new); `loomExtension.ts` (part list, import header, doc comment); the probe fixture `apps/server/src/dev/mcpAppProbe/` (new); `PiMcpApps.contract.test.ts` (new); `docs/operations/platform-update.md`; `knip.jsonc` if the fixture needs an entry.", "The contract test passes against the bundled Pi and fails with the wrapper's import path broken by hand."],
-    [{ md: "**Quiet wake**" }, "`apps/server/src/mcpApps/McpAppWake.loom.ts` (new); `McpAppRequests.ts` (one hunk); `runtimeLayer.ts` (one hunk); `ProviderSessionManager.ts` (input field and the idle hunks); `McpAppWake.loom.test.ts` (new).", "Both wake cases pass; `vp check` and `vp run typecheck` pass."],
-    [{ md: "**Pi adapter and finish**" }, "`packages/provider-pi/src/server/mcpApps.loom.ts` (new); `rpc.ts` and `adapter.ts` (marked hunks); `loomAdapterHooks.loom.ts`; `apps/server/src/loom/serverLayers.ts`; the case in `PiAdapterV2.loom.test.ts`; `docs/user/html-renders.md`; the live verification in §7, web and phone.", "Every brief check in §7 passes live, timings recorded; `vp run check:changed` passes."],
+    [{ md: "**Pi bridge**" }, "`packages/provider-pi/src/server/mcpAppsWire.loom.ts` (new) and its re-export in `packages/provider-pi/src/server/loom.ts`; `apps/server/src/provider/Drivers/Pi/loomExtensionParts/mcpApps.ts` (new); `loomExtension.ts` (part list, import header, doc comment); the probe fixture `apps/server/src/dev/mcpAppProbe/` (new); `PiMcpApps.contract.test.ts` (new); `docs/operations/platform-update.md` (new test line, stale paths); `knip.jsonc` if the fixture needs an entry.", "The contract test passes against the bundled Pi and fails with the wrapper's import path broken by hand."],
+    [{ md: "**Quiet wake**" }, "`apps/server/src/mcpApps/McpAppWake.loom.ts` (new); `McpAppRequests.ts` (the lookup hunk, and its class comment, which says it never starts a session); `runtimeLayer.ts` (one hunk); `ProviderSessionManager.ts` (input field and the idle hunks); `McpAppWake.loom.test.ts` (new).", "Both wake cases pass; `vp check` and `vp run typecheck` pass."],
+    [{ md: "**Pi adapter and finish**" }, "`packages/provider-pi/src/server/mcpApps.loom.ts` (new); `rpc.ts` and `adapter.ts` (marked hunks); `loomAdapterHooks.loom.ts`; `apps/server/src/loom/serverLayers.ts`; the Pi name helper in `packages/shared/src/mcpApp.ts` and `toolOutput.ts` with its case in `mcpApp.test.ts`; the case in `PiAdapterV2.loom.test.ts`; `docs/user/html-renders.md`; the live verification in §7, web and phone.", "Every brief check in §7 passes live, timings recorded; `vp run check:changed` passes."],
   ]}
 />
 
-Every hunk in a file that also exists upstream carries `// loom:` (`McpAppRequests.ts`, `runtimeLayer.ts`, `ProviderSessionManager.ts`, `rpc.ts`, `adapter.ts`); the `pnpm ship` gate enforces it.
+Every hunk in a file that also exists upstream carries `// loom:` (`McpAppRequests.ts`, `runtimeLayer.ts`, `ProviderSessionManager.ts`, `rpc.ts`, `adapter.ts`, `mcpApp.ts`, `toolOutput.ts`, `mcpApp.test.ts`); the `pnpm ship` gate enforces it.
 
 **The probe fixture** is dev-only, not product code, and the Pi bridge node writes it. It lives in `apps/server/src/dev/mcpAppProbe/`:
 
@@ -205,8 +209,8 @@ Every hunk in a file that also exists upstream carries `// loom:` (`McpAppReques
   density="compact"
   columns={["Piece", "What it is"]}
   rows={[
-    ["`server.mjs`", "A dependency-free stdio MCP server. `show_card`: panel tool, read-only, result `_meta.nonce`. `get_card_state`: panel-only, read-only. `send_reply`: panel-only, changes state. Drafts and sent replies persist in the JSON file named by `PROBE_STATE_FILE`, so a restarted server shows earlier state, as the brief expects real servers to."],
-    ["The card", "A minimal MCP App in plain HTML and script, served as `ui://probe/card`. It runs `ui/initialize`, shows the proposals and nonce from `ui/notifications/tool-result`, and has a **Load state** button (`get_card_state`), a **Send** button (`send_reply`) and a note field sent with `ui/update-model-context`."],
+    ["`server.mjs`", "A dependency-free stdio MCP server registered as `mcp-app-probe`. `show-card`: panel tool, read-only, result `_meta.nonce`. `get-card-state`: panel-only, read-only. `send-reply`: panel-only, changes state. The hyphens are deliberate (§3 step 6). Drafts and sent replies persist in the JSON file named by `PROBE_STATE_FILE`, so a restarted server shows earlier state, as the brief expects real servers to."],
+    ["The card", "A minimal MCP App in plain HTML and script, served as `ui://mcp-app-probe/card`. It runs `ui/initialize`, shows the proposals and nonce from `ui/notifications/tool-result`, and has a **Load state** button (`get-card-state`), a **Send** button (`send-reply`) and a note field sent with `ui/update-model-context`."],
     ["`register.ts`", "A three-line Pi extension calling `pi.registerMcpServer` for the probe. Exposure comes from an env var, default `deferred`."],
   ]}
 />
@@ -219,10 +223,10 @@ The **Pi adapter and finish** node runs these on a dev instance (the dev-verify 
   density="compact"
   columns={["Brief check", "How it is shown"]}
   rows={[
-    ["Panel appears under the tool call, sizes, goes full screen", "Ask the agent to find and call `show_card`. The card renders under the call on web and desktop with the nonce shown; drag the width, toggle full screen and back."],
-    ["Same when called from a script", "In the scratch project, ask for a codemode script that calls `show_card`; the card renders under the nested call."],
+    ["Panel appears under the tool call, sizes, goes full screen", "Ask the agent to find and call `show-card` (Pi name `mcp__mcp_app_probe__show_card`). The card renders under the call on web and desktop with the nonce shown; drag the width, toggle full screen and back."],
+    ["Same when called from a script", "In the scratch project, ask for a codemode script that calls `show-card`; the card renders under the nested call."],
     ["A button runs a tool and the panel gets the result", "**Load state** shows saved state with no prompt; **Send** asks to confirm, then shows the result; the state file records the send."],
-    ["Panel-only tools never offered to the agent", "Ask the agent to search for the probe's tools: only `show_card` comes back. The contract test covers the model side exactly."],
+    ["Panel-only tools never offered to the agent", "Ask the agent to search for the probe's tools: only `show-card` comes back. The contract test covers the model side exactly."],
     ["A panel note reaches the agent", "Type a note in the card, then ask the agent what the note says."],
     ["The 9 pm tap", "Restart the dev server (stands in for a deploy), open the thread, tap Send. It sends after a wait; no message, no run and no working indicator appear; the probe log shows the call; the Pi session file gains no message and no `cache_warm` entry."],
     ["Stopped again after 5 minutes", "The server log shows the panel-woken session released for `idle_timeout` about 5 minutes after the last panel call."],
@@ -287,9 +291,9 @@ A result's `_meta` is matched to its tool result by server, tool and arguments. 
     { path: "apps/server/src/dev/mcpAppProbe/server.mjs", change: "added", note: "Dev probe MCP server and card. Pi bridge." },
     { path: "apps/server/src/dev/mcpAppProbe/register.ts", change: "added", note: "Pi extension registering the probe. Pi bridge." },
     { path: "apps/server/src/provider/Drivers/Pi/PiMcpApps.contract.test.ts", change: "added", note: "Bundled-Pi contract test. Pi bridge." },
-    { path: "docs/operations/platform-update.md", change: "modified", note: "§7 lists the new contract test. Pi bridge." },
+    { path: "docs/operations/platform-update.md", change: "modified", note: "§7 lists the new contract test; stale Layers/Pi paths fixed. Pi bridge." },
     { path: "apps/server/src/mcpApps/McpAppWake.loom.ts", change: "added", note: "runtimeFor: Pi-only quiet open. Quiet wake." },
-    { path: "apps/server/src/mcpApps/McpAppRequests.ts", change: "modified", note: "loom: resolve uses runtimeFor. Quiet wake." },
+    { path: "apps/server/src/mcpApps/McpAppRequests.ts", change: "modified", note: "loom: resolve uses runtimeFor; class comment updated. Quiet wake." },
     { path: "apps/server/src/orchestration-v2/runtimeLayer.ts", change: "modified", note: "loom: provide RuntimePolicyV2 to McpAppRequests. Quiet wake." },
     { path: "apps/server/src/orchestration-v2/ProviderSessionManager.ts", change: "modified", note: "loom: mcpAppWakeIdleMs, cleared by markBusy. Quiet wake." },
     { path: "apps/server/src/mcpApps/McpAppWake.loom.test.ts", change: "added", note: "Pi wakes, Claude refuses. Quiet wake." },
@@ -298,6 +302,9 @@ A result's `_meta` is matched to its tool result by server, tool and arguments. 
     { path: "packages/provider-pi/src/server/adapter.ts", change: "modified", note: "loom: bridge in openSession, mcpApps on the runtime, capture in emitToolItem, notes in startTurn and steerTurn. Pi adapter and finish." },
     { path: "packages/provider-pi/src/server/loomAdapterHooks.loom.ts", change: "modified", note: "snapshotMcpApp hook. Pi adapter and finish." },
     { path: "apps/server/src/loom/serverLayers.ts", change: "modified", note: "Live snapshotMcpApp hook. Pi adapter and finish." },
+    { path: "packages/shared/src/mcpApp.ts", change: "modified", note: "loom: Pi tool-name helper beside claudeMcpToolName. Pi adapter and finish." },
+    { path: "packages/shared/src/toolOutput.ts", change: "modified", note: "loom: mcpAppFromToolItem also accepts Pi's name. Pi adapter and finish." },
+    { path: "packages/shared/src/mcpApp.test.ts", change: "modified", note: "loom: one Pi-name case beside the forged-name cases. Pi adapter and finish." },
     { path: "apps/server/src/orchestration-v2/Adapters/PiAdapterV2.loom.test.ts", change: "modified", note: "One capture case. Pi adapter and finish." },
     { path: "docs/user/html-renders.md", change: "modified", note: "Pi supports MCP apps; quiet restart for Pi. Pi adapter and finish." },
   ]}
@@ -309,7 +316,7 @@ A result's `_meta` is matched to its tool result by server, tool and arguments. 
 
 - `patches/@earendil-works__pi-coding-agent@1.6.1.patch` and `infra/pi-patches/`: no Pi patch.
 - `packages/provider-pi/src/server/mcpExtensionSource.ts`: upstream's bridge to Loom's own MCP server is unaffected; its tools register at load, before any MCP server connects, so it keeps the `t3-code` names.
-- `packages/contracts`, `apps/web`, `apps/mobile`, `packages/client-runtime`: the panel host, frame and saved page are provider-neutral already, and no request shape changes.
+- `packages/contracts`, `apps/web`, `apps/mobile`, `packages/client-runtime`: the panel host, frame and saved page are provider-neutral already, and no request shape changes. The one shared rule that is not, the tool-name check, is fixed in `packages/shared` (§3 step 6), which all three already call.
 - The Claude and Codex adapters.
 
 </Details>
