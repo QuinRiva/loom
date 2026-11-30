@@ -216,6 +216,34 @@ describe("mcpAppFromToolItem", () => {
     ).toBeDefined();
   });
 
+  // loom: Pi's names, which turn `-` into `_` and hash-suffix long or colliding names.
+  it("accepts Pi's names for the app's own server and tool only", async () => {
+    const { mcpAppFromToolItem } = await import("./toolOutput.ts");
+    const app = {
+      attachmentId: "thread-1-abc-html",
+      server: "mcp-app-probe",
+      tool: "show-card",
+      resourceUri: "ui://mcp-app-probe/card",
+    };
+    const output = { t3McpApp: app };
+    const other = { t3McpApp: { ...app, server: "other-server" } };
+    const longTool = "show-card-with-a-name-long-enough-to-take-pis-hash-suffix";
+    const long = { t3McpApp: { ...app, tool: longTool } };
+    const suffixed = `${`mcp__mcp_app_probe__${longTool.replace(/-/g, "_")}`.slice(0, 55)}_0123abcd`;
+    for (const toolName of [
+      "mcp__mcp_app_probe__show_card",
+      "mcp__mcp_app_probe__show_card_89abcdef",
+    ]) {
+      expect(mcpAppFromToolItem({ toolName, output })).toEqual(app);
+      expect(mcpAppFromToolItem({ toolName, output: other })).toBeUndefined();
+    }
+    expect(mcpAppFromToolItem({ toolName: suffixed, output: long })).toBeDefined();
+    expect(mcpAppFromToolItem({ toolName: suffixed, output: other })).toBeUndefined();
+    expect(
+      mcpAppFromToolItem({ toolName: "mcp__mcp_app_probe__show_card_xyz", output }),
+    ).toBeUndefined();
+  });
+
   it("keeps an app whose resource URI is longer than a name", async () => {
     const { compactDynamicToolOutput } = await import("./toolOutput.ts");
     const resourceUri = `ui://weather/${"segment/".repeat(60)}dashboard`;

@@ -64,6 +64,7 @@ import {
 import { piThreadForkPath } from "./piThreadForkCut.loom.ts"; // loom: thread_fork cut (O3)
 import { labelledForModel } from "./provenance.loom.ts"; // loom: author labels
 import { LOOM_JOBS_STATUS_KEY, NO_LOOM_JOBS, parseLoomJobsStatus } from "./backgroundJobs.loom.ts"; // loom: background jobs pin the session and label their wake
+import { makePiMcpAppBridge, makePiMcpAppNotes } from "./mcpApps.loom.ts"; // loom: MCP App panels
 import {
   ProviderAdapterDriverCreateError,
   type ProviderAdapterDriver,
@@ -471,6 +472,7 @@ interface PiPromptSend {
   readonly kind: "turn_start" | "steer";
   readonly record: PiRpcRecord;
   readonly messageId?: MessageId;
+  readonly loomAcceptNotes?: () => void; // loom: the panel notes it carries count as sent once Pi takes it
 }
 
 interface PiThreadState {
@@ -501,6 +503,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   const { continuationRequests } = options;
   const loomHooks = options.loom ?? (yield* LoomPiAdapterHooks); // loom: 3c (live hooks in loom/serverLayers.ts)
+  const loomMcpAppNotes = makePiMcpAppNotes(); // loom: panel notes each provider thread was sent
   // loom: gate `hooks` — a production boot that lost LoomProviderHealthLive says so.
   if (loomHooks === passthroughLoomPiAdapterHooks)
     yield* Effect.logWarning(
@@ -570,6 +573,13 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         (yield* sessionHeaderNamesCwd(input.initialNativeThreadId))
           ? input.initialNativeThreadId
           : undefined;
+      // loom: MCP App panels over Loom's Pi extension; `request` and `connection` are bound below.
+      const mcpAppBridge = makePiMcpAppBridge({
+        request: (record, timeoutMs) => request(record, timeoutMs),
+        connection: () => connection,
+        protocolError,
+        hooks: loomHooks,
+      });
       const startConnection = Effect.fnUntraced(function* (sessionPath?: string) {
         const connectionScope = yield* Scope.fork(scope, "sequential");
         return yield* Effect.gen(function* () {
@@ -602,6 +612,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             args: scopedLaunch.args,
             cwd,
             env: launch.env,
+            loomRouteRecord: mcpAppBridge.routeRecord, // loom: MCP App replies skip the event pump
           });
           // Its tools carry T3CODE_THREAD_ID, so port discovery must scan while Pi runs.
           const trackAgent = host.trackAgent;
@@ -1536,7 +1547,12 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             return;
           }
         }
-        const output = piToolOutput(resultRecord, toolName);
+        // loom: an MCP App tool's page, saved for its panel; otherwise the plain row
+        const mcpAppOutput =
+          completed && !isError
+            ? yield* mcpAppBridge.capture(turn.turnInput.threadId, resultRecord)
+            : undefined;
+        const output = mcpAppOutput ?? piToolOutput(resultRecord, toolName);
         const readPath =
           toolName === "read"
             ? (recordString(args, "path") ?? recordString(args, "file_path"))?.trim()
@@ -2844,6 +2860,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 (pending) => pending.providerTurnId === responseTurn.providerTurn.id,
               );
             if (event["success"] === true) {
+              pendingPrompt?.loomAcceptNotes?.(); // loom
               if (
                 pendingPrompt?.messageId !== undefined &&
                 responseTurn !== null &&
@@ -3539,6 +3556,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         },
         events: Stream.fromQueue(events),
         backgroundTasksEndWithProcess: true,
+        mcpApps: mcpAppBridge.mcpApps, // loom: MCP App panels
         // loom: a running background job pins the session too (the idle-pin budget caps it)
         hasPendingBackgroundWork: Effect.sync(() => pendingWake !== null || loomJobs.running > 0),
         hasPendingBackgroundWorkForThread: (providerThread) =>
@@ -3733,12 +3751,19 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                     kind: "turn_start",
                   });
                 } else if (payload !== null) {
+                  // loom: panel notes the agent has not seen ride ahead of the message
+                  const notes = loomMcpAppNotes(
+                    state.providerThread.id,
+                    payload.message,
+                    turnInput.appContext,
+                  );
                   yield* sendPrompt({
                     providerTurnId: providerTurn.id,
                     kind: "turn_start",
+                    loomAcceptNotes: notes.accept,
                     record: {
                       type: "prompt",
-                      message: payload.message,
+                      message: notes.message, // loom
                       streamingBehavior: "steer",
                       ...(payload.images.length === 0 ? {} : { images: payload.images }),
                     },
@@ -3835,13 +3860,20 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                     kind: "steer",
                   });
                 } else if (payload !== null) {
+                  // loom: panel notes the agent has not seen ride ahead of the message
+                  const notes = loomMcpAppNotes(
+                    turn.turnInput.providerThread.id,
+                    payload.message,
+                    steerInput.appContext,
+                  );
                   yield* sendPrompt({
                     providerTurnId: turn.providerTurn.id,
                     kind: "steer",
                     messageId: steerInput.message.messageId,
+                    loomAcceptNotes: notes.accept,
                     record: {
                       type: "prompt",
-                      message: payload.message,
+                      message: notes.message, // loom
                       streamingBehavior: "steer",
                       ...(payload.images.length === 0 ? {} : { images: payload.images }),
                     },

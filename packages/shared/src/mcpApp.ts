@@ -158,6 +158,16 @@ export function claudeMcpToolName(server: string, tool: string): string {
   return `${claudeMcpToolPrefix(server)}${claudeMcpToolNamePart(tool)}`;
 }
 
+// loom: Pi names MCP tools `mcp__<server>__<tool>` with everything outside `[A-Za-z0-9_]` as `_`;
+// over 64 characters or on a collision, its first 55 characters, `_` and 8 hex digits of a hash.
+export function isPiMcpToolName(name: string, server: string, tool: string): boolean {
+  const full = `mcp__${server}__${tool}`.replace(/[^A-Za-z0-9_]/g, "_");
+  const prefix = full.slice(0, 55);
+  return (
+    name === full || (name.startsWith(prefix) && /^_[0-9a-f]{8}$/.test(name.slice(prefix.length)))
+  );
+}
+
 export function mcpAppToolCallableByApp(meta: unknown): boolean {
   const visibility =
     Predicate.isObject(meta) && Predicate.isObject(meta.ui) ? meta.ui.visibility : undefined;

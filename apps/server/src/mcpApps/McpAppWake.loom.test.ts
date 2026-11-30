@@ -51,8 +51,8 @@ const item: OrchestrationV2TurnItem = {
   output: {
     t3McpApp: {
       attachmentId: "thread-card-00000000-0000-0000-0000-000000000000-html",
-      server: "mcp_app_probe",
-      tool: "show_card",
+      server: "mcp-app-probe",
+      tool: "show-card",
       resourceUri: "ui://mcp-app-probe/card",
     },
   },
@@ -72,7 +72,7 @@ function setup(driver: string) {
     listTools: () =>
       Effect.succeed([
         {
-          name: "send_reply",
+          name: "send-reply",
           inputSchema: { type: "object" },
           _meta: { ui: { visibility: ["app"] } },
         },
@@ -123,7 +123,7 @@ function setup(driver: string) {
 
 const sendReply = Effect.gen(function* () {
   const requests = yield* McpAppRequests.McpAppRequests;
-  return yield* requests.callTool({ threadId, itemId, name: "send_reply", arguments: {} });
+  return yield* requests.callTool({ threadId, itemId, name: "send-reply", arguments: {} });
 });
 
 describe("McpAppWake", () => {
@@ -131,7 +131,7 @@ describe("McpAppWake", () => {
     const { opened, called, layer } = setup("pi");
     return Effect.gen(function* () {
       assert.deepEqual(yield* sendReply, { content: [{ type: "text", text: "sent" }] });
-      assert.deepEqual(called, ["mcp_app_probe/send_reply"]);
+      assert.deepEqual(called, ["mcp-app-probe/send-reply"]);
       assert.equal(opened.length, 1);
       assert.deepInclude(opened[0], {
         threadId,

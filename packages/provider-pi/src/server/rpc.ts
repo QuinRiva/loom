@@ -90,6 +90,8 @@ export interface PiRpcSpawnOptions {
   readonly args: ReadonlyArray<string>;
   readonly cwd: string | undefined;
   readonly env: NodeJS.ProcessEnv;
+  /** loom: claims a record before the events queue (true keeps it out), for replies the pump awaits. */
+  readonly loomRouteRecord?: (record: PiRpcRecord) => Effect.Effect<boolean>;
 }
 
 export interface PiRpcConnection {
@@ -311,6 +313,7 @@ export const makePiRpcConnection = Effect.fnUntraced(function* (options: PiRpcSp
   const routeRecord =
     /* Protocol records and writes include streaming deltas; avoid a span per record. */
     Effect.fnUntraced(function* (record: PiRpcRecord) {
+      if (options.loomRouteRecord !== undefined && (yield* options.loomRouteRecord(record))) return; // loom
       if (record["type"] === "response" && typeof record["id"] === "string") {
         const pending = pendingRequests.get(record["id"]);
         if (pending !== undefined) {
