@@ -1,0 +1,67 @@
+---
+reader:
+  who: Carl, who approves or corrects what MCP app panels in Pi threads must do before anything is built
+  knows: the reply-assistant idea and the orchestrator's two short answers ("not yet, until something needs it" and three ways it could be built); nothing of the codebase or the handoff's file list
+  after_first_screen: what he gets in a Pi thread, and his answer to what happens when he taps Send at 9 pm on a card made at 06:50
+kicker: "Intent brief · approved 30 Nov 2026"
+status: approved
+manager_sessions:
+  - id: 01a22b57-73c9-71e1-8166-04d7850cd425
+    name: Pi MCP Apps intent brief
+    role: intent
+    authored_at: 2026-11-30T07:32:57.442Z
+---
+
+# Pi threads show MCP app panels, and a panel still works hours after its agent went quiet
+
+In a Pi thread, a tool that comes with an interactive panel shows it in the thread, and its buttons work. That's what Claude and Codex threads do today. You chose how the 9 pm tap works: tapping a panel whose agent has stopped quietly restarts that thread's Pi agent. That spends no model tokens and adds nothing to the conversation; the first tap waits a few seconds.
+
+**Today a card made at 06:50 is always dead by 9 pm.** Loom stops a Pi agent after 30 minutes idle (up to 2 hours for some threads), and on every restart or deploy. A stopped agent's panel can be looked at but does nothing until you message the thread, which costs a model turn.
+
+**Goal.** "Should we build this?" Yes, now that the reply assistant needs it. Its cards are the first panels that matter to you, and every thread you run is a Pi thread. The capability is for any MCP server's panels in any Pi thread, not reply-assistant code.
+
+**You'll know it works when.**
+
+- An agent in a Pi thread calls a tool that comes with a panel, and the panel appears under the tool call on web, desktop and phone. It looks, sizes and goes full screen exactly as in a Claude or Codex thread. That holds whether the agent called the tool directly or from a script.
+- A button in the panel runs a tool on that server and the panel gets the result.
+- Tools the server marks as for the panel only can be run from the panel, but the agent is never offered them.
+- Some panels report back what you did in them, such as a filter you picked or a draft you edited. That note reaches the agent with your next message, as it does for Claude and Codex.
+- You leave a card overnight, or across a Loom restart or deploy, tap Send the next evening, and it sends. No message appears in the thread, no model turn is billed, and the thread doesn't show as working.
+- The user guide says Pi threads support MCP apps.
+- **Must not:** spend a model turn or post a message because you used a panel. Change how panels behave in Claude or Codex threads. Keep stopped agents running all day just in case. Break without warning on a monthly Pi update or an upstream T3 Code pull: if one breaks panels, a check fails before it ships.
+
+**Approaches in play.**
+
+- **Restart the thread's agent quietly when a panel needs it.** It uses the same server, settings and sign-in as the agent. Wins if a few seconds on the first tap after a quiet spell is fine. _Your pick._
+- Dropped: Loom keeping its own connection to the panel's server. Taps would be instant. But servers that need a sign-in would need a second one, a second copy of the server would run, and Loom can't see servers a Pi extension adds. You chose the quiet restart.
+- **How Loom gets panel details out of Pi.** One way is through the extension Loom already puts in every Pi session. The other is patching the Pi that Loom bundles and offering the change to Pi upstream. A short spike picks between them, judged on which needs the least rework at each monthly Pi update. This is not your call unless it changes what you get.
+- Dropped: keeping agents that have panels running all day. Each holds about 350 MB for hours, and they still stop on every restart or deploy.
+- Dropped: today's behaviour, sending a message first. It costs a model turn and adds a message for every tap, which makes the reply assistant useless.
+
+**Decided.**
+
+- A tap on a panel whose agent has stopped: "Loom restarts that thread's agent in the background and sends. No model turn, nothing posted, a few seconds' wait on the first tap" (your answer).
+- Confirming a Send: "Yes, confirm every Send for now, and revisit once you've used the reply assistant for a while" (your answer).
+- Loom's own rules say pi "is the only provider loom maintains", so this is built for Pi. Claude and Codex threads keep today's behaviour, including their dead panels at 9 pm.
+- _Assumed:_ any call a panel makes restarts the agent, including a card fetching its data as it opens. So scrolling past old cards can start agents. Redirect if only a tap should.
+- _Assumed:_ an agent restarted only for a panel stops again after about 5 minutes idle, not 30, to keep memory down.
+- _Assumed:_ a server whose panel must work hours later keeps what the panel needs on disk, the proposed replies for example, because its process stops with the agent. That's the reply assistant's job, not Loom's.
+- _Assumed:_ the phone needs no change of its own. It already draws panels from what the thread records, whatever the provider. It gets checked on a phone near the end.
+
+**Not doing.** The reply assistant itself: spotting who you owe, drafting, sending through your bridges, one thread per person. Fixing the 9 pm case for Claude or Codex threads. Changing what Pi's model sees of a tool result, beyond hiding panel-only tools.
+
+**Still unknown.**
+
+- **How long the first tap after a quiet spell takes for a real reply-assistant thread.** Bare Pi answered in about 1 second on the cockpit today. With your full set of personal Pi extensions it took 8 to 11 seconds. A timed restart against a small local test server settles it. Reply-assistant threads, built from scratch with few extensions, should sit near the fast end.
+- **Whether Loom can get panel details from Pi without patching it.** Pi 1.6.1 drops a result's panel pointer before extensions see it. It doesn't let extensions use its server connections, and it offers panel-only tools to the model. A spike settles the route, and whether to ask Pi upstream for the change.
+
+<Details summary="Where these facts come from">
+
+- Idle stop: `apps/server/src/orchestration-v2/ProviderSessionManager.ts` (`DEFAULT_IDLE_TIMEOUT_MS`, 30 minutes) and `apps/server/src/provider/cacheRetention.loom.ts` (`LONG_ROOT_IDLE_TIMEOUT_MS`, 2 hours, for long-cache root threads). Sessions live in memory, so a restart ends them all.
+- A stopped agent's panel is refused: `apps/server/src/mcpApps/McpAppRequests.ts` returns "session-stopped" and never starts a session. `docs/user/html-renders.md` tells users to "send a message in that thread first".
+- Codex's "MCP app recovery": Codex unloads idle threads inside a still-running Codex agent, and Loom reloads that thread quietly before a panel call. It does not help once Loom has stopped the agent, so Codex panels are dead at 9 pm too.
+- Pi 1.6.1 (bundled): `dist/extensions/mcp/tools.js` strips `_meta` from results and builds tool definitions without the tool's `_meta`. `dist/extensions/mcp/resources.js` leaves `ui://` resources out. Nothing reads `visibility`. The extension interface can add or replace MCP servers but has no handle on Pi's connections.
+- What already works: the panel host, frame and saved panel page are provider-neutral (the page is saved when the panel is captured, which is why old cards still render). Pi tool calls made from scripts already reach Loom as their own items, named `mcp__server__tool`. Panel notes are passed to providers as `appContext`, and the Pi adapter ignores them today.
+- Cost of a restarted agent: about 350 MB per running Pi process on the cockpit. Pi's cache warming waits for a first real request, so a restart for a panel spends no tokens.
+
+</Details>
