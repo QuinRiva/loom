@@ -491,11 +491,10 @@ describe("ThreadInlineFilePreview playback", () => {
       });
       // loom: the tap's lookup: the root stat (held open below) misses, and the index finds the file.
       audio.query
-        .mockImplementation(
-          async (_registry: unknown, atom: { input: { references?: unknown } }) =>
-            atom.input.references
-              ? { _tag: "Success", value: { entries: [{ path: "/repo/src/target.ts" }] } }
-              : { _tag: "Success", value: { kind: "file" } },
+        .mockImplementation(async (_registry: unknown, atom: { input: { references?: unknown } }) =>
+          atom.input.references
+            ? { _tag: "Success", value: { entries: [{ path: "/repo/src/target.ts" }] } }
+            : { _tag: "Success", value: { kind: "file" } },
         )
         .mockReturnValueOnce(lookup);
       audio.refresh.mockResolvedValue(uri);
