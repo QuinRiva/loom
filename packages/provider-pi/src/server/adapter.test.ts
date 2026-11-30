@@ -2231,6 +2231,47 @@ describe("PiAdapterV2", () => {
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
+  // loom: a Loom background job dies with Pi, so that exit is a failure, not an idle stop
+  it.effect("ends the session in error when Pi exits while a Loom background job runs", () =>
+    Effect.gen(function* () {
+      const fake = yield* makeFakePi;
+      const { runtime, takeEvent } = yield* openRuntime(fake);
+      yield* runtime.ensureThread({
+        threadId: THREAD_ID,
+        modelSelection: modelSelection("default"),
+        runtimePolicy,
+      });
+      yield* fake.emit({
+        type: "extension_ui_request",
+        id: "status",
+        method: "setStatus",
+        statusKey: "loom-jobs",
+        statusText: JSON.stringify({ running: 1 }),
+      });
+      // pi's events are handled in order: a later keyed status marks the job status as read.
+      yield* fake.emit({
+        type: "extension_ui_request",
+        method: "setStatus",
+        statusKey: "barrier",
+        statusText: "read",
+      });
+      yield* takeEvent(
+        (event) =>
+          event.type === "provider_session.updated" &&
+          (event.providerSession.extensionStatuses ?? []).some((entry) => entry.key === "barrier"),
+      );
+      yield* fake.closeStdout;
+      const ended = yield* takeEvent(
+        (event) =>
+          event.type === "provider_session.updated" &&
+          (event.providerSession.status === "error" || event.providerSession.status === "stopped"),
+      );
+      assert.isTrue(ended.type === "provider_session.updated");
+      if (ended.type !== "provider_session.updated") return;
+      assert.equal(ended.providerSession.status, "error");
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
   it.effect("counts a running Pi for port discovery until its session closes", () =>
     Effect.gen(function* () {
       const host = yield* ProviderHost.ProviderHost;

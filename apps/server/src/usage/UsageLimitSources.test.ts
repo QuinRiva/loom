@@ -168,6 +168,11 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
       accounts: [],
       error: "Could not read the HTTP quota source.",
     });
+    // loom: the hub login dialog refuses an HTTP source, so its token never reaches a hub URL.
+    const refused = yield* Effect.flip(
+      sources.loginStart({ sourceId: UsageLimitSourceId.make("quota") }),
+    );
+    expect(refused.detail).toBe("The usage limit source is missing or disabled.");
   }).pipe(
     Effect.provide([
       Layer.succeed(SecretResolver.SecretResolver, {

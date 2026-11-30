@@ -220,6 +220,15 @@ const grantUsageAccess = (
         ),
       };
 
+// loom: Pi's default instance is enabled in Loom, so cases that expect no Pi access request turn it off.
+const withLoomPiOff = <S extends { readonly providerInstances: object }>(settings: S): S => ({
+  ...settings,
+  providerInstances: {
+    ...settings.providerInstances,
+    [ProviderInstanceId.make("pi")]: { driver: ProviderDriverKind.make("pi"), enabled: false },
+  },
+});
+
 // Usage never reads an unconfigured default instance, so cases that read one add it explicitly.
 const withDefaultInstances = <S extends { readonly providerInstances: object }>(
   settings: S,
@@ -2839,7 +2848,8 @@ describe("UsageService", () => {
           layerService({
             prefix: "usage-service-accounts-test",
             home,
-            settings: {
+            // loom: Pi off, as below
+            settings: withLoomPiOff({
               ...settings,
               providerInstances: {
                 ...settings.providerInstances,
@@ -2874,7 +2884,7 @@ describe("UsageService", () => {
                   environment: [{ name: "GROK_HOME", value: grokHome, sensitive: false }],
                 },
               },
-            },
+            }),
           }),
         ),
       );
@@ -2934,7 +2944,7 @@ describe("UsageService", () => {
             prefix: "usage-service-default-home-test",
             home,
             environment: { CLAUDE_CONFIG_DIR: defaultHome },
-            settings,
+            settings: withLoomPiOff(settings), // loom
           }),
         ),
       );
@@ -2993,7 +3003,7 @@ describe("UsageService", () => {
           layerService({
             prefix: "usage-service-access-request-test",
             home,
-            settings,
+            settings: withLoomPiOff(settings), // loom
           }),
         ),
       );
