@@ -786,7 +786,12 @@ function useFileLineReveal(
           ?.getBoundingClientRect();
         if (rendered?.height) return contentTop + rendered.top;
         const estimated = instance.getLinePosition(line);
-        return estimated && contentTop + fileContainer.getBoundingClientRect().top + estimated.top;
+        // loom: CodeView's file element is a row window it places; its file starts at the content top
+        const fileStart =
+          scroller === "codeView"
+            ? (lineScroller.firstElementChild ?? fileContainer)
+            : fileContainer;
+        return estimated && contentTop + fileStart.getBoundingClientRect().top + estimated.top;
       });
     }
 
@@ -2477,7 +2482,8 @@ export function WorkspaceLargeTextPreview(props: {
       .then(() => setRevision((value) => value + 1))
       .catch(showError);
   };
-  return (
+  // loom: framed below for the wide-block bleed
+  const preview = (
     <LargeFilePreview
       key={`${src}:${revision}`}
       src={src}
@@ -2495,5 +2501,11 @@ export function WorkspaceLargeTextPreview(props: {
       revealRequestId={props.revealRequestId}
       wordWrap={props.wordWrap}
     />
+  );
+  // loom: wide-block bleed, as the rendered `.md` surface has it
+  return props.markdownCwd === null ? (
+    preview
+  ) : (
+    <BleedFrame className="flex min-h-0 w-full min-w-0 flex-1 flex-col">{preview}</BleedFrame>
   );
 }

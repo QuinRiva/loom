@@ -198,7 +198,12 @@ import { initializeI18n } from "~/i18n/initializeI18n";
 import { startI18n, whenLocaleReady } from "~/i18n/runtime";
 import { ensureLocalApi } from "~/localApi";
 import FilePreviewPanel from "./FilePreviewPanel";
-import { resetRememberedScrollsForTests } from "./rememberedScroll.loom"; // loom:
+import {
+  fileScrollKey,
+  readRememberedScroll,
+  resetRememberedScrollsForTests,
+} from "./rememberedScroll.loom"; // loom:
+import { scopedThreadKey } from "@t3tools/client-runtime/environment"; // loom:
 import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh"; // loom: image refresh
 import BinaryViewer from "./BinaryViewer";
 import NotebookPreview from "./NotebookPreview";
@@ -507,6 +512,35 @@ describe("source file scroll", () => {
       await using _screen = await render(panel(thread));
       await vi.waitFor(() => expect(scroller()?.scrollTop).toBe(top));
     }
+  });
+
+  // loom: Loom's line-anchored memory on the read-only code view, whose rows sit in a placed window
+  it("returns a read-only host file to its line after the panel remounts", async () => {
+    using _settings = setup();
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    using _style = { [Symbol.dispose]: () => style.remove() };
+    await preloadHighlighter({ themes: Object.values(DEFAULT_THEMES), langs: ["typescript"] });
+    const path = "/outside/remount.ts";
+    const contents = Array.from({ length: 2000 }, (_, i) => `const line${i} = ${i};`).join("\n");
+    state.file = { relativePath: path, contents, byteLength: contents.length, truncated: false };
+    const panel = (
+      <div style={{ height: 400, display: "flex", flexDirection: "column" }}>
+        {filePreview(path)}
+      </div>
+    );
+    const scroller = () => document.querySelector<HTMLElement>(".file-preview-virtualizer");
+    {
+      await using _screen = await render(panel);
+      await vi.waitFor(() => expect(scroller()?.scrollHeight).toBeGreaterThan(5000));
+      scroller()!.scrollTop = 4200;
+      await vi.waitFor(() => expect(scroller()?.scrollTop).toBe(4200));
+      const key = `${fileScrollKey(scopedThreadKey(threadRef), path, "/workspace")}:source`;
+      await vi.waitFor(() => expect(readRememberedScroll(key)?.anchor).toBeDefined());
+    }
+    await using _screen = await render(panel);
+    await vi.waitFor(() => expect(Math.abs((scroller()?.scrollTop ?? 0) - 4200)).toBeLessThan(25));
   });
 
   it.each([
