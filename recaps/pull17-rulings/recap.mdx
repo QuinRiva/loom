@@ -1,0 +1,414 @@
+---
+kicker: "Decision batch · cadence pull 17 · upstream 46f558a487, 2,067 commits · 9 rulings · 30 Nov 2026"
+reader:
+  who: Carl, Loom's maintainer, ruling on the nine questions pull 17 leaves to him, in one sitting
+  knows: Loom and upstream T3 Code deeply as a user and maintainer; none of the pull's runbook, the researchers' findings, the orchestrating thread or upstream's week of PRs
+  after_first_screen: there are nine decisions and "all as recommended" is a complete answer; three change something he would notice, one changes how failed child threads recover, three are housekeeping; three need an act on the host and nothing runs there until he says; three are being acted on in the merge already and what overruling each costs; and what waits on each of the rest
+manager_sessions:
+  - id: 01a22b43-6a48-722c-b5d0-16220b1c3a2f
+    name: Pull 17 rulings for Carl
+    role: recap
+    authored_at: 2026-11-30T07:11:23.306Z
+---
+
+# Pull 17 needs nine rulings, and only one of them cannot be undone: the history of the 97 threads you have already deleted
+
+Upstream shipped 2,067 commits in a week, and nine things in them need a ruling from you. Each has a recommendation from the pull's runbook, checked by an independent reviewer, and **"all as recommended" is a complete answer**. Under those answers you would notice three things. **Delete becomes permanent**, with the 97 threads already deleted copied aside first so nothing is lost now. **The "N changed files" card under replies is gone.** **Usage asks once** before reading Pi's history. Behind the scenes, **finished child threads settle as soon as they hand back**, and a Loom guard keeps a failed child unsettled so it is still resumed.
+
+<Stats
+  items={[
+    { "value": "9", "label": "Decisions", "detail": "\"All as recommended\" answers every one. The last block of the page takes it in one click." },
+    { "value": "3", "label": "You would notice", "tone": "info", "detail": "Delete becomes permanent (card 1); no changed-files card, about 50 a day (card 3); Usage asks once (card 4)." },
+    { "value": "3", "label": "Need the host", "tone": "accent", "detail": "A copy of the deleted history, a watched restart, the deploy order. Nothing runs on the host until you say." },
+    { "value": "3", "label": "In the merge already", "tone": "neutral", "detail": "Card removal, sidebar pills, workflows off. Overruling: a day, a follow-up, a small edit." },
+    { "value": "1", "label": "Irreversible", "tone": "risk", "detail": "97 deleted threads, 33 of them Loom workstream threads, erased a minute after the first boot unless copied first." }
+  ]}
+/>
+
+<Callout tone="decision" title="What it means now" focus>
+  The merge started without waiting for you, on the runbook's judgement (checked by its reviewer) that no row blocks it and every one is cheap to reverse.
+
+  - **Three are being resolved in the merge now, under their recommendations** (cards 3, 7 and 8). The changed-files card is removed, Loom's sidebar pills sit with the provider icons in upstream's new row editor, and durable workflows stay off in Labs. Overruling later costs about a day for the card, a follow-up with no rework for the pills, a small edit for hiding workflows.
+  - **Two wait on you inside the pull.** Card 2 (children settling): the server-side work right after the merge writes one clause and its test for your answer, and waits if you have not replied by then. Card 9 (trademark): the README sentence goes into the merge commit if you have ruled by then, otherwise it is a one-line follow-up.
+  - **Three wait on you before the host is touched.** The copy of the deleted history (card 1) is taken before the deploy. The watched restart (card 5) is yours to time. The deploy order (card 6) must be settled before the pull's PR merges. Card 4 is a click you make after the deploy.
+
+  When you send your answers, an item you left undecided takes its recommendation. On a card, Accept takes the recommended answer; to choose another option, pick Reject and name it in the note.
+</Callout>
+
+## 1. All nine at a glance
+
+Each is a question because upstream changed something you would see or lose, or because the host needs an act only you take. The recommendations are the runbook's, not yours. Where the runbook quotes your words from pull 16, the card quotes them and says so; nowhere else is a preference assumed.
+
+"Where it stands" follows the pull's order of work: the merge itself, then server-side and web-side integration work (making each half compile and pass its tests), then a full test-and-build run, an agent smoke test, the PR, and the deploy, which is yours.
+
+<Table
+  filterable
+  density="compact"
+  columns={["#", "Decision", "Kind", "Recommended answer", "Where it stands", "Overruling it later costs"]}
+  rows={[
+    { "tone": "risk", "cells": ["1", "**Delete becomes permanent**; the 97 already-deleted threads are erased a minute after the deploy", { "badge": { "label": "irreversible", "tone": "risk" } }, "Copy the 97 aside before the deploy, then take it", "Waits for you before the deploy", "Nothing until the deploy; after it, the 97 are gone unless copied"] },
+    ["2", "**Child threads settle when their own run ends**, not with their root", { "badge": { "label": "agents' recovery", "tone": "warning" } }, "Take upstream's rule, plus a Loom guard: a child that has not handed back does not settle on its own", "Waits for you when the server-side work after the merge reaches it", "One clause and one test, whichever way"],
+    ["3", "**The \"N changed files\" card** under each reply is gone", { "badge": { "label": "you would notice", "tone": "info" } }, "Take upstream's removal", "In the merge now", "About a day: re-add it as a Loom component, its own PR"],
+    ["4", "**Usage asks once** before reading Pi's history", { "badge": { "label": "you would notice", "tone": "info" } }, "Answer it yourself: one click on Allow", "A click after the deploy", "Nothing: Settings → Providers has the switch"],
+    ["5", "**Restart the cockpit once, watched**, before the deploy", { "badge": { "label": "host act", "tone": "accent" } }, "Restart once before the deploy, yourself, over SSH", "Yours to time, before the deploy", "Nothing to the code"],
+    ["6", "**Deploy `main` first**, or let #628 and #629 ride with the pull", { "badge": { "label": "host act", "tone": "accent" } }, "Let them ride, as you chose for pull 16", "Before the pull's PR merges", "Nothing to the code; the choice ends when the PR merges"],
+    ["7", "**Where Loom's sidebar pills sit** in upstream's new row editor", { "badge": "housekeeping" }, "With the provider icons; cards look as today", "In the merge now", "A follow-up of about 100 lines, no rework"],
+    ["8", "**Durable workflows** (Settings → Labs)", { "badge": "housekeeping" }, "Take as shipped, off", "In the merge now", "Hiding the switch: a small edit. Adopting: its own project"],
+    ["9", "**Upstream's trademark policy** and Loom's public repository", { "badge": "housekeeping" }, "One README sentence saying Loom is unofficial", "In the merge commit if ruled by then; otherwise a follow-up", "Nothing"]
+  ]}
+/>
+
+## 2. The two that carry real stakes
+
+Card 1 is the only step in the pull that cannot be taken back. Card 2 is invisible day to day, but decides whether a child thread that fails is still picked up again without you.
+
+<Card
+  eyebrow="1 · DELETED THREADS"
+  heading="Upstream makes Delete permanent, and a minute after the deploy's first boot it erases the conversations of the 97 threads you have already deleted. Copy those 97 aside first and take it, take it as shipped, or keep Delete soft?"
+  tone="risk"
+  badge="recommend: copy the 97 aside, then take it"
+  meta={["irreversible once the deploy boots", "host act: a copy before the deploy", "nothing in the code changes under the first two answers"]}
+>
+  **Recommended: copy the 97 aside before the deploy, then take permanent Delete.** The copy costs minutes and keeps the 33 deleted workstream threads recoverable if any deletion was a mistake. From then on Delete means gone, which is what the word says, and Archive stays the reversible way to clear a thread or a whole workstream.
+
+  **Who it touches, and how you would notice.** You, whenever you press Delete. Today Delete hides a thread but leaves its whole conversation in the database, so one could still be dug out by hand. After the deploy, Delete erases the conversation at once: messages, tool calls, runs and events. The row stays, titled "Deleted thread". Because Loom deletes a root's live children along with it, **deleting a root now erases every child's conversation too**. You would notice only on the day you want a deleted thread back. You delete about 20 threads a month (12 in November); you archive far more, and Archive is untouched.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      { "tone": "risk", "cells": ["Threads erased on first boot", "**97** deleted threads, deleted between 30 Jun and 27 Nov 2026. About **4,100 rows**: 1,080 turn items, 462 messages, 615 nodes, 52 runs, 600 old-format messages, 242 events.", "Read-only query of the live database, 30 Nov"] },
+      ["How many are Loom workstream threads", "**33**. Eleven are a workstream fixture deleted together on 12 Oct (\"Deliver the workstream fixture\" and its children), six are Slack-inbox threads, the rest short roots, among them \"In-app HTML artefact preview not rendering\" (14 messages, 1 Nov) with its child and \"Configurable diff baseline for stacked PRs\" (24 Nov). The latest was deleted on 27 Nov. Threads from other projects are not named here, because this repository is public.", "Same query"],
+      ["The largest of the 97", "Work threads from another project, from early August: 51, 47 and 27 messages. They predate Loom's workstream records.", "Same query"],
+      ["When the purge runs", "About **one minute after the first boot** of the new release, in the background, in batches. The log line is \"Compacted orchestration history\".", "Upstream #42119, #42814; runbook, deploy notes item 7"],
+      ["What the purge leaves alone", "Child reports (files under `userdata/workstream-reports/`) and Loom's own tables: workstream records, thread history, consults, peer messages, review snapshots.", "Runbook §6.20"],
+      ["How you archive instead", "2,283 threads are archived today, against 97 deleted.", "Same query"],
+      ["The only way back without a copy", "`loom-deploy back` to the database copy taken at the switch, which loses everything written in Loom since the switch.", "Runbook §8.1"]
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see or lose"]}
+    rows={[
+      { "tone": "risk", "cells": [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Copy the 97 aside, then take it**" }, "Before the deploy, those threads' rows are copied out of the live database into a small file on `/mnt/fast` (a few MB, minutes, read-only against the live database). The 97 stay recoverable by hand. Future deletes are permanent."] },
+      ["**Take it as shipped**", "Delete means gone, and the 97 are erased a minute after the first boot. Archive stays the reversible way to clear a thread."],
+      ["**Keep Delete soft**", "Nothing changes for you. A marked Loom line in an upstream file that skips the purge (`ProjectionMaintenance.ts`), on a file upstream is actively changing, carried every pull; deleted content keeps growing the database. It must land before the deploy, or the 97 are erased anyway."]
+    ]}
+  />
+
+  **Who can do the copy.** The orchestrator can take it on your word, just before the deploy so anything you delete until then is in it; or you can, with the method in the deploy notes (item 7). Nothing is copied or deleted until you answer.
+
+  **What changes if you accept.** Nothing in the code. One step is added before the deploy: the copy.
+
+  **If nothing is decided:** the recommendation stands, so the deploy waits for the copy to be taken first.
+
+  <Details summary="How the copy is taken, and why it is safe for the live database">
+    The runbook's method is in its deploy notes, item 7. Attach the live database read-only (`file:…statev2.sqlite?mode=ro`). For each table upstream's purge empties, listed as `DELETED_THREAD_CONTENT_TABLES` in `apps/server/src/orchestration-v2/ProjectionMaintenance.ts`, run a `CREATE TABLE … AS SELECT` filtered to the threads whose `deleted_at` is set. Add those threads' `orchestration_events` rows, since the purge also drops events past the deletion. The result is a small standalone file on `/mnt/fast`. It is never a whole-file copy of the 10 GB database, which `AGENTS.md` rules out for a live file in WAL mode.
+
+    **Getting one back later** would be a hand job: reading the copied rows for one thread id. There is no "undelete" in the app today either, so the copy keeps the 97 exactly as recoverable as they are now.
+  </Details>
+
+  <ReviewChoice itemId="deleted-history" label="1 · Deleted threads: copy the 97 aside, then take permanent Delete" placeholder="To choose another option, Reject and name it: take it as shipped, or keep Delete soft…" />
+</Card>
+
+<Card
+  eyebrow="2 · CHILD THREADS SETTLING"
+  heading="Upstream now settles a finished subagent as soon as its run ends, and every Loom child counts as one. Take that with a Loom guard so a failed child is still resumed, take it bare, or keep children settling with their root?"
+  tone="warning"
+  badge="recommend: upstream's rule plus a Loom guard"
+  meta={["you see almost nothing either way", "waits for you at the server-side work after the merge", "one clause and one test under any answer"]}
+>
+  **Recommended: take upstream's rule, plus one Loom guard: a child that has not handed back its report does not settle on its own.** It keeps upstream's mechanism and Loom's automatic recovery. The guard lives in a Loom-only file, so it never conflicts with upstream.
+
+  **Who it touches, and how you would notice.** Your workstreams, not your screen. Children have no sidebar rows, a root's Waiting or Done badge counts hand-backs rather than settled flags, and a message to a settled child wakes it. What can be lost is Loom's automatic recovery: the one automatic resume after a provider error, and the reroute when a subscription hits its usage limit, both skip settled threads. Settlement and both recovery checks run every minute, so without the guard a child that fails can be settled before it is resumed. You would notice it as a workstream that stops moving: the parent waits for a report that never comes, until someone writes to the child.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["Children that settle on the first sweep after the deploy", "**About 250** finished children under live roots (251 on 30 Nov: 237 completed, 11 interrupted, 2 cancelled, 1 failed). Under the guard, only those that have handed back.", "Read-only count, 30 Nov; runbook §6.1"],
+      ["After that", "Each child settles within a minute of its run ending.", "Upstream #43558"],
+      { "tone": "warning", "cells": ["Children whose runs failed", "**14 children in November** (34 failed runs), 1 of them in the last 7 days. How many of those settlement would have reached before the resume is not measured; the runbook puts the exposure at roughly a dozen a month.", "Server researcher's findings"] },
+      ["Why every Loom child is caught", "Upstream's new rule is for subagents with no running task. Every Loom child is stored as a subagent of its parent, and none has a task record (0 of 6,949).", "Runbook §6.1"],
+      ["Loom's settlement holds that still apply", "A child awaiting its orchestrator, or with unfinished children of its own, does not settle.", "`Orchestrator.loom.ts`"],
+      ["The guard's one edge", "A child with no hand-back under a parent that is itself settled or archived would never settle on its own (about 4 threads today). The server-side work exempts that case if it is cheap.", "Runbook §6.1"]
+    ]}
+  />
+
+  **What pull 16 did, as the runbook records it.** Pull 16 took upstream's earlier rule (#19665), "a Loom child settles once its root settles", as one of the runbook's carried rulings rather than a question to you. Pull 16's rulings document listed it among the changes you would see on deploy whichever way you ruled:
+
+  > Loom children settle when their parent settles, not after five idle days. About five settle on the first sweep.
+
+  Upstream's new rule silently reverses that: it merged with no conflict, so without a ruling it would ship as is.
+
+  <Table
+    density="compact"
+    columns={["Option", "What happens to your workstreams", "What it costs"]}
+    rows={[
+      { "tone": "warning", "cells": [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Upstream's rule plus the guard**" }, "Children that handed back settle at once, as upstream intends. A child still on its brief (failed, usage-limited, waiting on a person) stays unsettled, so recovery keeps working.", "One clause and one test in a Loom-only file"] },
+      ["**Upstream's rule as merged**", "About 250 settle on the first sweep, then each within a minute of its run ending. A failed or usage-limited child can miss its automatic resume, each one a stalled workstream until noticed.", "Nothing to write"],
+      ["**Keep pull 16's behaviour**", "Children settle only with their root, as today.", "One marked clause inside `ProjectionStore.ts`, upstream's busiest server file, re-merged every pull"]
+    ]}
+  />
+
+  **What changes if you accept.** In `apps/server/src/orchestration-v2/Orchestrator.loom.ts`, the function that decides whether a Loom thread may settle gains one clause: a child with no hand-back does not settle automatically. One test proves it, and the existing "settle on merge" test for shippers is pointed at the new rule. The agent smoke test then checks that a child that handed back settles within a minute and one without stays unsettled.
+
+  **If you change your mind after the merge:** each answer is one clause and one test, so switching is minutes either way. **If you have not replied at all** by the time the server-side work reaches it, that step waits for you; once you reply, leaving this card untouched takes the recommendation.
+
+  <ReviewChoice itemId="child-settlement" label="2 · Child threads: upstream's rule plus the Loom guard" placeholder="To choose another option, Reject and name it: upstream's rule as merged, or keep settling with the root…" />
+</Card>
+
+## 3. Two you would see
+
+<Card
+  eyebrow="3 · CHANGED-FILES CARD"
+  heading={"Upstream removed the \"N changed files\" card under each assistant reply, on web and phone. Take the removal, or keep the card as a Loom component?"}
+  tone="info"
+  badge="recommend: take the removal"
+  meta={["about 50 cards a day", "in the merge now, on the removal side", "overruling later: about a day"]}
+>
+  **Recommended: take upstream's removal.** Nothing in Loom depends on the card, the same changes are one click away elsewhere, and keeping it means carrying about 550 lines of upstream's deleted code for good.
+
+  **Who it touches, and how you would notice.** You, after any reply that changed files: the collapsible "N changed files +X −Y / Open diff" tree is no longer under it. A turn's changes are still in the Diff panel's turn picker, the "Open diff" button on a file-change row in the work log, Thread details' "Changes" row, and the phone's review screen. What goes is the one-glance file list under the reply and the click straight to one file.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["How often you see it", "338 of 2,030 runs since 23 Nov changed files, across 170 threads: about **50 cards a day**.", "Read-only query, 30 Nov"],
+      ["Upstream's reason", "The card repeated the Diff panel, and it forced a run to stay busy until its checkpoint was captured.", "Upstream #41317"],
+      ["What Loom reads instead", "Loom's change review, author chips, file chips and run summaries read other data. No Loom file imports the card.", "Web-chat researcher's findings"],
+      ["Keeping it", "About 550 lines and their timeline plumbing carried by Loom. The card would likely appear a moment after the reply rather than with it, because upstream now ends a run before its checkpoint lands (#41362). Inferred, not tried.", "Runbook §6.10"]
+    ]}
+  />
+
+  **Your words on a similar case.** In pull 16 you ruled on the diff highlight colour (24 Nov), and the runbook cites it here:
+
+  > Just take upstream's - they fixed the same bug we fixed, T3 Code has a better *considered* design than loom (for UI elements), and I never made a proactive choice on the colours.
+
+  That ruling was about colours, not this card; the recommendation rests on the card having no Loom dependants, not on it.
+
+  **If you change your mind after the merge:** about a day's work to re-add it as a Loom-owned component, as its own PR.
+
+  <ReviewChoice itemId="changed-files-card" label="3 · Changed-files card: take upstream's removal" placeholder="To keep the card as a Loom component instead, Reject and say so…" />
+</Card>
+
+<Card
+  eyebrow="4 · USAGE PAGE"
+  heading={"Upstream now asks before reading each agent's usage history. After the deploy, Usage shows \"Show agent usage?\" with one row, Pi. Answer it yourself, have it answered at deploy, or make Pi always allowed?"}
+  tone="info"
+  badge="recommend: answer it yourself"
+  meta={["one click, once, after the deploy", "nothing in the code", "reversible in Settings → Providers"]}
+>
+  **Recommended: answer it yourself.** It is your consent to give, it is one click once, and it adds nothing to the fork.
+
+  **Who it touches, and how you would notice.** You, the first time you open Usage after the deploy: the whole page, both its tabs, shows the question until you answer. Allow, and it reads as today. The sidebar quota pill, the hub's bars and login alerts, and Loom's per-thread spend do not go through the question and keep reading throughout.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["The question", "\"Show agent usage?\", one row: \"Pi · Session history\". Allow or Don't allow.", "Upstream #43948"],
+      ["What drops off Usage for good", "Claude Code and Codex CLI history from outside Loom: 5 Claude and 3 Codex session files since 1 Nov, against more than 2,000 Pi files. Loom lists only Pi, so the app never asks about the others.", "Providers researcher's findings"],
+      ["Where to change the answer later", "Settings → Providers → Pi gains a \"Usage access\" switch.", "Upstream #43948"]
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see"]}
+    rows={[
+      { "tone": "info", "cells": [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Answer it yourself**" }, "One click on Allow after the deploy; Usage reads as today."] },
+      ["**Have it answered at deploy**", "No question; an answer recorded on your behalf as a deploy step."],
+      ["**Make Pi always allowed**", "No question ever. A marked Loom line carried every pull, overriding a consent upstream built on purpose."]
+    ]}
+  />
+
+  **After you answer**, the post-deploy check confirms Pi's usage-source settings survived in `settings.json`, since the answer is saved by rewriting the whole Pi entry.
+
+  <ReviewChoice itemId="usage-consent" label="4 · Usage: answer the one question yourself" placeholder="To choose another option, Reject and name it: answer it at deploy, or Pi always allowed…" />
+</Card>
+
+## 4. Two acts on the host
+
+Nothing here touches the code. Both are about how the deploy goes.
+
+<Card
+  eyebrow="5 · WATCHED RESTART"
+  heading="The service launcher running the cockpit dates from before pull 16, and its replacement has never started. Restart once, watched, before the deploy, or leave its first start to some later unattended restart?"
+  tone="accent"
+  badge="recommend: restart once before the deploy"
+  meta={["about 30 s of reconnecting", "you run it, over SSH", "no cost to the code either way"]}
+>
+  **Recommended: restart once before the deploy, watched.** If the new launcher misbehaves, it does so on today's release, not tangled with the pull's code.
+
+  **Who it touches.** Everyone on the cockpit for about 30 seconds of "reconnecting"; running turns are interrupted and resume afterwards, as in a deploy. **You run it yourself, over SSH, outside Loom**, because it restarts the server every agent's shell runs under, so an agent inside Loom cannot run and watch it.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["The launcher running today", "Started 17 Nov from release `b0e4fd7`, from before pull 16, on a Node binary since replaced.", "Deploy researcher, read on the host 30 Nov"],
+      ["The one waiting", "Pull 16's newer launcher, which this pull extends with five upstream fixes (for example, it rebuilds a missing state file). It first starts at the next restart of the cockpit service, whenever that is.", "Runbook, deploy notes item 1"],
+      ["If skipped", "The deploy still works through the old launcher, as the 23, 24 and 25 Nov deploys did.", "Same"],
+      ["Already asked once", "Pull 16's post-deploy recap asked for this restart; it has not happened.", "Deploy researcher's findings"]
+    ]}
+  />
+
+  **How.** `systemctl --user restart loom-cockpit`, then check the launcher process rather than `loom-deploy status`: `P=$(systemctl --user show -p MainPID --value loom-cockpit); ps -o lstart= -p $P; tr '\0' ' ' </proc/$P/cmdline` should name `releases/20261125-035828-ef40088/…` with a start time of the restart, and `~/.t3/cockpit/runtime/service-state.json` should read `"protocol": 4`.
+
+  <ReviewChoice itemId="watched-restart" label="5 · Restart the cockpit once, watched, before the deploy" placeholder="To skip it and let the deploy run through the old launcher, Reject and say so…" />
+</Card>
+
+<Card
+  eyebrow="6 · DEPLOY ORDER"
+  heading="The cockpit runs PR #627. Loom's main has two newer PRs, one of which bumps bundled pi from 1.5.1 to 1.6.1. Let them ride with the pull's deploy, or deploy main first?"
+  tone="accent"
+  badge="recommend: let them ride"
+  meta={["decided before the pull's PR merges", "an agent can run the deploy on your word", "no cost to the code"]}
+>
+  **Recommended: let them ride, as you chose for pull 16.** One deploy fewer, and the rollback risk is small because the host's own pi is already 1.6.1.
+
+  **Your words from pull 16** (23 Nov), as the runbook quotes them: "No separate deploy; let them ride with the pull".
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["What `main` adds", "#628 (documents only) and #629 (bundled pi 1.5.1 → 1.6.1: GPT-6.2 Sol and Astra, Codex prompt-cache fixes). Neither has a migration.", "Runbook, deploy notes item 2"],
+      ["If they ride", "Rolling back the pull also returns to pi 1.5.1, and a pi-shaped problem after the deploy has two suspects.", "Same"],
+      ["If `main` goes first", "An ordinary five-minute deploy now, so pi 1.6.1 is proven on its own and a rollback of the pull lands on it.", "Same"]
+    ]}
+  />
+
+  **Who can do it.** If you choose main first, the orchestrator runs `loom-deploy deploy` when you name the moment, because a deploy restarts Loom under every running thread. The choice ends when the pull's PR merges, since from then on `main` is the pull.
+
+  <ReviewChoice itemId="deploy-order" label="6 · Deploy order: let #628 and #629 ride with the pull" placeholder="To deploy main first, Reject and say when (or write now)…" />
+</Card>
+
+## 5. Three housekeeping
+
+None of these changes what you see under the recommended answer.
+
+<Card
+  eyebrow="7 · SIDEBAR ROW EDITOR"
+  heading="Upstream made sidebar rows customisable. Loom's sub-thread rollup and goal task count ride inside the Provider item. Leave them there, make them editor items of their own, or drop them?"
+  tone="neutral"
+  badge="recommend: ride with the provider icons"
+  meta={["cards look as today", "in the merge now", "the second option is purely additive later"]}
+>
+  **Recommended: leave them riding with the provider icons.** With the default layout your cards look as today, and making them their own items later is a follow-up with no rework.
+
+  **What you see.** Settings → Appearance gains "Sidebar thread rows", an editor for what each card shows and where. Untouched, cards look as today, minus the green and red `+N −N` count of the latest run, which upstream removed (not a choice here). If you move or hide "Provider" in the editor, the two pills move or hide with it.
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Ride with the provider icons**" }, "Cards as today; the pills follow Provider if you rearrange.", "Nothing more"],
+      ["**Their own editor items** (\"Sub-threads\", \"Goal tasks\")", "Placeable and hideable like any item, on web and phone.", "About 100 lines across five upstream files, a follow-up after the merge"],
+      ["**Drop them for upstream's \"Running subagents\"**", "Loses the rollup, its popover and the goal count.", "Upstream's item is always empty for Pi threads"]
+    ]}
+  />
+
+  <ReviewChoice itemId="sidebar-pills" label="7 · Sidebar pills: ride with the provider icons" placeholder="To choose another option, Reject and name it: their own editor items, or drop them…" />
+</Card>
+
+<Card
+  eyebrow="8 · DURABLE WORKFLOWS"
+  heading="Upstream's biggest feature this week is durable workflows: scripted automations, off by default behind a Labs switch. Leave it as shipped and off, hide the switch, or adopt it for Loom?"
+  tone="neutral"
+  badge="recommend: take as shipped, off"
+  meta={["one new switch in Labs", "in the merge now", "adoption is separate work"]}
+>
+  **Recommended: take it as shipped, off.** Nothing runs, no page appears, and your agents are unchanged.
+
+  **What it is.** A script that chains agent threads, code, schedules and questions to a person, survives restarts, and has its own Workflows page. It overlaps Loom's workstreams, question cards and scheduled tasks, but it is a script written in advance, where a workstream is built by agents as they go.
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Take as shipped, off**" }, "One new switch in Settings → Labs; nothing else.", "Nothing"],
+      ["**Hide the switch**", "Nothing visible.", "Marked lines in an upstream settings panel, carried every pull"],
+      ["**Adopt it**", "Workflows shaped for Loom: their questions in Loom's inbox, Pi steps able to return results.", "Its own goal after the merge"]
+    ]}
+  />
+
+  **If you turn it on without that work**, runs and their questions live only on the Workflows page, never in Loom's inbox, and a Pi step that returns a typed result fails and pauses its run.
+
+  <ReviewChoice itemId="workflows" label="8 · Durable workflows: take as shipped, off" placeholder="To choose another option, Reject and name it: hide the switch, or adopt it…" />
+</Card>
+
+<Card
+  eyebrow="9 · TRADEMARK POLICY"
+  heading="Upstream added a trademark policy: a published fork must say prominently that it is unofficial and drop T3 Code's name and icons. Loom's repository is public. Do nothing now, add one README sentence, or also rebrand the app?"
+  tone="neutral"
+  badge="recommend: one README sentence"
+  meta={["the public repository's README", "in the merge commit if ruled by then", "no cost to defer"]}
+>
+  **Recommended: one README sentence in the pull.** It is a minute's work in a file that is Loom's own and read only by people.
+
+  The sentence: "Loom is an unofficial fork, not affiliated with or endorsed by T3 Tools, Inc."
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["What the policy asks of a published fork", "\"Use your own branding. Remove and replace the T3 Code name, wordmark, logos, application icons, and other T3 branding\", and \"Make it unmistakably clear that your project is unofficial\".", "Upstream `TRADEMARK.md` (#41898)"],
+      ["Loom today", "`QuinRiva/loom` is public. Its README opens \"Loom is a fork of T3 Code\" but does not say unofficial, and the app still carries T3 Code's name and icons.", "Runbook §8.1"],
+      ["What the sentence does not cover", "The name and icons. Only the third option meets the policy fully, and it is separate, large work.", "Same"]
+    ]}
+  />
+
+  **If you rule after the merge commit:** the sentence becomes a one-line follow-up; nothing else waits on it.
+
+  <ReviewChoice itemId="trademark" label="9 · Trademark: one README sentence saying Loom is unofficial" placeholder="To choose another option, Reject and name it: nothing now, or also rebrand the app…" />
+</Card>
+
+## 6. One answer for the whole batch
+
+If the recommendations are right as they stand, the first question is the only thing to click. The second is a view the runbook asks for alongside card 1, with no recommendation of its own.
+
+<QuestionForm
+  questions={[
+    {
+      "id": "all-as-recommended",
+      "title": "Take the recommended answer on all nine?",
+      "subtitle": "Under them, the 97 deleted threads are copied aside before the deploy and Delete then becomes permanent; finished child threads settle when they hand back, failed ones stay to be resumed; the changed-files card goes; you click Allow once in Usage; you restart the cockpit once yourself before the deploy; pi 1.6.1 rides with the pull; one README sentence says Loom is unofficial.",
+      "mode": "single",
+      "options": [
+        { "id": "all", "label": "Yes, all nine as recommended", "recommended": true, "detail": "The orchestrator takes the copy of the deleted history just before the deploy, and runs nothing on the host before you say." },
+        { "id": "except", "label": "As recommended, except the cards I marked Reject or Discuss", "detail": "Every card you left untouched takes its recommendation." }
+      ],
+      "refs": [{ "label": "1. All nine at a glance", "anchor": "1-all-nine-at-a-glance" }]
+    },
+    {
+      "id": "delete-reaches-loom-tables",
+      "title": "Should Delete also erase what Loom's own tables keep about a deleted thread?",
+      "subtitle": "Upstream's purge leaves Loom's workstream records, thread history, consults, peer messages and review snapshots in place, so a deleted thread's text partly survives there. Whatever you answer is a follow-up after the pull, not merge work.",
+      "mode": "single",
+      "options": [
+        { "id": "leave", "label": "No, leave Loom's tables as they are", "detail": "A deleted thread's Loom records stay; nothing to build." },
+        { "id": "reach", "label": "Yes, make Delete reach them too, as a follow-up", "detail": "A Loom change after the pull, so Delete means gone everywhere." },
+        { "id": "later", "label": "No view yet; ask again later" }
+      ],
+      "allowOther": true,
+      "refs": [{ "label": "2. The two that carry real stakes", "anchor": "2-the-two-that-carry-real-stakes" }]
+    }
+  ]}
+/>
+
+<Details summary="What else you will see change on deploy whichever way you rule (the pull's own changes, none of them a question)">
+  - **Sidebar:** cards lose the green and red `+N −N`; a pin button on hover; a machine-load icon when the VM is short on memory or disk (hideable); a lost connection shows "Reconnecting" over Loom's attention label; search results stay open after you open one; hover cards open after 600 ms instead of 150 ms.
+  - **Files:** big files open in full (a Markdown report or log over 1 MB renders to the end); logs, CSV and notebooks keep their place across a thread switch; in "Everything" the Files tree keeps open folders across a reload, shared by a parent and its children; Office, PDF and zip previews ask for a password.
+  - **Chat and composer:** code blocks in replies can be previewed; tables copy as aligned text or PNG; threads open at their end; draw on an image before sending; attach a folder.
+  - **Cmd+K** settles, pins and snoozes the open thread.
+  - **Pi threads:** "(empty response)" no longer appears; rewinds after a session switch land correctly; the context ring reads a little lower, because T3's tool schemas stop counting twice.
+  - **In a focused terminal on Linux,** Ctrl+Alt+[ and Ctrl+Alt+] cycle terminals instead of switching tabs.
+  - **Unchanged:** your agents' tool lists and everything they read; Loom's workstreams, inbox and question cards; `pnpm ship`.
+  - **On the host:** Node unchanged; twelve upstream migrations in under a second, so about 30 s of "reconnecting" as in any deploy; the first browser-tool call downloads a new headless Chrome (about 132 MB); the phone app rebuilds in full and you install it from the in-app notice; the Slack bridge restarts by itself.
+
+  The full list is in `docs/upstream-sync/42-cadence-pull-17-20261130/00-headline.md`, and the table these nine cards come from is §8.1 of `docs/upstream-sync/42-cadence-pull-17-20261130/08-pre-rulings.md`.
+</Details>
