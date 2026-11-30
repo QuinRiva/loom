@@ -306,6 +306,7 @@ it.effect("hands the production composer's prompt, extension and env to the adap
         Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-loom-composer-psm-" })),
         Layer.provide(ServerSettings.layerTest({ rootCacheLongShare: 1 })),
         Layer.provide(NodeServices.layer),
+        Layer.provide(NodeCrypto.layerDigest),
         Layer.orDie,
       ),
     );

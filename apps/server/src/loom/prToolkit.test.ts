@@ -1,8 +1,8 @@
 /**
- * A PR-watch wake reaches a Loom thread holding `awaiting_acceptance` without clearing the hold;
- * settle-on-merge settles a childless done shipper, never a root with unfinished children. Every
- * Loom child has `subagent` lineage, which upstream refuses PR watches for, so a Loom sidecar row
- * exempts it; an upstream subagent with no row is still refused.
+ * A PR-watch wake leaves a Loom thread's `awaiting_acceptance` hold; a done shipper settles once
+ * its run ends, never a child that has not handed back nor a root with unfinished children.
+ * Loom children have `subagent` lineage, which upstream refuses PR watches for: a Loom sidecar
+ * row exempts one; an upstream subagent with no row is still refused.
  */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -23,9 +23,11 @@ import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import * as GitManager from "../git/GitManager.ts";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { makeLoomChildThread } from "../orchestration-v2/Orchestrator.loom.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as PendingSettleScripts from "../orchestration-v2/PendingSettleScripts.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as PullRequestWatchReactor from "../orchestration-v2/PullRequestWatchReactor.ts";
@@ -35,9 +37,13 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { LoomStoreV2 } from "./projection/LoomStore.ts";
 import {
+  awaitStoredEvent,
+  completeSeededRun,
   dispatch,
   LoomOrchestratorTestLayer,
+  seedRunningRun,
   seedThread,
+  seedUsageLimitedRun,
   spawnChild,
   testModelSelection,
   writeEvents,
@@ -59,7 +65,11 @@ const TestLayer = Layer.mergeAll(
           summary: () => Effect.die("no host lookup: the link snapshot is merged"),
           subscribeMerges: Effect.succeed(Stream.empty),
         }),
-        Layer.mock(TerminalManager.TerminalManager)({ closeIdle: () => Effect.void }),
+        Layer.mock(TerminalManager.TerminalManager)({
+          closeIdle: () => Effect.void,
+          hasActiveSubprocess: () => Effect.succeed(false),
+        }),
+        PendingSettleScripts.layer,
         Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
           runForThread: () => Effect.succeed({ status: "no-script" } as const),
         }),
@@ -238,7 +248,7 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
   it.effect(
     // Upstream's rule (pull 16 §6.5, taken): a child is a settlement candidate only once its
     // parent has settled, so a merge settles neither the done shipper nor its busy root.
-    "settle-on-merge settles neither a done shipper under an active root nor a root with a live child",
+    "a done shipper settles once its run ends under an active root; a usage-limited child without an outcome and its root do not",
     () =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -248,6 +258,10 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
         yield* seedLoomRoot(root);
         yield* spawnChild({ parentThreadId: root, threadId: shipper, role: "shipper" });
         yield* spawnChild({ parentThreadId: root, threadId: live, graphKey: "live" });
+        yield* seedRunningRun({ threadId: shipper });
+        yield* completeSeededRun({ threadId: shipper });
+        // Its run ended on a usage limit: settled now, it would miss its automatic resume.
+        yield* seedUsageLimitedRun({ threadId: live });
         yield* dispatch({
           type: "thread.outcome.set",
           commandId: CommandId.make("pr-merge-shipper-done"),
@@ -282,8 +296,15 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
           });
         }
 
+        const before = yield* (yield* EventSink.EventSinkV2).latestSequence();
         const settlement = yield* ThreadSettlementService.ThreadSettlementServiceV2;
         yield* settlement.start();
+        // The sweep that settles the shipper has already passed over the blocked root and child.
+        yield* awaitStoredEvent({
+          afterSequence: before,
+          threadId: shipper,
+          predicate: (event) => event.type === "thread.settled",
+        });
         yield* settlement.drain;
 
         const settled = (threadId: ThreadId) =>
@@ -291,7 +312,7 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
             orchestrator.getThreadProjection(threadId),
             (projection) => projection.thread.settledAt !== null,
           );
-        assert.isFalse(yield* settled(shipper));
+        assert.isTrue(yield* settled(shipper));
         assert.isFalse(yield* settled(root));
         assert.isFalse(yield* settled(live));
       }).pipe(Effect.scoped),

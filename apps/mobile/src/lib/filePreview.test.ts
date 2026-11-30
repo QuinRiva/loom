@@ -199,6 +199,7 @@ vi.mock("../state/entities", () => ({
 }));
 vi.mock("../state/peerLinks", () => ({ useLinkedEnvironments: () => new Map() }));
 vi.mock("../features/threads/useOpenThreadLink", () => ({ useOpenThreadLink: () => vi.fn() }));
+vi.mock("../features/threads/HandoffRequestCard", () => ({ HandoffRequestCard: () => null }));
 vi.mock("../state/use-thread-selection", () => ({
   useThreadSelection: () => ({ selectedThread: null }),
 }));
@@ -259,6 +260,8 @@ vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("expo/fetch", () => ({}));
 vi.mock("react-native-svg", () => ({}));
 vi.mock("uniwind", () => ({}));
+// loom: ThreadFeed's control cards reach Chip and navigation, which this suite does not load.
+vi.mock("../features/threads/ControlCard.loom", () => ({ ControlCardRow: () => null }));
 vi.mock("../components/ui/Dialog", () => ({}));
 vi.mock("../components/ui/Sheet", () => ({
   Sheet: ({ children }: { children?: ReactNode }) => children,
@@ -310,7 +313,12 @@ vi.mock("../features/layout/workspace-content-width", () => ({
   useWorkspaceSettledContentWidth: () => null,
 }));
 vi.mock("../features/settings/appearance/AppearancePreferencesProvider", () => ({
-  useAppearancePreferences: () => ({ appearance: { baseFontSize: 14 }, themeAppearance: "dark" }),
+  useAppearancePreferences: () => ({
+    appearance: { baseFontSize: 14 },
+    themeAppearance: "dark",
+    fontFamilies: { regular: "System", medium: "System", bold: "System" },
+    monoFontFamily: "ui-monospace",
+  }),
 }));
 vi.mock("./useUniwindTheme", () => ({
   useUniwindTheme: () => new Proxy({}, { get: () => "#000000" }),
@@ -483,11 +491,10 @@ describe("ThreadInlineFilePreview playback", () => {
       });
       // loom: the tap's lookup: the root stat (held open below) misses, and the index finds the file.
       audio.query
-        .mockImplementation(
-          async (_registry: unknown, atom: { input: { references?: unknown } }) =>
-            atom.input.references
-              ? { _tag: "Success", value: { entries: [{ path: "/repo/src/target.ts" }] } }
-              : { _tag: "Success", value: { kind: "file" } },
+        .mockImplementation(async (_registry: unknown, atom: { input: { references?: unknown } }) =>
+          atom.input.references
+            ? { _tag: "Success", value: { entries: [{ path: "/repo/src/target.ts" }] } }
+            : { _tag: "Success", value: { kind: "file" } },
         )
         .mockReturnValueOnce(lookup);
       audio.refresh.mockResolvedValue(uri);

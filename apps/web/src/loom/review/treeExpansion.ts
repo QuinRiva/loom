@@ -1,8 +1,7 @@
 /**
- * loom: the Files tree's folder expansion outlives the tree, which unmounts when a file opens. Tier 1
- * per thread but held in memory, not persisted: an expanded set grows with the repo and names
- * folders that may be gone next launch. Only transitions are recorded (a folder collapsed because it
- * just loaded is not a choice); Changed only seeds every folder open, and a stored collapse wins.
+ * loom: Files-tree folder expansion under Changed only (Everything uses upstream's memory); it
+ * outlives the tree. Tier 1 per thread, in memory, not persisted: the set grows with the repo.
+ * Only transitions count (a folder collapsed on load is not a choice); a stored collapse wins.
  */
 import type { FileTree, FileTreeDirectoryHandle } from "@pierre/trees";
 import { useEffect } from "react";

@@ -1,5 +1,6 @@
 // loom: DL-74 on V2 — deleting a thread leaves no provider-session binding rows, even for a
 // session idle release already recorded as stopped (driver plan §5b, DR-10).
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -34,7 +35,7 @@ const adapter = {
 const database = SqlitePersistence.layerMemory;
 const testLayer = Layer.mergeAll(
   database,
-  ProjectionStore.layer.pipe(Layer.provide(database)),
+  ProjectionStore.layer.pipe(Layer.provide(database), Layer.provide(NodeCrypto.layerDigest)),
   ProviderReplayHarness.layerWithRegistry(
     { name: "loom-thread-deletion" },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),

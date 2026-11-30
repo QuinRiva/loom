@@ -186,12 +186,12 @@ it.effect("a steered control wake that misses its turn starts the next one, loom
           first.runId,
         );
 
-        // …and the turn ends before the worker delivers it.
+        // …and the turn ends before the worker delivers it; the run completes with it.
         const settled = yield* awaitEvent(
           (event) =>
             event.type === "run.updated" &&
             event.payload.id === first.runId &&
-            event.payload.status === "waiting",
+            event.payload.status === "completed",
         );
         const turn = (yield* orchestrator.getThreadProjection(threadId)).providerTurns[0]!;
         yield* Queue.offer(events, {

@@ -83,7 +83,6 @@ const shared = {
   onRetryWorkspacePreparation: null,
   onImageExpand: noop,
   onOpenThread: noop,
-  onOpenTurnDiff: undefined,
   onToggleWorkGroup: noop,
   onToggleWorkEntry: noop,
   onToggleTurnFold: noop,

@@ -173,11 +173,7 @@ export const decides = (
 
 /** Lower-case, one space, straight quotes: a quote survives re-wrapping and typographic quotes. */
 const normalise = (text: string) =>
-  text
-    .toLowerCase()
-    .replaceAll(/[‘’]/g, "'")
-    .replaceAll(/[“”]/g, '"')
-    .replaceAll(/\s+/g, " ");
+  text.toLowerCase().replaceAll(/[‘’]/g, "'").replaceAll(/[“”]/g, '"').replaceAll(/\s+/g, " ");
 
 const quotes = (text: unknown, fragments: ReadonlyArray<string>, all = false) => {
   if (typeof text !== "string") return false;

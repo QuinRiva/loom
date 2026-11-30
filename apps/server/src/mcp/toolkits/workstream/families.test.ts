@@ -17,6 +17,7 @@ import { PullRequestsToolkit } from "../pullRequests/tools.ts";
 import { ThemeToolkit } from "../theme/tools.ts";
 import { ThreadToolkit } from "../thread/tools.ts";
 import { ToolSearchToolkit } from "../toolSearch/tools.ts";
+import { WorkflowToolkit } from "../workflow/tools.ts";
 import { WorktreeToolkit } from "../worktree/tools.ts";
 import { LOOM_TOOL_DEFS } from "./defs.ts";
 import {
@@ -116,7 +117,7 @@ describe("Loom tool families", () => {
     expect(PULL_REQUESTS).toContain("mcp__t3-code__link_pull_request");
   });
 
-  it("withholds exactly upstream's orchestration-shaped toolkits, tool search, issues, feedback, theme, send_to_user and the PR toolkit beyond its base, and none of preview or device", () => {
+  it("withholds exactly upstream's orchestration-shaped toolkits, tool search, issues, feedback, theme, send_to_user, workflows and the PR toolkit beyond its base, and none of preview or device", () => {
     const expected = [
       ...[
         OrchestratorToolkit,
@@ -130,6 +131,7 @@ describe("Loom tool families", () => {
         FeedbackToolkit,
         ThemeToolkit,
         MessageToolkit,
+        WorkflowToolkit,
       ].flatMap(namesOf),
       ...namesOf(PullRequestsToolkit).filter(
         (name) => !(PULL_REQUESTS as ReadonlyArray<string>).includes(name),
@@ -146,6 +148,15 @@ describe("Loom tool families", () => {
       "t3_queue",
       "t3_pending_request",
       "t3_thread_transfer",
+    ])
+      expect(UPSTREAM_WITHHELD_TOOLS).toContain(`mcp__t3-code__${name}`);
+    // Pull 17's new tools (§4.2).
+    for (const name of [
+      "t3_workflow",
+      "t3_mcp_servers_read",
+      "t3_mcp_server_update",
+      "t3_thread_handoff",
+      "t3_thread_import",
     ])
       expect(UPSTREAM_WITHHELD_TOOLS).toContain(`mcp__t3-code__${name}`);
     expect(UPSTREAM_WITHHELD_TOOLS).not.toContain("mcp__t3-code__preview_act");

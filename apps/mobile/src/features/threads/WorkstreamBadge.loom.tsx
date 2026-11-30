@@ -24,10 +24,7 @@ import {
   useGoalTaskCount,
 } from "../workstream/workstreamGoal.loom";
 import { workstreamBadgesAtom } from "../workstream/workstreamView.loom";
-import {
-  THREAD_LIST_V2_MONO_FONT as MONO_FONT,
-  selectedThreadRowColors,
-} from "./thread-list-v2-row-appearance";
+import { selectedThreadRowColors } from "./thread-list-v2-row-appearance";
 
 const badgeAtom = Atom.family((key: string) => {
   const [environmentId, threadId] = JSON.parse(key) as [EnvironmentId, ThreadId];
@@ -96,12 +93,11 @@ export function WorkstreamBadgeView(props: {
       />
       <Text
         className={cn(
-          "text-xs tabular-nums",
+          "font-mono text-xs tabular-nums",
           props.selected
             ? selectedThreadRowColors.mutedForegroundClassName
             : (tone?.text ?? props.mutedTextClassName),
         )}
-        style={{ fontFamily: MONO_FONT }}
       >
         {props.badge.settled}/{props.badge.total}
         {props.badge.flagged > 0 ? ` · ${props.badge.flagged}!` : null}
@@ -155,14 +151,13 @@ function GoalTasksCountView(props: {
         />
         <Text
           className={cn(
-            "text-xs tabular-nums",
+            "font-mono text-xs tabular-nums",
             props.selected
               ? selectedThreadRowColors.mutedForegroundClassName
               : all
                 ? "text-adaptive-emerald-600-400"
                 : props.mutedTextClassName,
           )}
-          style={{ fontFamily: MONO_FONT }}
         >
           {count.done}/{count.total}
         </Text>

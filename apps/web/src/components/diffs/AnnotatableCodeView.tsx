@@ -37,6 +37,7 @@ interface DiffCommentAnnotationEntry {
 
 interface DiffCommentAnnotationGroup {
   entries: DiffCommentAnnotationEntry[];
+  imagePath?: string;
 }
 
 type DiffCommentLineAnnotation = DiffLineAnnotation<DiffCommentAnnotationGroup>;
@@ -120,6 +121,9 @@ interface AnnotatableCodeViewProps {
         onComplete: (fileDiff: FileDiffMetadata, contents: string) => "accept" | "reject";
       }
     | undefined;
+  /** Git sends no patch for an image, so its row can show the file at this path instead. */
+  imagePreviewPath?: (fileDiff: FileDiffMetadata) => string | null;
+  renderImagePreview?: (path: string) => ReactNode;
 }
 
 interface DiffSelectionContext {
@@ -147,6 +151,8 @@ export function AnnotatableCodeView({
   onFileCollapsedChange,
   authorCard, // loom
   loomEdit, // loom: inline diff editing
+  imagePreviewPath,
+  renderImagePreview,
 }: AnnotatableCodeViewProps) {
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const removeReviewComment = useComposerDraftStore((store) => store.removeReviewComment);
@@ -212,7 +218,14 @@ export function AnnotatableCodeView({
             text: comment.text,
           });
         }, []);
-      const annotations = draft?.fileKey === fileKey ? [...persisted, draft.annotation] : persisted;
+      const imagePath = imagePreviewPath?.(fileDiff) ?? null;
+      const annotations = [
+        ...persisted,
+        ...(draft?.fileKey === fileKey ? [draft.annotation] : []),
+        ...(imagePath === null
+          ? []
+          : [{ side: "additions" as const, lineNumber: 0, metadata: { entries: [], imagePath } }]),
+      ];
       return {
         id: fileKey,
         type: "diff",
@@ -221,7 +234,7 @@ export function AnnotatableCodeView({
         collapsed,
         ...(loomEdit ? { edit: loomEdit.active } : {}), // loom: inline diff editing
         version: fnv1a32(
-          `${fileVersion}:${collapsed ? "1" : "0"}:${loomEdit?.active ? "e" : ""}:${annotations
+          `${fileVersion}:${collapsed ? "1" : "0"}:${imagePath ?? ""}:${loomEdit?.active ? "e" : ""}:${annotations
             .flatMap((annotation) =>
               annotation.metadata.entries.map(
                 (entry) => `${entry.id}:${entry.rangeLabel}:${entry.text}`,
@@ -278,7 +291,8 @@ export function AnnotatableCodeView({
       text: "",
     });
     if (!comment) return;
-    authorCard?.onFocus({ filePath, range }); // loom: diff author query
+    const selection = comment.selection ?? range;
+    authorCard?.onFocus({ filePath, range: selection }); // loom: diff author query
     setLoomCommenting(false); // loom
     setDraftText("");
     setDraft({
@@ -286,10 +300,12 @@ export function AnnotatableCodeView({
       filePath,
       previousFilePath: resolveFileDiffPreviousPath(item.fileDiff),
       annotation: {
-        side: annotationSide(range),
-        lineNumber: range.end,
+        side: annotationSide(selection),
+        lineNumber: selection.end,
         metadata: {
-          entries: [{ id, kind: "draft", range, rangeLabel: comment.rangeLabel, text: "" }],
+          entries: [
+            { id, kind: "draft", range: selection, rangeLabel: comment.rangeLabel, text: "" },
+          ],
         },
       },
     });
@@ -386,6 +402,9 @@ export function AnnotatableCodeView({
           : null
       }
       renderAnnotation={(...[annotation]) => {
+        if (annotation.metadata.imagePath !== undefined) {
+          return renderImagePreview?.(annotation.metadata.imagePath) ?? null;
+        }
         const hasDraft = annotation.metadata.entries.some((entry) => entry.kind === "draft");
         return (
           <div

@@ -8,7 +8,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { cn } from "../../lib/cn";
 import { relativeTime } from "../../lib/time";
-import { selectedThreadRowColors, THREAD_LIST_V2_MONO_FONT } from "./thread-list-v2-row-appearance";
+import { selectedThreadRowColors } from "./thread-list-v2-row-appearance";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import { openThreadSearchTarget } from "./useFilteredThreadSearch.loom";
 
@@ -81,10 +81,7 @@ export const ShelllessSearchResultRow = memo(function ShelllessSearchResultRow(p
             <Text className={cn("text-3xs font-t3-bold", mutedClassName)}>Archived</Text>
           </View>
         )}
-        <Text
-          className={cn("text-sm tabular-nums", mutedClassName)}
-          style={{ fontFamily: THREAD_LIST_V2_MONO_FONT }}
-        >
+        <Text className={cn("font-mono text-sm tabular-nums", mutedClassName)}>
           {relativeTime(match.updatedAt)}
         </Text>
       </View>

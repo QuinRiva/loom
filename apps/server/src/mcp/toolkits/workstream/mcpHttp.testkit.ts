@@ -53,6 +53,11 @@ import * as ServerSettings from "../../../serverSettings.ts";
 import * as SourceControlRepositoryService from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../../../vcs/VcsStatusBroadcaster.ts";
+import * as MilestoneHub from "../../../milestones/MilestoneHub.ts";
+import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
+import * as HandoffTestkit from "../../../peer/handoff/ThreadHandoff.testkit.ts";
+import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
+import * as Workflows from "../../../workflows/Workflows.ts";
 import { HandoffDuplicateJudge } from "../../../loom/handoff/handoffDuplicates.ts";
 import { EmergentGoals } from "../../../loom/orchestration/EmergentGoalReactor.ts";
 import * as LoomGoalBroadcast from "../../../loom/projection/LoomGoalBroadcast.ts";
@@ -71,6 +76,7 @@ export interface McpServiceStubs {
   /** Upstream's tool access reads the caller here (`loadCaller`) before any handler runs. */
   readonly threadManagement?: Partial<ThreadManagementService.ThreadManagementService["Service"]>;
   readonly scheduledTasks?: Partial<ScheduledTaskService.ScheduledTaskService["Service"]>;
+  readonly pullRequests?: Partial<PullRequestService["Service"]>;
   readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
   readonly loomStore?: Pick<
     Partial<LoomStore.LoomStoreV2["Service"]>,
@@ -122,8 +128,13 @@ const stubServices = (stubs: McpServiceStubs) =>
     Layer.mock(GitManager)({}),
     Layer.mock(IssueService)({}),
     Layer.mock(ThreadIssueService)({}),
-    Layer.mock(PullRequestService)({}),
+    Layer.mock(PullRequestService)(stubs.pullRequests ?? {}),
     Layer.mock(TaskFolders)({}),
+    Layer.mock(HostResources.HostResources)({}),
+    Layer.mock(MilestoneHub.MilestoneHub)({}),
+    Layer.mock(ThreadImportService.ThreadImportService)({}),
+    Layer.mock(Workflows.Workflows)({}),
+    HandoffTestkit.layerUnused,
     loomToolkitServiceStubs(stubs.loomStore, stubs.consult),
   );
 

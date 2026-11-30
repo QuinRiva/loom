@@ -20,7 +20,7 @@ vi.mock(import("../../state/use-orchestration-command"), async (importOriginal) 
 // loom: the header's subscription meter chip needs a SidebarProvider this test does not mount.
 vi.mock("~/loom/SubscriptionMeter", () => ({ SubscriptionMeterChip: () => null }));
 vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
-  useThreadActionMenu: () => ({ openMenu, closeMenu: () => {} }),
+  useThreadActionMenu: () => ({ openMenu, closeMenu: () => {}, readMenu: () => null }),
 }));
 
 import { render, stubGlobal } from "../../../test/render";

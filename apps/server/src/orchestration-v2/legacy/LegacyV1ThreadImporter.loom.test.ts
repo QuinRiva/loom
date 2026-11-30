@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import { ControlPayload, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -13,6 +14,7 @@ import * as LegacyV1ThreadImporter from "./LegacyV1ThreadImporter.ts";
 
 const layerStores = Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
   Layer.provideMerge(SqlitePersistence.layerMemory),
+  Layer.provide(NodeCrypto.layerDigest),
 );
 const layerEventSink = EventSink.layer.pipe(Layer.provide(layerStores));
 const layerTest = Layer.mergeAll(

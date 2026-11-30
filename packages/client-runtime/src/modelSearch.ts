@@ -4,9 +4,8 @@ export type ModelPickerSearchableModel = {
   driverKind: string;
   providerDisplayName: string;
   name: string;
-  shortName?: string;
-  // loom: slug search — the only thing telling same-named models from each other.
   slug?: string;
+  shortName?: string;
   subProvider?: string;
   isFavorite?: boolean;
 };
@@ -18,11 +17,11 @@ function getModelPickerSearchFields(model: ModelPickerSearchableModel): string[]
   return [
     normalizeSearchQuery(model.name),
     ...(model.shortName ? [normalizeSearchQuery(model.shortName)] : []),
-    ...(model.slug ? [normalizeSearchQuery(model.slug)] : []), // loom: slug search
     ...(model.subProvider ? [normalizeSearchQuery(model.subProvider)] : []),
     normalizeSearchQuery(model.driverKind),
     normalizeSearchQuery(model.providerDisplayName),
     buildModelPickerSearchText(model),
+    ...(model.slug ? [normalizeSearchQuery(model.slug)] : []),
   ];
 }
 
@@ -49,14 +48,7 @@ function normalizeModelName(name: string): string {
 
 function buildModelPickerSearchText(model: ModelPickerSearchableModel): string {
   return normalizeSearchQuery(
-    [
-      model.name,
-      model.shortName,
-      model.slug, // loom: slug search
-      model.subProvider,
-      model.driverKind,
-      model.providerDisplayName,
-    ]
+    [model.name, model.shortName, model.subProvider, model.driverKind, model.providerDisplayName]
       .filter((value): value is string => typeof value === "string" && value.length > 0)
       .join(" "),
   );

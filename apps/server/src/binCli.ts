@@ -24,6 +24,7 @@ import { feedbackCommand } from "./cli/feedback.ts";
 import { goalCommand } from "./cli/goal.ts"; // loom: t3 goal (DT-26)
 import { loomMigrateCommand } from "./cli/loomMigrate.loom.ts"; // loom: t3 loom-migrate
 import { threadCommand } from "./cli/thread.ts";
+import { workflowCommand } from "./cli/workflow.ts";
 import { runDefaultServerCommand, serveCommand, startCommand } from "./cli/server.ts";
 import { updateCommand } from "./cli/update.ts";
 import {
@@ -97,6 +98,7 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
       loomMigrateCommand, // loom: t3 loom-migrate
       threadCommand,
       feedbackCommand,
+      workflowCommand,
       upCommand,
       statusCommand,
       serviceCommand,

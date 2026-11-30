@@ -419,8 +419,9 @@ export const loomHumanStopRaise = Effect.fn("loom.humanStopRaise")(function* (in
 
 /**
  * Settlement view of a Loom thread: `blocker` (why it must not settle — the
- * parent owes it a turn, or a live descendant is unfinished) and
- * `finishedRootAt` (a root with an outcome settles at its outcome time).
+ * parent owes it a turn, it is a child that has not handed back, or a live
+ * descendant is unfinished) and `finishedRootAt` (a root with an outcome
+ * settles at its outcome time).
  */
 const settleView = (
   threadId: ThreadId,
@@ -430,6 +431,11 @@ const settleView = (
   if (workstream === null) return { blocker: null, finishedRootAt: null };
   if (workstream.attention.includes("awaiting_orchestrator")) {
     return { blocker: `Thread ${threadId} is awaiting its orchestrator.`, finishedRootAt: null };
+  }
+  // Upstream settles a subagent once its run ends; a child still on its brief keeps its
+  // automatic resume, which skips settled threads (DL-2721).
+  if (workstream.parentThreadId !== null && workstream.outcome === null) {
+    return { blocker: `Thread ${threadId} has not handed back yet.`, finishedRootAt: null };
   }
   const unfinished = descendantsOf(threadId, tree.map(asNode)).find(
     (row) => row.outcome === null && row.archivedAt === null,

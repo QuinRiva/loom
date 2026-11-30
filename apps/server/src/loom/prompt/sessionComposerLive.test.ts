@@ -4,6 +4,7 @@
  * identity, first-launch fork replay and its drafter exceptions, the child readership clause, cache
  * retention, the extension path and the relocation clause.
  */
+import { layerDigest } from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
@@ -88,6 +89,7 @@ const composerDeps = (rootCacheLongShare: number) =>
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-loom-composer-" })),
     Layer.provideMerge(ServerSettings.layerTest({ rootCacheLongShare })),
     Layer.provideMerge(NodeServices.layer),
+    Layer.provide(layerDigest),
   );
 
 /** The running config's Loom directories, as the identity clause names them. */

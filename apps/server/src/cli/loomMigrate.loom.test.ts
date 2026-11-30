@@ -191,7 +191,10 @@ it.live(
         store.getThreadProjection(ThreadId.make(CODER)),
       ).pipe(
         Effect.provide(
-          ProjectionStore.layer.pipe(Layer.provide(NodeSqliteClient.layer({ filename: jacobDb }))),
+          ProjectionStore.layer.pipe(
+            Layer.provide(NodeCrypto.layerDigest),
+            Layer.provide(NodeSqliteClient.layer({ filename: jacobDb })),
+          ),
         ),
       );
       assert.equal(projection.thread.projectId, jacobProject!.project_id);
