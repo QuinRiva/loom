@@ -1604,7 +1604,7 @@ function FilePreviewPanelContent({
     !(tableDelimiter && renderTable) &&
     !renderBrowserFile &&
     !isDocument;
-  const truncatedReadShown = file.data?.truncated === true && renderMermaid; // loom: upstream's condition (#40631)
+  const truncatedReadShown = file.data?.truncated === true && renderMermaid; // loom: upstream's condition
   // loom: two independent reasons the preview can show less than the file holds: the server's
   // read cap on a rendered Mermaid diagram (every other truncated read now loads in full),
   // and this panel's line cap, which reaches only the elided raw text surface.

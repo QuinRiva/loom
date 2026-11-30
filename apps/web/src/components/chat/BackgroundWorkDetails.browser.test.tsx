@@ -146,6 +146,8 @@ it("offers to open a subagent running in a linked environment", async () => {
       attention={null}
       syncPhase={null}
       goal={null}
+      // loom: ThreadNow reports the sync error of this thread
+      threadRef={{ environmentId: EnvironmentId.make("mac"), threadId: ThreadId.make("parent") }}
       work={backgroundWorkNowItem({
         environmentId: EnvironmentId.make("mac"),
         threadId: ThreadId.make("parent"),

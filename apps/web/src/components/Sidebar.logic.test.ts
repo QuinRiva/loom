@@ -1915,6 +1915,7 @@ describe("filterSidebarV2VisibleThreads", () => {
         parentThreadId: null,
         relationshipToParent: null,
       },
+      source: makeThreadFixture().source, // loom: side-thread placement reads `source`
     });
     const visible = filterSidebarV2VisibleThreads(
       [

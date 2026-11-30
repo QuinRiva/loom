@@ -96,6 +96,7 @@ it.each([
     questions: [question],
     responseCapability: "live",
     dismissible: false,
+    blocking: true, // loom: a `loom-ask:` request's blocking fact
   } satisfies PendingThreadRequests["userInputs"][number];
   const requests = Atom.make<PendingThreadRequests | null>({
     approvals: [],

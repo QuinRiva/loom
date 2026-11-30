@@ -1134,6 +1134,7 @@ describe("rightPanelStore", () => {
                   id: "file:app.log",
                   kind: "file",
                   relativePath: "app.log",
+                  absolutePath: null, // loom: absolute file paths
                   revealLine: 42,
                   revealRequestId: persistedId,
                 },

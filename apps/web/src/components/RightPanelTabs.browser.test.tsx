@@ -209,7 +209,12 @@ function panel(activeSurface: RightPanelSurface) {
 }
 
 it("drags a Shift-clicked range and closes it from a selected tab's menu", async () => {
-  const files: RightPanelSurface = { id: "files", kind: "files" };
+  const files: RightPanelSurface = {
+    id: "files",
+    kind: "files",
+    revealPath: null, // loom: files reveal fields
+    revealRequestId: 0, // loom: files reveal fields
+  };
   const linkedItems: RightPanelSurface = { id: "pull-requests", kind: "pull-requests" };
   const onMoveSurfaces = vi.fn();
   const onCloseSelectedSurfaces = vi.fn();

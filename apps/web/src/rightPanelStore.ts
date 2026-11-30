@@ -416,6 +416,10 @@ const fileSurface = (
   revealRequestId,
 });
 
+// One counter for every file tab, so a reopened tab never reuses a request a viewer already handled.
+// loom: declared above `upsertFileSurface`, its first reader (no-use-before-define)
+let lastFileRevealRequestId = 0;
+
 // loom: shared by openFile and openFileAbsolute (absolute = out-of-workspace).
 const upsertFileSurface = (
   current: ThreadRightPanelState,
@@ -436,7 +440,7 @@ const upsertFileSurface = (
   const surface = fileSurface(
     path,
     normalizeRevealLine(line),
-    ++lastFileRevealRequestId, // loom: upstream's one counter (#44517)
+    ++lastFileRevealRequestId, // loom: upstream's one counter
     absolutePath,
   );
   return {
@@ -952,9 +956,6 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
       : {};
   return { byThreadKey, threadPanelVisibilityByThreadKey };
 }
-
-// One counter for every file tab, so a reopened tab never reuses a request a viewer already handled.
-let lastFileRevealRequestId = 0;
 
 export const useRightPanelStore = create<RightPanelStoreState>()(
   persist(
