@@ -128,7 +128,6 @@ export class ProjectOperationError extends Schema.TaggedError<ProjectOperationEr
       "list-threads",
       "delete-thread",
       "dispatch-project-command",
-      "update-project-settings", // loom: autoPull via project settings
     ]),
     projectId: Schema.optional(ProjectId),
     workspaceRoot: Schema.optional(Schema.String),
@@ -668,7 +667,7 @@ export const make = Effect.gen(function* () {
         ...(input.defaultModelSelection === undefined
           ? {}
           : { defaultModelSelection: input.defaultModelSelection }),
-        // loom: autoPull is routed to settings below, not the projection.
+        // loom: autoPull lives in the project's settings (saveProjectSettings), not the projection.
         ...(input.projectIcon === undefined ? {} : { projectIcon: input.projectIcon }),
         ...(input.faviconPath === undefined ? {} : { faviconPath: input.faviconPath }),
         ...(input.defaultThreadEnvMode === undefined
@@ -718,22 +717,6 @@ export const make = Effect.gen(function* () {
         }),
         saveProjectSettings(input.projectId, input),
       );
-      // loom: auto-pull reads only the project's settings override, so write it there (the per-key
-      // map merges atomically). An explicit false must override an environment default.
-      if (input.autoPull !== undefined) {
-        yield* serverSettings
-          .updateSettings({ projectAutoPullOverrides: { [input.projectId]: input.autoPull } })
-          .pipe(
-            Effect.mapError(
-              (cause) =>
-                new ProjectOperationError({
-                  operation: "update-project-settings",
-                  projectId: input.projectId,
-                  cause,
-                }),
-            ),
-          );
-      }
       if (workspaceRoot !== previousRoot || input.faviconPath !== undefined) {
         yield* projectEnrichment.invalidate([previousRoot, workspaceRoot]);
       }
