@@ -260,6 +260,8 @@ vi.mock("expo-image", () => ({ Image: () => null }));
 vi.mock("expo/fetch", () => ({}));
 vi.mock("react-native-svg", () => ({}));
 vi.mock("uniwind", () => ({}));
+// loom: ThreadFeed's control cards reach Chip and navigation, which this suite does not load.
+vi.mock("../features/threads/ControlCard.loom", () => ({ ControlCardRow: () => null }));
 vi.mock("../components/ui/Dialog", () => ({}));
 vi.mock("../components/ui/Sheet", () => ({
   Sheet: ({ children }: { children?: ReactNode }) => children,

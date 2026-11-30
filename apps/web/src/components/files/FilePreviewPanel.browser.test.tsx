@@ -199,6 +199,7 @@ import { startI18n, whenLocaleReady } from "~/i18n/runtime";
 import { ensureLocalApi } from "~/localApi";
 import FilePreviewPanel from "./FilePreviewPanel";
 import { resetRememberedScrollsForTests } from "./rememberedScroll.loom"; // loom:
+import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh"; // loom: image refresh
 import BinaryViewer from "./BinaryViewer";
 import NotebookPreview from "./NotebookPreview";
 import OpenXmlOfficeViewer from "./OpenXmlOfficeViewer";
@@ -1156,13 +1157,19 @@ describe("workspace image preview refresh", () => {
     };
     await using screen = await render(filePreview("diagram.png"));
     await vi.waitFor(() => expect(seenRevisions).not.toHaveLength(0));
-    const loaded = seenRevisions.at(-1);
+    // loom: the image re-mints through `useWorkspaceMutationRefresh`, not a revision argument (B.7 hunk 3)
+    const imageRefreshIds = () =>
+      vi
+        .mocked(useWorkspaceMutationRefresh)
+        .mock.calls.filter(([input]) => input.resourceKey.includes("diagram.png"))
+        .map(([input]) => input.mutationId);
+    const loaded = imageRefreshIds().at(-1);
 
     await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
 
     await vi.waitFor(() => {
-      expect(seenRevisions.at(-1)).toEqual(expect.any(String));
-      expect(seenRevisions.at(-1)).not.toBe(loaded);
+      expect(imageRefreshIds().at(-1)).toEqual(expect.any(String));
+      expect(imageRefreshIds().at(-1)).not.toBe(loaded);
     });
   });
 });

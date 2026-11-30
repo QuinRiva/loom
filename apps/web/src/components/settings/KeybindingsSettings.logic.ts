@@ -555,6 +555,12 @@ const LATE_COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "view.reopenClosed": msg("Reopen Closed Tab"),
   "preview.focusUrl": msg("Preview: Focus URL"),
   "preview.find": msg("Preview: Find on Page"),
+  // loom: centre-panel thread tabs and dismiss-all toasts, labelled as their old title-cased fallback
+  "tab.close": msg("Tab: Close"),
+  "tab.reopenClosed": msg("Tab: Reopen Closed"),
+  "tab.previous": msg("Tab: Previous"),
+  "tab.next": msg("Tab: Next"),
+  "notifications.dismissAll": msg("Notifications: Dismiss All"),
 };
 
 export function commandLabel(command: KeybindingCommand, resolve: MessageResolver = m): string {
@@ -567,6 +573,9 @@ export function commandLabel(command: KeybindingCommand, resolve: MessageResolve
   const raw = String(command);
   if (raw.startsWith("thread.jump.")) {
     return resolve(msg("Thread: Jump: {n}", { n: raw.slice("thread.jump.".length) }));
+  }
+  if (raw.startsWith("tab.jump.")) {
+    return resolve(msg("Tab: Jump: {n}", { n: raw.slice("tab.jump.".length) })); // loom
   }
   if (raw.startsWith("modelPicker.jump.")) {
     return resolve(msg("Model Picker: Jump: {n}", { n: raw.slice("modelPicker.jump.".length) }));

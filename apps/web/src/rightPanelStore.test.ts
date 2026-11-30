@@ -1217,7 +1217,7 @@ describe("rightPanelStore", () => {
           relativePath: reportPath,
           absolutePath: reportPath,
           revealLine: 12,
-          revealRequestId: 1,
+          revealRequestId: expect.any(Number), // loom: upstream's one shared reveal counter
         },
       ],
     });

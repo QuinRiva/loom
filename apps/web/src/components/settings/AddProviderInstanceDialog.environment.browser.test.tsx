@@ -314,7 +314,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
   it("advances the identity step on Enter only when the instance ID is valid", async () => {
     setup();
     await using _screen = await render(dialog());
-    await click("Configure manually");
+    await configureCodexManually(); // loom: pi leads the driver list
 
     await userEvent.fill(input("#add-provider-instance-id"), "bad id!");
     await userEvent.keyboard("{Enter}");
