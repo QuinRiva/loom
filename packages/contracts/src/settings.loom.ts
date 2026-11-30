@@ -53,8 +53,8 @@ export const WorkstreamModelProfile = Schema.Struct({
 });
 export type WorkstreamModelProfile = typeof WorkstreamModelProfile.Type;
 
-// Cross-vendor reroute: when a pi thread's vendor has no healthy account, Loom moves it to ONE
-// fallback model of another vendor (`fallbackTarget`, a pi slug); null parks it until the window
+// Failover reroute: when a pi thread's model has no healthy account, Loom moves it to ONE fallback
+// model of another vendor or model family (`fallbackTarget`, a pi slug); null parks it until the window
 // resets (resume is upstream's `autoResumeLimitedThreads`). Each key carries its default so the
 // sparse settings.json write, which strips default-valued keys, can encode a partial value.
 export const ProviderFailoverSettings = Schema.Struct({

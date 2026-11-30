@@ -67,7 +67,7 @@ export const LoomProviderRuntimeLive = Layer.mergeAll(
 );
 
 /**
- * The quota classifier marks a found usage limit on the model (until reset, else 30 min), which the
+ * The quota classifier marks a found usage limit on the model (until reset, else a backoff), which the
  * reroute sweep waits on; the sanitiser rewrites codex tool ids before an Anthropic resume; the steer
  * stash keeps accepted steers until their turn ends; cache touches go to {@link LoomCacheBroadcast}.
  */
@@ -80,9 +80,11 @@ const LoomPiAdapterHooksLive = Layer.effect(
       ServerConfig.ServerConfig | FileSystem.FileSystem | Path.Path
     >();
     return {
-      classifier: (errorText, selection) =>
+      classifier: (errorText, selection, retriesExhausted) =>
         Effect.all([health.snapshot, Clock.currentTimeMillis]).pipe(
-          Effect.map(([marks, now]) => classifyPiFailure(errorText, selection, marks, now)),
+          Effect.map(([marks, now]) =>
+            classifyPiFailure(errorText, selection, marks, now, retriesExhausted),
+          ),
           Effect.tap((classified) => {
             const { accountKey, modelId } = subscriptionScopeForSelection(
               selection,

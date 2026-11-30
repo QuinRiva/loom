@@ -36,10 +36,12 @@ export interface PiFailureSelection {
 }
 
 export interface LoomPiAdapterHooksShape {
-  /** Is this pi error text a usage limit, and when does it reset? */
+  /** Is this pi error text a usage limit, and when does it reset? `retriesExhausted`: pi's final
+   * error after its auto-retries, not one attempt's. */
   readonly classifier: (
     errorText: string,
     selection: PiFailureSelection,
+    retriesExhausted: boolean,
   ) => Effect.Effect<ClassifiedPiFailure>;
   /** Rewrite codex-shaped tool ids in a session file before an Anthropic-family resume. */
   readonly sanitiser: (sessionFilePath: string, modelSlug: string) => Effect.Effect<void>;
@@ -87,9 +89,10 @@ export const classifyLoomPiFailure = (
   hooks: LoomPiAdapterHooksShape,
   selection: PiFailureSelection,
   failure: OrchestrationV2ProviderFailure,
+  retriesExhausted: boolean,
 ) =>
   hooks
-    .classifier(failure.message, selection)
+    .classifier(failure.message, selection, retriesExhausted)
     .pipe(
       Effect.map(({ usageLimit, resetAt }) =>
         usageLimit

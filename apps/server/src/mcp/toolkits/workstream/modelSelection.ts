@@ -208,7 +208,7 @@ export const headroomBucketFor = (
   const maxPercent = snapshot.windows
     .filter(
       (window) =>
-        (window.scope === undefined || window.scope.modelId === scope.modelId) &&
+        (window.scope === undefined || window.scope.modelIds.includes(scope.modelId)) &&
         !withinResetDiscount(window.resetsAt, input.nowMs),
     )
     .reduce((max, window) => Math.max(max, window.usedPercent), -1);

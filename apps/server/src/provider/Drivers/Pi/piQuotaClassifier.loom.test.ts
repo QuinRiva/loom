@@ -40,7 +40,9 @@ describe("classifyPiFailure", () => {
   });
 
   it.each(PI_NON_QUOTA_ERROR_TEXTS)("%s is not a usage limit, even with a mark", (text) => {
-    expect(classifyPiFailure(text, ANTHROPIC, [mark({})], NOW)).toEqual({ usageLimit: false });
+    expect(classifyPiFailure(text, ANTHROPIC, [mark({})], NOW, true)).toEqual({
+      usageLimit: false,
+    });
   });
 
   it("takes the account window from the health snapshot when the text names no reset", () => {
@@ -79,7 +81,18 @@ describe("classifyPiFailure", () => {
     });
   });
 
-  it("counts a plain 429 only when an active mark corroborates it", () => {
+  it("counts a plain 429 that outlasted pi's retries, with no reset to name", () => {
+    expect(classifyPiFailure(PI_ACCOUNT_RATE_LIMIT_TEXT, POOLED, [], NOW, true)).toEqual({
+      usageLimit: true,
+    });
+    // A per-token API's throttle is not an allowance, however long it lasts.
+    const vertex = { instanceId: "pi", model: "google-vertex-claude/claude-fable-5" };
+    expect(classifyPiFailure(PI_ACCOUNT_RATE_LIMIT_TEXT, vertex, [], NOW, true)).toEqual({
+      usageLimit: false,
+    });
+  });
+
+  it("counts one attempt's plain 429 only when an active mark corroborates it", () => {
     expect(classifyPiFailure(PI_ACCOUNT_RATE_LIMIT_TEXT, ANTHROPIC, [], NOW)).toEqual({
       usageLimit: false,
     });
