@@ -3,8 +3,8 @@ reader:
   who: the reviewer agent that checks this plan against Carl's approved brief, then the coders who build from it; Carl only where a line reopens the brief
   knows: the approved brief (plans/pi-mcp-apps/intent.mdx); none of the spike, Pi's MCP internals, or Loom's MCP app host code
   after_first_screen: Loom gets panels out of Pi by wrapping Pi's own MCP inside Loom's Pi extension (no Pi patch), a stopped Pi thread's panel opens that thread's session quietly with a 5-minute idle, one contract test against the bundled Pi guards every bump, and three coder nodes build it
-kicker: "Implementation plan · approved · 30 Nov 2026 · under the approved brief"
-status: approved
+kicker: "Implementation plan · done · 30 Nov 2026 · under the approved brief"
+status: done
 intent: plans/pi-mcp-apps/intent.mdx
 manager_sessions:
   - id: 01a22b69-de76-76aa-bf6f-d737b00e2b96
@@ -320,3 +320,16 @@ A result's `_meta` is matched to its tool result by server, tool and arguments. 
 - The Claude and Codex adapters.
 
 </Details>
+
+## As built
+
+Built to this plan on `t3/pi-mcp-app-support`, with these departures:
+
+- **The wrapper part takes Node built-ins from `process.getBuiltinModule`**, as the background-jobs part does, instead of the import header in §2. The only new import in the assembled extension is Pi's own package. `loomExtension.test.ts` runs the assembled source in `node:vm`, so it strips that import, and the panel part stands down there.
+- **A live session is looked up with `get`, and only a stopped one goes through `open`** (§4 sent every Pi panel request through `open`). This keeps live panel calls exactly as they were, with no lock and no runtime-policy lookup per call. Two requests on a stopped session still share one open.
+- **The probe card's script had a syntax error.** An escaped newline in its template string meant no card showed its data. The adapter node fixed it, and added a full-screen toggle so the live check could exercise display modes.
+- **Measured first tap, with Carl's Pi packages:** 8.6 s from tap to the confirm prompt, 10.6 s from opening the thread to a usable card, and 41 ms from Confirm to sent. Right after a server restart one run took about 20 s. Carl accepted the 12 to 15 s estimate before the build.
+- **Not verified live:** the phone (no simulator or emulator host is reachable from the cockpit; it moves to Carl's phone after deploy) and desktop, which wraps the same web host.
+- **Accepted limit found in the build:** after a server's MCP connection drops, panel calls fail with "not connected" until Pi's next model call reconnects it. The wrapper cannot trigger Pi's reconnect.
+- **The user-guide lines carry `<!-- loom: -->` markers,** because the unmarked-hunk sweep skips changes under 15 lines.
+
