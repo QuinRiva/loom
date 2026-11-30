@@ -1,0 +1,315 @@
+---
+reader:
+  who: the reviewer agent that checks this plan against Carl's approved brief, then the coders who build from it; Carl only where a line reopens the brief
+  knows: the approved brief (plans/pi-mcp-apps/intent.mdx); none of the spike, Pi's MCP internals, or Loom's MCP app host code
+  after_first_screen: Loom gets panels out of Pi by wrapping Pi's own MCP inside Loom's Pi extension (no Pi patch), a stopped Pi thread's panel opens that thread's session quietly with a 5-minute idle, one contract test against the bundled Pi guards every bump, and three coder nodes build it
+kicker: "Implementation plan · draft · 30 Nov 2026 · under the approved brief"
+status: draft
+intent: plans/pi-mcp-apps/intent.mdx
+manager_sessions:
+  - id: 01a22b69-de76-76aa-bf6f-d737b00e2b96
+    name: Pi MCP Apps implementation plan
+    role: plan
+    authored_at: 2026-11-30T08:17:23.805Z
+---
+
+# Pi panels through a thin wrapper on Pi's own MCP, and a quiet restart for stopped threads
+
+**Recommendation: no patch to Pi.** Loom's own Pi extension runs Pi's public `createMcpExtension` with one extra option, a transport wrapper, and so takes over Pi's built-in MCP. Every MCP message passes through the wrapper. It keeps each panel tool's `ui://` page address and each result's `_meta`, and drops panel-only tools before Pi registers them. When Loom asks through a hidden `/loom-mcp-app` command, it reads pages and calls tools on Pi's own connection. A spike against the bundled Pi 1.6.1 proved each step.
+
+**A stopped Pi thread's panel opens its session quietly.** Loom opens it through the same path a turn uses, marked to stop again after **5 minutes** idle: no run, no message, no model request. One contract test drives the bundled Pi and fails on any bump that breaks the route. The one cost is a single file imported from inside Pi, which a one-sentence upstream ask would remove.
+
+<Stats
+  items={[
+    { value: "0", label: "Pi patches", tone: "success", detail: "Public SDK option plus Loom-owned files; nothing re-derived at a Pi bump" },
+    { value: "1", label: "Private import", tone: "warning", detail: "Pi's default MCP transport; the contract test fails if it moves" },
+    { value: "1.2 s", label: "First panel answer, bare Pi", tone: "info", detail: "Spawn to answer, 3 runs: 1.20 to 1.30 s" },
+    { value: "12 to 15 s", label: "Same, with Carl's Pi packages", tone: "warning", detail: "3 runs on the cockpit today: 12.3, 15.0, 15.4 s" },
+  ]}
+/>
+
+<Callout tone="decision" title="What the reviewer approves" focus>
+The route out of Pi (§1, §2), the Pi adapter's side (§3), the quiet restart (§4), the three tests behind "a check fails before it ships" (§5), and **three coder nodes** with disjoint files (§6). Nothing here crosses a line Carl decided. Two consequences are sharper than the brief worded them; both are in §8.
+
+- **Showing** an old card, not only tapping it, starts its thread's agent, because the panel host asks for the tool's details as the card opens.
+- With Carl's full set of personal Pi packages the first wake takes **12 to 15 s**. Opening the thread starts it, so the tap itself usually finds the agent running.
+
+No open questions.
+</Callout>
+
+## 1. The route out of Pi
+
+Pi 1.6.1 builds its MCP support as an ordinary extension, `createMcpExtension(options)`, and exports it for SDK users. One option, `createTransport`, is the factory that opens each server's connection. Pi's docs also state a replacement rule: an extension that registers `/mcp` replaces the built-in MCP extension.
+
+So Loom's extension calls `createMcpExtension({ createTransport })`. Its copy registers `/mcp`, and Pi skips the built-in. Every server then connects through Loom's factory, whether it comes from `mcp.json`, a project, or another extension's `pi.registerMcpServer`. Sign-in, exposure settings, codemode, `tool_search` and the per-server timeouts all stay Pi's own code.
+
+<Callout tone="decision" title="Wrap Pi's MCP from Loom's extension, not patch Pi">
+<Columns>
+<Column label="Chosen: wrapper in Loom's extension">
+
+Uses two documented public surfaces: `createMcpExtension` and the `McpTransport` interface. It also imports one private file, Pi's `createDefaultTransport` in `dist/extensions/mcp/runtime.js`, so the wrapper reuses Pi's stdio, HTTP and OAuth transports. Everything lives in Loom-owned files, which upstream T3 Code pulls never touch. **At a monthly Pi bump: no rework** unless that file moves. If it does, the contract test fails and the fix is one path.
+
+</Column>
+<Column label="Rejected: extend Loom's patch to the bundled Pi">
+
+Needs four changes inside Pi: keep the tool's `_meta`, keep the result's `_meta`, allow `ui://` reads, and hide app-only tools. Loom would also need a new way to reach Pi's connections. Each Loom patch exists twice, as a readable diff and as anchored edits on minified bundle chunks. <Sidenote>infra/pi-patches README</Sidenote> The README records those being re-derived at every bump since 0.86. Four more is the most rework per bump of any option.
+
+</Column>
+</Columns>
+
+A mix (patch for some, wrapper for the rest) adds the patch cost without removing any wrapper code. Replacing Pi's MCP with a Loom rewrite (as the third-party `pi-mcp-adapter` does) would re-implement OAuth, exposure and codemode registration. Loom keeping its own connection to the server was dropped by Carl in the brief.
+</Callout>
+
+**What the spike showed** (bundled Pi 1.6.1 in RPC mode, a throwaway wrapper extension, a stdio probe server with one panel tool, one panel-only read tool and one panel-only state-changing tool, and a no-network fake model):
+
+<Table
+  density="compact"
+  columns={["Question", "Result", "Evidence"]}
+  rows={[
+    ["Loom's `/mcp` replaces the built-in", { badge: { label: "yes", tone: "success" } }, "Pi lists `/mcp` as the wrapper's. The probe server process spawned **once**. Pi prints one stderr warning that the built-in was not loaded."],
+    ["The wrapper sees the tool's `_meta`", { badge: { label: "yes", tone: "success" } }, "The raw `tools/list` reply carried the `ui://` address and `visibility: [\"app\"]`."],
+    ["Panel-only tools kept from the model", { badge: { label: "yes", tone: "success" } }, "Pi registered only `show_card`. A model call to `send_reply` got `Tool ... not found`."],
+    ["Loom reads pages and calls tools on Pi's connection", { badge: { label: "yes", tone: "success" } }, "Both answered in 1 to 6 ms warm, including **while a turn was running**."],
+    ["A panel request costs a turn or leaves a trace", { badge: { label: "no", tone: "success" } }, "3 prompts gave 3 `agent_start` events; 8 panel commands gave none. No session entry mentions the command."],
+    ["Direct and script calls both carry the panel", { badge: { label: "yes", tone: "success" } }, "Both end events carried `details.loomMcpApp` with the address and the result's `_meta` nonce. The model saw only `Card for Ann`."],
+    ["The server learns Loom can render apps", { badge: { label: "yes", tone: "success" } }, "`initialize` arrived with the `io.modelcontextprotocol/ui` extension capability."],
+    ["Cost of the private import", { badge: { label: "watch", tone: "warning" } }, "Through Pi's extension loader (`import()`): 775 ms. Native `require`: 34 to 110 ms, done at the first connection, so nothing at boot."],
+  ]}
+/>
+
+<Mermaid
+  source={"flowchart LR\n  M[Model or codemode script] --> P[Pi tool pipeline]\n  P --> X[Pi MCP, run by Loom's extension]\n  X --> W[Loom transport wrapper]:::tone-accent\n  W --> S[MCP server]\n  A[Loom Pi adapter] -- /loom-mcp-app --> W\n  H[Panel host: McpAppRequests] --> A\n  F[Panel on web or phone] --> H"}
+  caption="Model calls and panel calls share one connection per server. Only the wrapper is new on the Pi side."
+  legend={[{ tone: "accent", label: "New code inside Pi's process" }]}
+/>
+
+**Offer it upstream: yes.** The ask, in one sentence: *"Could `@earendil-works/pi-coding-agent` export `createDefaultTransport` (or pass it to `createMcpExtension`'s `createTransport` option as a fallback), so a host can wrap Pi's own stdio, HTTP and OAuth transports instead of re-implementing them?"* It is small, generic, and removes Loom's one private import. It goes out under Carl's name, so it is not coder work.
+
+## 2. The wrapper and the wire it speaks
+
+The wrapper is a new part of Loom's assembled Pi extension, `apps/server/src/provider/Drivers/Pi/loomExtensionParts/mcpApps.ts`, listed in `LOOM_EXTENSION_PARTS`. <Sidenote>loomExtension.ts</Sidenote> It reuses how Loom already talks to its extension. The Pi adapter sends `/t3-service-tier` as a `prompt`, and Pi runs extension commands first, even mid-turn, without starting the agent. Replies come back on a reserved `setStatus` key, as the `loom-jobs` background-job line does.
+
+**Stand down when it cannot work.** At load the part does nothing, and Pi's built-in MCP runs as today, in three cases:
+
+- `--no-mcp` is in `process.argv`;
+- `createMcpExtension` is not a function on Pi's exports;
+- `dist/extensions/mcp/runtime.js` is missing under the Pi package root, found by walking up from `fs.realpathSync(process.argv[1])`.
+
+A Pi that stands down shows plain tool rows, which is today's behaviour.
+
+**What the wrapper does with each message:**
+
+<Table
+  density="compact"
+  columns={["Message", "Wrapper's action"]}
+  rows={[
+    ["Outgoing `initialize`", "Adds `extensions[\"io.modelcontextprotocol/ui\"] = { mimeTypes: [\"text/html;profile=mcp-app\"] }` to the client capabilities, as Loom's Codex adapter does."],
+    ["`tools/list` reply", "Stores the full list as the server's catalogue (adding `cursor` pages), marks the server ready, and forwards a copy **without** tools whose `_meta.ui.visibility` is an array that lacks `\"model\"`. Pi never registers those, so neither the model, codemode nor `tool_search` can reach them. List-changed refreshes take the same path."],
+    ["`tools/call` reply for a panel tool", "If the catalogue entry has a `ui://` address (`_meta.ui.resourceUri`, or the deprecated `_meta[\"ui/resourceUri\"]`) and the result has `_meta`, queues that `_meta` under server, tool and the arguments' JSON; at most 50 queued per server."],
+    ["Reply to the wrapper's own request", "Ids it sends are `loom-1`, `loom-2`, …; their replies resolve the waiting request and are not passed to Pi's client."],
+    ["Connection closes", "Fails the wrapper's pending requests and forgets the connection; Pi reconnects on the next model call as it does today."],
+  ]}
+/>
+
+The default transport comes from `createRequire(<pi root>/package.json)(<pi root>/dist/extensions/mcp/runtime.js).createDefaultTransport`, loaded on the first connection. Do not use `import()`: inside Pi's extension loader it is transpiled and took 775 ms in the spike. A side effect worth knowing: Pi's `/mcp` status loses the stderr tail of a stdio server that failed to start, because Pi recognises its own stdio transport by class and this copy is a second class; the connection itself is unaffected.
+
+**Marking the panel on the tool result.** A `pi.on("tool_result")` handler looks up `details.server` and `details.tool` (Pi's MCP results carry both) in the catalogue. For a tool with a `ui://` address it returns `{ details: { ...details, loomMcpApp: { resourceUri, resultMeta } } }`, taking `resultMeta` from the queue; `resultMeta` is left out when its JSON is over 64 KB. `details` never reaches the model: no provider in Pi's `pi-ai` reads it.
+
+**The wire.** Constants and the encode and decode helpers live in a new `packages/provider-pi/src/server/mcpAppsWire.loom.ts`, re-exported from `packages/provider-pi/src/server/loom.ts`. The extension part embeds the constants into its source string, as other parts do.
+
+<Table
+  density="compact"
+  columns={["Piece", "Shape"]}
+  rows={[
+    ["Request", "`prompt` RPC with message `/loom-mcp-app <payload>`, payload base64url of `{ id, op, server, tool?, arguments?, uri? }`, `op` one of `listTools`, `callTool`, `readResource`."],
+    ["Reply", "`ctx.ui.setStatus(\"loom-mcp-app\", <payload>)`, payload base64url of `{ id, ok: true, result }` or `{ id, ok: false, error }`. Base64 keeps a 5 MB page from doubling under JSON escaping; a reply over 7 MB becomes an error reply, inside Loom's 8 MB record limit."],
+    ["`listTools` result", "The full catalogue, panel-only tools and `_meta` included, waiting up to 20 s for the server's first `tools/list`."],
+    ["`callTool` and `readResource` result", "The server's raw `tools/call` or `resources/read` result. Time limit: the server's own `timeout` setting, Pi's default 60 s."],
+    ["Panel mark on a result", "`details.loomMcpApp = { resourceUri, resultMeta? }`."],
+    ["Presence check", "The command name appears in Pi's `get_commands` reply."],
+  ]}
+/>
+
+Panel calls do not pass through Pi's tool pipeline, so other extensions' `tool_call` permission gates do not see them. Loom's own confirm in the panel host is the gate, as for Claude and Codex, and it already asks before every tool call the server has not marked read-only: that is how every Send is confirmed.
+
+The assembled extension gains a short import header (`import * as PiCodingAgent from "@earendil-works/pi-coding-agent"`, `createRequire` from `node:module`, `node:fs`, `node:path`); Pi's loader serves the first from the running Pi, as it does for the upstream bridge. The file's doc comment, which says it imports nothing, changes to say it imports only Pi's public API and Node built-ins.
+
+## 3. What the Pi adapter does with it
+
+New logic goes in `packages/provider-pi/src/server/mcpApps.loom.ts`; the upstream files take small `// loom:` hunks that call it.
+
+1. **Route replies before the event queue.** `makePiRpcConnection` (`packages/provider-pi/src/server/rpc.ts`) gains an optional `loomRouteRecord` option, consulted first in `routeRecord`; returning true keeps the record out of the events queue. The bridge uses it to take `setStatus` records on the `loom-mcp-app` key and complete the matching waiting request. This matters: capture (step 3) waits inside the event pump, so a reply that had to pass through that same pump would never arrive.
+2. **The adapter's `mcpApps`.** `makePiMcpAppBridge` returns the three methods of `ProviderAdapterV2McpApps` (`packages/provider-core/src/server/ProviderAdapter.ts`). Each checks once per Pi process that `get_commands` lists `loom-mcp-app`, and fails with a protocol error if not, **before** sending anything: an unknown slash command would otherwise reach the model as a message and start a turn. It then sends the `prompt`, expects disposition `handled`, and waits up to 90 s for the reply. `openSession` in `adapter.ts` creates the bridge, passes its route function to every connection it starts (the process can be replaced on a workspace handoff), and returns `mcpApps` on the session runtime.
+3. **Capture in `emitToolItem`.** At `phase === "end"`, for a result that is not an error and whose `details` carry `loomMcpApp`, the adapter reads the page with `readResource` and saves it through a new Loom hook `snapshotMcpApp`. It emits the item with output `{ t3McpApp: reference, result: { content, structuredContent?, isError?, _meta? } }`. That is the shape the Claude adapter emits and the provider-neutral host reads. `structuredContent` is the server's, which `piToolOutput` already unwraps. Calls from codemode scripts arrive as their own items with `parentToolCallId`, so both direct and script calls are captured. A 20 s limit; any failure logs a warning and emits the plain row, as Claude does.
+4. **The snapshot hook.** `LoomPiAdapterHooksShape` in `loomAdapterHooks.loom.ts` gains `snapshotMcpApp(input)`; the passthrough returns nothing, so there are no panels without Loom's hooks. `LoomPiAdapterHooksLive` in `apps/server/src/loom/serverLayers.ts` calls the existing `snapshotMcpApp` with `ServerConfig.attachmentsDir`. <Sidenote>McpAppSnapshot.ts</Sidenote> The Pi package cannot import `apps/server`, which is what this seam is for.
+5. **Panel notes reach the agent.** `startTurn` and `steerTurn` put new or changed notes from `appContext` ahead of the message, each as an `<external_KEY>text</external_KEY>` text block, the form Claude and Codex use. "Changed" is against what this provider thread was last sent, kept in memory once Pi accepts the prompt. After a Loom restart a note is sent once more, which is harmless.
+
+## 4. The quiet restart
+
+Today `McpAppRequests.resolve` (`apps/server/src/mcpApps/McpAppRequests.ts`) returns `session-stopped` when the thread's provider session is not live. For Pi threads it will open that session instead.
+
+**Where it lives.** A new `apps/server/src/mcpApps/McpAppWake.loom.ts` exports `makeMcpAppWake({ providerSessions, threadManagement, runtimePolicy })`, whose `runtimeFor({ threadId, providerThread })` replaces the `providerSessions.get` lookup in `resolve` (one marked hunk; `make` also yields `RuntimePolicyV2`, and `layerMcpAppRequestsProvided` in `apps/server/src/orchestration-v2/runtimeLayer.ts` provides it, one more marked hunk). `runtimeFor`:
+
+- reads the thread with its `providerSessions` and finds the session record for `providerThread.providerSessionId`, which survives a stop and a Loom restart;
+- **not Pi** (the record's `driver` is not `pi`): `providerSessions.get` exactly as today, so Claude and Codex keep `session-stopped`;
+- **Pi, but the thread has since moved to another provider instance** (`thread.modelSelection.instanceId` differs from `providerThread.providerInstanceId`): also today's behaviour;
+- **otherwise**: `runtimePolicy.resolve` and `providerSessions.open` with the same input `CheckpointRollbackService` builds (model selection, runtime policy, `resumeFromSession`, `initialNativeThreadId` from the provider thread, item identity version) plus `mcpAppWakeIdleMs: 5 * 60_000`. On a live session `open` returns it and restarts its idle timer; on a stopped one it composes the same Loom launch, starts Pi on the thread's saved session file, and the MCP servers connect in the background. Concurrent panel requests share one open, because `open` is locked per session. A failed open is `request-failed`, not `session-stopped`, whose text tells the user to send a message.
+
+**Staying invisible.** No run is created, so no client shows the thread as working (they derive working from runs). The Pi adapter reports `running` only on Pi's `agent_start`, and an extension command produces none. Nothing is posted. Pi's cache warmer anchors on the last real model request, so a wake sends no request; the live check in §7 confirms no `cache_warm` entry appears.
+
+**The 5-minute idle.** `ProviderSessionManager.open` gains an optional `mcpAppWakeIdleMs`. <Sidenote>ProviderSessionManager.ts</Sidenote> A session **created** with it stores the value on its entry. The two places that read the idle duration, the timer in `scheduleIdleReleaseInternal` and the pinned recheck, use it while it is set. `markBusy`, the first real turn, clears it, so from then on the session keeps its normal 30-minute (or 2-hour) idle. Opening an existing session never sets it. Four small marked hunks.
+
+<Steps>
+<Step at="06:50" title="Agent calls the card tool" tone="neutral">The card is saved as a page in Loom's attachments, as for Claude and Codex. It renders from that saved page from now on.</Step>
+<Step at="07:20" title="Pi agent stops after 30 minutes idle" tone="neutral">Or a deploy stops it. The thread keeps its provider thread and session record.</Step>
+<Step at="21:00" title="Carl opens the thread" tone="info">The card mounts and the host asks for the tool's details. `runtimeFor` opens the session marked for a 5-minute idle; Pi boots in the background (about 1 s bare, 12 to 15 s with Carl's packages).</Step>
+<Step at="21:00+" title="Carl taps Send" tone="success" badge="confirm">The host asks "Allow probe to run send_reply?"; Carl confirms; the call goes over Pi's connection. No message, no turn.</Step>
+<Step at="21:05+" title="Five quiet minutes later the session stops" tone="neutral">Unless Carl sent a message, which gives it the normal idle.</Step>
+</Steps>
+
+## 5. The check that fails before it ships
+
+Carl's rule is that tests are rare; the brief makes this line its explicit exception. Three tests, each covering a break nothing else would catch:
+
+<Table
+  density="compact"
+  columns={["Test", "Breaks when", "Node"]}
+  rows={[
+    [{ md: "**`apps/server/src/provider/Drivers/Pi/PiMcpApps.contract.test.ts`** (new). Drives the bundled Pi from `resolveBundledPiCliPath()` over RPC with the assembled extension of just the `mcpApps` part, the probe server, and a no-network fake model the test writes to a temp dir. Asserts: `listTools` returns all three tools with `_meta`; `readResource` returns the page as `text/html;profile=mcp-app`; `callTool` on the panel-only tool returns its `_meta`; a direct model call and a codemode script call to the panel tool both end with `details.loomMcpApp` holding the address and the nonce; a model call to the panel-only tool ends in `not found`. Never skips, like `PiCwdOverride.contract.test.ts`." }, "A Pi bump moves `runtime.js` or `createDefaultTransport`, changes `createMcpExtension`, the transport interface, the `/mcp` replacement rule, how commands run, or what a tool result carries. The wrapper stands down and the assertions fail.", "Pi bridge"],
+    [{ md: "**One case in `apps/server/src/orchestration-v2/Adapters/PiAdapterV2.loom.test.ts`** (Loom's existing adapter test, with its in-process fake Pi). The fake Pi ends a `mcp__probe__show_card` call carrying `details.loomMcpApp`; the test answers the adapter's `/loom-mcp-app` readResource with a `setStatus` reply; the emitted item's output has `t3McpApp` and `result._meta`." }, "An upstream pull drops or mangles the adapter's capture, the reply routing in `rpc.ts`, or the snapshot hook.", "Pi adapter and finish"],
+    [{ md: "**`apps/server/src/mcpApps/McpAppWake.loom.test.ts`** (new), two cases through `McpAppRequests`: a stopped Pi thread's `callTool` opens its session with `mcpAppWakeIdleMs` and reaches the adapter; a stopped Claude thread still gets `session-stopped` and nothing opens." }, "An upstream pull rewrites `McpAppRequests.resolve` and the wake hunk is lost, or Pi-only gating breaks the must-not on Claude and Codex.", "Quiet wake"],
+  ]}
+/>
+
+CI runs the whole suite on every PR, so the monthly Pi bump PR and every upstream-pull PR run all three. `docs/operations/platform-update.md` §7 gains the contract test beside `PiCwdOverride`, with one line: if it fails because Pi moved its default transport, update the path in the `mcpApps` part. The 5-minute idle is checked live (§7), not by a test.
+
+## 6. Coder nodes
+
+Three nodes with disjoint files. **Pi bridge** and **Quiet wake** run in parallel; **Pi adapter and finish** starts when both are done.
+
+<Table
+  density="compact"
+  columns={["Node", "Owns", "Done when"]}
+  rows={[
+    [{ md: "**Pi bridge**" }, "`packages/provider-pi/src/server/mcpAppsWire.loom.ts` (new) and its re-export in `packages/provider-pi/src/server/loom.ts`; `apps/server/src/provider/Drivers/Pi/loomExtensionParts/mcpApps.ts` (new); `loomExtension.ts` (part list, import header, doc comment); the probe fixture `apps/server/src/dev/mcpAppProbe/` (new); `PiMcpApps.contract.test.ts` (new); `docs/operations/platform-update.md`; `knip.jsonc` if the fixture needs an entry.", "The contract test passes against the bundled Pi and fails with the wrapper's import path broken by hand."],
+    [{ md: "**Quiet wake**" }, "`apps/server/src/mcpApps/McpAppWake.loom.ts` (new); `McpAppRequests.ts` (one hunk); `runtimeLayer.ts` (one hunk); `ProviderSessionManager.ts` (input field and the idle hunks); `McpAppWake.loom.test.ts` (new).", "Both wake cases pass; `vp check` and `vp run typecheck` pass."],
+    [{ md: "**Pi adapter and finish**" }, "`packages/provider-pi/src/server/mcpApps.loom.ts` (new); `rpc.ts` and `adapter.ts` (marked hunks); `loomAdapterHooks.loom.ts`; `apps/server/src/loom/serverLayers.ts`; the case in `PiAdapterV2.loom.test.ts`; `docs/user/html-renders.md`; the live verification in §7, web and phone.", "Every brief check in §7 passes live, timings recorded; `vp run check:changed` passes."],
+  ]}
+/>
+
+Every hunk in a file that also exists upstream carries `// loom:` (`McpAppRequests.ts`, `runtimeLayer.ts`, `ProviderSessionManager.ts`, `rpc.ts`, `adapter.ts`); the `pnpm ship` gate enforces it.
+
+**The probe fixture** is dev-only, not product code, and the Pi bridge node writes it. It lives in `apps/server/src/dev/mcpAppProbe/`:
+
+<Table
+  density="compact"
+  columns={["Piece", "What it is"]}
+  rows={[
+    ["`server.mjs`", "A dependency-free stdio MCP server. `show_card`: panel tool, read-only, result `_meta.nonce`. `get_card_state`: panel-only, read-only. `send_reply`: panel-only, changes state. Drafts and sent replies persist in the JSON file named by `PROBE_STATE_FILE`, so a restarted server shows earlier state, as the brief expects real servers to."],
+    ["The card", "A minimal MCP App in plain HTML and script, served as `ui://probe/card`. It runs `ui/initialize`, shows the proposals and nonce from `ui/notifications/tool-result`, and has a **Load state** button (`get_card_state`), a **Send** button (`send_reply`) and a note field sent with `ui/update-model-context`."],
+    ["`register.ts`", "A three-line Pi extension calling `pi.registerMcpServer` for the probe. Exposure comes from an env var, default `deferred`."],
+  ]}
+/>
+
+## 7. Verification
+
+The **Pi adapter and finish** node runs these on a dev instance (the dev-verify recipe in `docs/dev-site-testing.md`), with a cheap model for the two or three real turns. Setup, all outside the committed tree or in the dev instance's own settings: Pi launch args `-e <worktree>/apps/server/src/dev/mcpAppProbe/register.ts` with `PROBE_STATE_FILE` under `.artifacts/`; a scratch project in `.artifacts/pi-mcp-apps/live-project/` whose `.t3code/roles/orchestrator.md` lists `tools: [read, bash, codemode]`. The overlay is needed because Loom's tool profile keeps only a role's tools active, so a default thread reaches MCP tools only through `tool_search` (see §8).
+
+<Table
+  density="compact"
+  columns={["Brief check", "How it is shown"]}
+  rows={[
+    ["Panel appears under the tool call, sizes, goes full screen", "Ask the agent to find and call `show_card`. The card renders under the call on web and desktop with the nonce shown; drag the width, toggle full screen and back."],
+    ["Same when called from a script", "In the scratch project, ask for a codemode script that calls `show_card`; the card renders under the nested call."],
+    ["A button runs a tool and the panel gets the result", "**Load state** shows saved state with no prompt; **Send** asks to confirm, then shows the result; the state file records the send."],
+    ["Panel-only tools never offered to the agent", "Ask the agent to search for the probe's tools: only `show_card` comes back. The contract test covers the model side exactly."],
+    ["A panel note reaches the agent", "Type a note in the card, then ask the agent what the note says."],
+    ["The 9 pm tap", "Restart the dev server (stands in for a deploy), open the thread, tap Send. It sends after a wait; no message, no run and no working indicator appear; the probe log shows the call; the Pi session file gains no message and no `cache_warm` entry."],
+    ["Stopped again after 5 minutes", "The server log shows the panel-woken session released for `idle_timeout` about 5 minutes after the last panel call."],
+    ["How long the first tap waits", "Record server-log timestamps from the first panel request to the reply, for this dev thread. Report it beside the spike's 1.2 s and 12 to 15 s."],
+    ["Claude and Codex unchanged", "The wake test's Claude case. Claude is switched off on Carl's Loom, so no live run."],
+    ["User guide", "`docs/user/html-renders.md` says Pi supports MCP apps and that a Pi thread's app keeps working after its agent stops, without a message or a model turn; the send-a-message-first advice stays for Claude and Codex."],
+  ]}
+/>
+
+**Phone.** One pass with the `test-t3-mobile` skill (`vp run mobile:install android` or `ios`) against the same dev instance: the card renders in the thread, and after a dev-server restart a Send from the phone sends. The brief assumes the phone needs no change, since it draws panels from the stored item whatever the provider. If no simulator or emulator host is reachable from the node, it says so in its report, and the check moves to Carl's own phone after the deploy, as the brief foresaw.
+
+## 8. Risks and accepted limits
+
+<Columns>
+<Column>
+<Card heading="Showing a card starts its agent" tone="warning" badge="accepted">
+
+The web and phone panel hosts ask for the tool's details as a card mounts. <Sidenote>toolInfoQuery, web and mobile</Sidenote> So opening a Pi thread with an old card, without touching it, opens that thread's session for 5 minutes, about 350 MB. Carl's assumed line covers it ("scrolling past old cards can start agents"). Avoiding it needs a flag on the request, a contract change touching web and phone, so it is not built. Upside: by the time Carl taps Send the agent is usually up.
+
+</Card>
+<Card heading="First wake takes Pi's boot time" tone="warning" badge="reported">
+
+Measured spawn to first answer: 1.2 to 1.3 s with no packages, 12.3 to 15.4 s with Carl's global Pi packages on the cockpit today. A reply-assistant thread that loads those packages waits that long on its first wake; one that loads fewer is near the fast end. That lever belongs to the reply assistant, not Loom.
+
+</Card>
+<Card heading="One private import" tone="warning" badge="guarded">
+
+If a Pi release moves `dist/extensions/mcp/runtime.js` or renames `createDefaultTransport`, the wrapper stands down: Pi's own MCP works as today and panels show as plain rows. The contract test fails on that bump's PR. The upstream ask in §1 retires it.
+
+</Card>
+</Column>
+<Column>
+<Card heading="Loom now hosts every Pi MCP connection" tone="info" badge="mitigated">
+
+A wrapper bug would affect every MCP call in every Loom Pi thread. The wrapper rewrites only `initialize` and `tools/list` and reads `tools/call` replies; everything else is forwarded untouched. The contract test runs model calls, script calls and panel calls through it.
+
+</Card>
+<Card heading="A disable setting and third-party MCP extensions" tone="neutral" badge="accepted">
+
+`--no-mcp` is honoured. `"extensions": ["-builtin:mcp"]` in Pi's settings is not, because Pi's settings cannot be read while extensions load; use `--no-mcp` in Loom's Pi launch args instead. A user with another extension that registers `/mcp` (such as `pi-mcp-adapter`) would get both, since Pi only renames the duplicate command. Carl uses neither.
+
+</Card>
+<Card heading="Loom roles decide which MCP tools the agent sees" tone="neutral" badge="unchanged">
+
+Loom's tool profile resets active tools to the thread's role each turn, so a server's `direct` tools are dropped unless the role lists them, and codemode only stays if the role lists it; `deferred` tools are reached with `tool_search`. This is today's behaviour and this plan leaves it alone, but the reply assistant's role must keep its card tool reachable.
+
+</Card>
+</Column>
+</Columns>
+
+A result's `_meta` is matched to its tool result by server, tool and arguments. If Pi ever changed the arguments between the call and its result hook, the card would still render, only without `_meta`; the contract test asserts the nonce arrives.
+
+<Details summary="Change map">
+
+<FileTree
+  title="Files touched"
+  entries={[
+    { path: "packages/provider-pi/src/server/mcpAppsWire.loom.ts", change: "added", note: "Command, status key, details key; base64url JSON encode and decode. Pi bridge." },
+    { path: "packages/provider-pi/src/server/loom.ts", change: "modified", note: "Re-export the wire module. Pi bridge." },
+    { path: "apps/server/src/provider/Drivers/Pi/loomExtensionParts/mcpApps.ts", change: "added", note: "The wrapper, tool_result mark, /loom-mcp-app command. Pi bridge." },
+    { path: "apps/server/src/provider/Drivers/Pi/loomExtension.ts", change: "modified", note: "Register the part; import header; doc comment. Pi bridge." },
+    { path: "apps/server/src/dev/mcpAppProbe/server.mjs", change: "added", note: "Dev probe MCP server and card. Pi bridge." },
+    { path: "apps/server/src/dev/mcpAppProbe/register.ts", change: "added", note: "Pi extension registering the probe. Pi bridge." },
+    { path: "apps/server/src/provider/Drivers/Pi/PiMcpApps.contract.test.ts", change: "added", note: "Bundled-Pi contract test. Pi bridge." },
+    { path: "docs/operations/platform-update.md", change: "modified", note: "§7 lists the new contract test. Pi bridge." },
+    { path: "apps/server/src/mcpApps/McpAppWake.loom.ts", change: "added", note: "runtimeFor: Pi-only quiet open. Quiet wake." },
+    { path: "apps/server/src/mcpApps/McpAppRequests.ts", change: "modified", note: "loom: resolve uses runtimeFor. Quiet wake." },
+    { path: "apps/server/src/orchestration-v2/runtimeLayer.ts", change: "modified", note: "loom: provide RuntimePolicyV2 to McpAppRequests. Quiet wake." },
+    { path: "apps/server/src/orchestration-v2/ProviderSessionManager.ts", change: "modified", note: "loom: mcpAppWakeIdleMs, cleared by markBusy. Quiet wake." },
+    { path: "apps/server/src/mcpApps/McpAppWake.loom.test.ts", change: "added", note: "Pi wakes, Claude refuses. Quiet wake." },
+    { path: "packages/provider-pi/src/server/mcpApps.loom.ts", change: "added", note: "Bridge: mcpApps methods, reply routing, capture, notes. Pi adapter and finish." },
+    { path: "packages/provider-pi/src/server/rpc.ts", change: "modified", note: "loom: loomRouteRecord option in routeRecord. Pi adapter and finish." },
+    { path: "packages/provider-pi/src/server/adapter.ts", change: "modified", note: "loom: bridge in openSession, mcpApps on the runtime, capture in emitToolItem, notes in startTurn and steerTurn. Pi adapter and finish." },
+    { path: "packages/provider-pi/src/server/loomAdapterHooks.loom.ts", change: "modified", note: "snapshotMcpApp hook. Pi adapter and finish." },
+    { path: "apps/server/src/loom/serverLayers.ts", change: "modified", note: "Live snapshotMcpApp hook. Pi adapter and finish." },
+    { path: "apps/server/src/orchestration-v2/Adapters/PiAdapterV2.loom.test.ts", change: "modified", note: "One capture case. Pi adapter and finish." },
+    { path: "docs/user/html-renders.md", change: "modified", note: "Pi supports MCP apps; quiet restart for Pi. Pi adapter and finish." },
+  ]}
+/>
+
+</Details>
+
+<Details summary="Not touched, and why">
+
+- `patches/@earendil-works__pi-coding-agent@1.6.1.patch` and `infra/pi-patches/`: no Pi patch.
+- `packages/provider-pi/src/server/mcpExtensionSource.ts`: upstream's bridge to Loom's own MCP server is unaffected; its tools register at load, before any MCP server connects, so it keeps the `t3-code` names.
+- `packages/contracts`, `apps/web`, `apps/mobile`, `packages/client-runtime`: the panel host, frame and saved page are provider-neutral already, and no request shape changes.
+- The Claude and Codex adapters.
+
+</Details>
