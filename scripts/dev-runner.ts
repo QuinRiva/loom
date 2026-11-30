@@ -763,7 +763,7 @@ export const resolveRequestedPort = Effect.fn("dev-runner.resolveRequestedPort")
   checkPortAvailability,
 }: ResolveRequestedPortInput<R>): Effect.fn.Return<
   { readonly effectivePort: number | undefined; readonly requestedPortBusy: boolean },
-  never,
+  NetService.NetListenError,
   R
 > {
   if (port === undefined) {

@@ -649,22 +649,24 @@ it.effect("shell groups read distinct threads once and keep each event's own seq
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
-it.effect("shell resume keeps a repeated unpin receipt from a later replay batch", () =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const now = "2026-10-27T00:00:00.000Z";
-    const threadId = ThreadId.make("thread:unpin-replay");
-    const payload = `{"id":"${threadId}","projectId":"project:unpin-replay","title":"Unpin",
+it.effect(
+  "shell resume keeps a repeated unpin receipt from a later replay batch",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const now = "2026-10-27T00:00:00.000Z";
+      const threadId = ThreadId.make("thread:unpin-replay");
+      const payload = `{"id":"${threadId}","projectId":"project:unpin-replay","title":"Unpin",
       "createdBy":"user","creationSource":"web","providerInstanceId":"codex","branch":null,
       "modelSelection":{"instanceId":"codex","model":"default"},"worktreePath":null,
       "runtimeMode":"full-access","interactionMode":"default","activeProviderThreadId":null,
       "lineage":{"parentThreadId":null,"relationshipToParent":null,"rootThreadId":"${threadId}"},
       "forkedFrom":null,"createdAt":"${now}","updatedAt":"${now}","archivedAt":null,
       "deletedAt":null,"settledOverride":null,"settledAt":null,"lastVisitedAt":null}`;
-    const sequences = yield* Effect.forEach(
-      Array.from({ length: 514 }, (_, version) => version),
-      (version) =>
-        sql<{ sequence: number }>`
+      const sequences = yield* Effect.forEach(
+        Array.from({ length: 514 }, (_, version) => version),
+        (version) =>
+          sql<{ sequence: number }>`
         INSERT INTO orchestration_events (
           event_id, aggregate_kind, stream_id, stream_version, event_type,
           occurred_at, actor_kind, payload_json, metadata_json, application_event_version
@@ -673,37 +675,37 @@ it.effect("shell resume keeps a repeated unpin receipt from a later replay batch
           ${now}, 'user', ${payload}, '{}', 2
         ) RETURNING sequence
       `.pipe(Effect.map(([row]) => row!.sequence)),
-    );
-    const shell = { id: threadId, archivedAt: null } as unknown as OrchestrationV2ThreadShell;
-    const items = yield* subscribeOrchestrationV2Shell({
-      afterSequence: sequences[0]!,
-      requestCompletionMarker: true,
-    }).pipe(
-      Effect.flatMap((stream) =>
-        stream.pipe(
-          Stream.takeUntil((item) => item.kind === "synchronized"),
-          Stream.runCollect,
+      );
+      const shell = { id: threadId, archivedAt: null } as unknown as OrchestrationV2ThreadShell;
+      const items = yield* subscribeOrchestrationV2Shell({
+        afterSequence: sequences[0]!,
+        requestCompletionMarker: true,
+      }).pipe(
+        Effect.flatMap((stream) =>
+          stream.pipe(
+            Stream.takeUntil((item) => item.kind === "synchronized"),
+            Stream.runCollect,
+          ),
         ),
-      ),
-      Effect.provideService(ThreadManagement.ThreadManagementService, {
-        listActiveSubagentThreadIds: () => Effect.succeed([]),
-        getThreadShell: () => Effect.succeed(shell),
-      } as unknown as ThreadManagement.ThreadManagementService["Service"]),
-      Effect.provideService(ProjectStore.ProjectStoreV2, {
-        listShells: () => Effect.succeed([]),
-      } as unknown as ProjectStore.ProjectStoreV2["Service"]),
-      Effect.provideService(ProjectService.ProjectService, {
-        getShell: () => Effect.succeedNone,
-      } as unknown as ProjectService.ProjectService["Service"]),
-      Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
-        subscribeChanges: PubSub.subscribe(yield* PubSub.unbounded()),
-      } as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"]),
-    );
-    assert.deepEqual(
-      items.flatMap((item) => (item.kind === "thread.updated" ? [item.sequence] : [])),
-      [sequences[512], sequences[513]],
-    );
-  }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+        Effect.provideService(ThreadManagement.ThreadManagementService, {
+          listActiveSubagentThreadIds: () => Effect.succeed([]),
+          getThreadShell: () => Effect.succeed(shell),
+        } as unknown as ThreadManagement.ThreadManagementService["Service"]),
+        Effect.provideService(ProjectStore.ProjectStoreV2, {
+          listShells: () => Effect.succeed([]),
+        } as unknown as ProjectStore.ProjectStoreV2["Service"]),
+        Effect.provideService(ProjectService.ProjectService, {
+          getShell: () => Effect.succeedNone,
+        } as unknown as ProjectService.ProjectService["Service"]),
+        Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
+          subscribeChanges: PubSub.subscribe(yield* PubSub.unbounded()),
+        } as unknown as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+      );
+      assert.deepEqual(
+        items.flatMap((item) => (item.kind === "thread.updated" ? [item.sequence] : [])),
+        [sequences[512], sequences[513]],
+      );
+    }).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)), // loom
 );
 
 it.effect("shares each live event item across subscribers and dedupes bodies per subscriber", () =>
@@ -2102,11 +2104,14 @@ it.effect(
           Layer.mock(ServerEnvironment.ServerEnvironment)({}),
           Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
         );
-        const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
-          ...WS_RPC_SERVER_OPTIONS,
-          onFromServer: (response) =>
-            response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
-        }).pipe(
+        const server = yield* RpcServer.makeNoSerialization(
+          WsRpcGroup.omit(...Object.values(LOOM_WS_METHODS)), // loom: layerWsRpc serves upstream's methods
+          {
+            ...WS_RPC_SERVER_OPTIONS,
+            onFromServer: (response) =>
+              response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
+          },
+        ).pipe(
           Effect.provide(
             layerWsRpc(
               {
@@ -2193,11 +2198,14 @@ it.effect(
           Layer.mock(ServerEnvironment.ServerEnvironment)({}),
           Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
         );
-        const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
-          ...WS_RPC_SERVER_OPTIONS,
-          onFromServer: (response) =>
-            response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
-        }).pipe(
+        const server = yield* RpcServer.makeNoSerialization(
+          WsRpcGroup.omit(...Object.values(LOOM_WS_METHODS)), // loom: layerWsRpc serves upstream's methods
+          {
+            ...WS_RPC_SERVER_OPTIONS,
+            onFromServer: (response) =>
+              response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
+          },
+        ).pipe(
           Effect.provide(
             layerWsRpc(
               {

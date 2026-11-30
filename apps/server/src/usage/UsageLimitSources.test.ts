@@ -190,6 +190,10 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
       }),
       Layer.succeed(HttpClient.HttpClient, client),
       NodeCrypto.layer,
+      // loom: the hub login record lives under the state dir.
+      ServerConfig.layerTest(process.cwd(), { prefix: "t3-usage-limit-sources-" }).pipe(
+        Layer.provideMerge(NodeServices.layer),
+      ),
     ]),
   );
 });

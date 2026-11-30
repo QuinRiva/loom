@@ -1065,7 +1065,8 @@ describe("VcsStatusBroadcaster", () => {
             Effect.succeed({ ...baseLocalStatus, isDefaultRef: true, refName: "main" }),
           currentBranch: () => Effect.succeed("main"), // loom: upstream's readRemoteStatus reads it
           // loom: upstream's refresh reads ref snapshots and divergence before any status
-          readLocalStatusRefSnapshot: () => Effect.succeed("refs"),
+          readStatusRefreshRefs: () => Effect.succeed("refs"),
+          readStatusPoll: () => Effect.succeed(null),
           readRefSnapshot: () => Effect.succeed("refs"),
           upstreamDivergence: () => Effect.succeed(null),
           remoteStatus: () => Effect.succeed({ ...baseRemoteStatus, behindCount: 2 }),
@@ -1479,7 +1480,8 @@ describe("VcsStatusBroadcaster", () => {
             Effect.succeed({ ...baseLocalStatus, refName: refNames.get(cwd) ?? null }),
           currentBranch: (cwd) => Effect.succeed(refNames.get(cwd) ?? null),
           // loom: upstream's refresh reads ref snapshots and divergence before any status
-          readLocalStatusRefSnapshot: () => Effect.succeed("refs"),
+          readStatusRefreshRefs: () => Effect.succeed("refs"),
+          readStatusPoll: () => Effect.succeed(null),
           readRefSnapshot: () => Effect.succeed("refs"),
           upstreamDivergence: () => Effect.succeed(null),
           remoteStatuses: (input) =>

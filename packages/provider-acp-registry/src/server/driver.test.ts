@@ -1375,7 +1375,14 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
       yield* (yield* TestProviderHost.TestProviderHostSettings).set({
         ...DEFAULT_SERVER_SETTINGS,
         favorites: [{ provider: instanceId, model: "fav" }],
-        providerModelPreferences: { [instanceId]: { hiddenModels: ["hidden"], modelOrder: [] } },
+        providerModelPreferences: {
+          [instanceId]: {
+            hiddenModels: ["hidden"],
+            modelOrder: [],
+            selectedModels: [], // loom: allow-list model preferences
+            showOnlySelectedModels: false, // loom
+          },
+        },
       });
       const agent = yield* makePerModelEffortAgent({
         default: ["medium", "high"],
@@ -1423,7 +1430,12 @@ it.layer(driverLayer, { excludeTestServices: true })("AcpRegistryDriver", (it) =
       yield* (yield* TestProviderHost.TestProviderHostSettings).set({
         ...DEFAULT_SERVER_SETTINGS,
         providerModelPreferences: {
-          [instanceId]: { hiddenModels: [], modelOrder: [...others, "opus"] },
+          [instanceId]: {
+            hiddenModels: [],
+            modelOrder: [...others, "opus"],
+            selectedModels: [], // loom: allow-list model preferences
+            showOnlySelectedModels: false, // loom
+          },
         },
       });
       const agent = yield* makePerModelEffortAgent({

@@ -53,6 +53,11 @@ import * as ServerSettings from "../../../serverSettings.ts";
 import * as SourceControlRepositoryService from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../../../vcs/VcsStatusBroadcaster.ts";
+import * as MilestoneHub from "../../../milestones/MilestoneHub.ts";
+import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
+import * as HandoffTestkit from "../../../peer/handoff/ThreadHandoff.testkit.ts";
+import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
+import * as Workflows from "../../../workflows/Workflows.ts";
 import { HandoffDuplicateJudge } from "../../../loom/handoff/handoffDuplicates.ts";
 import { EmergentGoals } from "../../../loom/orchestration/EmergentGoalReactor.ts";
 import * as LoomGoalBroadcast from "../../../loom/projection/LoomGoalBroadcast.ts";
@@ -124,6 +129,11 @@ const stubServices = (stubs: McpServiceStubs) =>
     Layer.mock(ThreadIssueService)({}),
     Layer.mock(PullRequestService)({}),
     Layer.mock(TaskFolders)({}),
+    Layer.mock(HostResources.HostResources)({}),
+    Layer.mock(MilestoneHub.MilestoneHub)({}),
+    Layer.mock(ThreadImportService.ThreadImportService)({}),
+    Layer.mock(Workflows.Workflows)({}),
+    HandoffTestkit.layerUnused,
     loomToolkitServiceStubs(stubs.loomStore, stubs.consult),
   );
 

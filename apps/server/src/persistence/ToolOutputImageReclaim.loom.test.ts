@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
@@ -26,6 +27,7 @@ const layerTest = Layer.mergeAll(
   ProjectionReplay.layer.pipe(
     Layer.provideMerge(Layer.merge(EventStore.layer, ProjectionStore.layer)),
     Layer.provideMerge(SqlitePersistence.layerMemory),
+    Layer.provide(NodeCrypto.layerDigest),
   ),
   ToolOutputImageStore.layer.pipe(
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "image-reclaim-" })),

@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
@@ -696,6 +697,7 @@ it.layer(TestLayer)("Loom projector", (it) => {
       Effect.provide(
         ProjectionReplay.layer.pipe(
           Layer.provide(Layer.merge(EventStore.layer, ProjectionStore.layer)),
+          Layer.provide(NodeCrypto.layerDigest),
         ),
       ),
     ),
