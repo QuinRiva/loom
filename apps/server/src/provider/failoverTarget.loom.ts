@@ -1,21 +1,22 @@
 /**
- * The cross-vendor reroute decision for the single `providerFailover.fallbackTarget` slug: take it
- * only when its vendor differs from the exhausted model's, since CLI Proxy's account rotation
- * already covers same-vendor fallback inside a call.
+ * The reroute decision for the single `providerFailover.fallbackTarget` slug: take it only when it
+ * is another vendor or another model family behind the same one (Fable → Opus on CLI Proxy, whose
+ * account rotation covers only the same model), since a family's allowance limits every version.
  *
  * @module provider/failoverTarget
  */
 
-/** The vendor part of a pi slug (`openai-codex/gpt-…` → `openai-codex`). */
-const slugNamespace = (slug: string): string => {
-  const slash = slug.indexOf("/");
-  return slash === -1 ? slug : slug.slice(0, slash);
+/** Vendor and model family of a pi slug, versions dropped (`cliproxy/claude-fable-5-2` →
+ * `cliproxy/claude-fable`). */
+const slugFamily = (slug: string): string => {
+  const segments = slug.split("-");
+  const version = segments.findIndex((segment, index) => index > 0 && /^\d/.test(segment));
+  return version === -1 ? slug : segments.slice(0, version).join("-");
 };
 
 /**
- * The fallback slug when it is set, routable on the thread's provider
- * (`catalogue`), of another vendor than `intendedSlug`, and not itself
- * exhausted; otherwise `undefined`.
+ * The fallback slug when it is set, routable on the thread's provider (`catalogue`), of another
+ * vendor or model family than `intendedSlug`, and not itself exhausted; otherwise `undefined`.
  */
 export const resolveFailoverTarget = (input: {
   readonly intendedSlug: string;
@@ -26,7 +27,7 @@ export const resolveFailoverTarget = (input: {
   const target = input.fallbackTarget;
   return target !== null &&
     input.catalogue.has(target) &&
-    slugNamespace(target) !== slugNamespace(input.intendedSlug) &&
+    slugFamily(target) !== slugFamily(input.intendedSlug) &&
     !input.isExhausted(target)
     ? target
     : undefined;

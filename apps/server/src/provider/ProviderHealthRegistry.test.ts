@@ -1,7 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import { ProviderInstanceId } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { TestClock } from "effect/testing";
 
 import { layerTest as serverSettingsLayerTest } from "../serverSettings.ts";
 
@@ -95,6 +97,45 @@ describe("ProviderHealthRegistry semantics", () => {
     expect(dead.get(markKey("cliproxy", ACCOUNT_WIDE_SCOPE))?.source).toBe("telemetry");
   });
 
+  it("reads a pooled model available only on an account whose own windows can serve it", () => {
+    const FABLE = "cliproxy/claude-fable-5-2";
+    const SOONER = "2026-07-06T14:00:00.000Z";
+    const pooled = (label: string, primary: number, fable: number) =>
+      snapshot(
+        [
+          { kind: "primary", usedPercent: primary, resetsAt: SOONER, windowDurationMins: 300 },
+          {
+            kind: "secondary",
+            usedPercent: fable,
+            resetsAt: FUTURE,
+            windowDurationMins: 10080,
+            scope: { displayName: "Fable", modelIds: [FABLE] },
+          },
+        ],
+        { providerName: "pi", providerInstanceId: "pi", accountLabel: label },
+      );
+    const fableHold = new Map([[markKey("pi", FABLE), errorMark("pi", FABLE, FUTURE)]]);
+    // A: Fable left, 5-hour spent. B: 5-hour left, Fable spent. Neither can serve Fable.
+    const stuck = deriveFromTelemetry(
+      [pooled("a@", 100, 40), pooled("b@", 20, 100)],
+      fableHold,
+      NOW,
+    );
+    // Usable again when A's 5-hour window resets, the sooner of the two; the hold stands.
+    expect(stuck.telemetry.get(markKey("pi", FABLE))?.until).toBe(SOONER);
+    expect(stuck.telemetry.has(markKey("pi", ACCOUNT_WIDE_SCOPE))).toBe(false);
+    expect(stuck.error.has(markKey("pi", FABLE))).toBe(true);
+    expect(stuck.healthy.has(markKey("pi", FABLE))).toBe(false);
+    // A's 5-hour window resets: A can serve Fable, so the pool reads it healthy.
+    const freed = deriveFromTelemetry(
+      [pooled("a@", 10, 40), pooled("b@", 20, 100)],
+      fableHold,
+      NOW,
+    );
+    expect(freed.telemetry.has(markKey("pi", FABLE))).toBe(false);
+    expect(freed.healthy.has(markKey("pi", FABLE))).toBe(true);
+  });
+
   // DL-77 defect 2 (3c-2)
   it("never reads one account's spent 5-hour window plus another's spent weekly window as healthy", () => {
     const pool = ProviderInstanceId.make("cliproxy");
@@ -169,7 +210,7 @@ describe("ProviderHealthRegistry semantics", () => {
             usedPercent: 100,
             resetsAt: FUTURE,
             windowDurationMins: 10080,
-            scope: { displayName: "Fable", modelId: "claude-fable-5" },
+            scope: { displayName: "Fable", modelIds: ["claude-fable-5"] },
           },
         ]),
       ],
@@ -195,7 +236,7 @@ describe("ProviderHealthRegistry semantics", () => {
             usedPercent: 100,
             resetsAt: FUTURE,
             windowDurationMins: 10080,
-            scope: { displayName: "MysteryModel", modelId: null },
+            scope: { displayName: "MysteryModel", modelIds: [] },
           },
         ]),
       ],
@@ -217,7 +258,7 @@ describe("ProviderHealthRegistry semantics", () => {
             usedPercent: 10,
             resetsAt: FUTURE,
             windowDurationMins: 10080,
-            scope: { displayName: "MysteryModel", modelId: null },
+            scope: { displayName: "MysteryModel", modelIds: [] },
           },
         ]),
       ],
@@ -339,7 +380,7 @@ describe("ProviderHealthRegistry live telemetry", () => {
             usedPercent: 100,
             resetsAt: FUTURE,
             windowDurationMins: null,
-            scope: { displayName: "Opus", modelId: "claude-opus-5" },
+            scope: { displayName: "Opus", modelIds: ["claude-opus-5"] },
           },
         ]),
       );
@@ -379,5 +420,57 @@ describe("ProviderHealthRegistry live telemetry", () => {
       expect(yield* registry.exhaustedUntil("pi")).toBe(null);
       expect(yield* registry.isExhausted("pi")).toBe(true);
     }).pipe(Effect.provide(live)),
+  );
+
+  it.effect(
+    "backs off a no-reset error mark that keeps recurring, until telemetry reads healthy",
+    () =>
+      Effect.gen(function* () {
+        const registry = yield* ProviderHealthRegistry;
+        const POOLED_FABLE = "cliproxy/claude-fable-5-2";
+        /** Mark a no-reset failure; how long the mark holds, in minutes. */
+        const fail = Effect.gen(function* () {
+          const before = yield* Clock.currentTimeMillis;
+          yield* registry.markExhausted(errorMark("pi", POOLED_FABLE, null));
+          const until = yield* registry.exhaustedUntil("pi", POOLED_FABLE);
+          return (Date.parse(until!) - before) / 60_000;
+        });
+        const lapseAndFail = (afterLapseMinutes: number) =>
+          Effect.gen(function* () {
+            const until = yield* registry.exhaustedUntil("pi", POOLED_FABLE);
+            yield* TestClock.setTime(Date.parse(until!) + afterLapseMinutes * 60_000);
+            return yield* fail;
+          });
+
+        expect(yield* fail).toBe(30);
+        // Another thread failing while the mark holds refreshes it at the same length.
+        yield* TestClock.adjust("10 minutes");
+        expect(yield* fail).toBe(30);
+        // Each resume that fails again soon after the lapse doubles it, up to five hours.
+        const ladder = [];
+        for (let step = 0; step < 5; step += 1) ladder.push(yield* lapseAndFail(1));
+        expect(ladder).toEqual([60, 120, 240, 300, 300]);
+
+        // Fresh telemetry reading the model healthy starts it over.
+        yield* registry.applyUsage(
+          snapshot(
+            [
+              {
+                kind: "secondary",
+                usedPercent: 40,
+                resetsAt: null,
+                windowDurationMins: null,
+                scope: { displayName: "Fable", modelIds: [POOLED_FABLE] },
+              },
+            ],
+            { providerName: "pi", providerInstanceId: "pi", accountLabel: "jacob@" },
+          ),
+        );
+        expect(yield* registry.isExhausted("pi", POOLED_FABLE)).toBe(false);
+        expect(yield* fail).toBe(30);
+        // So does a quiet spell as long as the last mark: the next failure is a new limit.
+        expect(yield* lapseAndFail(1)).toBe(60);
+        expect(yield* lapseAndFail(60)).toBe(30);
+      }).pipe(Effect.provide(live)),
   );
 });

@@ -27,7 +27,7 @@ import { encodeUsageWindowId, usageWindowAccountPrefix } from "@t3tools/shared/u
 import { ServerSettingsService } from "../serverSettings.ts";
 import { UsageLimitSources } from "../usage/UsageLimitSources.ts";
 import type { AccountUsageWindow } from "./accountUsage.loom.ts";
-import { scopedDisplayNameToModelId } from "./exhaustionMapping.ts";
+import { scopedDisplayNameToModelIds } from "./exhaustionMapping.ts";
 import { ProviderHealthRegistry } from "./ProviderHealthRegistry.ts";
 import { ProviderInstanceRegistry } from "./ProviderInstanceRegistry.ts";
 import { ProviderRegistry } from "./ProviderRegistry.ts";
@@ -149,11 +149,12 @@ export const anthropicAccountPrefixes = (
 /**
  * A hub account's published windows (`claudeUsageLimits` shape) in failover's
  * shape, as `fetchAnthropicUsage` would have read them: the model carve-out's
- * display name rides the `Weekly · <name>` label.
+ * display name rides the `Weekly · <name>` label, and limits the slugs that
+ * meter under `scopeSource.accountKey` (the pooled instance).
  */
 const hubLimitsToWindows = (
   limits: ServerProviderUsageLimits,
-  modelSlugs: ReadonlyArray<string>,
+  scopeSource: { readonly modelSlugs: ReadonlyArray<string>; readonly accountKey: string },
 ): ReadonlyArray<AccountUsageWindow> =>
   limits.windows.map((window) => {
     const displayName = window.label.split(" · ")[1];
@@ -166,11 +167,7 @@ const hubLimitsToWindows = (
         ? {
             scope: {
               displayName,
-              modelId: scopedDisplayNameToModelId({
-                displayName,
-                modelSlugs,
-                accountKey: "claudeAgent",
-              }),
+              modelIds: scopedDisplayNameToModelIds({ displayName, ...scopeSource }),
             },
           }
         : {}),
@@ -202,13 +199,18 @@ const make = Effect.gen(function* () {
     .readFileString(piAuthPath)
     .pipe(Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(PiAuthSchema))));
 
-  const piModelSlugs = providerRegistry.getProviders.pipe(
-    Effect.map((providers) =>
-      providers.flatMap((provider) =>
-        provider.driver === "pi" ? provider.models.map((model) => model.slug) : [],
+  // `instanceId` narrows to one instance's models: a pooled instance's scoped windows limit only its own.
+  const piModelSlugs = (instanceId?: ProviderInstanceId) =>
+    providerRegistry.getProviders.pipe(
+      Effect.map((providers) =>
+        providers.flatMap((provider) =>
+          provider.driver === "pi" &&
+          (instanceId === undefined || provider.instanceId === instanceId)
+            ? provider.models.map((model) => model.slug)
+            : [],
+        ),
       ),
-    ),
-  );
+    );
 
   // Instances that show this account on the Limits page: the instance itself when the account is
   // instance-scoped, else every pi instance, as pi routes to whichever subscription owns the model.
@@ -340,7 +342,10 @@ const make = Effect.gen(function* () {
     }
     yield* feed(
       { providerName: "claudeAgent", providerInstanceId: null },
-      yield* fetchAnthropicUsage(httpClient, token, yield* piModelSlugs),
+      yield* fetchAnthropicUsage(httpClient, token, {
+        modelSlugs: yield* piModelSlugs(),
+        accountKey: "claudeAgent",
+      }),
     );
   });
 
@@ -393,6 +398,10 @@ const make = Effect.gen(function* () {
       providerInstanceId: instanceId,
       accountLabel: label,
     };
+    // A pooled source meters under its instance, so its scoped windows limit that instance's slugs.
+    const scopeSource = piModelSlugs(instanceId).pipe(
+      Effect.map((modelSlugs) => ({ modelSlugs, accountKey: instanceId })),
+    );
     // These pooled accounts are the hub's (linked by `usageSourceAccounts` across renames) and a
     // second read doubled load on a 429-ing endpoint, so failover takes the hub's reading stamped
     // with its time, and nothing is published (the hub draws the bar).
@@ -425,14 +434,14 @@ const make = Effect.gen(function* () {
       }
       yield* health.applyUsage({
         ...attribution,
-        windows: hubLimitsToWindows(reading.usageLimits, yield* piModelSlugs),
+        windows: hubLimitsToWindows(reading.usageLimits, yield* scopeSource),
         observedAt: reading.usageLimits.checkedAt,
       });
       return;
     }
     const token = yield* readSourceToken(source);
     if (!token) return;
-    yield* feed(attribution, yield* fetchAnthropicUsage(httpClient, token, yield* piModelSlugs));
+    yield* feed(attribution, yield* fetchAnthropicUsage(httpClient, token, yield* scopeSource));
   });
 
   const pollCodex = Effect.fn("SubscriptionUsagePoller.pollCodex")(function* (

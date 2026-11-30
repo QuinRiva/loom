@@ -8,7 +8,7 @@ import * as DateTime from "effect/DateTime";
 
 import type { AccountUsageWindow } from "../accountUsage.loom.ts";
 
-import { scopedDisplayNameToModelId } from "../exhaustionMapping.ts";
+import { scopedDisplayNameToModelIds } from "../exhaustionMapping.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
@@ -78,9 +78,15 @@ const anthropicWindow = (
       }
     : null;
 
+/** The slugs a model-scoped window may limit, and the account they meter under. */
+interface ModelScopeSource {
+  readonly modelSlugs: ReadonlyArray<string>;
+  readonly accountKey: string;
+}
+
 const anthropicLimitWindow = (
   limit: typeof AnthropicLimit.Type,
-  modelSlugs: ReadonlyArray<string>,
+  scopeSource: ModelScopeSource,
 ): AccountUsageWindow | null => {
   const kind =
     limit.kind === "session"
@@ -100,11 +106,7 @@ const anthropicLimitWindow = (
       ? {
           scope: {
             displayName,
-            modelId: scopedDisplayNameToModelId({
-              displayName,
-              modelSlugs,
-              accountKey: "claudeAgent",
-            }),
+            modelIds: scopedDisplayNameToModelIds({ displayName, ...scopeSource }),
           },
         }
       : {}),
@@ -114,7 +116,7 @@ const anthropicLimitWindow = (
 export const fetchAnthropicUsage = Effect.fn("quotas.anthropic")(function* (
   httpClient: HttpClient.HttpClient,
   token: string,
-  modelSlugs: ReadonlyArray<string> = [],
+  scopeSource: ModelScopeSource,
 ) {
   const data = yield* HttpClientRequest.get("https://api.anthropic.com/api/oauth/usage").pipe(
     HttpClientRequest.setHeaders({
@@ -130,7 +132,7 @@ export const fetchAnthropicUsage = Effect.fn("quotas.anthropic")(function* (
     windows:
       data.limits !== undefined && data.limits !== null
         ? data.limits
-            .map((limit) => anthropicLimitWindow(limit, modelSlugs))
+            .map((limit) => anthropicLimitWindow(limit, scopeSource))
             .filter((window): window is AccountUsageWindow => window !== null)
         : [
             anthropicWindow(data.five_hour, "primary", PRIMARY_WINDOW_MINS),

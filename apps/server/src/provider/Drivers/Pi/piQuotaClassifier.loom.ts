@@ -9,14 +9,19 @@ import type { IsoDateTime } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import type { ClassifiedPiFailure, PiFailureSelection } from "@t3tools/provider-pi/server/loom";
 
-import { PI_QUOTA_ERROR_RE, subscriptionScopeForSelection } from "../../exhaustionMapping.ts";
+import {
+  isApiBilledModelSlug,
+  PI_QUOTA_ERROR_RE,
+  subscriptionScopeForSelection,
+} from "../../exhaustionMapping.ts";
 import { type ExhaustionMark, isActive, matches } from "../../ProviderHealthRegistry.ts";
 
 /** A malformed request replays identically; never a window, whatever else it says. */
 const BAD_REQUEST_RE = /invalid_request_error|\[HTTP 400\]|^400\b|should match pattern/i;
 /** CLI Proxy's pool-wide refusal: every pooled account for the model is benched (DL-77 defect 1). */
 const POOL_COOLING_DOWN_RE = /are cooling down/i;
-/** A plain throttle; a usage limit only with a provider wait or an active mark. */
+/** A plain throttle; a usage limit only with a provider wait, an active mark, or once it outlasts
+ * pi's retries on a subscription (none recorded has cleared within minutes). */
 const RATE_LIMITED_RE = /\b429\b|rate.?limit|too many requests/i;
 /** pi-ai's text for a `Retry-After` above its provider retry cap. */
 const SERVER_RETRY_DELAY_RE = /Server requested (\d+)s retry delay/i;
@@ -37,6 +42,7 @@ export function classifyPiFailure(
   selection: PiFailureSelection,
   healthSnapshot: ReadonlyArray<ExhaustionMark>,
   nowMs: number,
+  retriesExhausted = false,
 ): ClassifiedPiFailure {
   if (BAD_REQUEST_RE.test(errorText)) return { usageLimit: false };
   // A pooled instance meters under its own id, so the instance stands in when the slug has no account.
@@ -51,7 +57,10 @@ export function classifyPiFailure(
   const usageLimit =
     PI_QUOTA_ERROR_RE.test(errorText) ||
     POOL_COOLING_DOWN_RE.test(errorText) ||
-    (RATE_LIMITED_RE.test(errorText) && (retryAfterMs !== undefined || marks.length > 0));
+    (RATE_LIMITED_RE.test(errorText) &&
+      (retryAfterMs !== undefined ||
+        marks.length > 0 ||
+        (retriesExhausted && !isApiBilledModelSlug(selection.model))));
   if (!usageLimit) return { usageLimit: false };
   if (retryAfterMs !== undefined)
     return {

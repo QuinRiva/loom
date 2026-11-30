@@ -14,13 +14,13 @@ export interface AccountUsageWindow {
   readonly resetsAt: string | null;
   readonly windowDurationMins: number | null;
   /**
-   * Per-model carve-out (Anthropic's `weekly_scoped`). `modelId` is the pi
-   * model the display name resolved to, or null when it resolved to none — a
-   * display-only window that must never produce a routing mark.
+   * Per-model carve-out (Anthropic's `weekly_scoped`). `modelIds` are the health-registry model
+   * ids the display name resolved to; none makes it a display-only window that must never
+   * produce a routing mark.
    */
   readonly scope?: {
     readonly displayName: string;
-    readonly modelId?: string | null;
+    readonly modelIds: ReadonlyArray<string>;
   };
 }
 
