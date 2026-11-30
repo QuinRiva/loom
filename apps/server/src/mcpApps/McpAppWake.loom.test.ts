@@ -29,7 +29,6 @@ const providerSessionId = ProviderSessionId.make("provider-session-card");
 const instanceId = ProviderInstanceId.make("instance-card");
 const sessionFile = "/sessions/card.jsonl";
 
-// Underscored names match today's tool-name check; Pi's renaming of hyphens is mcpApp.test.ts's case.
 const item: OrchestrationV2TurnItem = {
   id: itemId,
   threadId,
