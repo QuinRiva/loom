@@ -12,8 +12,9 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
+  createEnvironmentSubscriptionAtomFamily,
 } from "../runtime.ts";
-import { foldDeployEvents } from "./deploy.ts";
+import { subscribeDeployState } from "./deploy.ts";
 
 export function createLoomCommandAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -77,10 +78,9 @@ export function createLoomCommandAtoms<R, E>(
       staleTimeMs: 60_000,
       idleTtlMs: 5 * 60_000,
     }),
-    deploy: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    deploy: createEnvironmentSubscriptionAtomFamily(runtime, {
       label: "environment-data:loom:deploy",
-      tag: LOOM_WS_METHODS.subscribeDeploy,
-      transform: foldDeployEvents,
+      subscribe: (_input: Record<string, never>) => subscribeDeployState(),
     }),
     startDeploy: command(LOOM_WS_METHODS.startDeploy),
     cancelDeploy: command(LOOM_WS_METHODS.cancelDeploy),
