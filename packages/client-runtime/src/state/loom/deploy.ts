@@ -3,13 +3,19 @@
  * folded into one state, and the words every client shows for it, so the Settings row and the
  * toasts cannot drift.
  */
-import type { LoomDeployEvent, LoomDeployNotice, LoomDeployStatus } from "@t3tools/contracts";
+import {
+  LOOM_WS_METHODS,
+  type LoomDeployEvent,
+  type LoomDeployNotice,
+  type LoomDeployStatus,
+} from "@t3tools/contracts";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { EnvironmentSupervisor } from "../../connection/supervisor.ts";
+import { subscribeDynamicWithInput } from "../../rpc/client.ts";
 import { nudgeReconnectDuringUpdateRestart } from "../server.ts";
 
 type Available = Extract<LoomDeployEvent, { type: "available" }>;
@@ -25,7 +31,7 @@ export interface LoomDeployState {
 
 const EMPTY: LoomDeployState = { available: null, status: null, notice: null, restarting: null };
 
-/** A status sent again (after a reconnect) or out of order keeps the state as it is. */
+/** A status sent again (on a resubscribe) or out of order keeps the state as it is. */
 export function foldDeployEvent(state: LoomDeployState, event: LoomDeployEvent): LoomDeployState {
   switch (event.type) {
     case "available":
@@ -46,13 +52,14 @@ export function foldDeployEvent(state: LoomDeployState, event: LoomDeployEvent):
 }
 
 /**
- * The subscription's events folded per connection: a reconnect starts from nothing, and the server
- * sends everything again. A restart warning also nudges the reconnect for three minutes, so the
- * client is back within a second of Loom answering instead of waiting out its back-off.
+ * The stream outlives reconnects, so the fold restarts from nothing on each server subscription
+ * (keyed by its fresh input); the server resends everything, which drops a restart warning once
+ * Loom is back. A restart warning nudges the reconnect for three minutes, so the client is back
+ * within a second of Loom answering instead of waiting out its back-off.
  */
-export const foldDeployEvents = <E, R>(events: Stream.Stream<LoomDeployEvent, E, R>) =>
-  events.pipe(
-    Stream.tap((event) =>
+export const subscribeDeployState = () =>
+  subscribeDynamicWithInput(LOOM_WS_METHODS.subscribeDeploy, () => Effect.sync(() => ({}))).pipe(
+    Stream.tap(([, event]) =>
       event.type !== "restarting"
         ? Effect.void
         : EnvironmentSupervisor.pipe(
@@ -66,8 +73,15 @@ export const foldDeployEvents = <E, R>(events: Stream.Stream<LoomDeployEvent, E,
             Effect.forkDetach,
           ),
     ),
-    Stream.scan(() => EMPTY, foldDeployEvent),
+    Stream.scan(
+      () => ({ attempt: null as object | null, state: EMPTY }),
+      (held, [attempt, event]) => ({
+        attempt,
+        state: foldDeployEvent(held.attempt === attempt ? held.state : EMPTY, event),
+      }),
+    ),
     Stream.drop(1),
+    Stream.map(({ state }) => state),
   );
 
 const short = (sha: string) => sha.slice(0, 7);
