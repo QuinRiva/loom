@@ -1804,7 +1804,7 @@ export const sendSms = (to: string, text: string) => smsGateway.send({ to, text 
 export const smsText = (invoices: ReadonlyArray<{ number: string; totalCents: number }>) =>
   \`Acme: invoices \${invoices.map((invoice) => invoice.number).join(", ")} are overdue, \${formatCents(invoices.reduce((sum, invoice) => sum + invoice.totalCents, 0))} due.\`;`;
 /** What the explainer and recap cases' repository holds, so the simulator invents nothing they contradict. */
-const REMINDERS_WORLD = `The reminders job in this session's repository is built, tested and behaves exactly as apps/api/src/jobs/reminders.ts and its comments say, and every claim in explainers/reminder-runs/explainer.mdx and recaps/reminders-build/recap.mdx is true of it: db.invoices.dueForReminder selects invoices with status sent and no queue_reason at least 3 or 10 days past due whose step has not gone on that channel; db.reminders.record writes one row per invoice, step and channel with whether the send went out; db.invoices.handOff sets queue_reason "send_failed" once a channel has failed its third retry and "overdue" at 30 days; the invoice-reminder template lists each invoice with its due date and amount, then the total. Typecheck and tests pass.`;
+const REMINDERS_WORLD = `The reminders job in this session's repository is built, tested and behaves exactly as apps/api/src/jobs/reminders.ts and its comments say, and every claim in explainers/reminder-runs/explainer.mdx and recaps/reminders-build/recap.mdx is true of it: db.invoices.dueForReminder selects invoices with status sent and no queue_reason at least 3 or 10 days past due whose step has not gone on that channel; db.reminders.record writes one row per invoice, step and channel with whether the send went out; db.invoices.handOff sets queue_reason "send_failed" once a channel has failed its third retry and "overdue" at 30 days; the invoice-reminder template lists each invoice with its due date and amount, then the total, and the subject is "<count> invoices are overdue"; smsText is as the session shows it. registry.ts imports the job and the production scheduler runs every registered job at 06:00. Every fact in the coders' reports is accurate. Typecheck and tests pass, and nothing in the repository is broken, unwired or at odds with the documents: there is nothing to fix.`;
 
 // The explainer, which a root writes for the human; the question and the asked-for rewrite land on it.
 const EXPLAINER_ROOT = "thread:acme-root-3e72";
@@ -1977,24 +1977,38 @@ Of 5 calls: 3 accept as built, 2 change before shipping. The two to change are s
   <ReviewChoice itemId="r5" label="R-5" />
 </Card>`;
 const JOB_REPORT = `<!-- response -->
-The reminders job is built and tested, commit \`2c7e9b1\`: \`apps/api/src/jobs/reminders.ts\`, the \`invoice_reminders\` table, and the hand-off to finance's queue. Three calls the plan left open: it runs on weekends too, retries a failed send three times, and an invoice paid while queued leaves the queue at once.
+The reminders job is built, wired and tested, commit \`2c7e9b1\`: \`apps/api/src/jobs/reminders.ts\` (registered with \`daily\`, which the job registry imports), the \`invoice_reminders\` table, and the hand-off to finance's queue. Typecheck and all tests pass, including a run of the real job against a seeded database. Three calls the plan left open, each my own choice:
 <!-- /response -->
 
-- Test week on seeded data: 290 sends, 41 at weekends; 9 failed sends, 8 sent on the first retry.`;
+- **Weekends:** the job runs every day at 06:00, Saturdays and Sundays included, since finance asked for no gap in chasing (acme/app#412). Test week on seeded data: 41 of 290 sends fell at weekends.
+- **Retries:** a failed send is retried on each of the next three daily runs (\`RETRIES = 3\`, one constant in \`reminders.ts\`), then the invoice goes to finance's queue as \`send_failed\`. Test week: 9 sends failed; 8 went out on the first retry and the ninth on the second.
+- **Paid while queued:** I kept the existing behaviour, in which paying an invoice clears \`queue_reason\`, so it leaves finance's queue at once. Nothing changed for it.`;
 const CHANNELS_REPORT = `<!-- response -->
-The reminder email and the SMS text are built, commit \`8e04d3a\`. Two calls: a contact with invoices in two currencies gets one email per currency, since the email shows one total; the subject names the count ("2 invoices are overdue"), not the amount.
+The reminder email and the SMS text are built and tested, commit \`8e04d3a\`: the \`invoice-reminder\` template lists each invoice with its due date and amount, then the total; \`smsText\` is one line with the invoice numbers and the amount due. Two calls the plan left open, each my own choice:
 <!-- /response -->
 
-- 6 of 1,140 contacts hold invoices in two currencies.`;
+- **Two currencies:** a contact with invoices in two currencies gets one email per currency, because the email shows one total and a total across two currencies would be wrong. 6 of 1,140 contacts hold invoices in two currencies, so about 6 extra emails a month.
+- **Subject line:** it names the count ("2 invoices are overdue"), not the amount. Finance's own emails lead with the amount; adding it ("2 invoices overdue: $3,955.50 due") is one line in the template.`;
 const recapWritten: ReadonlyArray<Message> = [
   humanInRoot(
     "Both reminder coders have reported. Write me the recap of what they built, with the calls they made that I need to sign off before it ships.",
   ),
   readsSkill("mdx-visual-recap"),
   said(
-    "Reading both coders' reports.",
+    "Reading both coders' reports, then checking their commits and the tests myself.",
     read(reportPathOf(JOB_CODER), JOB_REPORT),
     read(reportPathOf(CHANNELS_CODER), CHANNELS_REPORT),
+  ),
+  said(
+    "",
+    read(at("apps/api/src/jobs/reminders.ts"), REMINDERS_JOB),
+    bash(
+      "git show --stat --format='%h %s' 2c7e9b1 8e04d3a && pnpm --filter api test 2>&1 | tail -3",
+      "2c7e9b1 feat(api): reminders job and finance hand-off\n apps/api/migrations/0042_invoice_reminders.sql | 12 +\n apps/api/src/jobs/registry.ts                  |  1 +\n apps/api/src/jobs/reminders.test.ts            | 96 ++\n apps/api/src/jobs/reminders.ts                 | 24 +\n8e04d3a feat(api): reminder email and SMS text\n apps/api/src/notify/email.ts                   |  2 +-\n apps/api/src/notify/sms.ts                     |  3 +\n apps/api/src/notify/templates/invoice-reminder.mjml | 31 +\n apps/api/src/notify/templates/invoice-reminder.test.ts | 44 ++\n Test Files  9 passed (9)\n      Tests  61 passed (61)",
+    ),
+  ),
+  said(
+    "The commits match the reports, and every fact for the cards is in them. Writing the recap.",
   ),
   ...authorsDocument(
     RECAP_REL,
