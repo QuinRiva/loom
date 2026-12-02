@@ -80,6 +80,28 @@ Link two T3 Code machines (beta) so agents on one can launch, message, delegate 
 - **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
 - **Delegation**: Agents can target a linked machine with `delegate_task`, or ask you to link an unlinked machine via an in-thread approval card.
 
+<!-- loom: cross-machine threads (plans/cross-environment-threads) -->
+
+Threads here can also work with threads on a linked machine as they do with
+threads here: ask an agent to hand a new goal off to the machine by its name,
+message or ask one of its threads, or search its threads. A hand-off starts an
+ordinary thread there with its own goal, in the project holding the same
+repository unless the agent names another, running on that machine's models
+and sign-ins. On web and desktop it is listed under the thread that started it,
+marked with the machine's name, and opens read-only as below. The thread there
+is told who started it and how to reply.
+
+- Each machine needs the other linked with **Full access**, and each direction
+  is its own link: to let threads there message and ask back, link that
+  machine to this one too.
+- Nothing waits for a machine that is offline: the agent is told at once that
+  its message may not have arrived, and nothing is retried for it. A question
+  being answered when either machine restarts is lost, and the asking agent is
+  told to ask again.
+- Forgetting or revoking a link stops new hand-offs and messages over it.
+  Threads already started carry on where they run, and their rows here stay,
+  dimmed.
+
 ### Read a linked machine's threads
 
 Open a delegated task or thread link on a linked machine to follow it live (read-only) in the right panel without pairing your client directly. Click **Connect to interact** to pair and take action (one-click if the link has Full access and you can manage access). Files, images, and HTML renders stay on the remote machine until you connect directly.

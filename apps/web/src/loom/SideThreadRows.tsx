@@ -2,6 +2,7 @@
  * loom: the slim side-thread rows under a sidebar host row (plans/side-thread-class/plan.mdx §4).
  * Rendered inside the host's `<li>`, so a drag of the host carries them; they take no part in the
  * sidebar's sort, selection, drag or shelves, and render nothing for a thread that hosts none.
+ * The rows for threads it handed off to another machine follow them (`RemoteHandoffRows`).
  */
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -16,6 +17,7 @@ import { GitForkIcon, type LucideIcon, MessageCircleQuestionIcon } from "lucide-
 import { memo, type KeyboardEvent, type PointerEvent } from "react";
 
 import { cn } from "../lib/utils";
+import { LoomRemoteHandoffRows } from "./RemoteHandoffRows";
 import { sideThreadRowsAtom } from "./sideThreadRowAtoms";
 
 const ROLE_ICON: Record<SideThreadRole, LucideIcon> = {
@@ -26,15 +28,22 @@ const ROLE_ICON: Record<SideThreadRole, LucideIcon> = {
 // The host row's drag and selection sweep start on pointerdown; a press here is only a click.
 const stopPointer = (event: PointerEvent) => event.stopPropagation();
 
-export const LoomSideThreadRows = memo(function LoomSideThreadRows({
-  hostThreadKey,
-  onActivate,
-  dragging,
-}: {
+interface HostRowsProps {
   hostThreadKey: string;
   onActivate: (threadRef: ScopedThreadRef) => void;
   dragging: boolean;
-}) {
+}
+
+export const LoomSideThreadRows = memo(function LoomSideThreadRows(props: HostRowsProps) {
+  return (
+    <>
+      <SideThreadRows {...props} />
+      <LoomRemoteHandoffRows {...props} />
+    </>
+  );
+});
+
+function SideThreadRows({ hostThreadKey, onActivate, dragging }: HostRowsProps) {
   const rows = useAtomValue(sideThreadRowsAtom(hostThreadKey));
   const routeThreadId = useParams({ strict: false }).threadId;
   const host = parseScopedThreadKey(hostThreadKey);
@@ -80,4 +89,4 @@ export const LoomSideThreadRows = memo(function LoomSideThreadRows({
       })}
     </ul>
   );
-});
+}

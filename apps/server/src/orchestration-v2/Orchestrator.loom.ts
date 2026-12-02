@@ -1482,6 +1482,9 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
         ...(command.forkSessionPath === undefined
           ? {}
           : { forkSessionPath: command.forkSessionPath }),
+        ...(command.targetEnvironment === undefined
+          ? {}
+          : { targetEnvironment: command.targetEnvironment }),
         createdAt: command.createdAt,
       });
       return {};
@@ -1499,16 +1502,19 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
           `mcp__t3-code__notify_thread rate cap reached: at most ${NOTIFY_PAIR_HOURLY_CAP} notifications per hour from ${command.threadId} to ${command.targetThreadId}. The recipient owes no reply; use mcp__t3-code__consult_thread if you need an answer.`,
         );
       }
-      const target = yield* requireThread(command.targetThreadId);
-      const targetRow = yield* workstreamOf(command.targetThreadId);
-      if (
-        target.archivedAt !== null ||
-        target.deletedAt !== null ||
-        (targetRow?.outcome ?? null) !== null
-      ) {
-        return yield* fail(
-          `Thread ${command.targetThreadId} is finished or archived; it cannot be notified.`,
-        );
+      // A target on another machine was checked there, before the message was sent.
+      if (command.targetEnvironment === undefined) {
+        const target = yield* requireThread(command.targetThreadId);
+        const targetRow = yield* workstreamOf(command.targetThreadId);
+        if (
+          target.archivedAt !== null ||
+          target.deletedAt !== null ||
+          (targetRow?.outcome ?? null) !== null
+        ) {
+          return yield* fail(
+            `Thread ${command.targetThreadId} is finished or archived; it cannot be notified.`,
+          );
+        }
       }
       yield* on("thread.peer-message-recorded", command.threadId, {
         senderThreadId: command.threadId,
@@ -1517,6 +1523,9 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
         targetTitle: command.targetTitle,
         message: command.message,
         framedMessage: command.framedMessage,
+        ...(command.targetEnvironment === undefined
+          ? {}
+          : { targetEnvironment: command.targetEnvironment }),
         createdAt: command.createdAt,
       });
       return {};
@@ -1546,6 +1555,17 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
         drafterThreadId: command.drafterThreadId,
         destinationGoalId: command.destinationGoalId,
         destinationThreadId: command.destinationThreadId,
+        ...(command.destinationEnvironment === undefined
+          ? {}
+          : { destinationEnvironment: command.destinationEnvironment }),
+        createdAt: command.createdAt,
+      });
+      return {};
+
+    case "thread.handoff-origin.record":
+      yield* requireWorkstream(command.threadId);
+      yield* on("thread.handoff-origin-recorded", command.threadId, {
+        origin: command.origin,
         createdAt: command.createdAt,
       });
       return {};

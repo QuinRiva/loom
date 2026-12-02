@@ -20,6 +20,12 @@ import {
   goalTaskUpdate,
 } from "./handlers/goalTasks.ts";
 import { goalUpdate } from "./handlers/goalUpdate.ts";
+import {
+  linkedConsultThread,
+  linkedGoalHandoff,
+  linkedNotifyThread,
+  linkedThreadSearch,
+} from "./handlers/linked.ts";
 import { notifyThread } from "./handlers/notify.ts";
 import { snoozeThread } from "./handlers/snoozeThread.ts";
 import { threadSearch } from "./handlers/threadSearch.ts";
@@ -59,6 +65,10 @@ const loomHandlers = {
   goal_continue: goalContinue,
   goal_update: goalUpdate,
   document_query_promote: documentQueryPromote,
+  linked_goal_handoff: linkedGoalHandoff,
+  linked_notify_thread: linkedNotifyThread,
+  linked_consult_thread: linkedConsultThread,
+  linked_thread_search: linkedThreadSearch,
 } satisfies {
   readonly [N in LoomMcpToolName]: (
     input: LoomToolInput<N>,

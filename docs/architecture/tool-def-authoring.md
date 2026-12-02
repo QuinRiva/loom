@@ -21,7 +21,7 @@ The prose and the schema are separate files with separate authors.
 - **`apps/server/src/mcp/toolkits/workstream/prose.ts`** holds every text a
   model reads: `LOOM_TOOL_PROSE`, a typed record keyed by the tool's bare MCP
   name with `description`, `promptSnippet` and `promptGuidelines`. It covers
-  the 22 MCP tools, the one tool Loom's pi extension registers itself
+  every MCP tool, the one tool Loom's pi extension registers itself
   (`mcp__t3-code__ask_user_question`) and the two background-job tools. Loom
   supplies pi's preamble (`LOOM_PREAMBLE` in `loom/prompt/prose.ts`, set by the
   extension on every agent start), so pi renders no tools, rules or docs

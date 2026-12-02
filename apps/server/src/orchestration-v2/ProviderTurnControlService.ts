@@ -20,6 +20,7 @@ import * as Stream from "effect/Stream";
 
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts"; // loom: thread mentions name their machine
 import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
@@ -118,6 +119,7 @@ export const layer: Layer.Layer<
   | McpAppModelContext.McpAppModelContext
   | ProjectionStore.ProjectionStoreV2
   | ProviderSessionManager.ProviderSessionManagerV2
+  | ServerEnvironment.ServerEnvironmentIdentity // loom: thread mentions name their machine
 > = Layer.effect(
   ProviderTurnControlServiceV2,
   Effect.gen(function* () {
@@ -125,6 +127,9 @@ export const layer: Layer.Layer<
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
+    // loom: a thread mention from another machine keeps its machine (composerContextReferences)
+    const environmentId = yield* (yield* ServerEnvironment.ServerEnvironmentIdentity)
+      .getEnvironmentId;
 
     const load = Effect.fn("ProviderTurnControlService.load")(function* (input: {
       readonly threadId: ThreadId;
@@ -455,6 +460,7 @@ export const layer: Layer.Layer<
           const composedText = projectComposerContextForProvider({
             text: message.text,
             records: message.context?.records ?? [],
+            environmentId, // loom: thread mentions name their machine
           });
           // loom: pi's adapter prefixes Loom's author label (provenance.loom.ts), so upstream's sender note would be a second one (§8.1)
           const steerText =
@@ -483,6 +489,9 @@ export const layer: Layer.Layer<
                 ...(message.senderThreadId === undefined
                   ? {}
                   : { senderThreadId: message.senderThreadId }),
+                ...(message.linkedSender === undefined // loom: author label for a linked machine's brief
+                  ? {}
+                  : { linkedSender: message.linkedSender }),
                 ...(message.loom === undefined ? {} : { loom: message.loom }), // loom: author label
               },
             })

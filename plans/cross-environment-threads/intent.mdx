@@ -1,0 +1,51 @@
+---
+reader:
+  who: Carl, who asked whether threads here can work with threads on sloth, and approves the intent before anything is built
+  knows: Loom workstreams and the sloth machine well; none of the upstream-sync documents or their terms
+  after_first_screen: he can say what a thread on either machine will be able to do on the other, and correct a line or say "go"
+kicker: "Intent brief · approved 30 Nov 2026"
+status: approved
+plan: plans/cross-environment-threads/plan.mdx
+manager_sessions:
+  - id: 01a22b7d-c646-726d-aa1e-860d7076f835
+    name: Cross-machine threads intent brief
+    role: intent
+    authored_at: 2026-11-30T08:11:37.974Z
+---
+
+# Threads on either machine can start, message and consult threads on the other
+
+**Goal.** You asked: "are you, for instance able to launch a thread there?" Today no: a thread can only reach threads on its own server. What you want: "Basically, I'm just trying to get threads to be able to launch and communicate between environments." The threads run separately. A thread on one machine can hand off a new thread to the other, send it messages, and ask it questions, in both directions.
+
+**You'll know it works when.**
+
+- A thread here hands off a new thread into a project on sloth. It starts there as an ordinary top-level thread with its own goal, marked as started from your work machine. Here it is listed under the thread that launched it, marked sloth, and opens as a live read-only view.
+- That thread here can message the sloth thread and ask it a read-only question. The sloth thread knows who launched it and can message or ask back.
+- The same works from sloth to here, and against threads either side already had, not only ones it launched.
+- You make each link yourself in Settings → Environments. Forgetting a link, on either machine, stops all further launches and messages over it; threads already launched carry on as ordinary threads where they run. With Linked environments off in Labs, nothing crosses.
+- **Must not:** copy any work account or cloud credential to sloth, or a home one to here; each machine holds only its link to the other. Work only on the tailnet: it must also work when a machine is reached through T3 Connect. Change anything for a server with no link, or break web, desktop or mobile.
+
+**Approaches in play.**
+
+- Loom's own hand-off, message and ask tools gain a choice of machine and go over the link. Agents keep the tools and rules they already know. _My pick._
+- Unhide upstream's thread tools, which already launch, message, read and wait on a linked machine's threads. Wins if they cover the need with little Loom work. Loses if two tool sets doing the same thing in every prompt confuses agents; they also have no read-only ask. The plan weighs this against the first.
+- Dropped: a sloth thread as a child in a workstream here, with a report back, review gates and a shared task tree. You want the threads to run separately.
+- Dropped: upstream's one-shot delegation. Your earlier ruling keeps it off Loom threads.
+
+**Decided.**
+
+- "the threads would run separetly - it could handoff a new thread, send messages and consult (both ways). So, if I wanted a thread to launch a thread on sloth I could, and if it needed to consult a sloth thread it could."
+- Both ways, and you create each link once in Settings → Environments; agents use links but never make or forget one.
+- Each link has full access, both ways: agents from the other machine act like that machine's own, so they can launch, message and ask any thread there.
+- A thread launched on the other machine shows here under the thread that launched it.
+- _Assumed:_ a thread runs on its own machine's models and sign-ins. One launched on sloth spends your personal subscriptions, and one launched here from sloth spends work's. Redirect if wrong.
+- _Assumed:_ thread search can be pointed at the other machine, so an agent can find a thread there to ask without being handed its id.
+- _Assumed:_ the composer text that tells an agent to link a machine, with a tool Loom threads lack, is corrected to say links are made in Settings.
+
+**Not doing.** Workstream children, review gates or task trees that span machines. Chains of links: a link reaches the next machine and stops there. Machines other than sloth, beyond what falls out for free.
+
+**Still unknown.**
+
+- Can each machine reach the other, over the tailnet or T3 Connect? Making each link once settles it.
+- Sloth must run a Loom that has this, and it is updated by hand. The plan states the order of the two updates.
+- Does a message or question in flight survive a restart of either machine? A deliberate restart of each, once built, settles it.

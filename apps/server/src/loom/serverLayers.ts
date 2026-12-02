@@ -44,6 +44,7 @@ import {
 } from "../provider/ProviderHealthRegistry.ts";
 import { LoomAgentRoutesLive } from "./http/loomAgentRoutes.ts";
 import * as LoomThreadConsult from "./workstream/consult.ts";
+import * as LoomLinkConsults from "./link/consultRegistry.ts";
 import { LoomSessionComposerRealLive } from "./prompt/sessionComposerLive.ts";
 import { CATCHUP_TEMPLATE_PATH } from "./prompt/roleOverlay.ts";
 import { SubscriptionUsagePollerLive } from "../provider/SubscriptionUsagePoller.ts";
@@ -145,7 +146,8 @@ export const LoomGoalBroadcastLive = EmergentGoalsLive.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       LoomGoalBroadcast.layerWithReactor,
-      LoomThreadConsult.layer,
+      // The consults a linked machine's threads ask here ride the same fork transport.
+      LoomLinkConsults.layer.pipe(Layer.provideMerge(LoomThreadConsult.layer)),
       LoomCacheBroadcast.touchWriterLive,
       HandoffDuplicateJudgePiLive,
     ),

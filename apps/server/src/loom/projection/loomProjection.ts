@@ -8,6 +8,7 @@ import {
   HANDOFF_DRAFTER_ROLE,
   isLoomDomainEvent,
   type GoalId,
+  type HandoffRemoteEnd,
   type IsoDateTime,
   type LoomDomainEvent,
   type LoomThreadWorkstream,
@@ -38,6 +39,12 @@ const preview = (text: string) => {
  * The record change one Loom event makes to its own row, or `undefined` when it
  * touches no row field. `row` is the current record (null when none exists).
  */
+/** A hand-off's other end on a linked machine, as `HandoffDestination` and `HandoffOrigin` hold it. */
+const remoteEnd = (end: HandoffRemoteEnd | undefined) =>
+  end === undefined
+    ? {}
+    : { environment: { environmentId: end.environmentId, label: end.label }, title: end.title };
+
 const foldWorkstream = (
   row: LoomThreadWorkstream | null,
   event: LoomDomainEvent,
@@ -167,9 +174,14 @@ const foldWorkstream = (
             threadId: payload.destinationThreadId,
             drafterThreadId: payload.drafterThreadId ?? payload.threadId,
             createdAt: payload.createdAt,
+            ...remoteEnd(payload.destinationEnvironment),
           },
         ],
       });
+    }
+    case "thread.handoff-origin-recorded": {
+      const { threadId, ...end } = event.payload.origin;
+      return next({ handoffOrigin: { threadId, initiatedBy: "agent", ...remoteEnd(end) } });
     }
     // Appends keyed by message / promotion id, so a replay is a no-op. The first question
     // names the document; a later one never re-points it (a rewrite forks a new thread).
@@ -241,6 +253,8 @@ const applyEdgeTables = (sql: SqlClient.SqlClient, event: LoomDomainEvent) => {
   switch (event.type) {
     case "thread.consult-recorded": {
       const { payload } = event;
+      // A thread on another machine is no edge here: the board would draw one to an unknown thread.
+      if (payload.targetEnvironment !== undefined) return Effect.void;
       return sql`INSERT INTO loom_thread_consults ${sql.insert({
         event_id: event.id,
         asker_thread_id: payload.askerThreadId,
@@ -252,6 +266,8 @@ const applyEdgeTables = (sql: SqlClient.SqlClient, event: LoomDomainEvent) => {
     }
     case "thread.peer-message-recorded": {
       const { payload } = event;
+      // A message to another machine was delivered there: no queue row for the rail, no edge.
+      if (payload.targetEnvironment !== undefined) return Effect.void;
       // `seq` is commit order (the FIFO tiebreaker for same-millisecond sends).
       return sql`INSERT INTO loom_thread_peer_messages (
           record_id, sender_thread_id, target_thread_id, target_title, message,
@@ -277,12 +293,12 @@ const applyEdgeTables = (sql: SqlClient.SqlClient, event: LoomDomainEvent) => {
 };
 
 /**
- * A goal-less root's first `thread.goal-set` creates its row from the V2
- * thread. Only `subagent` lineage is a workstream edge: a `mcp__t3-code__thread_fork` result
- * (upstream `fork` lineage) is a staged ROOT, kept out of its source's tree
- * and every delegation rail (DL-344).
+ * A goal-less root's first `thread.goal-set`, or a hand-off it records before it has a goal (the
+ * only trace on this machine of one to another machine), creates its row from the V2 thread. Only
+ * `subagent` lineage is a workstream edge: a `mcp__t3-code__thread_fork` result (upstream `fork`
+ * lineage) is a staged ROOT, kept out of its source's tree and every delegation rail (DL-344).
  */
-const rowForGoalSet = (sql: SqlClient.SqlClient, threadId: ThreadId, at: IsoDateTime) =>
+const rowFromThread = (sql: SqlClient.SqlClient, threadId: ThreadId, at: IsoDateTime) =>
   sql<{
     readonly projectId: string;
     readonly parentThreadId: string | null;
@@ -453,8 +469,9 @@ export const applyLoomProjectionEvent = Effect.fn("loomProjection.applyLoomProje
     yield* applyEdgeTables(sql, event);
     const current = yield* readWorkstream(sql, event.threadId);
     const row =
-      current === null && event.type === "thread.goal-set"
-        ? yield* rowForGoalSet(sql, event.threadId, at)
+      current === null &&
+      (event.type === "thread.goal-set" || event.type === "thread.handoff-recorded")
+        ? yield* rowFromThread(sql, event.threadId, at)
         : current;
     const next = foldWorkstream(row, event, at);
     if (next !== undefined) yield* writeWorkstream(sql, next);

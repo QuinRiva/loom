@@ -10,7 +10,10 @@ import { CommandId, ThreadId } from "@t3tools/contracts";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 
-import type { WorkstreamCaller } from "./authorisation.ts";
+/** Whose ids these are: a thread's session here, or a sending thread on a linked machine. */
+interface Namespaced {
+  readonly scope: { readonly requestNamespace: string };
+}
 
 export const requestKey = (clientRequestId: string | undefined) =>
   clientRequestId === undefined
@@ -19,7 +22,7 @@ export const requestKey = (clientRequestId: string | undefined) =>
 
 const stableId = (
   kind: string,
-  caller: WorkstreamCaller,
+  caller: Namespaced,
   key: string,
   operation: string,
   index: number | undefined,
@@ -32,7 +35,7 @@ const stableId = (
   ].join(":");
 
 export const stableCommandId = (
-  caller: WorkstreamCaller,
+  caller: Namespaced,
   key: string,
   operation: string,
   index?: number,
@@ -40,7 +43,7 @@ export const stableCommandId = (
 
 /** A child's thread id; the operation segment keeps it apart from upstream's delegate_task ids. */
 export const stableThreadId = (
-  caller: WorkstreamCaller,
+  caller: Namespaced,
   key: string,
   operation: string,
   index?: number,
@@ -52,7 +55,7 @@ export const stableThreadId = (
  * Uuid-shaped because the task-tree parser reads an unknown uuid as a stale id.
  */
 export const createdUuid = (
-  caller: WorkstreamCaller,
+  caller: Namespaced,
   clientRequestId: string | undefined,
   operation: string,
 ) =>

@@ -39,6 +39,21 @@ by number (`DL-1404`), never by path. Markdown here is excluded from `vp fmt`,
 which would pad every table column to its widest cell; keep table cells
 unpadded (`| a | b |`).
 
+Section 8.1, the questions for Carl, has one row per agent tool that upstream
+added or renamed since `UPSTREAM_BASE`, offering withhold or expose and saying
+which of the two happens with no edit. Include the tools that land in
+a toolkit Loom already withholds: they are hidden without any edit, which is
+how pull 14's three environment-link tools were hidden without Carl ever
+seeing them. The command below prints each tool name upstream added (`>`) or
+dropped (`<`) beside its toolkit file; `UPSTREAM_WITHHELD_TOOLS` in
+`apps/server/src/mcp/toolkits/workstream/families.ts` says whether that
+toolkit is withheld. When it prints no `>` line, §8.1 says so.
+
+```
+tools() { git grep -o 'Tool\.make([^,]*' "$1" -- apps/server/src/mcp/toolkits ':!*.test.ts' | cut -d: -f2-; }
+diff <(tools "$(cat docs/upstream-sync/UPSTREAM_BASE)") <(tools upstream/main) | grep '^[<>]'
+```
+
 A pull that touches `apps/server/src/serviceLauncher.ts`, `cloud/serviceProtocol.ts`,
 `cloud/selfUpdate.ts` or `cloud/pinnedRuntime.ts` runs
 `vp test run apps/server/src/loom/deploy/launcherSeam.test.ts`: Loom's deploy leans on those

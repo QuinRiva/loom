@@ -15,9 +15,13 @@ import { HandoffDuplicateJudge } from "../../../../loom/handoff/handoffDuplicate
 import { EmergentGoals } from "../../../../loom/orchestration/EmergentGoalReactor.ts";
 import * as LoomGoalBroadcast from "../../../../loom/projection/LoomGoalBroadcast.ts";
 import { LoomOrchestratorTestLayer } from "../../../../loom/testkit/loomOrchestratorLayer.ts";
+import * as LoomLinkConsults from "../../../../loom/link/consultRegistry.ts";
 import { LoomThreadConsult } from "../../../../loom/workstream/consult.ts";
 import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadSearchLoom from "../../../../orchestration-v2/ThreadSearch.loom.ts";
+import * as PeerLinks from "../../../../peer/PeerLinks.ts";
+import * as PeerMcpClient from "../../../../peer/PeerMcpClient.ts";
+import * as RepositoryIdentityResolver from "../../../../project/RepositoryIdentityResolver.ts";
 import { ProviderHealthRegistry } from "../../../../provider/ProviderHealthRegistry.ts";
 import { ProviderRegistry } from "../../../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../../../serverSettings.ts";
@@ -33,19 +37,33 @@ export type StubbedServices =
   | LoomThreadConsult
   | GitWorkflowService.GitWorkflowService;
 
-const DefaultServiceStubs = Layer.mergeAll(
+export const DefaultServiceStubs = Layer.mergeAll(
   Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
   Layer.mock(HandoffDuplicateJudge)({}),
   Layer.mock(LoomThreadConsult)({}),
   Layer.mock(GitWorkflowService.GitWorkflowService)({}),
 );
 
+/** Links to other machines; stubbed unless a test links one. */
+type LinkServices = PeerLinks.PeerLinks | PeerMcpClient.PeerMcpClient;
+const NoLinks = Layer.mergeAll(
+  Layer.mock(PeerLinks.PeerLinks)({}),
+  Layer.mock(PeerMcpClient.PeerMcpClient)({}),
+);
+
 /** The handler test layer with `stubs` for the services a test drives (they may use the orchestrator). */
-export const makeHandlerTestLayer = <E, R>(stubs: Layer.Layer<StubbedServices, E, R>) =>
+export const makeHandlerTestLayer = <E, R, LE = never, LR = never>(
+  stubs: Layer.Layer<StubbedServices, E, R>,
+  links: Layer.Layer<LinkServices, LE, LR> = NoLinks as Layer.Layer<LinkServices, LE, LR>,
+) =>
   Layer.mergeAll(
     ServerSettings.layerTest(),
     ServerConfig.layerTest(process.cwd(), { prefix: "t3-loom-handlers-" }),
     Layer.mock(ProviderRegistry)({ getProviders: Effect.succeed([]) }),
+    // No project here holds a repository unless a test provides one.
+    Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, {
+      resolve: () => Effect.succeed(null),
+    }),
     Layer.mock(ProviderHealthRegistry)({
       snapshot: Effect.succeed([]),
       usage: Effect.succeed([]),
@@ -55,7 +73,9 @@ export const makeHandlerTestLayer = <E, R>(stubs: Layer.Layer<StubbedServices, E
     Layer.succeed(EmergentGoals, { derive: () => Effect.void }),
     // Lexical-only: no embedder in tests.
     ThreadSearchLoom.layer,
-    stubs,
+    // The real registry of consults linked machines ask here, over the stubbed fork.
+    LoomLinkConsults.layer.pipe(Layer.provideMerge(stubs)),
+    links,
   ).pipe(
     Layer.provideMerge(LoomOrchestratorTestLayer),
     Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),

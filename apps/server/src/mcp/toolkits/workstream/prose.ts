@@ -177,6 +177,31 @@ export const LOOM_TOOL_PROSE = {
     // No guidelines: the description and the promote turn carry the contract.
     promptGuidelines: "",
   },
+  // Behind tool_search (families.ts LINKED): the same acts on a thread of a linked machine.
+  linked_goal_handoff: {
+    description:
+      "Hand off a separate, out-of-scope piece of work as a new goal on a machine the human has linked to this one: a root session in a project there starts on your brief at once, and the brief is all it has of this thread. A likely duplicate there (an open thread already doing the work) launches nothing and is named in the result; consult or notify that thread, or repeat the call with notDuplicateOf when your work is distinct. A new goal on this machine is mcp__t3-code__goal_handoff.",
+    promptSnippet: "hand off out-of-scope work as a new goal on a linked machine",
+    promptGuidelines: "",
+  },
+  linked_notify_thread: {
+    description:
+      "Push a markdown message into a live thread on a machine the human has linked to this one: it steers a busy recipient or starts an idle one, never aborts a turn, and earns no reply. For an answer, mcp__t3-code__linked_consult_thread; for a thread on this machine, mcp__t3-code__notify_thread. A sender-to-target pair is capped at a few messages an hour, which a back-and-forth exchange hits.",
+    promptSnippet: "push a fire-and-forget message into a live thread on a linked machine",
+    promptGuidelines: "",
+  },
+  linked_consult_thread: {
+    description:
+      "Ask a thread on a machine the human has linked to this one a read-only question, answered there from a frozen fork of its session as of its last turn; the target is never woken or changed and never learns it was asked, so quote the question and answer in your report. To push a message the target acts on, mcp__t3-code__linked_notify_thread; for a thread on this machine, mcp__t3-code__consult_thread.",
+    promptSnippet: "ask a thread on a linked machine a read-only question",
+    promptGuidelines: "",
+  },
+  linked_thread_search: {
+    description:
+      "Find the thread on a machine the human has linked to this one where something was discussed, decided or built: it searches that machine's threads by meaning as well as by words, archived included, and returns its top-level threads best-first. A short phrase in the words the thread would have used finds more than a long keyword bag. This machine's threads are mcp__t3-code__thread_search.",
+    promptSnippet: "find a past thread on a linked machine",
+    promptGuidelines: "",
+  },
   ask_user_question: {
     description:
       "Put a question to the person reading this thread and carry on: state the assumption you are proceeding on, then ask. It stays open until answered or dismissed; an answer reaches you as a message, a steer mid-turn or a new turn once idle. Ask here rather than in prose. A document with its own form is answered there, not here.",

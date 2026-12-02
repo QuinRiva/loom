@@ -62,7 +62,11 @@ import {
   ThreadWorktreeRestore,
 } from "../workspace/restoreMissingWorktree.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import { layerNoTaskFolders, layerRealGit } from "./ProviderTurnStartService.testkit.ts";
+import {
+  layerEnvironmentIdentity, // loom: thread mentions name their machine
+  layerNoTaskFolders,
+  layerRealGit,
+} from "./ProviderTurnStartService.testkit.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
@@ -201,6 +205,7 @@ function startWithMissingWorktree(
         } as never),
         layerWorktreeLocation(),
         layerNoTaskFolders,
+        layerEnvironmentIdentity, // loom: thread mentions name their machine
         Layer.mock(GitWorkflow.GitWorkflowService)({
           pruneWorktrees,
           createWorktree,
@@ -1393,6 +1398,7 @@ function makeLocalCommandHarness(input: {
         }),
         layerWorktreeLocation(input.worktreesDir),
         layerNoTaskFolders,
+        layerEnvironmentIdentity, // loom: thread mentions name their machine
         input.fileSystem === undefined
           ? FileSystem.layerNoop({ exists: () => Effect.succeed(true) })
           : Layer.succeed(FileSystem.FileSystem, input.fileSystem),

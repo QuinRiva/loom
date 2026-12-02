@@ -1,7 +1,12 @@
-import { SourceControlProviderError, SourceControlProviderKind } from "@t3tools/contracts";
+import {
+  EnvironmentId, // loom: thread mentions name their machine
+  SourceControlProviderError,
+  SourceControlProviderKind,
+} from "@t3tools/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as ServerConfig from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts"; // loom: thread mentions name their machine
 import * as GitManager from "../git/GitManager.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
@@ -26,6 +31,11 @@ import * as TaskFolders from "../workspace/TaskFolders.ts";
 export const layerNoTaskFolders = Layer.mock(TaskFolders.TaskFolders)({
   plan: () => Effect.succeed(null),
   find: () => Effect.succeed(null),
+});
+
+// loom: the turn services read this server's environment, so a thread mention names its machine.
+export const layerEnvironmentIdentity = Layer.succeed(ServerEnvironment.ServerEnvironmentIdentity, {
+  getEnvironmentId: Effect.succeed(EnvironmentId.make("environment:local")),
 });
 
 export const layer = Layer.mergeAll(

@@ -31,6 +31,7 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ProviderTurnControlService from "./ProviderTurnControlService.ts";
+import { layerEnvironmentIdentity } from "./ProviderTurnStartService.testkit.ts"; // loom: thread mentions name their machine
 
 const driver = ProviderDriverKind.make("codex");
 const providerInstanceId = ProviderInstanceId.make("codex");
@@ -331,6 +332,7 @@ it.effect(
             layerSessionManager,
             Layer.mock(EventSink.EventSinkV2)({}),
             McpAppModelContext.layerEmpty,
+            layerEnvironmentIdentity, // loom: thread mentions name their machine
           ),
         ),
       );
@@ -407,6 +409,7 @@ it.effect("steers a running turn with its sender and the thread's MCP app model 
     const layerControl = ProviderTurnControlService.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
+          layerEnvironmentIdentity, // loom: thread mentions name their machine
           layerProjectionStore(() =>
             Effect.succeed({
               providerThread,

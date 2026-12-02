@@ -1,0 +1,600 @@
+---
+reader:
+  who: first the review gate that checks this plan against Carl's approved brief, then the coders who build it from the slices; Carl reads the first screen and the four questions at the end
+  knows: the approved brief beside this file (intent.mdx) and Loom's workstream tools; not upstream's linked-environments code, its terms, or the upstream-sync reviews
+  after_first_screen: which tools carry cross-machine threads and why, what Carl sees on each machine, roughly what it costs, and that four calls are his
+kicker: "Implementation plan · draft for the review gate · 30 Nov 2026"
+status: done
+intent: plans/cross-environment-threads/intent.mdx
+manager_sessions:
+  - id: 01a22ba9-7921-7422-a558-087275e68a28
+    name: Cross-machine threads plan
+    role: plan
+    authored_at: 2026-11-30T09:12:24.465Z
+---
+
+# Cross-machine threads: Loom's own tools, carried over upstream's links
+
+**Recommendation: the four tools agents already use to hand off, message, ask and search (`goal_handoff`, `notify_thread`, `consult_thread`, `thread_search`) each gain one optional setting, `environment`, naming a linked machine, and travel over the link upstream already built.** No upstream tool is unhidden, so agents keep one set of tools. On the other machine each call is answered by one of **four hidden tools that only another Loom server can call**, and only over a link Carl made with full access. Upstream already supplies the link, Settings → Environments, the "From cockpit" mark, sender attribution and the live read-only view of a thread on the other machine. Loom adds the four crossings, a row under the launching thread, and the words agents read. About **five coder slices, a text review and a live check, in one pull request: roughly a week of coder time**.
+
+<Stats
+  items={[
+    { "value": "4", "label": "Loom tools gain a machine", "detail": "hand off, message, ask, search", "tone": "info" },
+    { "value": "0", "label": "new tools in agents' prompts", "detail": "Carl's reason for hiding upstream's set holds", "tone": "success" },
+    { "value": "0", "label": "upstream tools unhidden", "tone": "success" },
+    { "value": "4", "label": "small upstream-file edits", "detail": "each marked for the next upstream merge", "tone": "neutral" }
+  ]}
+/>
+
+<Callout focus title="What it means now">
+Carl has settled the four calls at the end, each as recommended. **A message to a machine that is down fails at once and is not queued**, and a question in flight is lost if either machine restarts (the asking agent is told to ask again). **The `environment` setting appears in those four tools' text on every server**, including servers with no link, though nothing behaves differently there. The row under the launching thread is web and desktop only at first, and cockpit is deployed before sloth is updated.
+</Callout>
+
+<Columns>
+<Column label="Here (work machine, cockpit)">
+<Screen
+  surface="panel"
+  caption="The launching thread lists what it handed off to sloth, marked sloth; a click opens the live read-only view"
+  html={'<div style="display:flex;flex-direction:column;gap:8px;padding:14px;height:100%"><small class="wf-muted">loom</small><div class="wf-card" style="display:flex;flex-direction:column;gap:4px;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px;white-space:nowrap"><span style="width:8px;height:8px;border-radius:999px;background:var(--wf-ok)"></span><strong style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">Backup audit across machines</strong></div><div style="display:flex;align-items:center;gap:8px;padding-left:18px;white-space:nowrap"><small style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">Check NAS snapshot retention</small><span class="wf-pill">sloth</span></div><div style="display:flex;align-items:center;gap:8px;padding-left:18px;white-space:nowrap"><small style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">Restore drill on the home server</small><span class="wf-pill">sloth</span></div></div><div style="display:flex;align-items:center;gap:8px;padding:8px 10px;white-space:nowrap"><span style="width:8px;height:8px;border-radius:999px;background:var(--wf-line)"></span><span style="flex:1">Fix sidebar flicker</span></div><div style="display:flex;align-items:center;gap:8px;padding:8px 10px;white-space:nowrap"><span style="width:8px;height:8px;border-radius:999px;background:var(--wf-line)"></span><span style="flex:1">Lease parser edge cases</span></div></div>'}
+/>
+</Column>
+<Column label="On sloth (home machine)">
+<Screen
+  surface="panel"
+  caption="The handed-off thread is an ordinary top-level thread with its own goal, marked as started from cockpit"
+  html={'<div style="display:flex;flex-direction:column;gap:8px;padding:14px;height:100%"><small class="wf-muted">home-infra</small><div class="wf-card" style="display:flex;flex-direction:column;gap:4px;padding:8px 10px"><div style="display:flex;align-items:center;gap:8px;white-space:nowrap"><span style="width:8px;height:8px;border-radius:999px;background:var(--wf-ok)"></span><strong style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">Check NAS snapshot retention</strong><span class="wf-pill accent">From cockpit</span></div><small class="wf-muted" style="padding-left:18px">Goal: NAS snapshot retention</small></div><div style="display:flex;align-items:center;gap:8px;padding:8px 10px;white-space:nowrap"><span style="width:8px;height:8px;border-radius:999px;background:var(--wf-ok)"></span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">Restore drill on the home server</span><span class="wf-pill accent">From cockpit</span></div><div style="display:flex;align-items:center;gap:8px;padding:8px 10px;white-space:nowrap"><span style="width:8px;height:8px;border-radius:999px;background:var(--wf-line)"></span><span style="flex:1">Media library dedupe</span></div></div>'}
+/>
+</Column>
+</Columns>
+
+**In scope.** Hand off a new goal to the other machine, message any thread there, ask any thread there a read-only question, and search its threads, in both directions, over links Carl makes in Settings → Environments. **Not doing** (the brief's lines): workstream children, gates or task trees across machines; chains of links; agents making or forgetting links; machines beyond sloth except what falls out. **Done** means the brief's checks pass on two linked dev servers on this machine (§9), the agent-read text has passed its review (§5), and Carl's own check on cockpit and sloth after he updates both (§10).
+
+## 1. Which tools carry it
+
+The brief left one decision open: whether Loom's tools gain a machine, upstream's thread and link tools are unhidden, or a mix. The code settles it.
+
+<Table
+  columns={["Option", "What agents see", "What it costs", "Verdict"]}
+  rows={[
+    { "tone": "success", "cells": [ "**Loom's four tools gain `environment`**, forwarded over upstream's link client; four hidden tools answer on the other machine", "The tools and rules they already know, one new optional setting on four of them", "A small Loom service each side, four hidden tools, a shared hand-off core; four marked upstream-file edits", { "badge": { "label": "RECOMMENDED", "tone": "success" } } ] },
+    { "cells": [ "**Unhide upstream's thread and link tools** (`t3_thread_launch`, `t3_thread_send`, `t3_thread_read`, `t3_thread_wait`, `t3_thread_search`, `t3_environment_links`)", "A second set of about six tools doing what Loom's do, in every prompt", "Loom credentials would need upstream's `orchestration` grant, which opens its whole orchestration toolkit server-side; launches arrive with no Loom goal; messages arrive without Loom's notice framing or rate cap; still no read-only question, so consult must be built anyway", { "badge": { "label": "REJECTED", "tone": "neutral" } } ] },
+    { "cells": [ "**Loom's tools here call upstream's tools there** (hand-off becomes `t3_thread_launch` there, message becomes `t3_thread_send` there)", "As the recommendation", "No goal on the launched thread and no Loom framing on messages; consult still needs a Loom tool there, so the receiving side has two kinds of entry point instead of one", { "badge": { "label": "REJECTED", "tone": "neutral" } } ] }
+  ]}
+/>
+
+<Callout tone="decision" title="Loom's tools, upstream's link client, Loom's own receiving tools">
+This is the brief's pick, with one change to its mechanism. Upstream's forwarding service (`PeerForwarding`) cannot be used as it stands, because it starts by checking for the `orchestration` grant that Loom thread credentials deliberately lack. The layer beneath it, `PeerMcpClient.call`, has no such check and already does the hard parts: the link's token, a reused session, the caller's mode limits, the sending thread's identity, link renewal, and clean failures when the link is revoked or Linked environments is off there. Loom calls that layer directly.
+</Callout>
+
+Three facts from the code decide it:
+
+- **Loom threads cannot reach upstream's forwarding.** A Loom credential carries `workstream` and `pull-requests`, never `orchestration`<Sidenote>`ProviderSessionManager.ts` l.634: "loom: no orchestration/worktree (P3-6)"</Sidenote>, and `PeerForwarding.forward` begins with `readCaller`, which refuses any credential without it<Sidenote>`apps/server/src/mcp/threadAccess.ts` l.136–145</Sidenote>.
+- **The receiving side needs its own entry point whichever option wins.** A call over a link arrives as an outside client with no thread and no `workstream` grant<Sidenote>`apps/server/src/auth/McpOAuth.ts` l.620–641</Sidenote>, so Loom's agent tools refuse it at `requireWorkstreamCaller`. That refusal stays exactly as it is.
+- **A read-only question can only be answered where the thread lives.** Consult runs a throwaway pi fork of the target's session file<Sidenote>`apps/server/src/loom/workstream/consult.ts`</Sidenote>, which exists only on the target's machine. Upstream has nothing like it.
+
+**The linked-caller refusal and the fence fix, re-checked under this design.** Loom's agent tools still refuse a linked caller. The four receiving tools admit only a link made with full access, and refuse any other with a message telling Carl to link again with full access. So no Loom path creates "fenced" work (work started over a link below full access, which upstream limits to touching only its own threads), and the fix for Loom tools escaping that fence is still not needed. Upstream's own launch tool could still create fenced work over a lower-access link, but only if Carl makes one, which the brief rules out (§11).
+
+## 2. How a call crosses
+
+<Mermaid
+  source={"sequenceDiagram\n  participant A as Agent on cockpit\n  participant H as Loom on cockpit\n  participant S as Loom on sloth\n  participant T as Thread on sloth\n  A->>H: notify_thread with environment sloth\n  H->>H: find the link, check the rate cap, record the send\n  H->>S: hidden tool loom_link_notify over the link\n  S->>S: full-access link? sending thread named?\n  S->>T: message, attributed to the cockpit thread\n  S-->>H: delivered or queued\n  H-->>A: sent to the thread on sloth"}
+  caption="One crossing, a message. Hand-off, ask and search take the same path with their own hidden tool."
+/>
+
+Read it left to right: the agent's own tool runs here as today until it sees `environment`; it then names the machine, records what it is about to do, and calls the matching hidden tool on the other machine through `PeerMcpClient`. That machine checks who is calling, does the work with its own Loom services, and answers in a typed shape.
+
+**Finding the machine.** `environment` matches a linked machine's name case-insensitively, or its environment id exactly, among `PeerLinks.names` (the stored, unexpired links). A name two links share asks for the id. No match, no links at all, or Linked environments off here each fail with a sentence the agent can act on (§5).
+
+**Who the other machine thinks is calling.** Everything it needs already travels with every upstream link call:
+
+<Table
+  columns={["What", "Carried by", "Used for"]}
+  rows={[
+    [ "The link and its access", "the link's own token, set when Carl linked", "the full-access check; `linkOrigin` on a launched thread, which gives the \"From cockpit\" mark" ],
+    [ "The sending thread: machine id, thread id, title", "upstream's `T3-Sender-Thread` header, read only from a link session", "attribution on messages, the reply line agents read, the asker named in a consult" ],
+    [ "The sending agent's modes", "upstream's `T3-Mode-Limit` header", "a handed-off thread never runs with broader modes than the agent that launched it" ]
+  ]}
+/>
+
+**The four hidden tools.** `loom_link_handoff`, `loom_link_notify`, `loom_link_consult` (start, poll, cancel) and `loom_link_search`. They are registered on the same `/mcp` endpoint as Loom's other tools, through the existing marked Loom line in `McpHttpServer.ts`, and are visible only to a link session (`McpSchema.EnabledWhen`), so no agent's tool list ever shows them. They take and return JSON typed in a new contracts file; no model reads them, so their descriptions sit outside the text review. Each is a thin transport over one Loom service method, per the repository's rule that transports stay thin.
+
+**The receiving guard,** one function used by all four: the caller is a link session; its access is `full-access`; and, except for search, the sending thread is named. Linked environments being off there needs no Loom check: upstream's `/mcp` already answers a link session with 403, which `PeerMcpClient` reports as "turned off there".
+
+## 3. The four crossings
+
+<Card heading="Hand off a new goal to the other machine" tone="info" badge="goal_handoff" meta={["slice 4", "the largest"]}>
+
+**Here.** With `environment`, `goal_handoff` skips the local create and calls `loom_link_handoff` with the title, brief, description, `project` if given, this project's repository key when it is not (`RepositoryIdentityResolver`, as upstream's remote delegation does), `notDuplicateOf`, and a request key scoped to the caller. On success it records `thread.handoff.record` on the caller with the destination's machine and title. That record is what the sidebar row and the timeline receipt read (§4).
+
+**There.** The project is the one `project` names, else the one holding the same repository; a miss lists the projects there. The existing duplicate check runs against that machine's own threads. Then the same core a local hand-off uses, extracted from `goalHandoff.ts` into a shared module, creates the goal and the root in a fresh worktree and starts it on the brief, with four differences:
+
+- **Model:** what a thread started by hand in that project gets (the project's default, else the server's), resolved as upstream's `t3_thread_launch` does when given no model. This is the brief's assumption that each thread runs on its own machine's models and sign-ins.
+- **Modes:** the sending agent's, capped by the link (`clientModeCeiling`).
+- **Marks:** `linkOrigin` is the link session, which gives upstream's "From cockpit" header; being full access it is not fenced, so the project's setup script runs. A new Loom command, `thread.handoff-origin.record`, stamps Loom's own start mark with the sending machine and thread.
+- **First message:** carries upstream's `linkedSender` (so the timeline attributes it to the cockpit thread) instead of a local `senderThreadId`, and ends with a short footer telling the new root who launched it and how to reply (§5).
+
+**Ids and retries.** The goal, thread and command ids derive from the sending machine and thread plus the scoped request key, so an agent that retries with the same `clientRequestId` gets the same thread back, never a second one.
+
+**If a machine restarts.** Once the call has answered, the goal, the thread and its launch are in sloth's store, and sloth's restart recovery resumes the launch as for any hand-off. A call cut before it answers is retried with the same `clientRequestId`.
+
+**Time bound.** The call must answer within 30 seconds, because T3 Connect drops a silent call at about 100 seconds and upstream bounds its own link calls at 45. A hand-off is a duplicate check (a cheap model call) plus a worktree; slice 7 times it. Only if it runs over does the hidden tool return once the goal and thread exist and finish the launch in the background.
+
+</Card>
+
+<Card heading="Message a thread on the other machine" tone="info" badge="notify_thread" meta={["slice 3"]}>
+
+**Here.** With `environment`, `notify_thread` first records `thread.peer-message.record` with a new `targetEnvironment` field. The existing per-pair hourly cap applies there, through the sender's send log. For a record with `targetEnvironment` the projection writes no queue row, so the local delivery rail never tries to deliver it here and the workstream panel draws no edge to an unknown thread; the event itself stays in the thread's history. It then calls `loom_link_notify` with the target (id or name), the message, the sender's title and role, and the record id.
+
+**There.** The target is resolved by id or fuzzy name; an ambiguous name sends nothing and returns the candidates, as locally. A target refused locally (an unstarted child, a finished thread) is refused the same way. The message goes in through the same `message.dispatch` a local notify uses, with `linkedSender` in place of `senderThreadId`, Loom's `notify` origin, a framed text composed there (§5), and a notice card item that carries the sender's machine. The command id derives from the record id, so a retried call lands once.
+
+**If a machine restarts.** A message the other machine has accepted is in its store and is delivered under its ordinary rules (steered into a running turn, or starting an idle thread). **Nothing is held for a machine that does not answer**: the agent is told the message may not have reached it, and no outbox keeps it for later delivery (question 1). A connection that drops mid-call may come after the other machine already took the message, so a resend can arrive twice; that is rare, and the wording says so.
+
+</Card>
+
+<Card heading="Ask a thread on the other machine" tone="info" badge="consult_thread" meta={["slice 2"]}>
+
+**Here.** With `environment`, `consult_thread` calls `loom_link_consult` to start, getting a consult id (or candidates for an ambiguous name), then polls; each poll waits at most 30 seconds for the answer, and polls repeat until it comes. If the asking agent's turn is stopped, a cancel goes over the link. The answer is recorded with `thread.consult.record`, with the new `targetEnvironment` field and, as for messages, no edge row.
+
+**There.** The existing consult service answers from a fork of that machine's thread, with the asker named as "«title» (role) on cockpit". The running consult is held in memory by id; one nobody has polled for ten minutes is cancelled and forgotten, so an asker that vanished does not leave a fork running on sloth's subscription.
+
+**If a machine restarts.** The question is lost. Here, the tool call ends with the turn, as a local consult does today. There, the next poll finds no consult and the asker reads that sloth restarted while answering and should ask again (question 1).
+
+</Card>
+
+<Card heading="Search the other machine's threads" tone="info" badge="thread_search" meta={["slice 1", "proves the path"]}>
+
+**Here.** With `environment`, `thread_search` calls `loom_link_search` with the query, limit, project and archive flag, and renders the hits under a heading naming the machine. Each hit's thread link uses the form that names its machine (`t3-thread://v2/<machine>/<thread>`), which upstream's client opens as the read-only view. Report paths are left out, because they are files on the other machine; the heading says to consult the thread instead.
+
+**There.** The same `ThreadSearch` call and goal-and-report join the local handler makes. No records, no state; the first slice builds the crossing on it because it is the simplest one end to end.
+
+</Card>
+
+## 4. What Carl sees, on each surface
+
+<Table
+  columns={["Surface", "Here (the launching machine)", "There (the receiving machine)"]}
+  rows={[
+    [ "**Web**", "A slim row under the launching thread in the sidebar for each thread it handed off to another machine: the thread's title and a pill naming the machine. A click opens upstream's live read-only view in the right panel; Ctrl or Cmd-click opens it in the main view. The newest three show, with \"+N more\" past that. When the link is gone the row stays, muted, and opening it shows upstream's link-removed state. The launcher's timeline receipt for the hand-off names the machine and opens the same view. A consult card for a question to sloth reads \"… on sloth\".", "The new thread is an ordinary top-level thread with its own goal, with upstream's \"From cockpit\" header and Loom's agent-start mark. Its breadcrumb names the cockpit thread and machine, and opens it read-only over sloth's own link back. Its first message is attributed to the cockpit thread (upstream). A message from cockpit shows as Loom's notice card, \"From «title» on cockpit\"." ],
+    [ "**Desktop**", "As web; the desktop shell wraps the web app and adds nothing here.", "As web." ],
+    [ "**Mobile**", { "md": "No row under the launcher at first: mobile has no Loom hand-off rows or receipts even for local hand-offs today (question 2). Mobile already opens a thread on another machine read-only (`useOpenLinkedThread`).", "tone": "warning" }, "Upstream's \"From cockpit\" header and message attribution work today. Loom's notice card (`ControlCard.loom.tsx`) shows the sender's machine and does not try to open a thread it does not have." ],
+    [ "**Relay and tunnel**", "Calls go server to server over whichever address the link holds: the tailnet, or T3 Connect. Each call answers within 30 seconds, under T3 Connect's silent-call drop. The read-only view is relayed through the machine the browser or phone is connected to, so a phone reaching cockpit through T3 Connect can still watch a sloth thread.", "The same, in the other direction." ]
+  ]}
+/>
+
+**Ways out, and seeing them.** Forgetting a link (upstream's Forget on the machine that holds it, or revoking it in the other machine's Sharing & access) makes every further crossing over it fail with a sentence saying so; threads already launched carry on where they run, and their rows here stay as records. **Each direction is its own link**: forgetting cockpit's link to sloth stops cockpit reaching sloth, while sloth can still reach cockpit over its own link, so cutting the machines off entirely means forgetting both. A link nobody uses for 30 days lapses (upstream renews it on every use), and the next crossing says the other machine no longer accepts it; Carl links it again in Settings → Environments. Linked environments off in Labs on either machine stops every crossing and the read-only view. A handed-off thread is archived on its own machine like any other. The sidebar rows have no dismiss of their own: they live as long as the launching thread's row does. A crossing that failed is visible to Carl where every tool failure is, in the agent's tool call.
+
+## 5. The words agents read
+
+Agents learn about crossings from four parameter descriptions and from the text tools return. **Nothing changes in the tool descriptions themselves, the work-model addendum or any role.** Every text below is authored here, pasted verbatim by the coders, and passes a review before shipping (slice 6): a reviewer from a different model family checks it against `docs/architecture/tool-def-authoring.md`, and three new cases run in `evals/loom-handback`, which already loads Loom's tool definitions:
+
+- told to start a thread on sloth, an agent passes `environment: "sloth"`;
+- told to hand something off with no machine named, it passes no `environment` (the control);
+- given a message from a sloth thread asking for an answer, it replies with `notify_thread` and that thread's machine and id.
+
+### 5.1 The new setting, on each tool
+
+```text
+goal_handoff.environment:
+A linked machine to start the new goal on instead of this one: its name as the human calls it, or its environment id. `project` then names a project on that machine, and defaults to the one holding this project's repository. The new root runs on that machine's models and cannot read this machine's files, so the brief carries what it needs rather than paths.
+
+notify_thread.environment:
+The linked machine the target thread is on: its name as the human calls it, or its environment id; omitted, this machine. The recipient cannot read this machine's files, so put what it needs in the message rather than paths.
+
+consult_thread.environment:
+The linked machine the target thread is on: its name as the human calls it, or its environment id; omitted, this machine.
+
+thread_search.environment:
+Search a linked machine's threads instead of this one's: its name as the human calls it, or its environment id. Consult or notify a hit there with the same `environment`.
+```
+
+### 5.2 When a crossing cannot happen
+
+```text
+Linked environments off here:
+Linked environments is off on this machine, so nothing reaches another machine. Leave out `environment` to work here; the human turns it on in Settings → Labs.
+
+No such machine:
+No linked machine is called "${ref}". Linked machines: ${name} (${environmentId}), …. Only the human links a machine, in Settings → Environments.
+
+No linked machines at all:
+This machine has no linked machines. Only the human links one, in Settings → Environments.
+
+Two links share the name:
+Two linked machines are called "${ref}": ${name} (${environmentId}), …. Pass the environment id.
+
+Did not answer (a dropped connection may come after the other machine already acted, so this cannot promise nothing arrived):
+${machine} did not answer, so this may not have reached it. Nothing is queued for it; sending again may deliver it twice.
+
+Link no longer accepted:
+${machine} no longer accepts this machine's link. Only the human can link it again, in Settings → Environments.
+
+Off there:
+${machine} has Linked environments turned off, so nothing reaches it.
+
+Older build there:
+${machine} answered, but runs a Loom without cross-machine threads; it needs updating before threads here can reach it.
+
+Link below full access (said by the receiving machine):
+The link from ${machine} has ${access} access; threads on another machine reach threads here only over a full-access link. The human can link again with full access.
+
+Question lost to a restart:
+${machine} restarted while answering, so the question was lost. Ask again.
+```
+
+### 5.3 What the receiving thread reads
+
+```text
+Author line on a first message from another machine (provenance.loom.ts):
+[Brief from another agent (thread ${senderThreadId} on another machine), not from the human]
+
+Footer the receiving machine appends to a handed-off brief:
+---
+Handed off from thread «${senderTitle}» (${senderThreadId}) on ${machine}. To message or ask it, call mcp__t3-code__notify_thread or mcp__t3-code__consult_thread with environment: "${machine}" and threadId: "${senderThreadId}". Files it names are on that machine, not this one.
+
+…or, when this machine holds no link back:
+---
+Handed off from thread «${senderTitle}» (${senderThreadId}) on ${machine}. This machine has no link back to it, so you cannot message or ask it.
+
+A message from another machine (bare, as local notices are):
+Notification from ${sender} on ${machine}, sent via mcp__t3-code__notify_thread:
+
+${message}
+
+No reply is owed. If this needs no action from you, absorb it and continue your work. If the sender asked for something back, reply with mcp__t3-code__notify_thread (environment: "${machine}", threadId: ${senderThreadId}). Files it names are on that machine, not this one.
+
+…the last two sentences, when this machine holds no link back:
+This machine has no link back to it, so you cannot reply.
+
+The asker named in a consult turn (the existing template, unchanged):
+${senderTitle} (${role}) on ${machine}
+```
+
+`${machine}` on the receiving side is that machine's own name for the sender, from its link back, so the name the agent reads is the name its tools accept. With no link back it is the link session's label, and the no-reply variants apply.
+
+### 5.4 What the sending agent reads back
+
+```text
+Hand-off:
+Handed off new goal ${goalId} (${title}) to ${machine}, in its project '${projectTitle}': its root session [${title}](t3-thread://v2/${environmentId}/${threadId}) is starting on your brief there. To message or ask it, pass environment: "${machine}" with threadId ${threadId}.
+
+Hand-off, likely duplicate there: the local text, with each thread named "on ${machine}" and the same notDuplicateOf instruction.
+
+Project not found there:
+No project on ${machine} is called '${ref}'. Its projects: ${titles}.
+
+No project there holds this repository:
+No project on ${machine} holds this project's repository (${repositoryKey}). Pass `project` as one of: ${titles}.
+
+Message: the local disposition text, with the thread named "«${title}» on ${machine}".
+
+Search heading:
+${n} root thread(s) on ${machine} match "${query}", best first. Their reports are files on ${machine}; ask a thread with mcp__t3-code__consult_thread (environment: "${machine}") instead of reading them.
+```
+
+### 5.5 The composer sentence for an @-mentioned machine
+
+The brief's third assumption. Today the text an agent reads for an @-mentioned machine tells it to call `t3_environment_link`, a tool Loom threads do not have<Sidenote>`packages/shared/src/composerContextReferences.ts` l.391</Sidenote>. It becomes, as a marked Loom hunk:
+
+```text
+The user means this machine. Pass its label or this environmentId as `environment` to mcp__t3-code__goal_handoff, mcp__t3-code__notify_thread, mcp__t3-code__consult_thread or mcp__t3-code__thread_search to work with threads there. Only the user links machines, in Settings → Environments; if it is not linked, those tools say so.
+```
+
+## 6. Contracts and stored data
+
+Everything the two machines exchange is typed in one new Loom contracts file, `packages/contracts/src/loomLink.loom.ts`. Both machines must run the same build of it; there is no compatibility layer for older shapes, and a mismatch surfaces as upstream's "update both environments" or the older-build sentence in §5.2. **No migration**: every stored change is a JSON column or an event payload, and the projection simply writes no edge or queue row for a target on another machine.
+
+<DataModel
+  entities={[
+    { "id": "handoffIn", "name": "loom_link_handoff input", "change": "added", "fields": [
+      { "name": "title", "type": "string" },
+      { "name": "brief", "type": "string" },
+      { "name": "description", "type": "string" },
+      { "name": "project", "type": "string", "nullable": true, "note": "title or id there" },
+      { "name": "repositoryKey", "type": "string", "nullable": true, "note": "used when project is absent" },
+      { "name": "notDuplicateOf", "type": "ThreadId[]", "nullable": true },
+      { "name": "clientRequestId", "type": "string", "note": "scoped to the sending thread before it leaves" }
+    ] },
+    { "id": "handoffOut", "name": "loom_link_handoff result", "change": "added", "fields": [
+      { "name": "outcome", "type": "\"handed-off\" | \"duplicates\"" },
+      { "name": "goalId, threadId, title, projectTitle", "type": "on handed-off" },
+      { "name": "duplicates", "type": "{ threadId, title, goalTitle, reason }[]", "note": "on duplicates" }
+    ] },
+    { "id": "notifyIn", "name": "loom_link_notify input", "change": "added", "fields": [
+      { "name": "threadId | name", "type": "string" },
+      { "name": "message", "type": "string", "note": "at most 16,000 characters, as locally" },
+      { "name": "sender", "type": "{ title, role }" },
+      { "name": "recordId", "type": "string", "note": "the command id there derives from it" }
+    ] },
+    { "id": "consultIn", "name": "loom_link_consult input", "change": "added", "fields": [
+      { "name": "action", "type": "\"start\" | \"poll\" | \"cancel\"" },
+      { "name": "threadId | name, question", "type": "string", "note": "start" },
+      { "name": "consultId", "type": "string", "note": "poll, cancel" }
+    ] },
+    { "id": "searchIn", "name": "loom_link_search input", "change": "added", "fields": [
+      { "name": "query, limit, projectId, includeArchived", "type": "as thread_search" }
+    ] },
+    { "id": "dest", "name": "HandoffDestination", "change": "modified", "note": "on the launching thread", "fields": [
+      { "name": "goalId, threadId, drafterThreadId, createdAt", "type": "unchanged" },
+      { "name": "environment", "type": "{ environmentId, label }", "nullable": true, "change": "added" },
+      { "name": "title", "type": "string", "nullable": true, "change": "added", "note": "the other machine's thread is not in this store" }
+    ] },
+    { "id": "origin", "name": "HandoffOrigin", "change": "modified", "note": "on the handed-off root", "fields": [
+      { "name": "threadId, initiatedBy", "type": "unchanged" },
+      { "name": "environment", "type": "{ environmentId, label }", "nullable": true, "change": "added" },
+      { "name": "title", "type": "string", "nullable": true, "change": "added" }
+    ] },
+    { "id": "item", "name": "ControlPayloadItem", "change": "modified", "fields": [
+      { "name": "environmentId", "type": "EnvironmentId", "nullable": true, "change": "added", "note": "the item's thread is on another machine" }
+    ] },
+    { "id": "cmds", "name": "Loom commands", "change": "modified", "fields": [
+      { "name": "thread.peer-message.record.targetEnvironment", "type": "{ environmentId, label }", "nullable": true, "change": "added" },
+      { "name": "thread.consult.record.targetEnvironment", "type": "{ environmentId, label }", "nullable": true, "change": "added" },
+      { "name": "thread.handoff.record.destinationEnvironment", "type": "{ environmentId, label, title }", "nullable": true, "change": "added" },
+      { "name": "thread.handoff-origin.record", "type": "new command on the root: { environmentId, label, threadId, title }", "change": "added" }
+    ] }
+  ]}
+/>
+
+Two upstream shapes are used as they are: `OrchestrationV2LinkedSender` on messages, and `OrchestrationV2LinkOrigin` on the launched thread. One upstream input gains a field: `ThreadLaunchInitialMessage` gets `linkedSender`, passed through to the message it creates, as `senderThreadId` already is (a two-line marked hunk in `ThreadLaunchService.ts`).
+
+## 7. Surviving the next upstream merge
+
+The new code lives in Loom-only places: `apps/server/src/loom/link/` (the sending service, the receiving tools and their guard), the workstream toolkit (already Loom's), `orchestrationV2.loom.ts`, the new `loomLink.loom.ts`, `provenance.loom.ts`, and `apps/web/src/loom/`. **Four upstream files get a marked `loom:` hunk**, each small:
+
+<Table
+  columns={["Upstream file", "The hunk", "If upstream changes underneath it"]}
+  rows={[
+    [ "`apps/server/src/orchestration-v2/ThreadLaunchService.ts`", "`linkedSender` on the launch's first message", "If upstream adds it itself, delete the hunk" ],
+    [ "`apps/web/src/components/sidebar/SidebarThreadRow.tsx`", "one line mounting the remote-hand-off rows beside the existing side-thread rows", "Re-home with the side-thread rows, which sit at the same two spots" ],
+    [ "`packages/shared/src/composerContextReferences.ts`", "the @-machine sentence (§5.5)", "Re-read upstream's new sentence against Loom's tools" ],
+    [ "`docs/user/remote-access.md`", "one paragraph under Link another environment", "Keep it beside upstream's delegate_task paragraph" ]
+  ]}
+/>
+
+Upstream code is otherwise consumed, not edited: `PeerMcpClient.call`, `PeerLinks.names` and `enabled`, the link fields on the invocation scope (`linked`, `access`, `senderThread`, `narrowedTo`), `clientModeCeiling`, `RepositoryIdentityResolver`, the web's linked-thread opener and mobile's `useOpenLinkedThread`. A pull that changes their shapes breaks the compile, which is the loud failure wanted. Their failure messages are a softer contract: `PeerMcpClient` reports "off there", "stopped answering" and an unknown tool only as a code plus upstream's wording, so slice 1 tells them apart by matching that wording, passes upstream's own message through whenever nothing matches, and pins the matched strings in one test so an upstream rewording fails CI rather than quietly degrading what agents read. `UPSTREAM_WITHHELD_TOOLS` is untouched; the four hidden tools go in a new `LINK_ONLY` list in `families.ts`, which the family partition test then covers.
+
+## 8. Slices, and what each gate checks
+
+The slices share `defs.ts`, `render.ts`, the Loom contracts and the projection, so slices 1 to 4 run one after another in this worktree. Slices 5 and 6 can run side by side once slice 4 is done. One pull request at the end.
+
+<Steps>
+<Step at="1" title="The crossing itself, proved with search" badge="coder">
+The sending service in `apps/server/src/loom/link/` (machine lookup, the call through `PeerMcpClient` with the caller's modes and identity, the §5.2 failures, including an unknown hidden tool read as an older build, with upstream's message passed through when none matches); the four tools' registration and the receiving guard; `loomLink.loom.ts`; `LINK_ONLY`; `thread_search` with `environment`. **Gate:** tests on two in-process servers using upstream's `servePeer` and `linkTo` test kit: a search crosses; a link below full access, a non-link caller and Linked environments off on either side are refused with the right sentence; the upstream failure wordings the §5.2 mapping matches are pinned in one test; no upstream file under `apps/server/src/peer/` changed.
+</Step>
+<Step at="2" title="Ask across machines" badge="coder">
+`loom_link_consult` start, poll and cancel; the in-memory consult registry with the ten-minute cutoff; the sending loop with each poll bounded at 30 seconds; cancel when the asker's turn stops; `thread.consult.record.targetEnvironment` with no edge row. **Gate:** tests on the test clock: polls never wait past 30 seconds; an interrupted asker cancels there; an unknown consult id reads as "restarted, ask again"; the record lands without an edge row.
+</Step>
+<Step at="3" title="Message across machines" badge="coder">
+`loom_link_notify`; `thread.peer-message.record.targetEnvironment` with no queue or edge row; the hourly cap through the send log; dispatch there with `linkedSender`, the §5.3 framing and `ControlPayloadItem.environmentId`. **Gate:** tests: a retried call delivers once; the local delivery rail never picks up a remote record; the cap counts remote sends; ambiguous names send nothing.
+</Step>
+<Step at="4" title="Hand off across machines" badge="coder">
+The hand-off core pulled out of `goalHandoff.ts` and shared; `loom_link_handoff` with project by name or repository; model and modes as §3; `linkOrigin`; `thread.handoff-origin.record`; the `ThreadLaunchService` hunk; the author line and footer; `thread.handoff.record.destinationEnvironment`. **Gate:** tests: a local hand-off is unchanged (its existing tests pass untouched); a remote one lands with a goal, the origin stamps and the footer, and a retry with the same `clientRequestId` returns the same thread; the receiving machine's project and repository misses list its projects.
+</Step>
+<Step at="5" title="What Carl sees" badge="coder">
+Web: the rows under the launcher (a new `apps/web/src/loom/` component beside `SideThreadRows.tsx`, its row list from the launcher's `handoffDestinations`, link health from the client's peer-link state), the timeline receipt, the start mark and breadcrumb for a remote origin, the consult card, the notice card item. Mobile: the notice card item. **Gate:** a preview-harness fixture for the rows (one, four, and a forgotten link) and the cards, checked by eye; no unit test of the row list, which would only restate the component; `vp run lint:mobile` for the mobile card.
+</Step>
+<Step at="6" title="Review of the agent-read text" badge="review gate" tone="warning">
+Every text in §5 against the tool-definition doctrine, by a reviewer from a different model family; the three `loom-handback` cases run, the two new behaviours passing and the control unchanged against a baseline on the same model. Any wording change goes back through the coder who pasted it. Nothing ships before this gate is clean.
+</Step>
+<Step at="7" title="Two servers, both ways, and the user doc" badge="verification">
+The journey in §9 on two dev servers; the hand-off timed against the 30-second bound; the deliberate restarts; the paragraph in `docs/user/remote-access.md`. **Gate:** every row of the §9 table passes, with the evidence (screenshots of both machines' sidebars, the receiving thread's first message, the tool results) in the hand-back.
+</Step>
+</Steps>
+
+Every coder slice also passes `vp check`, `vp run typecheck` and `vp run check:changed` before it hands back.
+
+## 9. Verification
+
+**Two dev servers on this machine stand in for cockpit and sloth. Nothing is verified against the live cockpit.** Both run from this worktree with the dev-verify recipe (`docs/dev-site-testing.md`): `vp run dev --home-dir <root> --port 13950` and the same with `--port 13960`, each on its own port-scoped home, each confirmed in its banner. Each gets `"linkedEnvironmentsEnabled": true` in its `userdata/settings.json`, and one scratch project on a throwaway git repository whose `origin` is the same placeholder URL (`https://github.com/acme/app.git`), so the "same repository" default is exercised and no real repository's worktrees are touched. The browser pairs with both. Each links the other in Settings → Environments → Link, by address (`http://127.0.0.1:<port>`) with a pairing code from the other's Sharing & access, **Full access**, and "Also link … back" where offered. Real pi turns run on the cheapest model, only where the check needs one: the launched root's first turn, and a target with a pi session to consult. Both servers are stopped by the harness's own stop when done.
+
+<Table
+  columns={["Step", "The brief's check it proves", "Passes when"]}
+  rows={[
+    [ "A thread on server A hands off to B by name", "a thread here hands off a new thread into a project on sloth", "B lists a new top-level thread with its own goal and the \"From A\" mark; its first message is attributed to the A thread and ends with the reply footer; A's sidebar shows the row under the launcher, marked B, which opens the live read-only view" ],
+    [ "The A thread messages and asks the B thread; the B thread replies and asks back", "message and ask, and the launched thread knows who launched it", "the B thread gets the framed notice; the A thread gets a consult answer; the B agent's reply lands on A, attributed to B" ],
+    [ "The same from B to A, against a thread A already had", "both ways, and threads either side already had", "a B thread finds the A thread with `thread_search` and `environment`, asks it, and messages it" ],
+    [ "Forget A's link to B on A, and try every crossing both ways", "forgetting a link stops launches and messages over it", "every A-to-B crossing fails with its §5.2 sentence; B-to-A crossings still work over B's own link; launched threads keep running; the row on A stays, muted" ],
+    [ "Link A to B again, then revoke A's link session in B's Sharing & access, and try every crossing both ways", "forgetting a link on either machine stops crossings over it", "every A-to-B crossing fails with the no-longer-accepts sentence; B-to-A still works; launched threads keep running" ],
+    [ "Link again, then turn Linked environments off on B", "with Linked environments off, nothing crosses", "every crossing in both directions fails with its §5.2 sentence, and A's read-only view of a B thread stops" ],
+    [ "Restart B mid-consult, then restart A with a message and a hand-off just accepted", "the brief's restart question", "the consult reads \"restarted, ask again\"; the accepted message and hand-off are present and proceed after the restart" ],
+    [ "A server with Linked environments off and no links", "nothing changes for a server with no link", "every existing Loom workstream test passes unchanged; a hand-off, message, ask and search without `environment` behave as before" ],
+    [ "Inspect what crossed", "no account or credential crosses", "the only fields in the four hidden tools' inputs and outputs are those in §6; each server's secret store holds only its own link" ]
+  ]}
+/>
+
+**What two local servers cannot show.** T3 Connect: the calls do not change with the route; the consult poll's 30-second bound is a test in slice 2, the hand-off is timed in slice 7, and search and message are single short calls; the route itself is upstream's and is checked when Carl links the real machines. Whether cockpit and sloth can reach each other: settled the first time Carl links them (§10).
+
+## 10. Rollout and the order of the two updates
+
+Carl runs this by hand; nothing here deploys. The feature does nothing until both machines run it, Linked environments is on, and a link exists, so the order of the two updates is free. The recommended order is cockpit first because that deploy is routine:
+
+<Steps>
+<Step at="1" title="Merge">The pull request lands on main when Carl says ship it.</Step>
+<Step at="2" title="Deploy cockpit">`loom-deploy deploy`, when Carl chooses. Nothing changes yet: cockpit has no links.</Step>
+<Step at="3" title="Update sloth by hand">To the same main commit or later. Until both run it, a crossing says the other machine "runs a Loom without cross-machine threads".</Step>
+<Step at="4" title="Turn on Linked environments on both">Settings → Labs on each.</Step>
+<Step at="5" title="Link both ways, with full access">Settings → Environments → Link, picking sloth or typing its tailnet or T3 Connect address; tick "Also link … back" if offered. A failure here answers the brief's reachability question, and says which address did not answer. Each direction is its own link: forgetting one leaves the other working, and a link unused for 30 days lapses and is made again here.</Step>
+<Step at="6" title="Carl's own check">From a cockpit thread, hand off to sloth, message it, ask it; then the reverse.</Step>
+</Steps>
+
+## 11. Risks
+
+<Columns>
+<Column>
+<Card heading="A hand-off may take too long for T3 Connect" tone="warning" badge="measured in slice 7">
+A duplicate check plus a fresh worktree could pass 30 seconds on a large repository, and T3 Connect drops a silent call at about 100. The fallback in §3 (answer once the goal and thread exist, finish the launch in the background) is built only if the measurement asks for it.
+</Card>
+<Card heading="Work content reaches agents on personal accounts" tone="warning" badge="consequence of a decision">
+Full access both ways means a sloth agent, on Carl's personal subscriptions, can ask a cockpit thread about work code or documents and read the answer, and search cockpit's thread titles. That is what the brief decided; the must-not covers accounts and credentials, which never cross. Recorded so nobody reads it as an accident.
+</Card>
+</Column>
+<Column>
+<Card heading="Both machines must run the same build" tone="neutral" badge="by design">
+The link contract has no compatibility layer, per the repository's rule for code in flux. A mismatch fails with a sentence naming the machine to update; nothing is half-delivered.
+</Card>
+<Card heading="A lower-access link would reopen upstream's fence gap" tone="neutral" badge="not reachable today">
+Loom's hidden tools refuse any link below full access. Upstream's own launch tool does not, and a thread it starts over a fenced link would run pi with Loom's tools. Only matters if Carl ever makes a lower-access link; the fix is then the one the upstream-sync review describes.
+</Card>
+</Column>
+</Columns>
+
+<Details summary="Every file this plan touches">
+<FileTree
+  entries={[
+    { "path": "apps/server/src/loom/link/LoomLinkClient.ts", "change": "added", "note": "machine lookup, calls through PeerMcpClient, §5.2 failures" },
+    { "path": "apps/server/src/loom/link/linkTools.ts", "change": "added", "note": "the four hidden tools, registration, the receiving guard" },
+    { "path": "apps/server/src/loom/link/consultRegistry.ts", "change": "added", "note": "running consults by id, ten-minute cutoff" },
+    { "path": "apps/server/src/loom/handoff/handedOffRoot.ts", "change": "added", "note": "the hand-off core shared by local and remote" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/defs.ts", "change": "modified", "note": "environment on four tools" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/goalHandoff.ts", "change": "modified" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/notify.ts", "change": "modified" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/consult.ts", "change": "modified" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/threadSearch.ts", "change": "modified" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/render.ts", "change": "modified", "note": "§5.3 and §5.4 texts" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/registration.ts", "change": "modified", "note": "also registers the link tools" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/families.ts", "change": "modified", "note": "LINK_ONLY" },
+    { "path": "apps/server/src/orchestration-v2/Orchestrator.loom.ts", "change": "modified", "note": "thread.handoff-origin.record; the new optional fields" },
+    { "path": "apps/server/src/loom/projection/loomProjection.ts", "change": "modified", "note": "no queue or edge row for remote targets; origin stamp" },
+    { "path": "apps/server/src/orchestration-v2/ThreadLaunchService.ts", "change": "modified", "note": "marked hunk: linkedSender on the first message" },
+    { "path": "packages/contracts/src/loomLink.loom.ts", "change": "added" },
+    { "path": "packages/contracts/src/orchestrationV2.loom.ts", "change": "modified" },
+    { "path": "packages/provider-pi/src/server/provenance.loom.ts", "change": "modified", "note": "author line for linkedSender" },
+    { "path": "packages/shared/src/composerContextReferences.ts", "change": "modified", "note": "marked hunk: @-machine sentence" },
+    { "path": "packages/client-runtime/src/state/loom/threadOrigin.ts", "change": "modified", "note": "a remote origin" },
+    { "path": "apps/web/src/loom/RemoteHandoffRows.tsx", "change": "added" },
+    { "path": "apps/web/src/components/sidebar/SidebarThreadRow.tsx", "change": "modified", "note": "marked hunk: mount the rows" },
+    { "path": "apps/web/src/loom/loomTimelineRows.ts", "change": "modified" },
+    { "path": "apps/web/src/loom/ThreadStart.tsx", "change": "modified" },
+    { "path": "apps/web/src/loom/ThreadLineageBreadcrumb.tsx", "change": "modified" },
+    { "path": "apps/web/src/loom/ConsultCardRow.tsx", "change": "modified" },
+    { "path": "apps/web/src/loom/ControlDigestCard.tsx", "change": "modified" },
+    { "path": "apps/web/src/preview/loomFixtures.ts", "change": "modified" },
+    { "path": "apps/mobile/src/features/threads/ControlCard.loom.tsx", "change": "modified" },
+    { "path": "evals/loom-handback/cases.ts", "change": "modified", "note": "three cases" },
+    { "path": "docs/user/remote-access.md", "change": "modified", "note": "marked paragraph" }
+  ]}
+/>
+</Details>
+
+## 12. Questions for Carl
+
+Four calls were Carl's rather than the review gate's: two trade-offs the brief left open, one narrowing his pick on one surface, one the procedure he runs. **Carl chose the recommended answer to all four (30 Nov 2026):** nothing is queued for a machine that does not answer; the row under the launcher is web and desktop now, mobile later with Loom's hand-off rows generally; the `environment` setting may show in the tools' text on servers with no link, as long as behaviour there does not change; and the rollout is cockpit first, then sloth. The form below keeps his answers.
+
+<QuestionForm
+  questions={[
+    {
+      "id": "unreachable-machine",
+      "title": "When the other machine is down or restarting, should a message wait and be retried?",
+      "subtitle": "Decides whether crossings stay simple calls or gain a queue. A question in flight is lost on a restart either way; the asking agent is told to ask again.",
+      "mode": "single",
+      "options": [
+        { "id": "fail-now", "label": "No: the agent is told at once that it may not have arrived, and tries again later", "detail": "No queue to inspect or drain. A message the other machine accepted is safe across its restarts.", "recommended": true },
+        { "id": "queue", "label": "Yes: hold it here and keep retrying until the machine answers", "detail": "About a day more. A message can then arrive hours late, after the sender has moved on." }
+      ],
+      "refs": [ { "label": "3. The four crossings", "anchor": "3-the-four-crossings" } ]
+    },
+    {
+      "id": "mobile-row",
+      "title": "Is the row under the launching thread web and desktop only at first?",
+      "subtitle": "You picked a row under the launcher. Mobile shows no Loom hand-off rows even for hand-offs on the same machine today, so mobile would need those built first.",
+      "mode": "single",
+      "options": [
+        { "id": "defer", "label": "Yes, web and desktop now; mobile with Loom's hand-off rows generally", "detail": "Mobile still shows who started a thread, attributes messages to the other machine, and opens its threads read-only.", "recommended": true },
+        { "id": "now", "label": "No, build the mobile row in this work", "detail": "Adds a mobile slice, including hand-off rows mobile lacks today." }
+      ],
+      "refs": [ { "label": "4. What Carl sees, on each surface", "anchor": "4-what-carl-sees-on-each-surface" } ]
+    },
+    {
+      "id": "setting-everywhere",
+      "title": "May the new environment setting show in the four tools' text on servers with no link?",
+      "subtitle": "Your must-not says nothing changes for a server with no link. Behaviour does not change there; only the tools' text gains one optional setting.",
+      "mode": "single",
+      "options": [
+        { "id": "accept", "label": "Yes, the text may change as long as behaviour does not", "detail": "Agents with no linked machine are told so if they try it; the eval's control case checks they do not.", "recommended": true },
+        { "id": "hide", "label": "No, hide it until Linked environments is turned on", "detail": "Each tool needs two versions of its text, and threads only see the change after they restart." }
+      ],
+      "refs": [ { "label": "5. The words agents read", "anchor": "5-the-words-agents-read" } ]
+    },
+    {
+      "id": "rollout-order",
+      "title": "Roll out in this order: deploy cockpit, update sloth by hand, turn on Linked environments on both, then link both ways with full access?",
+      "subtitle": "Nothing happens until all four steps are done, so the order is free; this one puts the routine deploy first.",
+      "mode": "single",
+      "options": [
+        { "id": "cockpit-first", "label": "Yes, cockpit first, then sloth", "recommended": true },
+        { "id": "sloth-first", "label": "Sloth first, then cockpit" }
+      ],
+      "allowOther": true,
+      "refs": [ { "label": "10. Rollout and the order of the two updates", "anchor": "10-rollout-and-the-order-of-the-two-updates" } ]
+    }
+  ]}
+/>
+
+## As built
+
+The crossing matches the plan's design: four hidden link-only tools answer on the other machine, and no upstream tool was unhidden. The biggest departure came last. The four always-loaded tools were first built with an `environment` setting, then Carl had cross-machine reach moved into a family loaded on demand (the last item below). Read the slice notes with that in mind. Where it departed, and why:
+
+**Crossing and search (slice 1).**
+- The sending side is plain Effect functions over services the handler context already has, not a new service and layer, so `server.ts` is untouched.
+- The calling thread is read with Loom's `requireShell`, not upstream's `loadCaller`.
+- The hidden tools are mounted in Loom's `registration.ts`, because the `no-raw-mcp-registration` lint rule exempts only that file.
+- Two more upstream files carry marked one-line hunks: `packages/contracts/src/index.ts` (an export) and `AgentContextBudget.test.ts` (a stub, and leaving the hidden tools out of the byte figure, since no model sees them).
+- An expired or forgotten link reads "No linked machine is called …", not §4's "no longer accepts": `PeerLinks.names` leaves such links out, and both sentences send Carl to Settings → Environments.
+
+**Consult (slice 2).**
+- `loom_link_consult` carries `askerRole`, because the link carries the sender's title but not its role.
+- Candidates leave out the worktree path, which is a path on the other machine.
+- A consult that fails over there comes back as a tool error. A cancelled or shut-down consult reads as lost, and the asker is told to ask again.
+
+**Message (slice 3).**
+- The message is sent first and recorded afterwards, the reverse of the plan, because only the receiving machine can resolve a target named by title. The record is best-effort. So a send that ends in "did not answer" leaves no record here and doesn't count toward the hourly cap; the text the agent reads already says it may not have arrived.
+- The cap crosses as `cappedThreadIds`, which the sender builds from its send log.
+- A sender with no workstream record has no cap on cross-machine messages, where a local message is still capped by the sent-messages table. Every root that runs has a record by its second turn, so in practice only a hand-started thread's first turn goes uncapped. Left as is.
+- The framing is composed on the receiving machine, which knows its own name for the sender and whether it holds a link back.
+- `sender: { title, role }` became `senderRole`, since the title already travels in the link's sender header.
+- The local handler now refuses finished or archived targets itself, so both machines give the same sentence.
+
+**Hand-off (slice 4).**
+- Three more upstream files carry marked one-line hunks, because upstream drops `linkedSender` before pi's adapter, and without it the §5.3 author line never fires:
+  - `ProviderAdapter.ts`
+  - `ProviderTurnStartService.ts`
+  - `ProviderTurnControlService.ts`
+- The §5.5 composer sentence was done in this slice.
+- The new hand-off fields are optional keys, not null-defaulted fields, so local records stay byte-identical.
+- `loom_link_handoff` has a `no-project` outcome that the sender renders, since only the sender knows its own name for the other machine.
+- When neither the project nor the server on the receiving machine names a default model, the root runs on Loom's Pi default rather than failing as upstream's launch does.
+- Small known gaps, left as is because they are rare and cheap to recover from:
+  - A failed database read during the repository match reads as "no repository to match on".
+  - A `/handoff` started by Carl is recorded on the other machine as started by an agent.
+
+**What Carl sees (slice 5).**
+- The rows mount from Loom's own `LoomSideThreadRows`, so the planned `SidebarThreadRow.tsx` hunk isn't needed.
+- When the browser is paired with the other machine itself, a click opens the thread there directly, following upstream's thread-link rule.
+- "+N more" expands in place, and doesn't collapse until the row remounts.
+- Slice 7 fixed a read-only view that could keep the label "another machine": callers now pass the machine's name.
+- The consult card takes the target's real id and title from the asking thread's consult record, because it had shown the raw id the agent typed.
+
+**Agent-read text (slice 6 and its fix).**
+- A cross-family review and paired evals changed §5:
+  - `notify_thread.environment` lost its second sentence, and the file-location rule moved onto `notify_thread.message`, conditioned on a remote reader.
+  - "Did not answer" splits three ways: consult and search have their own sentences.
+  - Refusals from the other machine are passed on with an "On ${machine}: " prefix.
+  - The no-link-back variants keep the file-location caution.
+  - Candidate lists, the duplicate-hand-off advice and the cap texts name the machine.
+  - An @-mention of a thread on another machine now carries its machine into the prompt.
+- On the evals, the new mention case went from 0/9 to 9/9 and every other case held at 9/9, controls included (`evals/loom-handback`).
+- Not checked live: the @-mention fix. Pairing one dev browser with both servers failed with a cross-origin error.
+
+**Two-server verification (slice 7).** Every §9 row passed both ways except restarts, which passed only in part. The run fixed two bugs:
+- A hand-off from a thread with no workstream record left no row or receipt here. This was the older gap flagged at slice 4, and it is fixed for local hand-offs too.
+- A machine shutting down mid-call answered HTTP 502–504, which reached agents as a bare status. They are now told to ask again.
+
+**Restarts.** What a machine accepted survives its restart. A turn that was already running when its server stopped ended cancelled and didn't resume, against §3's assumption that a restart resumes the launch. When woken later, the hand-off root's agent said it had no brief. That is general Loom behaviour for any turn cut off by a stop, not something the crossing does, and it is left as a follow-up outside this build.
+
+**Cross-machine tools loaded on demand.** Asked to approve 1,100 more bytes of always-loaded tool text, Carl said: "I can't imagine that handing off between machines would be common - so I doubt we'd want to have the full tooling always exposed", and chose "Rework as an on-demand tool family". Spec: `plans/cross-environment-threads/on-demand-tools.mdx`.
+- `goal_handoff`, `notify_thread`, `consult_thread` and `thread_search` are back to `origin/main`'s definitions byte for byte.
+- Crossings go through `linked_goal_handoff`, `linked_notify_thread`, `linked_consult_thread` and `linked_thread_search`, which no role loads from the start. Agents find them with `tool_search`, through one phrase.
+- A thread that has received a message from the other machine gets the two reply tools loaded automatically.
+- When local `goal_handoff` is given a linked machine's name as its project, its refusal points to `linked_goal_handoff`. In the live check every Haiku root tried that first and was carried by it; in the evals Fable and Sonnet searched first.
+- Evals: 144/144 against 104/108 for the parameter version, the misses being Sonnet passing "sloth" as a project.
+- Context budget: the root orchestrator's tool text ends 159 bytes above `origin/main` (61,733 → 61,892), the cost of the new phrase.

@@ -10,7 +10,7 @@ import {
   threadStartOf,
   threadStartOriginOf,
 } from "@t3tools/client-runtime/state/loom/threadOrigin";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, HandoffRemoteEnd, ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import { BotIcon } from "lucide-react";
@@ -23,6 +23,7 @@ import { buildThreadRouteParams } from "../threadRoutes";
 import type { SidebarThreadSummary } from "../types";
 import { useConversationJumpStore } from "./conversationJump";
 import { handoffReceiptRows } from "./loomTimelineRows";
+import { useRemoteThreads } from "./remoteThread";
 
 export const THREAD_START_LABEL: Record<ThreadStart, string> = {
   agent: "started by an agent",
@@ -68,7 +69,8 @@ export function ThreadStartRail({
 /** The hover card's provenance line; renders nothing for the human's own threads. */
 export function ThreadStartHoverLine({ thread }: { thread: SidebarThreadSummary }) {
   const start = threadStartOf(thread.source);
-  const originId = threadStartOriginOf(thread.source.workstream)?.threadId ?? null;
+  const origin = threadStartOriginOf(thread.source.workstream);
+  const originId = origin?.threadId ?? null;
   if (start === null) return null;
   return (
     // Wraps rather than truncates: the origin's title is the link, so it must show.
@@ -82,6 +84,13 @@ export function ThreadStartHoverLine({ thread }: { thread: SidebarThreadSummary 
           ) : (
             "Started by an agent"
           )
+        ) : origin?.remote ? (
+          <RemoteOriginText
+            environmentId={thread.environmentId}
+            start={start}
+            originId={originId}
+            remote={origin.remote}
+          />
         ) : (
           <OriginText
             environmentId={thread.environmentId}
@@ -113,12 +122,52 @@ function OriginText({
       {THREAD_START_LEAD[start]}{" "}
       <button
         type="button"
-        className="cursor-pointer text-left text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground"
+        className={ORIGIN_LINK}
         onClick={() => openOrigin(originId, destinationId)}
       >
         {/* An older settled origin is not in the cold shell; it still opens. */}
         {title === undefined ? "an earlier thread" : title || "Untitled thread"}
       </button>
+    </>
+  );
+}
+
+const ORIGIN_LINK =
+  "cursor-pointer text-left text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground";
+
+/** An origin on a linked machine: opened read-only through this environment's link to it. */
+function RemoteOriginText({
+  environmentId,
+  start,
+  originId,
+  remote,
+}: {
+  environmentId: EnvironmentId;
+  start: ThreadStart;
+  originId: ThreadId;
+  remote: HandoffRemoteEnd;
+}) {
+  const { open } = useRemoteThreads(environmentId);
+  return (
+    <>
+      {THREAD_START_LEAD[start]}{" "}
+      <button
+        type="button"
+        className={ORIGIN_LINK}
+        onClick={() =>
+          open({
+            environmentId: remote.environmentId,
+            threadId: originId,
+            title: remote.title || null,
+            label: remote.label,
+            panelRef: null,
+            intent: "main",
+          })
+        }
+      >
+        {remote.title || "a thread"}
+      </button>{" "}
+      on {remote.label}
     </>
   );
 }

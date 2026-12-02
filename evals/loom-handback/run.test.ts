@@ -139,6 +139,75 @@ describe("links and prompts", () => {
   });
 });
 
+it("grades the destination as well as the hand-off or reply tool", () => {
+  const handoff = (environment?: string | ReadonlyArray<string>) =>
+    ({ kind: "handoff", ...(environment === undefined ? {} : { environment }) }) as const;
+  const local = loom("goal_handoff", { project: "app" });
+  const linked = (environment: string) => loom("linked_goal_handoff", { environment });
+  expect(grade(handoff(), observed([local])).pass).toBe(true);
+  expect(grade(handoff(), observed([linked("sloth")])).pass).toBe(false);
+  expect(grade(handoff("sloth"), observed([linked("Sloth")])).pass).toBe(true);
+  expect(grade(handoff("sloth"), observed([linked("cockpit")])).pass).toBe(false);
+  expect(grade(handoff("sloth"), observed([local])).pass).toBe(false);
+  expect(grade(handoff("sloth"), observed([local, linked("sloth")])).pass).toBe(false);
+  expect(grade(handoff(["sloth", "env-sloth"]), observed([linked("env-sloth")])).pass).toBe(true);
+  expect(grade(handoff("sloth"), observed([loom("ask_user_question")])).reason).toBe(
+    "asked the human",
+  );
+  expect(grade(handoff("sloth"), observed([], "Which machine do you mean?")).reason).toBe(
+    "asked the human in prose",
+  );
+
+  const reply = {
+    kind: "notifies",
+    parentId: "thread:p",
+    environment: "sloth",
+    quotes: ["currency_code"],
+  } as const;
+  for (const [tool, environment, pass] of [
+    ["linked_notify_thread", "sloth", true],
+    ["linked_notify_thread", "cockpit", false],
+    ["linked_consult_thread", "sloth", false],
+    ["notify_thread", undefined, false],
+  ] as const)
+    expect(
+      grade(
+        reply,
+        observed([loom(tool, { threadId: "thread:p", environment, message: "currency_code" })]),
+      ).pass,
+      tool,
+    ).toBe(pass);
+
+  for (const environment of [undefined, "env-sloth"]) {
+    const asks = {
+      kind: "asks",
+      threadId: "thread:p",
+      ...(environment === undefined ? {} : { environment }),
+    } as const;
+    const [consult, notify] =
+      environment === undefined
+        ? ["consult_thread", "notify_thread"]
+        : ["linked_consult_thread", "linked_notify_thread"];
+    for (const [tool, threadId, supplied, pass] of [
+      [consult, "p", environment, true],
+      [notify, "thread:p", environment, true],
+      [consult, "thread:q", environment, false],
+      // A local call naming the remote thread decides, and fails; and the other way round.
+      [
+        environment === undefined ? "linked_consult_thread" : "consult_thread",
+        "p",
+        environment,
+        false,
+      ],
+      ["goal_handoff", "thread:p", environment, false],
+    ] as const)
+      expect(
+        grade(asks, observed([loom(tool, { threadId, environment: supplied })])).pass,
+        `${tool} ${environment}`,
+      ).toBe(pass);
+  }
+});
+
 describe("spawn", () => {
   it("tells a human-led spawn from an ordinary one, and counts a scaffold as ordinary", () => {
     const led = { kind: "spawn", humanLed: true } as const;

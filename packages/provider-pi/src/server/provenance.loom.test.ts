@@ -39,6 +39,21 @@ describe("authorLabel — root kickoffs", () => {
     }
   });
 
+  it("labels a brief handed off from a linked machine with its sender there", () => {
+    expect(
+      authorLabel({
+        ...base,
+        text: "Check the NAS snapshots.",
+        createdBy: "agent",
+        creationSource: "mcp",
+        linkedSender: { threadId: "thread:cockpit-root" },
+        hasParent: false,
+      }),
+    ).toBe(
+      "[Brief from another agent (thread thread:cockpit-root on another machine), not from the human]",
+    );
+  });
+
   it("still labels a child's kickoff as its parent's", () => {
     expect(
       authorLabel({

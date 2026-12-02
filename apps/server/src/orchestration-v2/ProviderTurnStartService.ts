@@ -38,6 +38,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ServerConfig from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts"; // loom: thread mentions name their machine
 import {
   CLAUDE_PROVIDER,
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
@@ -410,6 +411,7 @@ export const layer: Layer.Layer<
   | TurnItemPositionStore.TurnItemPositionStoreV2
   | TaskFolders.TaskFolders
   | ThreadWorktreeRestore
+  | ServerEnvironment.ServerEnvironmentIdentity // loom: thread mentions name their machine
 > = Layer.effect(
   ProviderTurnStartServiceV2,
   Effect.gen(function* () {
@@ -429,6 +431,9 @@ export const layer: Layer.Layer<
     const restoreMissingWorktree = yield* makeRestoreMissingWorktree;
     const worktreeRestore = yield* ThreadWorktreeRestore;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
+    // loom: a thread mention from another machine keeps its machine (composerContextReferences)
+    const environmentId = yield* (yield* ServerEnvironment.ServerEnvironmentIdentity)
+      .getEnvironmentId;
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -1325,6 +1330,7 @@ export const layer: Layer.Layer<
       const composedText = projectComposerContextForProvider({
         text: providerMessage.text,
         records: providerMessage.context?.records ?? [],
+        environmentId, // loom: thread mentions name their machine
       });
       // loom: pi's adapter prefixes Loom's author label (provenance.loom.ts), so upstream's sender note would be a second one (§8.1)
       const messageText =
@@ -2788,6 +2794,9 @@ export const layer: Layer.Layer<
           ...(message.senderThreadId === undefined
             ? {}
             : { senderThreadId: message.senderThreadId }),
+          ...(message.linkedSender === undefined // loom: author label for a linked machine's brief
+            ? {}
+            : { linkedSender: message.linkedSender }),
           ...(message.loom === undefined ? {} : { loom: message.loom }), // loom: author label
         },
         modelSelection: run.modelSelection,

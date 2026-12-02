@@ -9,6 +9,7 @@ import * as Struct from "effect/Struct";
 
 import {
   CommandId,
+  EnvironmentId,
   EventId,
   GoalId,
   GoalTaskId,
@@ -23,6 +24,7 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
+import { PeerLinkName } from "./peerLink.ts";
 import { PlanCommentAnchor } from "./plan.ts";
 import { ProviderInteractionMode, RuntimeMode } from "./providerPolicy.ts";
 
@@ -114,6 +116,8 @@ export const ControlPayloadItem = Schema.Struct({
   /** The `.md`/`.mdx`/`.html` files the report names, as written (absolute, or workspace-relative): the card's document chips. */
   documents: Schema.optional(Schema.Array(Schema.String)),
   timestamp: Schema.optional(Schema.String),
+  /** The item's thread is on this linked machine, not here. */
+  environmentId: Schema.optional(EnvironmentId),
 });
 export type ControlPayloadItem = typeof ControlPayloadItem.Type;
 
@@ -226,6 +230,10 @@ export const HandoffDestination = Schema.Struct({
   threadId: ThreadId,
   drafterThreadId: Schema.NullOr(ThreadId).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   createdAt: Schema.NullOr(IsoDateTime).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  /** The linked machine the destination is on, as this one calls it; absent, this one. */
+  environment: Schema.optionalKey(PeerLinkName),
+  /** The destination's title there, which this store does not hold; only with `environment`. */
+  title: Schema.optionalKey(Schema.String),
 });
 export type HandoffDestination = typeof HandoffDestination.Type;
 
@@ -234,8 +242,23 @@ export type HandoffDestination = typeof HandoffDestination.Type;
 export const HandoffOrigin = Schema.Struct({
   threadId: ThreadId,
   initiatedBy: Schema.Literals(["agent", "human"]),
+  /** The linked machine the starting thread is on, as this one calls it; absent, this one. */
+  environment: Schema.optionalKey(PeerLinkName),
+  /** The starting thread's title there, which this store does not hold; only with `environment`. */
+  title: Schema.optionalKey(Schema.String),
 });
 export type HandoffOrigin = typeof HandoffOrigin.Type;
+
+/** The other end of a hand-off across machines: the machine as this one calls it, and the thread's title there. */
+export const HandoffRemoteEnd = Schema.Struct({ ...PeerLinkName.fields, title: Schema.String });
+export type HandoffRemoteEnd = typeof HandoffRemoteEnd.Type;
+
+/** On a root handed off from another machine: that machine, and the thread there that started it. */
+export const HandoffRemoteOrigin = Schema.Struct({
+  ...HandoffRemoteEnd.fields,
+  threadId: ThreadId,
+});
+export type HandoffRemoteOrigin = typeof HandoffRemoteOrigin.Type;
 
 /**
  * A query thread's role: a read-only, visible fork of an author that the human questions. Its
@@ -988,6 +1011,8 @@ export const makeLoomInternalCommandMembers = <
       resolved: Schema.Boolean,
       durationMs: NonNegativeInt,
       forkSessionPath: Schema.optional(TrimmedNonEmptyString),
+      /** The linked machine the target is on; absent, this one. */
+      targetEnvironment: Schema.optional(PeerLinkName),
     }),
     /** Records one mcp__t3-code__notify_thread message on the sender (`threadId`). */
     Schema.Struct({
@@ -998,6 +1023,8 @@ export const makeLoomInternalCommandMembers = <
       targetTitle: TrimmedNonEmptyString,
       message: TrimmedNonEmptyString,
       framedMessage: TrimmedNonEmptyString,
+      /** The linked machine the target is on; absent, this one. */
+      targetEnvironment: Schema.optional(PeerLinkName),
     }),
     Schema.Struct({
       type: Schema.Literal("thread.peer-message.mark-delivered"),
@@ -1015,6 +1042,14 @@ export const makeLoomInternalCommandMembers = <
       drafterThreadId: ThreadId,
       destinationGoalId: GoalId,
       destinationThreadId: ThreadId,
+      /** The linked machine the destination is on, and its title there; absent, this one. */
+      destinationEnvironment: Schema.optional(HandoffRemoteEnd),
+    }),
+    /** On a root handed off from a thread on a linked machine (`threadId`): who started it. */
+    Schema.Struct({
+      type: Schema.Literal("thread.handoff-origin.record"),
+      ...LoomCommandFields,
+      origin: HandoffRemoteOrigin,
     }),
     /** Records one question on a query thread (`threadId`); the first one names the document. */
     Schema.Struct({
@@ -1216,6 +1251,7 @@ export const makeLoomDomainEventMembers = <const Base extends Schema.Struct.Fiel
         resolved: Schema.Boolean,
         durationMs: NonNegativeInt,
         forkSessionPath: Schema.optional(Schema.String),
+        targetEnvironment: Schema.optional(PeerLinkName),
         createdAt: IsoDateTime,
       }),
     }),
@@ -1229,6 +1265,7 @@ export const makeLoomDomainEventMembers = <const Base extends Schema.Struct.Fiel
         targetTitle: Schema.String,
         message: Schema.String,
         framedMessage: Schema.String,
+        targetEnvironment: Schema.optional(PeerLinkName),
         createdAt: IsoDateTime,
       }),
     }),
@@ -1260,8 +1297,14 @@ export const makeLoomDomainEventMembers = <const Base extends Schema.Struct.Fiel
         ),
         destinationGoalId: GoalId,
         destinationThreadId: ThreadId,
+        destinationEnvironment: Schema.optional(HandoffRemoteEnd),
         createdAt: IsoDateTime,
       }),
+    }),
+    Schema.Struct({
+      ...base,
+      type: Schema.Literal("thread.handoff-origin-recorded"),
+      payload: Schema.Struct({ origin: HandoffRemoteOrigin, createdAt: IsoDateTime }),
     }),
     Schema.Struct({
       ...base,
@@ -1318,6 +1361,7 @@ export const LOOM_COMMAND_TYPES = [
   "thread.peer-message.mark-delivered",
   "thread.peer-message.expire",
   "thread.handoff.record",
+  "thread.handoff-origin.record",
   "thread.document-query.ask",
   "thread.document-query.promote",
   "thread.code-query.ask",
@@ -1355,6 +1399,7 @@ export const LOOM_EVENT_TYPES = [
   "thread.peer-message-delivered",
   "thread.peer-message-expired",
   "thread.handoff-recorded",
+  "thread.handoff-origin-recorded",
   "thread.document-query-asked",
   "thread.document-query-promoted",
   "thread.code-query-asked",

@@ -75,7 +75,8 @@ export function ControlDigestCardView({
   cwd: string | undefined;
   threadRef: ScopedThreadRef | null;
   skills: ReadonlyArray<ServerProviderSkill>;
-  onOpenThread: ((threadId: ThreadId) => void) | null;
+  /** `environmentId`: the item's thread is on that linked machine. */
+  onOpenThread: ((threadId: ThreadId, environmentId?: EnvironmentId) => void) | null;
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -135,8 +136,9 @@ export function ControlDigestCardView({
               <ControlDigestItem
                 key={entry.item.threadId ?? `item-${index}`}
                 entry={entry}
+                // An item from another machine names its sender, and machine, in its title.
                 sender={
-                  entry.item.threadId
+                  entry.item.threadId && !entry.item.environmentId
                     ? (senderLabels.get(entry.item.threadId) ?? entry.item.threadId)
                     : null
                 }
@@ -306,10 +308,10 @@ function ControlDigestItem({
   markdown: (body: string) => ReactNode;
   cwd: string | undefined;
   threadRef: ScopedThreadRef | null;
-  onOpen: ((threadId: ThreadId) => void) | null;
+  onOpen: ((threadId: ThreadId, environmentId?: EnvironmentId) => void) | null;
 }) {
   const { threadId, reportPath } = item;
-  const openThread = threadId && onOpen ? () => onOpen(threadId) : null;
+  const openThread = threadId && onOpen ? () => onOpen(threadId, item.environmentId) : null;
   // Reports live outside every worktree: they open read-only in this thread's panel.
   const openReport =
     reportPath && threadRef && isAbsolutePreviewablePath(reportPath)

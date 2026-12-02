@@ -47,6 +47,7 @@ export * from "./orchestrationV2.loom.ts"; // loom: sidecar contract
 export * from "./applicationEvent.ts";
 export * from "./orchestratorMcp.ts";
 export * from "./peerLink.ts";
+export * from "./loomLink.loom.ts"; // loom: what two Loom servers exchange over a link
 export * from "./threadMetadataMcp.ts";
 export * from "./threadPullRequest.ts";
 export * from "./threadSearch.ts";

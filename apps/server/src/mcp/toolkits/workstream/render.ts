@@ -9,10 +9,12 @@ import type {
   LoomThreadShellFields,
   OrchestrationThreadSearchMatch,
   OrchestrationV2ThreadShell,
+  PeerLinkName,
   ThreadId,
   WorkOutcomeDecision,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { dependenciesSatisfied } from "@t3tools/shared/workstreamStart.loom";
 
 import { formatWakeTimestamp } from "../../../loom/orchestration/dispatcher/wakes.ts";
@@ -204,11 +206,16 @@ export interface ThreadCandidate {
   readonly worktreePath?: string | null;
 }
 
-const renderThreadCandidates = (candidates: ReadonlyArray<ThreadCandidate>, tool: string) =>
+/** `machine`: the candidates are on that linked machine, which the follow-up call must name again. */
+const renderThreadCandidates = (
+  candidates: ReadonlyArray<ThreadCandidate>,
+  tool: string,
+  machine?: string,
+) =>
   candidates.length === 0
     ? "No matching thread was found."
     : [
-        `Multiple threads match that name. Confirm which one with whoever named it (your parent, via ${t("consult_thread")}, if the name came from your brief), then call ${t(tool)} again with its threadId:`,
+        `Multiple threads${machine === undefined ? "" : ` on ${machine}`} match that name. Confirm which one with whoever named it (your parent, via ${t("consult_thread")}, if the name came from your brief), then call ${t(machine === undefined ? tool : `linked_${tool}`)} again with its threadId${machine === undefined ? "" : ` and environment: "${machine}"`}:`,
         ...candidates.map(
           (candidate) =>
             `- ${candidate.title ?? "(untitled)"}: ${candidate.role ?? "thread"}, ${candidate.status ?? "unknown"}` +
@@ -217,11 +224,32 @@ const renderThreadCandidates = (candidates: ReadonlyArray<ThreadCandidate>, tool
         ),
       ].join("\n");
 
-export const renderConsultCandidates = (candidates: ReadonlyArray<ThreadCandidate>) =>
-  renderThreadCandidates(candidates, "consult_thread");
+export const renderConsultCandidates = (
+  candidates: ReadonlyArray<ThreadCandidate>,
+  machine?: string,
+) => renderThreadCandidates(candidates, "consult_thread", machine);
 
-export const renderNotifyCandidates = (candidates: ReadonlyArray<ThreadCandidate>) =>
-  renderThreadCandidates(candidates, "notify_thread");
+export const renderNotifyCandidates = (
+  candidates: ReadonlyArray<ThreadCandidate>,
+  machine?: string,
+) => renderThreadCandidates(candidates, "notify_thread", machine);
+
+/**
+ * The load step ending every text that names a `linked_*` tool its reader may not hold, other than
+ * the tool whose result it is: that query with that limit loads exactly the four (linkedFamily.test.ts).
+ */
+export const loadLinkedTools = (subject: "it" | "they") =>
+  `if ${subject === "it" ? "it is" : "they are"} not among your tools, call tool_search with query "linked machine" and limit 4 first.`;
+
+/** A local hand-off whose `project` names a linked machine rather than a project here. */
+export const renderProjectIsMachine = (ref: string) =>
+  `'${ref}' is a linked machine, not a project on this one. To start the goal there, call ${t("linked_goal_handoff")} with environment: "${ref}" and the same title, brief and description; ${loadLinkedTools("it")}`;
+
+/** A notify message over the cap: a recipient on another machine cannot open a path on this one. */
+export const renderNotifyTooLong = (maxChars: number, remote: boolean) =>
+  remote
+    ? `message must be at most ${maxChars} characters, and the recipient on another machine cannot read this machine's files: send what it needs to act on, not the whole content.`
+    : `message must be at most ${maxChars} characters; reference bulk content by absolute path instead of pasting it inline.`;
 
 /**
  * What a mcp__t3-code__notify_thread delivery did (steer-or-start): `started` an idle
@@ -232,9 +260,14 @@ export const renderNotifyDisposition = (input: {
   readonly disposition: "started" | "steered" | "queued";
   readonly targetThreadId: string;
   readonly targetTitle: string;
+  /** The linked machine the target is on; absent, this one. */
+  readonly machine?: string;
 }): string => {
-  const target = `thread «${input.targetTitle}» (${input.targetThreadId})`;
-  const noReply = `No reply arrives through ${t("notify_thread")}.`;
+  const target =
+    input.machine === undefined
+      ? `thread «${input.targetTitle}» (${input.targetThreadId})`
+      : `thread «${input.targetTitle}» on ${input.machine}`;
+  const noReply = `No reply arrives through ${t(input.machine === undefined ? "notify_thread" : "linked_notify_thread")}.`;
   switch (input.disposition) {
     case "started":
       return `Notification delivered to ${target}: its next turn is starting with it. ${noReply}`;
@@ -271,10 +304,25 @@ export const describeSender = (input: {
 }) =>
   `thread «${input.title}» (${input.role ?? "thread"}, ${input.threadId}; ${input.relationship})`;
 
-/** The mcp__t3-code__notify_thread wrapper landed in the recipient's transcript, fixed at record time. */
-export const composeNotifyFramedText = (sender: string, senderThreadId: string, message: string) =>
-  `Notification from ${sender}, sent via ${t("notify_thread")}:\n\n${message}\n\n` +
-  `No reply is owed. If this needs no action from you, absorb it and continue your work. If the sender asked for something back, reply with ${t("notify_thread")} (threadId: ${senderThreadId}).`;
+/**
+ * The mcp__t3-code__notify_thread wrapper landed in the recipient's transcript, fixed at record time.
+ * `from`: the sender is on that linked machine, which this one may hold no link back to.
+ */
+export const composeNotifyFramedText = (
+  sender: string,
+  senderThreadId: string,
+  message: string,
+  from?: { readonly machine: string; readonly linkedBack: boolean },
+) =>
+  `Notification from ${sender}${from === undefined ? "" : ` on ${from.machine}`}, sent via ${t(from === undefined ? "notify_thread" : "linked_notify_thread")}:\n\n${message}\n\n` +
+  "No reply is owed. If this needs no action from you, absorb it and continue your work. " +
+  (from === undefined
+    ? `If the sender asked for something back, reply with ${t("notify_thread")} (threadId: ${senderThreadId}).`
+    : `${
+        from.linkedBack
+          ? `If the sender asked for something back, reply with ${t("linked_notify_thread")} (environment: "${from.machine}", threadId: ${senderThreadId}); ${loadLinkedTools("it")}`
+          : "This machine has no link back to it, so you cannot reply."
+      } Files it names are on that machine, not this one.`);
 
 // mcp__t3-code__thread_search
 
@@ -284,22 +332,124 @@ export interface ThreadSearchRow {
   readonly reportPath: string | null;
 }
 
+/** One hit; `name` is how its root is shown: a title here, a link naming the machine there. */
+const searchHit = (
+  index: number,
+  { match, goalTitle, reportPath }: ThreadSearchRow,
+  name: string,
+): string =>
+  [
+    `${index + 1}. ${name} (${match.threadId}) project ${match.projectId}, updated ${match.updatedAt}` +
+      (match.archivedAt === null ? "" : `, archived ${match.archivedAt}`),
+    ...(goalTitle === null ? [] : [`   goal: «${goalTitle}»`]),
+    `   matched ${match.source}` +
+      (match.matchedThreadId === null
+        ? ""
+        : ` of sub-thread «${match.matchedThreadTitle ?? "(untitled)"}» (${match.matchedThreadId})`) +
+      `: ${match.snippet}`,
+    ...(reportPath === null ? [] : [`   report: ${reportPath}`]),
+  ].join("\n");
+
 export const renderThreadSearch = (query: string, rows: ReadonlyArray<ThreadSearchRow>): string =>
   rows.length === 0
     ? `No thread matches "${query}".`
     : [
         `${rows.length} root thread(s) match "${query}", best first:`,
-        ...rows.map(({ match, goalTitle, reportPath }, index) =>
-          [
-            `${index + 1}. «${match.title}» (${match.threadId}) project ${match.projectId}, updated ${match.updatedAt}` +
-              (match.archivedAt === null ? "" : `, archived ${match.archivedAt}`),
-            ...(goalTitle === null ? [] : [`   goal: «${goalTitle}»`]),
-            `   matched ${match.source}` +
-              (match.matchedThreadId === null
-                ? ""
-                : ` of sub-thread «${match.matchedThreadTitle ?? "(untitled)"}» (${match.matchedThreadId})`) +
-              `: ${match.snippet}`,
-            ...(reportPath === null ? [] : [`   report: ${reportPath}`]),
-          ].join("\n"),
-        ),
+        ...rows.map((row, index) => searchHit(index, row, `«${row.match.title}»`)),
       ].join("\n");
+
+/** A linked machine's hits: each root a link naming that machine, and no report paths. */
+export const renderLinkedThreadSearch = (
+  machine: PeerLinkName,
+  query: string,
+  rows: ReadonlyArray<Omit<ThreadSearchRow, "reportPath">>,
+): string =>
+  [
+    `${rows.length} root thread(s) on ${machine.label} match "${query}", best first. Their reports are files on ${machine.label}; ask a thread with ${t("linked_consult_thread")} (environment: "${machine.label}") instead of reading them; ${loadLinkedTools("it")}`,
+    ...rows.map((row, index) =>
+      searchHit(
+        index,
+        { ...row, reportPath: null },
+        formatThreadLink(
+          { environmentId: machine.environmentId, threadId: row.match.threadId },
+          row.match.title,
+        ),
+      ),
+    ),
+  ].join("\n");
+
+// mcp__t3-code__goal_handoff
+
+/** A likely duplicate's refusal; `machine`: the open threads are on that linked machine. */
+export const renderHandoffDuplicates = (
+  duplicates: ReadonlyArray<{
+    readonly threadId: string;
+    readonly title: string;
+    readonly goalTitle: string | null;
+    readonly reason: string;
+  }>,
+  machine?: string,
+) => {
+  const ids = duplicates.map((match) => `"${match.threadId}"`).join(", ");
+  return [
+    "Not handed off: this looks like work an open thread is already doing.",
+    ...duplicates.map(
+      (match) =>
+        `- "${match.title}"${machine === undefined ? "" : ` on ${machine}`} (thread ${match.threadId}${match.goalTitle === null ? "" : `, goal "${match.goalTitle}"`}): ${match.reason}`,
+    ),
+    machine === undefined
+      ? `Nothing was created. If it is the same work, ${t("consult_thread")} or ${t("notify_thread")} that thread instead. If your work is genuinely distinct, call ${t("goal_handoff")} again with the same arguments plus notDuplicateOf: [${ids}].`
+      : `Nothing was created. If it is the same work, ${t("linked_consult_thread")} or ${t("linked_notify_thread")} that thread with environment: "${machine}" instead; ${loadLinkedTools("they")} If your work is genuinely distinct, call ${t("linked_goal_handoff")} again with the same arguments plus notDuplicateOf: [${ids}].`,
+  ].join("\n");
+};
+
+/** What the sending agent reads back once a linked machine has taken its hand-off. */
+export const renderLinkedHandoff = (
+  machine: PeerLinkName,
+  handedOff: {
+    readonly goalId: string;
+    readonly threadId: ThreadId;
+    readonly title: string;
+    readonly projectTitle: string;
+  },
+) =>
+  `Handed off new goal ${handedOff.goalId} (${handedOff.title}) to ${machine.label}, in its project '${handedOff.projectTitle}': its root session ${formatThreadLink({ environmentId: machine.environmentId, threadId: handedOff.threadId }, handedOff.title)} is starting on your brief there. To message or ask it, call ${t("linked_notify_thread")} or ${t("linked_consult_thread")} with environment: "${machine.label}" and threadId ${handedOff.threadId}; ${loadLinkedTools("they")}`;
+
+/**
+ * No single project on the linked machine matched: the one `project` named, else the one holding
+ * this project's repository (`repositoryKey`; none when this project has no repository).
+ */
+export const renderLinkedHandoffNoProject = (input: {
+  readonly machine: string;
+  readonly project: string | undefined;
+  readonly repositoryKey: string | undefined;
+  readonly ambiguous: boolean;
+  readonly projects: ReadonlyArray<string>;
+}) => {
+  const titles = input.projects.map((title) => `'${title}'`).join(", ");
+  return input.project !== undefined
+    ? input.ambiguous
+      ? `Several projects on ${input.machine} are called '${input.project}'. Its projects: ${titles}.`
+      : `No project on ${input.machine} is called '${input.project}'. Its projects: ${titles}.`
+    : input.repositoryKey === undefined
+      ? `This project has no repository to match on ${input.machine}. Pass \`project\` as one of: ${titles}.`
+      : input.ambiguous
+        ? `Several projects on ${input.machine} hold this project's repository (${input.repositoryKey}). Pass \`project\` as one of: ${titles}.`
+        : `No project on ${input.machine} holds this project's repository (${input.repositoryKey}). Pass \`project\` as one of: ${titles}.`;
+};
+
+/**
+ * The footer the receiving machine appends to a brief handed off from `machine`, as this machine
+ * calls it; with no link back there, the new root cannot reach its sender.
+ */
+export const composeLinkedHandoffFooter = (input: {
+  readonly senderTitle: string;
+  readonly senderThreadId: string;
+  readonly machine: string;
+  readonly linkedBack: boolean;
+}) =>
+  `---\nHanded off from thread «${input.senderTitle}» (${input.senderThreadId}) on ${input.machine}. ` +
+  (input.linkedBack
+    ? `To message or ask it, call ${t("linked_notify_thread")} or ${t("linked_consult_thread")} with environment: "${input.machine}" and threadId: "${input.senderThreadId}"; ${loadLinkedTools("they")}`
+    : "This machine has no link back to it, so you cannot message or ask it.") +
+  " Files it names are on that machine, not this one.";

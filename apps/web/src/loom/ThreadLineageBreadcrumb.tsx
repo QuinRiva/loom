@@ -61,6 +61,8 @@ export function ThreadLineageBreadcrumb({
     readonly start: ThreadStart;
     readonly threadId: ThreadId;
     readonly title: string;
+    /** The linked machine the origin is on; absent, this one. */
+    readonly machine?: string;
   } | null;
   onNavigateToThread: (threadId: ThreadId) => void;
   onOpenStartedBy: () => void;
@@ -132,9 +134,10 @@ export function ThreadLineageBreadcrumb({
                 {startedBy.start === "continued" ? "Continued from" : "Started by"}{" "}
                 {startedBy.title}
               </span>
+              {startedBy.machine ? <span className="shrink-0">on {startedBy.machine}</span> : null}
             </>
           }
-          tooltip={`${THREAD_START_LEAD[startedBy.start]} ${startedBy.title}`}
+          tooltip={`${THREAD_START_LEAD[startedBy.start]} ${startedBy.title}${startedBy.machine ? ` on ${startedBy.machine}` : ""}`}
           onClick={onOpenStartedBy}
         />
       ) : null}

@@ -21,6 +21,7 @@ import {
 
 import { controlCardModel } from "@t3tools/client-runtime/state/loom/controlCard";
 import { useLoomMessageFields } from "./loomMessageFields";
+import { useRemoteThreads } from "./remoteThread";
 
 export const ControlDigestRow = memo(function ControlDigestRow({
   messageId,
@@ -57,6 +58,12 @@ function ConnectedCard({
   const wanted = new Set(
     model.kind === "card" ? model.items.flatMap((entry) => entry.item.threadId ?? []) : [],
   );
+  // Only a card naming a thread on another machine reads this environment's links.
+  const remote = useRemoteThreads(
+    model.kind === "card" && model.items.some((entry) => entry.item.environmentId)
+      ? ctx.activeThreadEnvironmentId
+      : null,
+  );
   const senderLabels = new Map<ThreadId, string>(
     shells.flatMap((shell) =>
       wanted.has(shell.id) && shell.environmentId === ctx.activeThreadEnvironmentId
@@ -72,11 +79,22 @@ function ConnectedCard({
       cwd={ctx.markdownCwd}
       threadRef={ctx.threadRef}
       skills={ctx.skills}
-      onOpenThread={(threadId) =>
-        void navigate({
-          to: "/$environmentId/$threadId",
-          params: buildThreadRouteParams(scopeThreadRef(ctx.activeThreadEnvironmentId, threadId)),
-        })
+      onOpenThread={(threadId, environmentId) =>
+        environmentId
+          ? remote.open({
+              environmentId,
+              threadId,
+              title: null,
+              label: null,
+              panelRef: ctx.threadRef,
+              intent: "primary",
+            })
+          : void navigate({
+              to: "/$environmentId/$threadId",
+              params: buildThreadRouteParams(
+                scopeThreadRef(ctx.activeThreadEnvironmentId, threadId),
+              ),
+            })
       }
     />
   );

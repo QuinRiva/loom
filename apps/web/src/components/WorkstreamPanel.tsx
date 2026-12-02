@@ -17,6 +17,7 @@ import { useConversationJumpStore } from "../loom/conversationJump";
 import { PromptCaptureMenu } from "../loom/PromptCaptureMenu";
 import { ThreadLineageBreadcrumb } from "../loom/ThreadLineageBreadcrumb";
 import { useOpenHandoffOrigin } from "../loom/ThreadStart"; // loom: "Started by" lands at the handoff
+import { useRemoteThreads } from "../loom/remoteThread";
 import { useWorkstreamCommands, useWorkstreamNodes } from "../loom/workstreamState";
 import { WorkstreamEnvironmentContext, WorkstreamTotalSpend } from "../loom/WorkstreamSpendSlot";
 import { isAbsolutePreviewablePath } from "../markdown-links";
@@ -39,8 +40,8 @@ const WorkstreamGraph = lazy(() => import("./WorkstreamGraph"));
  * orchestration the open thread belongs to, with its active strip, header
  * (total spend, settled count, lineage) and the node timeline drawer.
  */
-const startOriginIdOf = (node: WorkstreamNode | undefined) =>
-  (node ? threadStartOriginOf(node)?.threadId : null) ?? null;
+const startOriginOf = (node: WorkstreamNode | undefined) =>
+  node ? threadStartOriginOf(node) : null;
 
 export function WorkstreamPanel({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const navigate = useNavigate();
@@ -79,11 +80,13 @@ export function WorkstreamPanel({ threadRef }: { readonly threadRef: ScopedThrea
 
   // loom: the thread a started root came from (a handoff's origin, a continuation's
   // predecessor); archived origins resolve through `nodes`.
-  const originId = startOriginIdOf(nodes.get(threadRef.threadId));
+  const origin = startOriginOf(nodes.get(threadRef.threadId));
+  const originId = origin?.threadId ?? null;
   const originTitle = useThreadShell(
     originId ? scopeThreadRef(threadRef.environmentId, originId) : null,
   )?.title;
   const openHandoffOrigin = useOpenHandoffOrigin(threadRef.environmentId); // loom
+  const remoteThreads = useRemoteThreads(origin?.remote ? threadRef.environmentId : null); // loom: an origin on a linked machine
 
   // Derived after the last hook call: a value still in use across a hook call
   // is one the compiler will not cache.
@@ -112,9 +115,12 @@ export function WorkstreamPanel({ threadRef }: { readonly threadRef: ScopedThrea
   // The whole workstream, archived threads included: its root and every descendant.
   const all = [...nodes.values()];
   const workstream = node ? subtreeOf(rootOf(node.id, all), all).map((member) => member.id) : [];
+  const remoteOrigin = startOrigin?.remote;
   const startedBy = startOrigin && {
     ...startOrigin,
-    title: nodes.get(startOrigin.threadId)?.title ?? originTitle ?? "an earlier thread",
+    ...(remoteOrigin
+      ? { title: remoteOrigin.title || "a thread", machine: remoteOrigin.label }
+      : { title: nodes.get(startOrigin.threadId)?.title ?? originTitle ?? "an earlier thread" }),
   };
 
   // Right-click / keyboard menu on a node: the app's canonical context menu.
@@ -173,6 +179,17 @@ export function WorkstreamPanel({ threadRef }: { readonly threadRef: ScopedThrea
             // loom: the agent-started chip opens its origin at the handoff
             onOpenStartedBy={() => {
               if (!originId) return;
+              if (remoteOrigin) {
+                remoteThreads.open({
+                  environmentId: remoteOrigin.environmentId,
+                  threadId: originId,
+                  title: remoteOrigin.title || null,
+                  label: remoteOrigin.label,
+                  panelRef: threadRef,
+                  intent: "primary",
+                });
+                return;
+              }
               keepPanelOpenIn(originId);
               openHandoffOrigin(originId, threadRef.threadId);
             }}

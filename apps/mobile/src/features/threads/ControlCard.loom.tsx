@@ -187,7 +187,8 @@ function ControlCardEntry(props: {
   // Line 2 carries the dispatcher's title, so line 1 is the bare verdict ("Fixed inline").
   const status = item.status?.replaceAll("_", " ");
   const verdict = status ? status.charAt(0).toUpperCase() + status.slice(1) : props.entry.facts;
-  const childThreadId = item.threadId;
+  // A thread on another machine (a cross-machine message): not one this environment holds.
+  const childThreadId = item.environmentId ? undefined : item.threadId;
   // Only this entry's own sub-thread, never the all-threads list: the dispatcher titles items
   // with a generic verdict ("Completed"), so the live title says who reported.
   const sender =

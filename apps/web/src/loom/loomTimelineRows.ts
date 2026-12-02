@@ -9,7 +9,9 @@ import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   HANDOFF_DRAFTER_ROLE,
   type LoomThreadShellFields,
+  type HandoffDestination,
   type OrchestrationV2ThreadShell,
+  type PeerLinkName,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -26,6 +28,8 @@ export interface LoomHandoffDestination {
   /** Null when the destination is not in the snapshot (older settled, archived, deleted). */
   readonly title: string | null;
   readonly state: LoomHandoffState | null;
+  /** The linked machine a cross-machine hand-off went to; its thread is not in this snapshot. */
+  readonly machine: PeerLinkName | null;
 }
 
 export interface LoomTimelineRow {
@@ -61,12 +65,18 @@ export function handoffReceiptRows(
   sourceId: ThreadId,
 ): ReadonlyArray<LoomTimelineRow> {
   const source = threads.find((thread) => thread.id === sourceId);
-  const destination = (threadId: ThreadId): LoomHandoffDestination => {
+  const destination = ({
+    threadId,
+    environment,
+    title,
+  }: Pick<HandoffDestination, "threadId" | "environment" | "title">): LoomHandoffDestination => {
+    if (environment) return { threadId, title: title ?? null, state: null, machine: environment };
     const shell = threads.find((thread) => thread.id === threadId);
     return {
       threadId,
       title: shell?.title ?? null,
       state: shell?.workstream ? handoffState(shell.workstream) : null,
+      machine: null,
     };
   };
   const row = (
@@ -114,7 +124,7 @@ export function handoffReceiptRows(
                 : "drafting",
         drafterThreadId: drafter.id,
         explanation: drafter.workstream!.purpose,
-        destinations: placed.map((marker) => destination(marker.threadId)),
+        destinations: placed.map(destination),
       });
     }),
     ...[...settled].map(([drafterId, placed]) =>
@@ -123,7 +133,7 @@ export function handoffReceiptRows(
         state: "handed-off",
         drafterThreadId: drafterId,
         explanation: null,
-        destinations: placed.map((marker) => destination(marker.threadId)),
+        destinations: placed.map(destination),
       }),
     ),
     ...markers
@@ -134,7 +144,7 @@ export function handoffReceiptRows(
           state: "handed-off",
           drafterThreadId: null,
           explanation: null,
-          destinations: [destination(marker.threadId)],
+          destinations: [destination(marker)],
         }),
       ),
     ...threads
@@ -149,7 +159,7 @@ export function handoffReceiptRows(
           state: "handed-off",
           drafterThreadId: null,
           explanation: null,
-          destinations: [destination(thread.id)],
+          destinations: [destination({ threadId: thread.id })],
         }),
       ),
   ].toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));

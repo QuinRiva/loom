@@ -5,15 +5,7 @@
  * returns candidates.
  */
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  EventId,
-  GoalId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderThreadId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, GoalId, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -22,10 +14,9 @@ import * as GitWorkflowService from "../../../../git/GitWorkflowService.ts";
 import { LoomStoreV2 } from "../../../../loom/projection/LoomStore.ts";
 import {
   dispatch,
+  seedProviderThread,
   seedRunningRun,
   seedThread,
-  testModelSelection,
-  writeEvents,
 } from "../../../../loom/testkit/loomOrchestratorLayer.ts";
 import { type ConsultForkInput, LoomThreadConsult } from "../../../../loom/workstream/consult.ts";
 import { HandoffDuplicateJudge } from "../../../../loom/handoff/handoffDuplicates.ts";
@@ -75,39 +66,6 @@ const rootWithRow = Effect.fn("notifyTest.rootWithRow")(function* (name: string)
     goalId,
   });
   return threadId;
-});
-
-/** A provider thread on `threadId` with the given native session ref. */
-const seedProviderThread = Effect.fn("consultTest.seedProviderThread")(function* (
-  threadId: ThreadId,
-  ref: { readonly driver: string; readonly nativeId: string; readonly strength: "strong" | "weak" },
-) {
-  const now = yield* DateTime.now;
-  yield* writeEvents([
-    {
-      id: EventId.make(`event:consult-test:provider-thread:${threadId}`),
-      type: "provider-thread.updated",
-      threadId,
-      occurredAt: now,
-      payload: {
-        id: ProviderThreadId.make(`provider-thread:consult:${threadId}`),
-        driver: ProviderDriverKind.make(ref.driver),
-        providerInstanceId: testModelSelection.instanceId,
-        providerSessionId: null,
-        appThreadId: threadId,
-        ownerNodeId: null,
-        nativeThreadRef: { ...ref, driver: ProviderDriverKind.make(ref.driver) },
-        nativeConversationHeadRef: null,
-        status: "active",
-        firstRunOrdinal: 1,
-        lastRunOrdinal: 1,
-        handoffIds: [],
-        forkedFrom: null,
-        createdAt: now,
-        updatedAt: now,
-      },
-    },
-  ]);
 });
 
 it.layer(TestLayer)("mcp__t3-code__notify_thread and mcp__t3-code__consult_thread", (it) => {

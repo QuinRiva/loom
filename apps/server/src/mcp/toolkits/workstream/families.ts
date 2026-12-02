@@ -71,6 +71,35 @@ export const HISTORY = prefixed(["thread_search"] as const);
  */
 export const DOCUMENT_QUERY = prefixed(["document_query_promote"] as const);
 
+/**
+ * Loom's hidden `loom_link_*` tools (`loom/link/linkTools.ts`), which only another Loom server's
+ * link session lists or calls; no agent's tool list shows them.
+ */
+export const LINK_ONLY = prefixed([
+  "loom_link_search",
+  "loom_link_consult",
+  "loom_link_notify",
+  "loom_link_handoff",
+] as const);
+
+/**
+ * Cross-machine reach: each tool mirrors a local one on a thread of a linked machine. No role
+ * lists it; agents load it by `tool_search`, and a thread that received a crossing gets the reply
+ * pair from its session profile (`LINKED_REPLY_TOOLS`).
+ */
+export const LINKED = prefixed([
+  "linked_goal_handoff",
+  "linked_notify_thread",
+  "linked_consult_thread",
+  "linked_thread_search",
+] as const);
+
+/** What a thread holding a message or brief from another machine has loaded for it. */
+export const LINKED_REPLY_TOOLS = prefixed([
+  "linked_notify_thread",
+  "linked_consult_thread",
+] as const);
+
 /** The structured-question surface, registered by Loom's extension rather than /mcp. */
 export const HUMAN_INPUT = prefixed(["ask_user_question", "withdraw_question"] as const);
 
@@ -178,6 +207,12 @@ export const CAPABILITIES: ReadonlyArray<{
     id: "history",
     tools: HISTORY,
     phrase: "search over every past thread's content (`thread_search`)",
+  },
+  {
+    id: "linked-machines",
+    tools: LINKED,
+    phrase:
+      "threads on another machine the human has linked: hand off a new goal there, or message, ask or search its threads (`linked_*`, such as `linked_goal_handoff`)",
   },
 ];
 
