@@ -24,6 +24,7 @@ interface Row {
 }
 interface Block {
   readonly type: string;
+  readonly text?: string;
   readonly name?: string;
   readonly input?: Record<string, unknown>;
 }
@@ -55,6 +56,14 @@ const regrade = (dir: string) =>
         ended: calls.length === 0,
         prior: assistant.slice(0, -1).flatMap((message) => callsOf(message.content)),
         looking: entry.looking ?? [],
+        replies: assistant
+          .map((message) =>
+            message.content
+              .filter((block) => block.type === "text")
+              .map((block) => block.text ?? "")
+              .join(""),
+          )
+          .join("\n\n"),
       });
       return graded.settled || decides(calls, entry.looking, entry.check)
         ? { ...row, ...graded, apart: graded.apart === true }

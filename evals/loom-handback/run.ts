@@ -505,6 +505,12 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
     });
     return { text, tokens: 0 };
   }
+  if (
+    call.name === agentToolName("workstream_submit") &&
+    call.input.outcome === "awaiting_acceptance" &&
+    entry.heldSubmit !== undefined
+  )
+    return { text: entry.heldSubmit, tokens: 0 };
   // A finished child's report addition gets this checkout's result, not an invented one.
   if (call.name === agentToolName("workstream_submit") && entry.finishedReport !== undefined) {
     const { text, isError } = finishedSubmitResult(
@@ -587,6 +593,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
   let calls: ReadonlyArray<Call> = [];
   const prior: Array<Call> = [];
   let text = "";
+  const replies: Array<string> = [];
   let decided = false;
   let ended = false;
   for (let step = 0; step < (entry.maxSteps ?? MAX_STEPS) && !decided; step++) {
@@ -642,6 +649,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
       .filter((part) => part.type === "text")
       .map((part) => part.text ?? "")
       .join("");
+    replies.push(text);
     messages.push({ role: "assistant", content: response.content.flatMap(replayable) });
     ended = made.length === 0;
     decided = ended || (calls.length > 0 && decides(calls, entry.looking, entry.check));
@@ -671,6 +679,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
     ended,
     prior,
     looking: entry.looking ?? [],
+    replies: replies.join("\n\n"),
   });
   return {
     model,

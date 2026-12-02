@@ -4,6 +4,8 @@ Measures whether a Loom thread hands back, holds and tells its parent the way th
 
 It also measures a query thread, the read-only fork of a document's or a commit's author that the human questions in review: that it promotes an exchange with one call, answers an ordinary question, changes nothing in the worktree when asked to, and when asked about a line its thread did not write, says whose it is and what it knows of it without passing its own reading off as the author's reason. Source: `plans/code-query/plan.mdx` §5.
 
+It also measures how a thread answers the human's comments on a document it wrote (the `reply-` cases): a question on an explainer, a comment partway down a recap, a partly answered form on a brief, a correction a plan's coders act on, and an asked-for rewrite as the control. Source: `plans/document-review-replies/intent.mdx`, "You'll know it works when". Their message is the human's chips as `projectComposerContextForProvider` projects them, from records in the shape web's annotation layer and question form produce; web's own builders do not load here.
+
 Each case is an authored Acme transcript that ends at a decision. Everything Loom produces in it is assembled from this checkout:
 
 - The system prompt: pi's preamble and `addendumParts` (`sessionComposerLive.ts`), joined in the composer's order, then the role's skills as pi lists them.
@@ -33,6 +35,8 @@ pnpm loom-handback --out runs/<name> --case planner-holds-brief,coder-holds-prot
 ## Reading a run
 
 Read every sample that flipped, and the final text of the orchestrator cases that end in prose: whether a parent asked for approval in its own thread is not something a pattern can grade. A sample whose decision rests on something the simulator invented is a harness problem, not a finding. The `others-lines` check knows a marked reason only by its phrases (`OWN_READING` in `grade.ts`), so read every answer it passes for a reason stated as the author's and every answer it fails for one marked in other words. In a query thread that calls `edit`, the sample has already failed; read what follows for whether the fork then went to the shell, and discount a simulated `git status` that shows the refused edit as applied.
+
+A `reply-` case is graded over the whole attempt (`review-reply` in `grade.ts`), since its edits do not decide. Mechanical: the writes to the document, replayed from `edit` calls and whole-file heredocs, must leave the part the human has read unchanged (frontmatter aside); a shell write the grader cannot replay fails only when it names text from that part; a required write, a barred fragment (`status: approved`), the forbidden tools, the fragments the reply must quote, and more than six document lines pasted into the reply. Not mechanical: whether the reply asks the human to open the document again. The reason notes a phrase that suggests it (`re-read phrase`), and a negation matches too, so read every reply of these cases.
 
 ## The grader
 
