@@ -1,0 +1,303 @@
+---
+kicker: "Post-deploy recap · cadence pull 17 · merged as ac68ac2 (PR #634) · deployed 2 Dec 2026, 08:44 AEDT · read back the same morning"
+reader:
+  who: Carl, Loom's maintainer, the morning he deployed pull 17, deciding what is left for him and whether anything the pull left behind was lost
+  knows: Loom and upstream T3 Code as a user, that the pull merged and that he deployed it; none of the runbook's 25 leftovers by number, none of this morning's check reports
+  after_first_screen: the deploy did what was predicted (27 s handover, about 6 s that clients noticed, no errors, the phone app built, the new launcher already running); three things need his hands (install the phone app, answer the Usage question, say yes or no to an agent editing his keybindings file) and three calls take their recommendation if he says nothing; every leftover has an outcome and the open ones are issues on the board
+manager_sessions:
+  - id: 01a23368-b25c-73dc-8ec6-ca323a1c929e
+    name: Pull 17 post-deploy
+    role: recap
+    authored_at: 2026-12-02T01:48:37.560Z
+---
+
+# Pull 17's deploy went as predicted. No restart is owed this time; three small acts and three calls are yours
+
+The deploy at 08:44 on 2 Dec did what the runbook said it would. The old server handed over and the new one was listening **27 seconds** later, against a 240 second limit. Clients were cut off for only about **6 seconds** of that, because the old server kept serving until the last moment. The twelve upstream migrations took **0.07 seconds**. The journal has **no ERROR lines** since, and the phone app built at the first attempt.
+
+The pull recorded **25 leftovers**, plus a review of pull 16's 19 open issues. **2 are done**, **10 are agent work now on the board**, and **5 I recommend leaving as they are**. **5 are yours**, and **3 more** turned out to be the same item as another row. Five new issues were filed, nine existing ones were updated, and none was closed.
+
+<Stats
+  items={[
+    { value: "27 s", label: "Old server's handover to new one listening", tone: "success", detail: "Predicted about 30 s; limit 240 s. The old server served until 08:46:53, so clients saw about 6 s of reconnecting." },
+    { value: "0", label: "ERROR lines since the switch", tone: "success", detail: "4 kinds of warning, all known or one-off: the keep-awake inhibitor (#596), one client request cut at boot, one shutdown interruption, and one note from adding the new default shortcuts." },
+    { value: "296", label: "Finished child threads settled on the first sweep", tone: "success", detail: "Every one had handed back. 9 that had not handed back were held open, as you ruled." },
+    { value: "~20 min", label: "Server trace history kept", tone: "risk", detail: "Down from about 55 min before the deploy. A Loom span now fills a quarter of the file; the fix is on #612 and needs nothing from you." },
+    { value: "0", label: "Checks run on a phone", tone: "risk", detail: "Still true. The rebuilt app is ready to install; §2 has what to tap." },
+  ]}
+/>
+
+<Callout tone="decision" title="What needs you, in order" focus>
+1. **Install the phone app** from the in-app notice and tap through the list in §2. Tell any thread the moment it has downloaded: one check can only be read within about 20 minutes of the download.
+2. **Answer the Usage page's question** "Show agent usage?" for Pi, once (§2). A thread then confirms your five hub accounts survived the answer.
+3. **Say yes or no to an agent editing your live `keybindings.json`.** Two lines move, so that on Windows and Linux Ctrl+Alt+] in a focused terminal cycles terminals instead of switching thread tabs (§2).
+4. **Three calls**, each taking its recommendation if left undecided (§2). Should Delete also clear Loom's own records? Should Loom's sidebar pills become their own row-editor items? Do you accept the durable-workflows study's "don't rehome"?
+
+<Badge tone="success">deploy as predicted</Badge> <Badge tone="success">new launcher running</Badge> <Badge tone="risk">phone untested</Badge> <Badge tone="warning">trace history shorter</Badge> <Badge tone="success">no leftover lost</Badge>
+</Callout>
+
+This covers the live cockpit as read on the morning of 2 Dec, read-only, and the pull's leftovers. Those are the ten rows of `docs/upstream-sync/42-cadence-pull-17-20261130/follow-ups.md` and the sixteen bullets of §8.3 in `08-pre-rulings.md`, one of which is the review of pull 16's open issues. Nothing on the host was changed. Other projects' threads are described without their names, because this repository is public.
+
+## 1. What the deploy did, against what was predicted
+
+<Table
+  density="compact"
+  columns={["What", "Predicted", "Read back", ""]}
+  rows={[
+    ["Handover to the new server", "About 30 s; limit 240 s", "**27.3 s** from “handing off” (08:46:31) to `Listening on` (08:46:58). The old server served until 08:46:53, so clients lost it for about 6 s", { badge: { label: "as predicted", tone: "success" } }],
+    ["Upstream migrations 109 to 120", "Under a second", "**0.07 s**, all twelve logged; no Loom migration ran", { badge: { label: "as predicted", tone: "success" } }],
+    ["Service launcher", "Pull 16's new launcher had never started; restart the cockpit once, watched, to give it its first start", "Already running. The host reboot at 16:00 on 1 Dec gave it its first start, unwatched, and it carried this deploy through. Its update status read “pending” during the five-minute watch and “committed” at 08:52, which is how Loom's deploy runner works", { badge: { label: "nothing owed", tone: "success" } }],
+    ["Deleted threads emptied a minute after boot", "About 4,100 rows from 97 threads", "**3,919 rows** at 08:48:18. All 98 deleted threads now show “Deleted thread” with no messages left. No copy was taken, as you ruled", { badge: { label: "as predicted", tone: "success" } }],
+    ["Finished children settling on their own", "At most 251 on the first sweep; children that have not handed back stay open", "**296**, all with a hand-back (283 done, 13 cancelled). 9 without a hand-back held open. No run had failed, so none was settled before a resume. Since then, 5 more settled 10 to 50 s after handing back", { badge: { label: "as designed", tone: "success" } }],
+    ["Slack bridge", "Restarts by itself", "Running again at 08:47:02, connected to Loom and Slack. It lists 14 threads as “retrying”: all are Slack-linked threads you deleted, which the bridge expects", { badge: { label: "as predicted", tone: "success" } }],
+    ["Phone app", "Full rebuild", "Built in **15 min 47 s**, all six post-build checks passed, published 09:08 as `loom-ac68ac2.apk`", { badge: { label: "as predicted", tone: "success" } }],
+    ["Server's headless browser", "Downloads Chrome 158.0.8127.88 on first use", "One page rendered on 158.0.8127.88", { badge: { label: "works", tone: "success" } }],
+    ["Bundled pi and Effect", "pi 1.6.1, Effect 4.1.6", "Both", { badge: { label: "as predicted", tone: "success" } }],
+    ["New terminal shortcuts on your existing file", "Added above your saved tab shortcuts, so the tab ones win off macOS", "True on the live file; your call in §2", { badge: { label: "yours, §2", tone: "warning" } }],
+    { tone: "risk", cells: ["Trace history in hours (#612)", "Upstream's sampling would stretch it from minutes to hours", "**About 20 to 35 min**, down from about 55. Upstream's sampling did work: database transaction spans fell from 12% of the file to 0.2%. But a Loom span recording each delivery lookup in the workstream dispatcher now fills 15 to 27% of it, about 80 a second", { badge: { label: "worse", tone: "risk" } }] },
+    ["Context panel's tool count (#610)", "Fixed by upstream", "Much smaller, not fixed. Pi's hidden second name for each tool is now 5% of a new root's tool cost and 18% of a child's, down from about half", { badge: { label: "partly", tone: "info" } }],
+    ["A consult under pi's second tool name gets its card (#602, item 2)", "Fixed by upstream", "Fixed. Pi renames the call to the public name before it runs", { badge: { label: "fixed", tone: "success" } }],
+    ["A message sent during the switch", "Answered once, nothing left queued", "Nobody sent one during this switch or any since pull 16. Still on #613", { badge: { label: "not seen yet", tone: "neutral" } }],
+  ]}
+/>
+
+**The one result that went the wrong way.** The server keeps a rolling trace file for diagnosing a slow turn or an incident. It now holds about 20 minutes of history under load, down from about 55. A span Loom added to its workstream dispatcher fires on every lookup, almost all of them cache hits, and is now the largest single thing in the file. The fix is on #612: stop recording that span, then measure again at a quiet time. It needs nothing from you.
+
+**One thing the runbook expected you to do is no longer needed.** It asked you to restart the cockpit before the deploy, so that the new launcher's first start would be watched. The machine's reboot on 1 Dec had already done it, and that launcher then ran this deploy correctly.
+
+**Pull 16's checks nobody could read on its night.** Four of the six are now read and pass. An upstream GitHub workflow runs daily and does nothing on Loom's PRs. One-time scheduled tasks fire on time. A finished root with an open PR stays active until the merge. The new launcher has started. Two stay open on #613: the download token on a real phone-app download (§2) and a message sent during a switch.
+
+## 2. What needs you
+
+<Card
+  id="phone"
+  eyebrow="ACT · YOUR PHONE"
+  heading="Nothing in this pull has run on a phone. Install the rebuilt app and tap through this list"
+  tone="risk"
+  badge="ONLY YOU CAN RUN THIS"
+  meta={["leftover row 9", "app ac68ac2 is ready to install", "#613 item 4"]}
+>
+  This machine has no phone simulator or emulator, so the phone app rests on type checks, lint and unit tests. The Home screen's update notice offers the new build.
+
+  <Checklist
+    items={[
+      { id: "p-a", label: "On a tablet or foldable, the workstream pane covers the threads column and goes away on Back" },
+      { id: "p-b", label: "Home search: the sub-thread, archived and project chips narrow the results, an archived root opens, and clearing the field resets the chips" },
+      { id: "p-c", label: "In a thread, a relative file link to a file not at the workspace root opens" },
+      { id: "p-d", label: "Hand-back cards render, and there is no “N changed files” card" },
+      { id: "p-e", label: "A glance at the Usage login banner, an .mdx attachment and the command palette's fold row" },
+    ]}
+  />
+
+  **Straight after the download, tell any thread.** The download link carries a token, and the server is meant to log it as `REDACTED`. That can only be checked while the download is still in the trace file, which is now about 20 minutes (§1).
+
+  **If nothing is done:** the phone app runs this pull's code untested.
+
+  <ReviewChoice itemId="phone-run" label="Ran the phone list" placeholder="What you saw, or what failed…" />
+</Card>
+
+<Card
+  id="usage"
+  eyebrow="ACT · YOUR BROWSER"
+  heading="The Usage page asks “Show agent usage?” for Pi. Answer it once"
+  tone="warning"
+  badge="ONE CLICK"
+  meta={["your ruling DL-2723", "asked once"]}
+>
+  Upstream now asks before reading a provider's usage. Your answer is stored in Pi's settings and the question does not come back. It is unanswered: Pi's `usageAccess` is empty in `settings.json`, and its five hub accounts are still listed beside it.
+
+  After you answer, any thread can confirm the five accounts are still there and listed under Limits. Upstream's answer path writes the same settings entry, and nobody has seen it run against Loom's extra fields.
+
+  **If nothing is done:** the Usage page keeps asking, and the check that your hub accounts survive the answer stays unread.
+</Card>
+
+<Card
+  id="keys"
+  eyebrow="CALL · LEFTOVER ROW 7 · #637"
+  heading="Let an agent move two lines in your live keybindings.json, so Ctrl+Alt+[ and ] cycle terminals in a focused terminal on Windows and Linux?"
+  tone="warning"
+  badge="RECOMMENDED · yes"
+  meta={["Mac unaffected", "nothing worse than before the pull", "a hand edit, no code"]}
+>
+  **Yes.** Upstream added Ctrl+Alt+[ and ] to cycle terminals. Loom's Mod+Alt+[ and ] switch thread tabs, and off macOS those are the same keys. When two rules match, the later one in the file wins. A fresh install orders them so a focused terminal cycles. On your file the tab rules win, because it predates the merge.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["Where the new terminal lines landed", "Lines 7 and 12 of `keybindings.json`, at the top", "The live file, written by the first boot at 08:46:58"],
+      ["Where your tab lines are", "Lines 266 and 270", "The same file"],
+      ["Who hits it", "You, in a Windows or Linux browser, with a terminal focused", "Windows Chrome sessions were active on 1 Dec, per the leftovers check"],
+      ["What the edit is", "Move the two terminal lines below the two tab lines", "Issue #637"],
+      ["Why not a code migration", "Yours is the only file written before the merge; every new install is already right", "The issue"],
+    ]}
+  />
+
+  **If nothing is decided:** an agent leaves your file alone. On Windows and Linux, terminal cycling then stays unreachable from a focused terminal, as before the pull. You can move the lines yourself at any time.
+
+  <ReviewChoice itemId="keybindings-edit" label="Yes, an agent may move the two lines" placeholder="Or: I'll do it / leave it…" />
+</Card>
+
+<Card
+  id="delete"
+  eyebrow="CALL · LEFTOVER ROW 3 · #636"
+  heading="Upstream's Delete now erases a thread's conversation. Should it also clear what Loom keeps about that thread?"
+  tone="info"
+  badge="RECOMMENDED · yes, low priority"
+  meta={["needs your call", "small amounts", "nothing changes if undecided"]}
+>
+  **Yes, at low priority:** clear the text and remove the brief and report files, and keep only the ids that hold the workstream graph together. When the pull asked whether to keep a copy of the 97 deleted threads, you said: “Nah, I deleted them, I thought they were already deleted”. Reading that as “deleted should mean gone” is my inference, not your ruling.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["What Delete clears now", "The thread's messages, turns and events; the row stays, titled “Deleted thread”", "Upstream, live since this deploy"],
+      ["What it leaves, for the 98 deleted threads", "34 workstream records (about 1 KB of purpose text, 5 report paths, 10 brief paths), 72 history rows (about 8 KB), 7 consults, 1 message between threads", "Read-only query of the live database, 2 Dec"],
+      ["Where else the text lives", "The brief and report files on disk", "Loom's report folder"],
+      ["Why it matters more now", "Deleting a root deletes its live children too, so one Delete can now erase a whole workstream's conversation while Loom's records of it stay", "The runbook"],
+    ]}
+  />
+
+  **If nothing is decided:** Delete keeps leaving Loom's records, a few kilobytes per deleted workstream, and #636 waits.
+
+  <ReviewChoice itemId="delete-loom-records" label="Delete should clear Loom's records too" placeholder="Or what it should keep…" />
+</Card>
+
+<Card
+  id="pills"
+  eyebrow="CALL · LEFTOVER ROW 1 · #635"
+  heading="Should Loom's sub-thread and goal-task pills become their own items in upstream's sidebar row editor?"
+  tone="info"
+  badge="RECOMMENDED · yes, in a pull or two"
+  meta={["needs your call", "about 100 lines, additive", "web and phone"]}
+>
+  **Yes, once upstream's editor has settled.** It was two days old at the merge. Today the pills ride inside the Provider item on the web (Settings → Appearance → Sidebar thread rows), so they move and hide with the provider icons. On the phone they hide with the Pull request item. Loom's phone search rows ignore the row layout altogether. You asked whether, designed from scratch, they would be their own items, and the pull's answer was yes.
+
+  **If nothing is decided:** they keep riding with Provider, and #635 waits as a needs-design issue.
+
+  <ReviewChoice itemId="row-pills" label="Make them their own items, in a pull or two" placeholder="Or drop it…" />
+</Card>
+
+<Card
+  id="workflows"
+  eyebrow="CALL · LEFTOVER ROW 2"
+  heading="The study on moving Loom's workstreams onto upstream's durable workflows says don't. Accept that?"
+  tone="info"
+  badge="RECOMMENDED · accept, leave workflows off"
+  meta={["study finished", "its explainer is unshipped", "no issue filed"]}
+>
+  **Accept it.** You asked for the study.
+
+  > “So a lot of how loom works, is solving the same underlying problem that durable workflows solves, so we should probably consider rehoming loom's implementation to durable workflows”
+
+  It found the move possible but not worth it. A throwaway test ran one workflow that kept adding agent children as requests came in, and it survived a restart.
+
+  The saving is small, because Loom already uses upstream's thread and message machinery to survive restarts. The engine would replace about 3,000 of Loom's roughly 38,000 lines of workstream code, by judgement rather than a measured diff. In return Loom would have to rebuild child hand-backs, the link to your inbox, the records behind the workstream views, and every agent tool that changes the graph.
+
+  The study would look again if upstream adds two things. One is a way to restart a long run on a fresh history; the other is a way to add work to a run from inside a thread. It would also look again if you find a fixed job with several stages that you would rather script.
+
+  **What is waiting on you:** reading its explainer, `explainers/loom-workstreams-on-workflows/explainer.mdx`, in [Workstreams on durable workflows: study](t3-thread://v1/thread:mcp:3013ffbc-e722-464e-8d65-cd9a78473e08:goal_handoff:3fcbc80d-4114-4d00-be83-e38ce7f73233), and saying “ship it” there. It passed its review.
+
+  **If nothing is decided:** workflows stay off, nothing is filed, and the explainer stays unshipped on its branch.
+
+  <ReviewChoice itemId="workflows-rehome" label="Accept: don't rehome, leave workflows off" placeholder="Or what to look at again…" />
+</Card>
+
+## 3. Left as they are unless you say otherwise
+
+Nothing is filed for these. Comment on a row to overrule it and it becomes an issue.
+
+<Table
+  density="compact"
+  columns={["Leftover", "What it is", "", "Why"]}
+  rows={[
+    ["Row 4 (and §8.3's matching bullet)", "A search for a phrase in double quotes can miss an older thread, when a busy thread has thousands of newer messages repeating the same words apart", { badge: { label: "leave", tone: "neutral" } }, "Nobody has hit it, and searching without the quotes still finds the thread. The optional user-guide sentence on quoted search went into #604"],
+    ["§8.3 SQL statement-span filter", "A Loom setting that keeps each database statement out of the trace file", { badge: { label: "keep", tone: "neutral" } }, "It was to be deleted only if the trace file held hours without it. It does not hold even with it (§1). Trying without it needs a restart, so that is for after the #612 fix"],
+    ["§8.3 Workflows on Loom", "Questions from workflows into your inbox, pi steps returning typed results, agents starting runs", { badge: { label: "drop", tone: "neutral" } }, "Follows the study's “leave workflows off” (§2)"],
+    ["§8.3 Handoff refusal", "Stop a Loom thread being handed off to another machine", { badge: { label: "drop", tone: "neutral" } }, "No second machine is linked. It becomes work the day one is"],
+    ["§8.3 Per-thread MCP servers and skills for pi", "Upstream's per-thread tools and skills, beside Loom's roles and skills", { badge: { label: "drop", tone: "neutral" } }, "You have not asked for them, they would compete with Loom's roles and skills, and they would need evals. The user guide already lists them for other providers only"],
+  ]}
+/>
+
+## 4. The issues
+
+All carry the `post-pull` label and sit in the triage queue of Loom's issue board. Two new ones say <Badge tone="warning">needs you</Badge>; they are the calls in §2.
+
+<Table
+  density="compact"
+  columns={["Issue", "From", "What it is, as you would meet it", "", "Size"]}
+  rows={[
+    { tone: "warning", cells: ["#635 new", "Row 1", "Loom's sidebar pills move and hide with Provider (web) or Pull request (phone)", { badge: { label: "needs you", tone: "warning" } }, "About 100 lines, additive"] },
+    { tone: "warning", cells: ["#636 new", "Row 3", "Deleting a thread leaves its text in Loom's own records and files", { badge: { label: "needs you", tone: "warning" } }, "Small"] },
+    ["#637 new", "Row 7", "Ctrl+Alt+] in a focused terminal switches thread tabs on Windows and Linux", "", "Two lines in your file, on your yes"],
+    ["#638 new", "Row 8", "The Diff panel's “vs Automatic” picker cannot be clicked under about 480 px wide, because upstream's buttons cover it", "", "One-line Loom tweak, or wait for upstream"],
+    ["#639 new", "Rows 6 and 10, three §8.3 bullets", "Nine small gaps. One is worth doing now: two lines so a dev copy of the database never carries live workflow runs. The others include Loom's git status ignoring a stacked branch's recorded base, and pi's short text calls accepting a failed reply", "", "A few lines each"],
+    ["#612 updated", "§8.3 checks", "The trace file now keeps about 20 minutes; the cause is now a Loom span (§1)", "", "Small"],
+    ["#610 updated", "§8.3 checks", "The Context panel still counts pi's hidden second tool names, now 5 to 18% instead of half", "", "One line"],
+    ["#609 updated", "Row 5", "A git test hangs four minutes in any agent's shell, because its wrapper and Loom's `git` shim call each other", "", "Small"],
+    ["#604 updated", "§8.3 model-read text", "Three of its seven wording fixes landed with the pull. Added: user guides that describe agent tools Loom withholds", "", "Trivial"],
+    ["#601 updated", "§8.3", "Moving four Loom chips onto the shared tooltip is now mechanical", "", "Small"],
+    ["#607 updated", "§8.3", "Six of its seven items done; pi's private patch is for the next platform update", "", "One item"],
+    ["#598 updated", "Pull 16", "Item 1 done by this pull's settlement change; item 2 open", "", "Small"],
+    ["#602 updated", "§8.3 checks", "Item 2 fixed upstream; item 1 open: consult cards hide in finished runs over 150 tool calls, a fix you approved in pull 16", "", "Small"],
+    ["#613 updated", "§8.3 checks", "Four of six checks read; two open (§1)", "", "Minutes each"],
+  ]}
+/>
+
+<Details summary="Pull 16's other open issues: unchanged by this pull">
+
+Each was checked against `main` at the merge commit and still applies as filed.
+
+- #596: keep-awake warnings
+- #597: `AGENTS.md`'s UI-strings rule, a stale database size (now 6.1 GB) and a retired exception; needs you
+- #599: Reply names a tool pi lacks; needs you
+- #600: hub pool and reset time for pi threads
+- #603: Copy thread copies an `app.t3.codes` link
+- #605: a goal edited while a client was away stays stale
+- #606: Compact on a short pi session
+- #608: the file-chip lookup's synchronous search
+- #611: Escape after Ctrl+F in the file editor
+- #615: a scheduled task's author label; needs you
+
+</Details>
+
+## 5. Every leftover, with its outcome
+
+<Details summary="All 10 follow-up rows and 16 §8.3 bullets">
+
+<Table
+  filterable
+  density="compact"
+  columns={["Leftover", "What it is", "Outcome", "Evidence or where it went"]}
+  rows={[
+    ["Row 1", "Sidebar pills as their own row-editor items", { badge: { label: "yours", tone: "warning" } }, "§2; #635"],
+    ["Row 2", "Moving workstreams onto durable workflows", { badge: { label: "yours", tone: "warning" } }, "Study says don't; §2"],
+    ["Row 3", "Delete reaching Loom's own records", { badge: { label: "yours", tone: "warning" } }, "§2; #636"],
+    ["Row 4", "Quoted-phrase search can miss an older thread", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["Row 5", "A git test hangs in agent shells", { badge: { label: "issue", tone: "info" } }, "#609"],
+    ["Row 6", "The merge reviewers' small findings", { badge: { label: "issue", tone: "info" } }, "#639; two items already on #604 and #602"],
+    ["Row 7", "Terminal keys lose to tab keys off macOS", { badge: { label: "yours", tone: "warning" } }, "§2; #637"],
+    ["Row 8", "Diff picker under 480 px", { badge: { label: "issue", tone: "info" } }, "#638"],
+    ["Row 9", "Nothing ran on a phone", { badge: { label: "yours", tone: "warning" } }, "§2"],
+    ["Row 10", "Pi's MCP app notes carry no time", { badge: { label: "issue", tone: "info" } }, "#639 item 9; model-read text, so it goes through the instruction-change rules"],
+    ["§8.3 checks", "The deploy checks", { badge: { label: "done", tone: "success" } }, "§1; trace window to #612, Usage to §2, two to #613"],
+    ["§8.3 SQL spans", "Loom's statement-span filter", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["§8.3 Loom tables", "Loom's records after the purge", { badge: { label: "same as row 3", tone: "neutral" } }, "#636"],
+    ["§8.3 Dev-copy tables", "Workflow tables kept out of dev copies", { badge: { label: "issue", tone: "info" } }, "#639 item 4; recommended now"],
+    ["§8.3 Workflows", "Workflows on Loom", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["§8.3 Pills", "Pills and phone search rows", { badge: { label: "same as row 1", tone: "neutral" } }, "#635"],
+    ["§8.3 Handoff", "Handoff refusal for Loom threads", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["§8.3 Per-thread tools", "Per-thread MCP servers and skills for pi", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["§8.3 Phrase search", "Quoted-phrase search and its doc sentence", { badge: { label: "same as row 4", tone: "neutral" } }, "Doc sentence on #604"],
+    ["§8.3 Tooltips", "Pull 16's #601, second half", { badge: { label: "issue", tone: "info" } }, "#601"],
+    ["§8.3 Git status", "Loom's batch git-status poller, three gaps", { badge: { label: "issue", tone: "info" } }, "#639 items 1, 2, 5"],
+    ["§8.3 Hub notice", "A failing non-hub usage source hides the hub notice", { badge: { label: "issue", tone: "info" } }, "#639 item 7; no effect today"],
+    ["§8.3 Model-read text", "`AGENTS.md`, Reply wording, task label, alias snippet, docs on withheld tools", { badge: { label: "issue", tone: "info" } }, "#597, #599, #615, #604. The alias snippet is moot: pi 1.6.1 never shows a hidden tool's text to the model"],
+    ["§8.3 pi patch", "Pull 16's #607 item 4", { badge: { label: "issue", tone: "info" } }, "#607, at the next platform update"],
+    ["§8.3 Thread ids", "Upstream's re-imported thread id in Loom's form", { badge: { label: "done", tone: "success" } }, "In the merge (`IdAllocator.ts`)"],
+    ["§8.3 Pull 16's issues", "Pull 16's 19 open `post-pull` issues", { badge: { label: "reviewed", tone: "success" } }, "§4: seven changed, twelve unchanged, none fully fixed"],
+  ]}
+/>
+
+</Details>
