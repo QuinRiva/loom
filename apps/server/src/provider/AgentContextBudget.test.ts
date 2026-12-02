@@ -20,6 +20,7 @@ import { GitWorkflowService } from "../git/GitWorkflowService.ts";
 import { HostResources } from "../resourceTelemetry/HostResources.ts";
 import { TaskFolders } from "../workspace/TaskFolders.ts";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
+import { LINK_TOOL_NAMES } from "../loom/link/linkTools.ts"; // loom: hidden link tools
 import { LOOM_TOOL_DEFS } from "../mcp/toolkits/workstream/defs.ts"; // loom:
 import { loomToolkitServiceStubs } from "../mcp/toolkits/workstream/mcpHttp.testkit.ts"; // loom:
 import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
@@ -38,9 +39,11 @@ import { ThreadSearch } from "../orchestration-v2/ThreadSearch.ts";
 import { PeerForwarding } from "../peer/PeerForwarding.ts";
 import { PeerLinkRequests } from "../peer/PeerLinkRequests.ts";
 import { PeerLinks } from "../peer/PeerLinks.ts";
+import { PeerMcpClient } from "../peer/PeerMcpClient.ts"; // loom: Loom's thread_search crosses links
 import { RemoteDelegation } from "../peer/RemoteDelegation.ts";
 import { PreviewManager } from "../preview/Manager.ts";
 import { Workflows } from "../workflows/Workflows.ts";
+import { RepositoryIdentityResolver } from "../project/RepositoryIdentityResolver.ts"; // loom: goal_handoff matches a linked machine's project
 import { PreviewBrowser } from "../preview/PreviewBrowser.ts";
 import { ManagedProjectFolders } from "../project/ManagedProjectFolders.ts";
 import { ProjectCloneTracker } from "../project/ProjectCloneTracker.ts";
@@ -81,6 +84,8 @@ const toolHandlerServices = Layer.mergeAll(
   Layer.mock(PeerForwarding)({}),
   Layer.mock(PeerLinkRequests)({}),
   Layer.mock(PeerLinks)({}),
+  Layer.mock(PeerMcpClient)({}), // loom: Loom's thread_search crosses links through it
+  Layer.mock(RepositoryIdentityResolver)({}), // loom: goal_handoff matches a linked machine's project
   Layer.mock(PreviewAutomationBroker)({}),
   Layer.mock(PreviewBrowser)({}),
   Layer.mock(PreviewManager)({}),
@@ -173,8 +178,12 @@ it.effect("agent context matches the committed budget", () =>
       mcpToolListJsonBytes: utf8Bytes(
         JSON.stringify(
           mcp.tools
-            // loom: upstream's figure; Loom's tools are measured by agentContextLimit.test.ts
-            .filter(({ tool }) => !LOOM_TOOL_DEFS.some((def) => def.name === tool.name))
+            // loom: upstream's figure; Loom's tools are measured by agentContextLimit.test.ts, and its link tools no model sees
+            .filter(
+              ({ tool }) =>
+                !LOOM_TOOL_DEFS.some((def) => def.name === tool.name) &&
+                !(LINK_TOOL_NAMES as ReadonlyArray<string>).includes(tool.name),
+            )
             // No agent in a thread is offered these, so they cost no agent any context.
             .filter(({ annotations }) => {
               const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);

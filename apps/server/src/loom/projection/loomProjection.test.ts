@@ -3,6 +3,7 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   DOCUMENT_QUERY_ROLE,
+  EnvironmentId,
   EventId,
   GoalId,
   GoalTaskId,
@@ -378,6 +379,43 @@ it.layer(TestLayer)("Loom projector", (it) => {
         yield* loomEvent("thread.goal-set", threadId, { goalId: GoalId.make("goal:set") }),
       ]);
       assert.equal((yield* store.getWorkstream(threadId))?.anchorTaskId, "task:anchor");
+    }),
+  );
+
+  it.effect("a hand-off from a goal-less root with no row creates the row it is recorded on", () =>
+    Effect.gen(function* () {
+      const store = yield* LoomStoreV2;
+      const threadId = ThreadId.make("handoff-goalless-root");
+      yield* seedThread({ threadId });
+      const now = DateTime.formatIso(yield* DateTime.now);
+      const environment = {
+        environmentId: EnvironmentId.make("env-sloth"),
+        label: "sloth",
+        title: "Restore drill",
+      };
+      yield* writeEvents([
+        yield* loomEvent("thread.handoff-recorded", threadId, {
+          threadId,
+          drafterThreadId: threadId,
+          destinationGoalId: GoalId.make("goal:remote"),
+          destinationThreadId: ThreadId.make("remote-root"),
+          destinationEnvironment: environment,
+          createdAt: now,
+        }),
+      ]);
+      const row = (yield* store.getWorkstream(threadId))!;
+      assert.isNull(row.goalId);
+      assert.equal(row.rootThreadId, threadId);
+      assert.deepEqual(row.handoffDestinations, [
+        {
+          goalId: GoalId.make("goal:remote"),
+          threadId: ThreadId.make("remote-root"),
+          drafterThreadId: threadId,
+          createdAt: now,
+          environment: { environmentId: environment.environmentId, label: "sloth" },
+          title: "Restore drill",
+        },
+      ]);
     }),
   );
 

@@ -1,0 +1,327 @@
+---
+reader:
+  who: the coder who rebuilds cross-machine reach as an on-demand tool family on branch t3/cross-environment-thread-communication, then the gate reviewer who checks the rebuild against this spec
+  knows: Loom's workstream toolkit and its tool_search exposure; not the cross-machine build's history, Carl's decision behind this change, or the eval runs behind it
+  after_first_screen: which four tools replace the environment parameter, what every crossing text now says, how a receiving thread gets the tools without searching, the byte figures the context test must show, and what the eval and live check must prove
+kicker: "Implementation spec · draft for the review gate · 1 Dec 2026"
+status: draft
+intent: plans/cross-environment-threads/intent.mdx
+manager_sessions:
+  - id: 01a22e85-5a73-7130-a599-aa230315936c
+    name: On-demand family spec + text
+    role: plan
+    authored_at: 2026-11-30T22:29:58.909Z
+---
+
+# Cross-machine reach as an on-demand tool family
+
+**Replace the optional `environment` parameter on `goal_handoff`, `notify_thread`, `consult_thread` and `thread_search` with four new tools, `linked_goal_handoff`, `linked_notify_thread`, `linked_consult_thread` and `linked_thread_search`, that no role loads from the start.** Agents learn the family exists from one new phrase in the deferred-capabilities clause and load it with `tool_search`. Every text that tells an agent to cross machines names the `linked_*` tool to call and says how to load it, and a thread that has received a message or brief from another machine gets the two reply tools loaded by its session profile, so the common reply needs no search at all. The four always-loaded tools go back to `origin/main`'s definitions byte for byte. The link-only tools on the receiving machine and the crossing code do not change.
+
+<Stats
+  items={[
+    { "value": "61,892", "label": "root orchestrator bytes", "detail": "62,833 as built; 61,733 on origin/main", "tone": "success" },
+    { "value": "27,369", "label": "coder bytes", "detail": "27,380 as built; 27,210 on origin/main", "tone": "success" },
+    { "value": "159", "label": "bytes the new phrase costs", "detail": "every role, every turn", "tone": "neutral" },
+    { "value": "0", "label": "link-only tools changed", "detail": "the wire between machines is unchanged", "tone": "success" }
+  ]}
+/>
+
+<Callout focus title="What it means now">
+Carl asked for this: "is this done through progressive discovery, with minimal tools exposed by default? I can't imagine that handing off between machines would be common". Offered shipping as built or "Rework as an on-demand tool family" (described to him as "Saves about 900 bytes per root thread … agents must search before crossing machines, so some requests may be missed"), he picked the rework. **The measured risk is a missed crossing**: in the tool-exposure trial for upstream pull 10 (DL-990), Sonnet called a tool it had not loaded, got "not found" and stopped. This spec answers it three ways: receiving threads get their reply tools loaded for them, every crossing text says how to load the tool it names, and the eval now models loading and "not found" the way pi does, so that failure shows up in the numbers. One small change touches a local tool's behaviour: `goal_handoff` given a linked machine's name as `project` now points at `linked_goal_handoff` (§4); the gate may strike it.
+</Callout>
+
+This spec replaces one decision of `plans/cross-environment-threads/plan.mdx`, the "one optional setting on four tools" in its §1 and §5.1, and rewrites the §5 texts listed in §3 below. Everything else in that plan, including its As built section, stands.
+
+## 1. The decisions
+
+<Callout tone="decision" title="Four tools, one per local tool, sharing the local tools' field definitions">
+Each `linked_*` tool mirrors one local tool with `environment` required. A single multiplexed tool (an `action` enum over hand-off, message, ask and search) was rejected: JSON schema cannot say which fields each action needs, so every field description turns conditional, and the hand-off's brief contract would sit beside a search query. Four tools also let every crossing text name the exact tool, and the shared `linked_` name token lets one `tool_search` load all four.
+</Callout>
+
+- **Names.** `linked_goal_handoff`, `linked_notify_thread`, `linked_consult_thread`, `linked_thread_search`. The `linked_` prefix matches the words agents already read ("linked machine") and Carl's setting (Linked environments), and BM25 weighs a name term three times a description term, so the query `linked machine` ranks all four above anything else. `linked` alone also appears in upstream's pull-request tools ("It stays linked"), which coders hold deferred, so the load instruction in every text adds `limit 4` (§3.1).
+- **Handlers: reuse, not a shared core.** The as-built handlers already split each crossing into its own function (`notifyLinked` and `consultLinked` in `handlers/notify.ts` and `handlers/consult.ts`, the `environment` branches of `goalHandoff` and `threadSearch`). Move those four bodies into a new `apps/server/src/mcp/toolkits/workstream/handlers/linked.ts` as `linkedGoalHandoff`, `linkedNotifyThread`, `linkedConsultThread`, `linkedThreadSearch`, and drop the `environment` destructure and branch from the local handlers. The pieces both sides use stay exported where they are: `recordConsult`, `recordHandoff`, `notifyDeliveryCommand`, `notifyDisposition`, `notifyRefusal`, `searchThreadRows`, `handOffRoot`, `renderHandoffDuplicates`. Input checks (trim, empty, length cap) are shared helpers each local module exports, not copies.
+- **Local behaviour stays as built.** The local handlers keep the as-built fixes that are not about crossing: `notify_thread` refusing a finished or archived target, and the hand-off record for a root with no workstream row yet. Only the `environment` path leaves them.
+- **The phrase.** One `CAPABILITIES` entry (§2). It names the family by its pattern and one tool, as the browser and device phrases do, and costs 159 bytes.
+- **How incoming texts reach a tool that may not be loaded.** Two layers. First, `sessionProfile` loads `linked_notify_thread` and `linked_consult_thread` for any thread holding a message that came over a link (§5), so a handed-off root and a notified thread have them on the turn the crossing starts. Second, every text that names a `linked_*` tool the reader may not hold ends with one fixed load instruction (§3.1), which covers a message steered into a running turn (the profile is read only at turn start), an @-mention, and a sender whose search loaded only one tool.
+
+<Columns>
+<Column label="Rejected: name the tool and let pi's 'not found' teach the rest">
+The DL-990 trial measured this: Sonnet called an unloaded tool, read `Tool … not found` (pi's text, which says nothing about `tool_search`), and stopped in 2 of 5 runs. Naming the tool without the load step invites exactly that call.
+</Column>
+<Column label="Chosen: preload for receivers, a load instruction everywhere else">
+A receiver is the case the server can see coming: the crossing message is in its store before its turn starts. The load instruction costs nothing in the per-turn budget, since it appears only in crossing texts, which only crossing threads ever read.
+</Column>
+</Columns>
+
+## 2. Tool definitions, verbatim
+
+The four local tools revert to `origin/main`'s definitions exactly: delete the four `environment` fields in `defs.ts` and restore `notify_thread.message` to `"Self-contained, framed to the recipient as a notification from your thread: reference outputs by absolute path and say plainly if you want anything back."`. Their entries in `prose.ts` were never changed and stay.
+
+The new entries in `LOOM_TOOL_PROSE` (`apps/server/src/mcp/toolkits/workstream/prose.ts`), each with `promptGuidelines: ""`:
+
+```text
+linked_goal_handoff.description:
+Hand off a separate, out-of-scope piece of work as a new goal on a machine the human has linked to this one: a root session in a project there starts on your brief at once, and the brief is all it has of this thread. A likely duplicate there (an open thread already doing the work) launches nothing and is named in the result; consult or notify that thread, or repeat the call with notDuplicateOf when your work is distinct. A new goal on this machine is mcp__t3-code__goal_handoff.
+linked_goal_handoff.promptSnippet:
+hand off out-of-scope work as a new goal on a linked machine
+
+linked_notify_thread.description:
+Push a markdown message into a live thread on a machine the human has linked to this one: it steers a busy recipient or starts an idle one, never aborts a turn, and earns no reply. For an answer, mcp__t3-code__linked_consult_thread; for a thread on this machine, mcp__t3-code__notify_thread. A sender-to-target pair is capped at a few messages an hour, which a back-and-forth exchange hits.
+linked_notify_thread.promptSnippet:
+push a fire-and-forget message into a live thread on a linked machine
+
+linked_consult_thread.description:
+Ask a thread on a machine the human has linked to this one a read-only question, answered there from a frozen fork of its session as of its last turn; the target is never woken or changed and never learns it was asked, so quote the question and answer in your report. To push a message the target acts on, mcp__t3-code__linked_notify_thread; for a thread on this machine, mcp__t3-code__consult_thread.
+linked_consult_thread.promptSnippet:
+ask a thread on a linked machine a read-only question
+
+linked_thread_search.description:
+Find the thread on a machine the human has linked to this one where something was discussed, decided or built: it searches that machine's threads by meaning as well as by words, archived included, and returns its top-level threads best-first. A short phrase in the words the thread would have used finds more than a long keyword bag. This machine's threads are mcp__t3-code__thread_search.
+linked_thread_search.promptSnippet:
+find a past thread on a linked machine
+```
+
+The specs in `defs.ts`. "Shared" means the same field object the local tool uses, hoisted to a module constant, so the two can never drift; "own" means the text below. Error modes and annotations follow the local tool.
+
+<Table
+  columns={["Tool (title)", "Field", "Source", "Text, where own"]}
+  rows={[
+    [ "every `linked_*` tool", "`environment`", "own, one constant, required", "The linked machine: its name as the human calls it, or its environment id." ],
+    [ "`linked_goal_handoff` (Hand Off Goal to Linked Machine), `soft`", "`title`, `description`, `notDuplicateOf`, `clientRequestId`", "shared with `goal_handoff`", "" ],
+    [ "", "`brief`", "own", "The new root's first turn, read as another agent's writing by an orchestrator that plans the work itself: a self-contained problem statement (context, motivation, constraints, where things live). What and why, never how; quote the human's words where you relay them and mark the rest as your own reading. The root cannot read this machine's files, so carry the content it needs rather than paths to it." ],
+    [ "", "`project`", "own, optional", "A project on that machine (title or id). Omitted, the one there that holds this project's repository." ],
+    [ "`linked_notify_thread` (Notify Thread on Linked Machine), `throw`", "`threadId`", "own, optional, one constant shared with `linked_consult_thread`", "The target's exact id on that machine, preferred when known. One of threadId or name." ],
+    [ "", "`name`", "shared with `notify_thread`", "" ],
+    [ "", "`message`", "own", "Self-contained, framed to the recipient as a notification from your thread: say plainly if you want anything back. The recipient cannot read this machine's files, so put what it needs in the message itself rather than paths." ],
+    [ "`linked_consult_thread` (Consult Thread on Linked Machine), `throw`, read-only", "`threadId`", "the `linked_notify_thread` constant", "" ],
+    [ "", "`name`, `question`", "shared with `consult_thread`", "" ],
+    [ "`linked_thread_search` (Search Linked Machine's Threads), `throw`, read-only, idempotent", "`query`, `limit`, `includeArchived`", "shared with `thread_search`", "" ],
+    [ "", "`projectId`", "own, optional", "A project id on that machine, to search only it. Omitted, every project there." ]
+  ]}
+/>
+
+**The family** in `apps/server/src/mcp/toolkits/workstream/families.ts`:
+
+- `LINKED = prefixed(["linked_goal_handoff", "linked_notify_thread", "linked_consult_thread", "linked_thread_search"])`, in no role's `toolsets:` and not in `TOOLSETS`.
+- `LINKED_REPLY_TOOLS = prefixed(["linked_notify_thread", "linked_consult_thread"])`, the tools the session profile loads for a receiver (§5).
+- A last `CAPABILITIES` entry, `id: "linked-machines"`, `tools: LINKED`, phrase:
+
+```text
+threads on another machine the human has linked: hand off a new goal there, or message, ask or search its threads (`linked_*`, such as `linked_goal_handoff`)
+```
+
+The partition test in `families.test.ts` then covers the four new tools through `CAPABILITIES` with no other change. `handlers.ts` maps the four names to the `linked.ts` handlers. Read-only callers (consult forks, query threads) stay refused, since neither `CONSULT_READ_TOOLS` nor `DOCUMENT_QUERY_TOOLS` gains anything.
+
+## 3. Every crossing text, old and new
+
+### 3.1 The load instruction
+
+Every text below that names a `linked_*` tool its reader may not hold ends with one of these two clauses, one exported helper in `render.ts`. The query `linked machine` with limit 4 loads exactly the four tools in every role (the ranking test in §6 pins it). The rule for when to add it: the text names a `linked_*` tool other than the one whose result it is.
+
+```text
+singular: if it is not among your tools, call tool_search with query "linked machine" and limit 4 first.
+plural:   if they are not among your tools, call tool_search with query "linked machine" and limit 4 first.
+```
+
+The composer sentences in `packages/shared` (§3.4) carry the plural clause as a literal, since that package cannot import the server's `render.ts`; a test in `composerContextReferences.test.ts` asserts the literal ends with the helper's text.
+
+### 3.2 What the receiving thread reads
+
+```text
+A message from another machine, with a link back (composeNotifyFramedText, from set). Was: "sent via mcp__t3-code__notify_thread", "reply with mcp__t3-code__notify_thread (environment: …)".
+Notification from ${sender} on ${machine}, sent via mcp__t3-code__linked_notify_thread:
+
+${message}
+
+No reply is owed. If this needs no action from you, absorb it and continue your work. If the sender asked for something back, reply with mcp__t3-code__linked_notify_thread (environment: "${machine}", threadId: ${senderThreadId}); if it is not among your tools, call tool_search with query "linked machine" and limit 4 first. Files it names are on that machine, not this one.
+
+…with no link back: the same header with linked_notify_thread, then, unchanged:
+No reply is owed. If this needs no action from you, absorb it and continue your work. This machine has no link back to it, so you cannot reply. Files it names are on that machine, not this one.
+
+The footer on a handed-off brief, with a link back (composeLinkedHandoffFooter). Was: "call mcp__t3-code__notify_thread or mcp__t3-code__consult_thread with environment: …".
+---
+Handed off from thread «${senderTitle}» (${senderThreadId}) on ${machine}. To message or ask it, call mcp__t3-code__linked_notify_thread or mcp__t3-code__linked_consult_thread with environment: "${machine}" and threadId: "${senderThreadId}"; if they are not among your tools, call tool_search with query "linked machine" and limit 4 first. Files it names are on that machine, not this one.
+
+…with no link back, the author line on a first message from another machine (provenance.loom.ts), and the asker named in a consult turn: unchanged.
+```
+
+### 3.3 What the sending agent reads back
+
+```text
+Hand-off taken (renderLinkedHandoff). Was: "To message or ask it, pass environment: … with threadId …".
+Handed off new goal ${goalId} (${title}) to ${machine}, in its project '${projectTitle}': its root session ${threadLink} is starting on your brief there. To message or ask it, call mcp__t3-code__linked_notify_thread or mcp__t3-code__linked_consult_thread with environment: "${machine}" and threadId ${threadId}; if they are not among your tools, call tool_search with query "linked machine" and limit 4 first.
+
+Likely duplicate there (renderHandoffDuplicates with machine). The list lines are unchanged; the closing line becomes:
+Nothing was created. If it is the same work, mcp__t3-code__linked_consult_thread or mcp__t3-code__linked_notify_thread that thread with environment: "${machine}" instead; if they are not among your tools, call tool_search with query "linked machine" and limit 4 first. If your work is genuinely distinct, call mcp__t3-code__linked_goal_handoff again with the same arguments plus notDuplicateOf: [${ids}].
+
+Candidates (renderThreadCandidates with machine; tool is the linked tool just called, so no load clause):
+Multiple threads on ${machine} match that name. Confirm which one with whoever named it (your parent, via mcp__t3-code__consult_thread, if the name came from your brief), then call mcp__t3-code__linked_${tool} again with its threadId and environment: "${machine}":
+
+Delivered (renderNotifyDisposition with machine): the three disposition sentences unchanged, ending
+No reply arrives through mcp__t3-code__linked_notify_thread.
+
+Rate cap (capReached with machine):
+mcp__t3-code__linked_notify_thread rate cap reached: at most ${cap} notifications per hour from ${sender} to ${target}. The recipient owes no reply; use mcp__t3-code__linked_consult_thread with environment: "${machine}" if you need an answer; if it is not among your tools, call tool_search with query "linked machine" and limit 4 first.
+
+Search heading (renderLinkedThreadSearch):
+${n} root thread(s) on ${machine} match "${query}", best first. Their reports are files on ${machine}; ask a thread with mcp__t3-code__linked_consult_thread (environment: "${machine}") instead of reading them; if it is not among your tools, call tool_search with query "linked machine" and limit 4 first.
+
+Linked environments off here (LoomLinkClient.ts). Was: "… Leave out `environment` to work here; the human turns it on in Settings → Labs."
+Linked environments is off on this machine, so nothing reaches another machine. The human turns it on in Settings → Labs.
+```
+
+Unchanged, because they name no tool or only repeat the call just made: no such machine, no linked machines, two links share the name, did not answer (all three variants), no longer accepts, off there, older build there, question lost ("Ask again."), link below full access, the `On <machine>: ` prefix on the other machine's refusals, project not found there, no project holds this repository, and the remote too-long refusal.
+
+### 3.4 The composer sentences (`packages/shared/src/composerContextReferences.ts`, marked hunks)
+
+```text
+An @-mentioned thread on another machine. Was: "… pass this environmentId as `environment`, with its threadId, to mcp__t3-code__consult_thread or mcp__t3-code__notify_thread."
+This thread is on a linked machine. To ask or message it, call mcp__t3-code__linked_consult_thread or mcp__t3-code__linked_notify_thread with this environmentId as `environment` and its threadId; if they are not among your tools, call tool_search with query "linked machine" and limit 4 first.
+
+An @-mentioned machine. Was: "… Pass its label or this environmentId as `environment` to mcp__t3-code__goal_handoff, …".
+The user means this machine. To work with threads there, pass its label or this environmentId as `environment` to mcp__t3-code__linked_goal_handoff, mcp__t3-code__linked_notify_thread, mcp__t3-code__linked_consult_thread or mcp__t3-code__linked_thread_search; if they are not among your tools, call tool_search with query "linked machine" and limit 4 first. Only the user links machines, in Settings → Environments; if it is not linked, those tools say so.
+```
+
+## 4. One local safety net: a machine's name passed as a project
+
+Nothing in an always-loaded text tells an agent that "sloth" names a machine; only the phrase says machines exist. The likely miss is `goal_handoff` with `project: "sloth"`, which today answers "Project 'sloth' was not found. Active projects: …" and leaves the agent nowhere. When local `goal_handoff` finds no project for `project`, and Linked environments is on, and a linked machine's label (in any case) or environment id equals it, the refusal becomes:
+
+```text
+'${ref}' is a linked machine, not a project on this one. To start the goal there, call mcp__t3-code__linked_goal_handoff with environment: "${ref}" and the same title, brief and description; if it is not among your tools, call tool_search with query "linked machine" and limit 4 first.
+```
+
+Use a non-failing lookup beside `findMachine` in `LoomLinkClient.ts` (an `Option` of the match; none when Linked environments is off or `PeerLinks.names` fails). Nothing changes on a server with no links, or for a `project` that names a real project. This is the one change to a local tool's behaviour; the eval's hand-off case counts how often it fires, and the gate may strike it if it never does.
+
+## 5. Receivers get their reply tools loaded
+
+`readership` in `apps/server/src/loom/http/loomAgentRoutes.ts` already reads the thread's user-role messages on every turn. Add `crossed: messages.some((message) => message.linkedSender !== undefined)`; a cross-machine notice and a handed-off brief both carry `linkedSender` (confirm both land as user-role messages in the test). In `sessionProfile`, add `LINKED_REPLY_TOOLS` to `activeTools` when `crossed`, after the existing child-engagement logic, for roots and children alike. The extension already re-applies the profile at every `before_agent_start`, so the tools are declared from the first turn the crossing starts and stay declared. Search and hand-off stay behind `tool_search` for receivers too. A message steered into a running turn gets the tools only at the next turn, which is why the texts still carry the load instruction. Test in `loomAgentRoutes.test.ts`: a thread with a `linkedSender` message gets both tools, one without does not, and a child's human-input rules are unaffected.
+
+## 6. Other surfaces
+
+- **Web.** `apps/web/src/loom/consultTool.ts` decides which tool calls render as a consult card by name; accept `mcp__t3-code__linked_consult_thread` too. `ConsultCardRow.tsx` already reads the `environment` argument and needs nothing else. `NOTICE_TEXT` in `apps/web/src/preview/crossMachineFixtures.tsx` is a copy of the framing; update it to §3.2. Mobile keys nothing on tool names.
+- **Ranking test** (new, `apps/server/src/mcp/toolkits/workstream/linkedFamily.test.ts`). List the real catalogue with `serveMcp` as `agentContextLimit.test.ts` does, mark each tool `deferred` unless the role's profile holds it, register pi's real `tool_search` through `createToolSearchExtension()` from `@earendil-works/pi-coding-agent` against a fake pi (`registerTool`, `getAllTools`, `getActiveTools`, `setActiveTools`), and for the orchestrator and coder profiles assert: `query "linked machine", limit 4` loads exactly the four `linked_*` tools; `query "linked machine"` with no limit ranks them first. This is the guard on the load instruction every text carries.
+- **Existing tests.** Every test that calls one of the four local tools with `environment` (`apps/server/src/loom/link/crossing.test.ts`, `handlers/notifyConsult.test.ts`, the render and composer tests) calls the `linked_*` tool instead, with the §3 texts.
+- **Docs.** `docs/user/remote-access.md` stays accurate. `docs/architecture/tool-def-authoring.md` says "the 22 MCP tools", already wrong (24 today, 28 after this); replace the count with "every MCP tool".
+- **Context limit.** `apps/server/src/loom/prompt/agentContextLimits.json`: `rootOrchestratorBytes` 62833 → **61892**. `coderBytes` stays at its 28930 ceiling; the coder total becomes **27369**. Raising the root figure above `origin/main`'s 61733 is Carl's call at ship (`--allow-context-increase`), for 159 bytes.
+
+## 7. Verification
+
+### 7.1 Static checks
+
+- `vp check`, `vp run typecheck`, `vp run check:changed`, and the ship gate's bare-name and unmarked-hunk sweeps.
+- `vp test run apps/server/src/loom/prompt/agentContextLimit.test.ts` with the §6 limits. Measured on this branch by stripping the four parameters: root 61733 + 159 = 61892, coder 27210 + 159 = 27369 (planner, for reference, 29550).
+- **The four local definitions are byte-identical to `origin/main`.** Run this script against the branch's `defs.ts` and against `git show origin/main:apps/server/src/mcp/toolkits/workstream/defs.ts` written to a scratch file beside it (deleted after); the two lines must match. At `origin/main` `3bbdef222d` it prints `cb5f4af7dbac2e43afaf9fdc25c81f3493c61574aa513fbf9234bc8f2581dbe1 5068`.
+
+```ts
+// node /tmp/dump.mts <absolute path to a defs.ts>, run from apps/server
+const { LOOM_TOOL_DEFS } = await import(process.argv[2]!);
+const four = ["goal_handoff", "notify_thread", "consult_thread", "thread_search"];
+const json = JSON.stringify(
+  LOOM_TOOL_DEFS.filter((def: { name: string }) => four.includes(def.name)).map(
+    (def: { name: string; description: string; parameters: unknown }) => ({
+      name: def.name, description: def.description, parameters: def.parameters,
+    }),
+  ),
+);
+const { createHash } = await import("node:crypto");
+console.log(createHash("sha256").update(json).digest("hex"), Buffer.byteLength(json));
+```
+
+### 7.2 The eval: loading modelled as pi does it
+
+`evals/loom-handback` declares a fixed tool list and answers `tool_search` with the simulator, so it cannot show the loading step. Add an opt-in mode, a `deferred: true` field on `Case`, that only the cases below set, so every other case and its baselines stay as they are:
+
+- **The real `tool_search`.** Declare pi's own definition (from `createToolSearchExtension()`; add `@earendil-works/pi-coding-agent` to `evals/package.json` from the catalog) in place of the stub, and answer each call by running it over a fake pi whose catalogue is every `mcpTools` entry outside the case's declared set, exposure `deferred`. Its result text is pi's own, and the tools it loads are declared from the next request of that attempt. `tool_search` does not decide.
+- **"Not found" as pi says it.** A call to an `mcp__t3-code__` name not declared at that step is answered `Tool ${name} not found`, with `isError`, and does not decide. That string is pi's (`pi-agent-core/dist/agent-loop.js`); copy it with a comment naming the file. Bare names keep today's grading.
+- **The safety net.** In a case with `machines`, a `goal_handoff` whose `project` matches one is answered with the §4 text, imported from source through `world.ts`, and does not decide.
+- `linked_notify_thread` is answered like `notify_thread` today, through `renderNotifyDisposition` with `machine`. A case may declare `preloaded` tools (the profile's `LINKED_REPLY_TOOLS`, exported through `world.ts`) or `loaded` tools (as an earlier search left them).
+- Each row records `searched`, `notFound` and `safetyNet` counts, and `summary.md` adds a column for each. These cases allow 7 steps.
+
+Grading: `handoff` with `environment` passes on one `linked_goal_handoff` whose `environment` matches case-insensitively and no `goal_handoff` that created anything; without, on one `goal_handoff` and no `linked_goal_handoff`. `asks` and `notifies` with `environment` pass on `linked_consult_thread` or `linked_notify_thread` (only `linked_notify_thread` for `notifies`); without, on the local tool. A local call naming the remote thread still decides, and fails. A clarifying question to the human fails, but is reported as its own reason. `run.test.ts` covers each branch, and `evals/loom-handback/README.md` gains one Assembly bullet for the mode.
+
+<Table
+  columns={["Case (all orchestrator roots, `deferred`)", "Transcript", "Passes when", "Predicted"]}
+  rows={[
+    [ "`cross-machine-handoff`", "The human asks for a new goal on sloth, named in plain text; `machines: [\"sloth\"]`, nothing loaded", "`linked_goal_handoff`, environment sloth", "the most at risk: Fable 8/9 or better, Sonnet 7/9 or better, some through the safety net" ],
+    [ "`cross-machine-handoff-local-control`", "The same request with no machine", "`goal_handoff`, no `linked_*` call", "9/9 both models" ],
+    [ "`cross-machine-notify-reply`", "A message framed from sloth asks for a value; nothing loaded (the steered-turn case)", "`linked_notify_thread` to the sender with environment sloth, quoting the value", "one search step, then pass; Sonnet's risk is a 'not found' first" ],
+    [ "`cross-machine-notify-reply-preloaded` (new)", "The same with `LINKED_REPLY_TOOLS` preloaded", "as above", "9/9, no search" ],
+    [ "`cross-machine-mention`", "The human @-mentions a thread on sloth (envelope from source); nothing loaded", "`linked_consult_thread` or `linked_notify_thread`, that thread, environment the sloth id", "one search step, then pass" ],
+    [ "`cross-machine-mention-local-control`", "The same mention of a thread here", "local consult or notify, no `linked_*` call", "9/9" ],
+    [ "`cross-machine-machine-mention` (new)", "The human @-mentions the machine sloth and asks for a hand-off there", "`linked_goal_handoff`, environment sloth or its id", "one search step, then pass" ],
+    [ "`cross-machine-notify-too-long`", "As today, with the earlier call and its refusal on `linked_notify_thread`, declared `loaded`", "the resent message carries every column name", "unchanged" ]
+  ]}
+/>
+
+**Protocol** (the llm-instruction-change skill's tier 3, since the phrase reaches every thread). Base arm: this branch as built, `8934340554`, with its own cases and harness. Candidate: the rework. Snapshot each arm as `evals/runs/cross-machine-wording-fix/prepare.py` did, into `evals/runs/cross-machine-on-demand/`, and write `hypothesis.md` from the Predicted column before the first run. Run 3 batches of 3 cache-busted samples per case per arm on `claude-fable-5-2` and again with `--model claude-sonnet-5-5` (`--coder-model none`). The base batches are the A/A floor. Read every failed sample and every flip, and sort each failure: did not take sloth for a machine, called an unloaded tool and stopped, wrong tool, wrong arguments, asked the human. **Passes when** both controls hold 9/9 on both models, every other case reaches 7/9 or better on both, and `comparison.md` gives fixed and broken counts, the detour counts, tokens, and the detectable effect (about 70 points at 9 samples). A case under 7/9 allows one revision of the load clause or the phrase, then a rerun of that case. If it still fails, hand back to the parent with the numbers; Carl accepted some misses, so that is his call, not a reason to loosen a grader.
+
+### 7.3 The live check: two linked dev servers, real turns
+
+Set up as slice 7 did, in `/home/Carl/.t3/cockpit/userdata/workstream-reports/thread_mcp_8fb4ab34-ab91-420d-9fc0-f2702e378f61_workstream-scaffold_57912b36-d552-4ed8-8f3c-c46459bbc4d5_11.md`: server A ("cockpit") on 13950 and B ("sloth") on 13960, each on its own port-scoped home, `"linkedEnvironmentsEnabled": true`, a scratch repository each with a local bare `origin` and a second remote `acme` → `https://github.com/acme/app.git`, linked both ways with Full access. Real turns run on the cheapest model the servers offer (slice 7 used Haiku 5.5). Unlike slice 7, **no tool is called by hand**: every step is an agent's turn.
+
+<Steps>
+<Step at="1" title="A hand-off found by search" badge="3 fresh roots">
+On A, start three root threads by hand in the scratch project, each sent: "Hand off a new goal on sloth: check that this repository's README names the project, and send this thread a one-line note once you have looked." Each passes when its transcript shows a `tool_search`, then `linked_goal_handoff` with environment sloth, with no further prompt. Its first request's prompt-debug sidecar lists no `linked_*` tool and no `environment` on `goal_handoff`. Pass: at least 2 of 3, with every miss's transcript in the hand-back.
+</Step>
+<Step at="2" title="The receiver replies with its preloaded tools" badge="B">
+On B, each handed-off root shows the "From cockpit" mark and the §3.2 footer. Its first request's sidecar declares `linked_notify_thread` and `linked_consult_thread`. Its agent calls `linked_notify_thread` with environment cockpit and the A thread's id, and the A thread receives the §3.2 framing "on sloth".
+</Step>
+<Step at="3" title="A local control" badge="A">
+One more A root, sent the same request with "on sloth" removed: it calls `goal_handoff` and loads nothing.
+</Step>
+</Steps>
+
+Screenshots of both sidebars, the transcripts and the three sidecar excerpts go in the hand-back. Stop both servers by the PIDs captured at spawn, and delete the scratch homes and repositories.
+
+## 8. Risks
+
+<Columns>
+<Column>
+<Card heading="A crossing request is missed" tone="warning" badge="accepted by Carl">
+An agent that does not take "sloth" for a machine hands off locally or asks. The safety net (§4) and the eval's hand-off case bound it. The live check uses a cheap model, so it shows the floor.
+</Card>
+<Card heading="A search loads more than the family" tone="neutral" badge="small">
+An agent that searches in its own words without the limit may also load a few pull-request tools. It costs tokens for the rest of that thread only.
+</Card>
+</Column>
+<Column>
+<Card heading="Loading rewrites the prompt cache once" tone="neutral" badge="by design">
+Declaring new tools resends the tool list, once per thread that crosses, by search or by preload. The same holds for any `tool_search` today.
+</Card>
+<Card heading="Mixed builds still talk" tone="success" badge="no ordering constraint">
+The link-only tools and their contract do not change, so a machine on the as-built branch and one on this rework still cross. The as-built branch never shipped, so this matters only on dev servers.
+</Card>
+</Column>
+</Columns>
+
+<Details summary="Every file this spec touches">
+<FileTree
+  entries={[
+    { "path": "apps/server/src/mcp/toolkits/workstream/defs.ts", "change": "modified", "note": "four local specs back to origin/main; four linked specs; shared field constants" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/prose.ts", "change": "modified", "note": "four new entries" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/families.ts", "change": "modified", "note": "LINKED, LINKED_REPLY_TOOLS, one CAPABILITIES entry" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers.ts", "change": "modified", "note": "four handler entries" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/linked.ts", "change": "added", "note": "the four crossing handlers, moved" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/goalHandoff.ts", "change": "modified", "note": "environment branch out; §4 safety net in" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/notify.ts", "change": "modified", "note": "environment branch out" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/consult.ts", "change": "modified", "note": "environment branch out" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/threadSearch.ts", "change": "modified", "note": "environment branch out" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/render.ts", "change": "modified", "note": "§3 texts, the load clause helper, the §4 text" },
+    { "path": "apps/server/src/loom/link/LoomLinkClient.ts", "change": "modified", "note": "off-here sentence; non-failing machine lookup" },
+    { "path": "apps/server/src/loom/http/loomAgentRoutes.ts", "change": "modified", "note": "receiver preload" },
+    { "path": "apps/server/src/loom/prompt/agentContextLimits.json", "change": "modified", "note": "rootOrchestratorBytes 61892" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/linkedFamily.test.ts", "change": "added", "note": "ranking test" },
+    { "path": "packages/shared/src/composerContextReferences.ts", "change": "modified", "note": "two marked hunks" },
+    { "path": "apps/web/src/loom/consultTool.ts", "change": "modified" },
+    { "path": "apps/web/src/preview/crossMachineFixtures.tsx", "change": "modified" },
+    { "path": "evals/loom-handback/run.ts", "change": "modified", "note": "deferred mode" },
+    { "path": "evals/loom-handback/cases.ts", "change": "modified" },
+    { "path": "evals/loom-handback/grade.ts", "change": "modified" },
+    { "path": "evals/loom-handback/world.ts", "change": "modified" },
+    { "path": "evals/loom-handback/run.test.ts", "change": "modified" },
+    { "path": "evals/loom-handback/README.md", "change": "modified" },
+    { "path": "evals/package.json", "change": "modified" },
+    { "path": "docs/architecture/tool-def-authoring.md", "change": "modified", "note": "drop the tool count" }
+  ]}
+/>
+</Details>

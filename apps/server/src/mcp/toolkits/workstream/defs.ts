@@ -188,6 +188,53 @@ const spec = <const S extends Schema.Codec<object, object>>(
   idempotent: hints.idempotent ?? false,
 });
 
+/** Fields a `linked_*` tool shares with the local tool it mirrors, so the two cannot drift. */
+const consultName = optionalText(
+  "Fuzzy sidebar-title match when you have no id; an ambiguous name returns ranked candidates to call again with.",
+);
+const consultQuestion = described(
+  Schema.String,
+  "Self-contained: the fork answering it shares none of your context.",
+);
+const notifyName = optionalText(
+  "Fuzzy sidebar-title match when you have no id; an ambiguous name sends nothing and returns ranked candidates.",
+);
+const searchQuery = described(
+  Schema.String.check(Schema.isMinLength(2), Schema.isMaxLength(200)),
+  "What you remember of it, in the words the thread would have used: a ruling, a symptom, a ticket or file name.",
+);
+const searchLimit = Schema.optionalKey(
+  described(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })),
+    "Roots to return, best-first. Default 10.",
+  ),
+);
+const searchIncludeArchived = Schema.optionalKey(
+  described(Schema.Boolean, "Default true. False drops archived roots and their subtrees."),
+);
+const handoffTitle = described(
+  Schema.String,
+  "A noun phrase of up to six words naming the goal, leading with the distinguishing subject.",
+);
+const handoffDescription = described(
+  Schema.String,
+  "One or two sentences on the objective: the value or pain point, not the implementation.",
+);
+const handoffNotDuplicateOf = Schema.optionalKey(
+  described(
+    Schema.Array(Schema.String),
+    "Thread ids a duplicate check named that you judged to be different work; skips the check.",
+  ),
+);
+/** The `linked_*` tools' own fields. */
+const linkedEnvironment = described(
+  Schema.String,
+  "The linked machine: its name as the human calls it, or its environment id.",
+);
+const linkedThreadId = optionalText(
+  "The target's exact id on that machine, preferred when known. One of threadId or name.",
+);
+
 const LOOM_TOOL_SPECS = {
   workstream_spawn: spec(
     "Spawn Workstream Sub-thread",
@@ -344,13 +391,8 @@ const LOOM_TOOL_SPECS = {
       threadId: optionalText(
         "The target's exact id, preferred when known; an @-mentioned thread arrives as [Title](t3-thread://v1/<id>). One of threadId or name.",
       ),
-      name: optionalText(
-        "Fuzzy sidebar-title match when you have no id; an ambiguous name returns ranked candidates to call again with.",
-      ),
-      question: described(
-        Schema.String,
-        "Self-contained: the fork answering it shares none of your context.",
-      ),
+      name: consultName,
+      question: consultQuestion,
     }),
     "throw",
     { readOnly: true },
@@ -358,20 +400,10 @@ const LOOM_TOOL_SPECS = {
   thread_search: spec(
     "Search Threads",
     Schema.Struct({
-      query: described(
-        Schema.String.check(Schema.isMinLength(2), Schema.isMaxLength(200)),
-        "What you remember of it, in the words the thread would have used: a ruling, a symptom, a ticket or file name.",
-      ),
-      limit: Schema.optionalKey(
-        described(
-          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 })),
-          "Roots to return, best-first. Default 10.",
-        ),
-      ),
+      query: searchQuery,
+      limit: searchLimit,
       projectId: optionalText("Narrow to one project. Omitted, every project this server holds."),
-      includeArchived: Schema.optionalKey(
-        described(Schema.Boolean, "Default true. False drops archived roots and their subtrees."),
-      ),
+      includeArchived: searchIncludeArchived,
     }),
     "throw",
     { readOnly: true, idempotent: true },
@@ -382,9 +414,7 @@ const LOOM_TOOL_SPECS = {
       threadId: optionalText(
         "The target's exact id, preferred when known. One of threadId or name.",
       ),
-      name: optionalText(
-        "Fuzzy sidebar-title match when you have no id; an ambiguous name sends nothing and returns ranked candidates.",
-      ),
+      name: notifyName,
       message: described(
         Schema.String,
         "Self-contained, framed to the recipient as a notification from your thread: reference outputs by absolute path and say plainly if you want anything back.",
@@ -473,27 +503,16 @@ const LOOM_TOOL_SPECS = {
   goal_handoff: spec(
     "Hand Off New Goal",
     Schema.Struct({
-      title: described(
-        Schema.String,
-        "A noun phrase of up to six words naming the goal, leading with the distinguishing subject.",
-      ),
+      title: handoffTitle,
       brief: described(
         Schema.String,
         "The new root's first turn, read as another agent's writing by an orchestrator that plans the work itself: a self-contained problem statement (context, motivation, constraints, where things live). What and why, never how; quote the human's words where you relay them and mark the rest as your own reading.",
       ),
-      description: described(
-        Schema.String,
-        "One or two sentences on the objective: the value or pain point, not the implementation.",
-      ),
+      description: handoffDescription,
       project: optionalText(
         "The target project (title or id) when the work belongs in another project.",
       ),
-      notDuplicateOf: Schema.optionalKey(
-        described(
-          Schema.Array(Schema.String),
-          "Thread ids a duplicate check named that you judged to be different work; skips the check.",
-        ),
-      ),
+      notDuplicateOf: handoffNotDuplicateOf,
       clientRequestId,
     }),
     "soft",
@@ -534,6 +553,62 @@ const LOOM_TOOL_SPECS = {
     }),
     "throw",
   ),
+  linked_goal_handoff: spec(
+    "Hand Off Goal to Linked Machine",
+    Schema.Struct({
+      environment: linkedEnvironment,
+      title: handoffTitle,
+      brief: described(
+        Schema.String,
+        "The new root's first turn, read as another agent's writing by an orchestrator that plans the work itself: a self-contained problem statement (context, motivation, constraints, where things live). What and why, never how; quote the human's words where you relay them and mark the rest as your own reading. The root cannot read this machine's files, so carry the content it needs rather than paths to it.",
+      ),
+      description: handoffDescription,
+      project: optionalText(
+        "A project on that machine (title or id). Omitted, the one there that holds this project's repository.",
+      ),
+      notDuplicateOf: handoffNotDuplicateOf,
+      clientRequestId,
+    }),
+    "soft",
+  ),
+  linked_notify_thread: spec(
+    "Notify Thread on Linked Machine",
+    Schema.Struct({
+      environment: linkedEnvironment,
+      threadId: linkedThreadId,
+      name: notifyName,
+      message: described(
+        Schema.String,
+        "Self-contained, framed to the recipient as a notification from your thread: say plainly if you want anything back. The recipient cannot read this machine's files, so put what it needs in the message itself rather than paths.",
+      ),
+    }),
+    "throw",
+  ),
+  linked_consult_thread: spec(
+    "Consult Thread on Linked Machine",
+    Schema.Struct({
+      environment: linkedEnvironment,
+      threadId: linkedThreadId,
+      name: consultName,
+      question: consultQuestion,
+    }),
+    "throw",
+    { readOnly: true },
+  ),
+  linked_thread_search: spec(
+    "Search Linked Machine's Threads",
+    Schema.Struct({
+      environment: linkedEnvironment,
+      query: searchQuery,
+      limit: searchLimit,
+      projectId: optionalText(
+        "A project id on that machine, to search only it. Omitted, every project there.",
+      ),
+      includeArchived: searchIncludeArchived,
+    }),
+    "throw",
+    { readOnly: true, idempotent: true },
+  ),
 } satisfies { readonly [N in LoomMcpToolName]: LoomToolSpec };
 
 type Specs = typeof LOOM_TOOL_SPECS;
@@ -550,7 +625,7 @@ export interface LoomToolDef<N extends LoomMcpToolName = LoomMcpToolName> extend
 }
 
 /** Closed objects, as the decoder runs (`onExcessProperty: "error"`) and V1's schemas were. */
-const jsonSchemaOf = (input: Schema.Top): JsonSchema.JsonSchema => {
+export const jsonSchemaOf = (input: Schema.Top): JsonSchema.JsonSchema => {
   const document = Schema.toJsonSchemaDocument(input, { onExcessProperty: "error" });
   return Object.keys(document.definitions).length === 0
     ? document.schema

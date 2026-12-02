@@ -27,6 +27,7 @@ import type { LoomTimelineRow } from "../loom/loomTimelineRows";
 import { CACHE_LIVENESS_PREVIEW_GROUP } from "./cacheLivenessFixtures";
 import { CONSULT_CARD_FIXTURES } from "./consultCardFixtures";
 import { CONTEXT_VIZ_PREVIEW_GROUP } from "./contextVizFixtures";
+import { CROSS_MACHINE_PREVIEW_GROUP } from "./crossMachineFixtures";
 import { FILE_CHANGE_VIEW_PREVIEW_GROUP } from "./fileChangeViewFixtures";
 import type { PreviewGroup } from "./fixtures";
 import {
@@ -185,6 +186,7 @@ const held = {
   threadId: loomPreviewThreads.held.id,
   title: loomPreviewThreads.held.title,
   state: "staged" as const,
+  machine: null,
 };
 const EXPLANATION = "The flaky retry test in the sync worker is out of scope here; hand it off.";
 
@@ -403,6 +405,7 @@ export const LOOM_PREVIEW_GROUPS: ReadonlyArray<PreviewGroup> = [
       },
     ],
   },
+  CROSS_MACHINE_PREVIEW_GROUP,
   CACHE_LIVENESS_PREVIEW_GROUP,
   CONTEXT_VIZ_PREVIEW_GROUP,
   FILE_CHANGE_VIEW_PREVIEW_GROUP,

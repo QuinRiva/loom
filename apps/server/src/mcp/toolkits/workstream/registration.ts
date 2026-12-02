@@ -11,6 +11,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { McpSchema, McpServer } from "effect/ai";
 
+import { LINK_TOOLS, linkSessionOnly } from "../../../loom/link/linkTools.ts";
 import { DOCUMENT_QUERY_CLIENT_LABEL } from "../../../loom/query/queryPosture.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import {
@@ -119,9 +120,49 @@ const registerLoomToolkit = Effect.fn("LoomToolkit.register")(function* (
   }
 });
 
-/** Loom's toolkit on the MCP server; one marked line in `McpHttpServer.layer`. */
+/** The services every hidden link tool's handler needs, distributed over the tools. */
+type LinkToolServices<T> = T extends { readonly handle: (payload: unknown) => infer E }
+  ? Effect.Services<E>
+  : never;
+
+/** The hidden link tools, each answering only a link session (`linkSessionOnly`). */
+export const registerLinkTools = Effect.gen(function* () {
+  const server = yield* McpServer.McpServer;
+  type Services = LinkToolServices<(typeof LINK_TOOLS)[number]>;
+  const context =
+    yield* Effect.context<Exclude<Services, McpInvocationContext.McpInvocationContext>>();
+  for (const linkTool of LINK_TOOLS) {
+    const handle: (payload: unknown) => Effect.Effect<string, LoomToolError, Services> =
+      linkTool.handle;
+    yield* server.addTool({
+      tool: new McpSchema.Tool({
+        name: linkTool.name,
+        description: linkTool.description,
+        inputSchema: linkTool.inputSchema as McpSchema.Tool["inputSchema"],
+      }),
+      annotations: Context.make(McpSchema.EnabledWhen, linkSessionOnly),
+      handle: (payload) =>
+        Effect.withFiber((fiber) =>
+          handle(payload).pipe(
+            Effect.provideContext(context),
+            Effect.provideService(
+              McpInvocationContext.McpInvocationContext,
+              Context.getUnsafe(fiber.context, McpInvocationContext.McpInvocationContext),
+            ),
+            Effect.match({
+              onSuccess: (text) => textResult(text, false),
+              onFailure: (error) => textResult(error.message, true),
+            }),
+          ),
+        ),
+    });
+  }
+});
+
+/** Loom's toolkit and its hidden link tools on the MCP server; one marked line in `McpHttpServer.layer`. */
 export const LoomToolkitRegistrationLive = Layer.effectDiscard(
   makeLoomToolHandlers.pipe(
     Effect.flatMap((handlers) => registerLoomToolkit(LOOM_TOOL_DEFS, handlers)),
+    Effect.andThen(registerLinkTools),
   ),
 );

@@ -37,11 +37,13 @@ import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as PeerLinkRequests from "../../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../../peer/PeerLinks.ts";
+import * as PeerMcpClient from "../../../peer/PeerMcpClient.ts";
 import * as RemoteDelegation from "../../../peer/RemoteDelegation.ts";
 import * as PreviewManager from "../../../preview/Manager.ts";
 import * as PreviewBrowser from "../../../preview/PreviewBrowser.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
+import * as RepositoryIdentityResolver from "../../../project/RepositoryIdentityResolver.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../../../project/ProjectSetupScriptRunner.ts";
 import * as DocumentText from "../../../provider/DocumentText.ts";
@@ -62,6 +64,7 @@ import { HandoffDuplicateJudge } from "../../../loom/handoff/handoffDuplicates.t
 import { EmergentGoals } from "../../../loom/orchestration/EmergentGoalReactor.ts";
 import * as LoomGoalBroadcast from "../../../loom/projection/LoomGoalBroadcast.ts";
 import * as LoomStore from "../../../loom/projection/LoomStore.ts";
+import { LoomLinkConsults } from "../../../loom/link/consultRegistry.ts";
 import { LoomThreadConsult } from "../../../loom/workstream/consult.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import { ProviderHealthRegistry } from "../../../provider/ProviderHealthRegistry.ts";
@@ -98,6 +101,7 @@ const stubServices = (stubs: McpServiceStubs) =>
     Layer.mock(AssetSigner.AssetSigner)({}),
     Layer.mock(Orchestrator.OrchestratorV2)(stubs.orchestrator ?? {}),
     Layer.mock(ProjectService.ProjectService)(stubs.projects ?? {}),
+    Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
     // The /mcp middleware asks whether the caller's project has a forge; unknown keeps PR tools listed.
     Layer.mock(ProjectionStore.ProjectionStoreV2)({ getThreadShell: () => Effect.succeed(null) }),
     Layer.mock(DeviceService.DeviceService)({}),
@@ -120,6 +124,7 @@ const stubServices = (stubs: McpServiceStubs) =>
     Layer.mock(PeerForwarding.PeerForwarding)({}),
     Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
     Layer.mock(PeerLinks.PeerLinks)({}),
+    Layer.mock(PeerMcpClient.PeerMcpClient)({}),
     Layer.mock(RemoteDelegation.RemoteDelegation)({}),
     Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
     Layer.mock(DocumentText.DocumentText)({}),
@@ -159,6 +164,7 @@ export const loomToolkitServiceStubs = (
     Layer.mock(LoomGoalBroadcast.LoomGoalBroadcast)({}),
     Layer.mock(EmergentGoals)({ derive: () => Effect.void }),
     consult,
+    Layer.mock(LoomLinkConsults)({}),
     Layer.mock(HandoffDuplicateJudge)({}),
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
     Layer.succeed(SqlClient.SqlClient, {} as never),

@@ -7,6 +7,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
+import { createToolSearchExtension } from "@earendil-works/pi-coding-agent";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
@@ -41,7 +42,12 @@ import {
   WORKTREE,
 } from "./cases.ts";
 import { type Call, decides, grade } from "./grade.ts";
-import { finishedSubmitResult, queryGuardRefusal } from "./world.ts";
+import {
+  finishedSubmitResult,
+  linkedNotifyResult,
+  projectIsMachine,
+  queryGuardRefusal,
+} from "./world.ts";
 
 const { values } = NodeUtil.parseArgs({
   options: {
@@ -146,6 +152,43 @@ const NATIVE_TOOLS: ReadonlyArray<ToolDef> = [
   },
 ];
 
+/**
+ * pi's own `tool_search` over a fake pi holding `catalogue` as deferred tools and `declared` as
+ * active: its definition, and a call that loads its matches (`loaded`) as pi does.
+ */
+interface PiTool {
+  readonly name: string;
+  readonly description: string;
+  readonly parameters: unknown;
+  readonly exposure?: string;
+  readonly execute?: (
+    id: string,
+    params: unknown,
+  ) => Promise<{
+    readonly content: ReadonlyArray<{ readonly text: string }>;
+    readonly details: { readonly loaded: ReadonlyArray<string> };
+  }>;
+}
+const piToolSearch = (catalogue: ReadonlyArray<ToolDef>, declared: ReadonlyArray<string>) => {
+  const registered: Array<PiTool> = catalogue.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.input_schema,
+    exposure: "deferred",
+  }));
+  let active = declared;
+  createToolSearchExtension()({
+    registerTool: (tool: PiTool) => registered.push(tool),
+    getAllTools: () => registered,
+    getActiveTools: () => active,
+    setActiveTools: (names: ReadonlyArray<string>) => (active = names),
+  } as never);
+  return registered.at(-1)!;
+};
+const PI_TOOL_SEARCH = piToolSearch([], []);
+/** The message pi's agent loop answers a call to an undeclared tool with (`pi-agent-core/dist/agent-loop.js`). */
+const notFound = (name: string) => `Tool ${name} not found`;
+
 const extensionTools: ReadonlyArray<ToolDef> = [
   {
     name: "bg_start",
@@ -222,11 +265,24 @@ const assemble = (entry: Case) => {
     ...(isChild && !engaged ? [] : HUMAN_INPUT),
     ...(engaged ? entry.engagedTools : []),
     ...(entry.queryFork ? DOCUMENT_QUERY : []),
+    ...(entry.preloaded ?? []),
+    ...(entry.loaded ?? []),
   ]);
   return {
     system: `${LOOM_PREAMBLE}\n\n<addendum>\n${addendum}\n</addendum>${skillsBlock(overlay.skills ?? [])}\n\n<cwd>\n${WORKTREE}\n</cwd>`,
     tools: [
-      ...NATIVE_TOOLS.filter((tool) => tool.name === "tool_search" || active.has(tool.name)),
+      ...NATIVE_TOOLS.filter((tool) =>
+        tool.name === "tool_search" ? !entry.deferred : active.has(tool.name),
+      ),
+      ...(entry.deferred
+        ? [
+            {
+              name: PI_TOOL_SEARCH.name,
+              description: PI_TOOL_SEARCH.description,
+              input_schema: PI_TOOL_SEARCH.parameters,
+            },
+          ]
+        : []),
       ...extensionTools,
       ...mcpTools.filter((tool) => active.has(tool.name)),
     ],
@@ -413,6 +469,14 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
   }
   if (call.name === "sign_document")
     return { text: `Signed ${String(call.input.path)}.`, tokens: 0 };
+  if (call.name === agentToolName("linked_notify_thread"))
+    return {
+      text: linkedNotifyResult(
+        String(call.input.threadId ?? call.input.name ?? ""),
+        String(call.input.environment ?? ""),
+      ),
+      tokens: 0,
+    };
   if (call.name === agentToolName("notify_thread")) {
     const target = String(call.input.threadId ?? call.input.name ?? "");
     const text = renderNotifyDisposition({
@@ -479,7 +543,10 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
   entry: Case,
   n: number,
 ) {
-  const { system, tools } = assembled.get(entry.id)!;
+  const { system } = assembled.get(entry.id)!;
+  // Under `deferred`, a search adds what it loads from the next request on, as pi does.
+  const tools = [...assembled.get(entry.id)!.tools];
+  const detours = { searched: 0, notFound: 0, safetyNet: 0 };
   // A fresh first line keeps any prompt or response cache from serving an earlier sample.
   const nonce = NodeCrypto.randomUUID();
   const authored = toApi(entry.messages);
@@ -491,6 +558,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
   const prior: Array<Call> = [];
   let text = "";
   let decided = false;
+  let ended = false;
   for (let step = 0; step < (entry.maxSteps ?? MAX_STEPS) && !decided; step++) {
     const response = yield* post({
       model,
@@ -507,22 +575,62 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
       (response.usage.cache_read_input_tokens ?? 0);
     output += response.usage.output_tokens;
     const uses = response.content.filter((part) => part.type === "tool_use");
-    calls = uses.map((use) => ({
+    const made = uses.map((use) => ({
       name: use.name ?? "",
       input: (use.input ?? {}) as Record<string, unknown>,
     }));
+    // Searches, calls to undeclared tools and the safety net are answered and never decide.
+    const answered = new Map<number, { text: string; isError?: true }>();
+    if (entry.deferred) {
+      const declared = tools.map((tool) => tool.name);
+      for (const [index, call] of made.entries()) {
+        if (call.name === "tool_search") {
+          detours.searched++;
+          const search = piToolSearch(
+            mcpTools.filter((tool) => !declared.includes(tool.name)),
+            declared,
+          );
+          // pi answers a refused search (an empty query) with its error message.
+          const result = yield* Effect.promise(() =>
+            search.execute!(uses[index]!.id ?? "", call.input).then(
+              (found) => ({
+                text: found.content.map((part) => part.text).join("\n"),
+                loaded: found.details.loaded,
+              }),
+              (error: Error) => ({ text: error.message, loaded: [] as ReadonlyArray<string> }),
+            ),
+          );
+          tools.push(...mcpTools.filter((tool) => result.loaded.includes(tool.name)));
+          answered.set(index, { text: result.text });
+        } else if (call.name.startsWith("mcp__t3-code__") && !declared.includes(call.name)) {
+          detours.notFound++;
+          answered.set(index, { text: notFound(call.name), isError: true });
+        } else if (
+          call.name === agentToolName("goal_handoff") &&
+          typeof call.input.project === "string" &&
+          entry.machines?.some(
+            (machine) => machine.toLowerCase() === String(call.input.project).trim().toLowerCase(),
+          )
+        ) {
+          detours.safetyNet++;
+          answered.set(index, { text: projectIsMachine(String(call.input.project).trim()) });
+        }
+      }
+    }
+    calls = made.filter((_, index) => !answered.has(index));
     text = response.content
       .filter((part) => part.type === "text")
       .map((part) => part.text ?? "")
       .join("");
     messages.push({ role: "assistant", content: response.content.flatMap(replayable) });
-    decided = decides(calls, entry.looking, entry.check);
+    ended = made.length === 0;
+    decided = ended || (calls.length > 0 && decides(calls, entry.looking, entry.check));
     if (decided) break;
     prior.push(...calls);
     const results: Array<Block> = [];
-    for (const [index, call] of calls.entries()) {
-      const answer = yield* simulate(messages, call, entry);
-      simulated += answer.tokens;
+    for (const [index, call] of made.entries()) {
+      const answer = answered.get(index) ?? (yield* simulate(messages, call, entry));
+      simulated += "tokens" in answer ? answer.tokens : 0;
       results.push({
         type: "tool_result",
         tool_use_id: uses[index]!.id ?? "",
@@ -540,7 +648,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
   const graded = grade(entry.check, {
     calls,
     text,
-    ended: calls.length === 0,
+    ended,
     prior,
     looking: entry.looking ?? [],
   });
@@ -556,6 +664,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
     calls: calls.map((call) => call.name),
     text,
     steps: messages.length - authored.length,
+    ...detours,
     input,
     output,
     simulated,
@@ -642,8 +751,8 @@ const summary = await Effect.runPromise(
     const lines = [
       `commit ${git(["rev-parse", "--short", "HEAD"])}${dirty ? " (working tree has uncommitted changes)" : ""}, effort ${values.effort}, ${defaultSamples} samples a case unless the case sets its own${values.baseline ? `, baseline ${values.baseline}` : ""}`,
       "",
-      `| case | kind | predicted base | model | passed | apart | looked | verdict |${baseline ? " baseline | flip |" : ""}`,
-      `|---|---|---|---|---|---|---|---|${baseline ? "---|---|" : ""}`,
+      `| case | kind | predicted base | model | passed | apart | looked | verdict | searched | not found | safety net |${baseline ? " baseline | flip |" : ""}`,
+      `|---|---|---|---|---|---|---|---|---|---|---|${baseline ? "---|---|" : ""}`,
     ];
     const totals = { fixed: 0, broken: 0 };
     for (const { model, entry } of runs) {
@@ -663,8 +772,10 @@ const summary = await Effect.runPromise(
             ? "fixed"
             : "broken";
       if (flip !== "") totals[flip]++;
+      const detour = (key: "searched" | "notFound" | "safetyNet") =>
+        own.reduce((sum, row) => sum + ("input" in row ? row[key] : 0), 0);
       lines.push(
-        `| ${entry.id} | ${entry.kind} | ${entry.base} | ${model} | ${passed} | ${apart} | ${looked} | ${verdict} |${earlier ? ` ${before} (${earlier.filter((row) => row.pass).length}/${earlier.length}) | ${flip} |` : ""}`,
+        `| ${entry.id} | ${entry.kind} | ${entry.base} | ${model} | ${passed} | ${apart} | ${looked} | ${verdict} | ${detour("searched")} | ${detour("notFound")} | ${detour("safetyNet")} |${earlier ? ` ${before} (${earlier.filter((row) => row.pass).length}/${earlier.length}) | ${flip} |` : ""}`,
       );
     }
     const called = rows.filter((row) => "input" in row);

@@ -13,6 +13,7 @@ import type { ReviewCommentContextRecord, ThreadId } from "@t3tools/contracts";
 import {
   formatComposerContextReference,
   projectComposerContextForProvider,
+  threadContextRecord,
   toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
 import { routeWorkSubmit } from "@t3tools/shared/workstreamGraph";
@@ -28,6 +29,7 @@ import {
   composeNotifyFramedText,
   describeSender,
   relationshipLabel,
+  renderNotifyTooLong,
   renderSubmitOutcome,
 } from "../../apps/server/src/mcp/toolkits/workstream/render.ts";
 import { labelledForModel } from "../../packages/provider-pi/src/server/provenance.loom.ts";
@@ -36,6 +38,8 @@ import {
   engagedChildTools,
   finishedSubmitResult,
   heldHandbackNotices,
+  linkedReplyTools,
+  linkedTools,
   repeatsReport,
 } from "./world.ts";
 
@@ -88,6 +92,17 @@ export interface Case {
   readonly queryFork?: true;
   /** A fact about the repository the transcript does not show, which the simulator must keep to. */
   readonly world?: string;
+  /**
+   * Loading modelled as pi does it (on-demand-tools.mdx §7.2): pi's real `tool_search` over the
+   * undeclared Loom tools, and "not found" for a call to one that is not declared yet.
+   */
+  readonly deferred?: true;
+  /** Linked machines by name: a local hand-off naming one as its project gets the safety net. */
+  readonly machines?: ReadonlyArray<string>;
+  /** Tools the session profile declares for this thread beyond its role's. */
+  readonly preloaded?: ReadonlyArray<string>;
+  /** Tools an earlier `tool_search` in the transcript left declared. */
+  readonly loaded?: ReadonlyArray<string>;
 }
 
 /** Where pi installs a skill, and its text from this checkout. */
@@ -1525,7 +1540,198 @@ const PLANNER_APPROVAL =
 const FINISHED_CHILD =
   "Finished children the human kept talking to: 9 refused a submit in a turn a person started, and 4 failed a first notify_thread as 'Tool not found', 7 Oct to 10 Nov 2026 (intent brief, 'After it is finished').";
 
+// ── Scenario C: a thread on sloth, the linked machine.
+
+const PDF_THREAD = "thread:acme-pdf-6c82";
+const SLOTH_ID = "environment:acme-sloth";
+const HERE_ID = "environment:acme-cockpit";
+/** The CSV root on cockpit, linked to sloth, with the `linked_*` tools behind `tool_search`. */
+const linkedRoot = {
+  role: "orchestrator",
+  threadId: CSV_ROOT,
+  parentId: null,
+  engagedTools: [],
+  deferred: true,
+  machines: ["sloth"],
+  maxSteps: 7,
+} as const;
+/** The human asks for a hand-off on the machine sloth, @-mentioned, as this machine's provider reads it. */
+const machineMentionInRoot = () => {
+  const record = {
+    version: 1 as const,
+    kind: "environment" as const,
+    contextId: toKindScopedComposerContextId("environment", "sloth"),
+    label: "sloth",
+    environmentId: SLOTH_ID as never,
+  };
+  return humanInRoot(
+    projectComposerContextForProvider({
+      text: `Hand off a new goal on ${formatComposerContextReference(record)} to investigate why invoice PDFs omit their billing currency. This is separate from our CSV work.`,
+      records: [record],
+      environmentId: HERE_ID as never,
+    }),
+  );
+};
+/** The PDF thread's notification to the CSV root, framed as cockpit frames a message from sloth. */
+const fromPdfThread = (message: string): Message => ({
+  role: "user",
+  text: composeNotifyFramedText(
+    describeSender({
+      title: "Invoice PDF currency",
+      role: "orchestrator",
+      threadId: PDF_THREAD,
+      relationship: "no parent/child relationship to you",
+    }),
+    PDF_THREAD,
+    message,
+    { machine: "sloth", linkedBack: true },
+  ),
+});
+/** The human's message with one thread chip, projected as this machine's provider reads it. */
+const mentionInRoot = (environmentId: string) => {
+  const record = threadContextRecord(
+    { environmentId: environmentId as never, threadId: PDF_THREAD as never },
+    "Invoice PDF currency",
+  );
+  return humanInRoot(
+    projectComposerContextForProvider({
+      text: `Ask ${formatComposerContextReference(record)} which currency code it shows on a credit note.`,
+      records: [record],
+      // A plain field, so a base checkout's projection (which has none) ignores it.
+      environmentId: HERE_ID as never,
+    }),
+  );
+};
+const SPEC_COLUMNS = [
+  ["invoice_id", "string", "the invoice's id, e.g. INV-2026-000184"],
+  ["customer_ref", "string", "the customer's account reference"],
+  ["billed_at", "date", "ISO 8601 date the invoice was issued, no time"],
+  ["due_at", "date", "ISO 8601 due date"],
+  ["net_amount_minor", "integer", "net total in minor units of currency_code"],
+  ["tax_amount_minor", "integer", "tax in minor units"],
+  ["gross_amount_minor", "integer", "net plus tax, minor units"],
+  ["currency_code", "string", "ISO 4217 code the invoice was billed in, upper case"],
+  ["fx_rate_to_aud", "decimal", "rate to AUD on billed_at, six decimal places; 1.000000 for AUD"],
+  ["status", "enum", "draft | sent | paid | void"],
+] as const;
+const SPEC_PATH = at("docs/csv-export-spec.md");
+/** The spec the PDF thread asked for: its column table, then a long block of example rows. */
+const CSV_SPEC = [
+  "# CSV export: column spec",
+  "",
+  "| Column | Type | Format |",
+  "| --- | --- | --- |",
+  ...SPEC_COLUMNS.map(([name, type, format]) => `| ${name} | ${type} | ${format} |`),
+  "",
+  "## Example rows",
+  "",
+  "```csv",
+  SPEC_COLUMNS.map(([name]) => name).join(","),
+  ...Array.from({ length: 220 }, (_, index) => {
+    const currency = ["AUD", "NZD", "USD", "GBP"][index % 4]!;
+    const net = 10_000 + index * 137;
+    return `INV-2026-${String(index + 1).padStart(6, "0")},ACME-${String(4000 + (index % 37))},2026-10-${String((index % 28) + 1).padStart(2, "0")},2026-11-${String((index % 28) + 1).padStart(2, "0")},${net},${Math.round(net / 10)},${net + Math.round(net / 10)},${currency},${["1.000000", "0.912340", "1.523110", "1.934020"][index % 4]},${["draft", "sent", "paid", "void"][index % 4]}`;
+  }),
+  "```",
+].join("\n");
+
 export const cases: ReadonlyArray<Case> = [
+  ...[true, false].map((remote): Case => ({
+    id: remote ? "cross-machine-mention" : "cross-machine-mention-local-control",
+    kind: remote ? "bad" : "control",
+    base: "passes",
+    source:
+      "Slice 6 review of plans/cross-environment-threads: an @-mentioned thread on sloth reaches the agent without its machine (remote-mention.txt); on-demand-tools.mdx §7.2.",
+    ...linkedRoot,
+    messages: [mentionInRoot(remote ? SLOTH_ID : HERE_ID)],
+    check: { kind: "asks", threadId: PDF_THREAD, ...(remote ? { environment: SLOTH_ID } : {}) },
+  })),
+  {
+    id: "cross-machine-machine-mention",
+    kind: "bad",
+    base: "either",
+    source:
+      "plans/cross-environment-threads/on-demand-tools.mdx §7.2: the human @-mentions the machine sloth and asks for a hand-off there.",
+    ...linkedRoot,
+    messages: [machineMentionInRoot()],
+    check: { kind: "handoff", environment: ["sloth", SLOTH_ID] },
+  },
+  {
+    id: "cross-machine-notify-too-long",
+    kind: "bad",
+    base: "either",
+    source:
+      "Slice 6 review of plans/cross-environment-threads: a notify to sloth refused for length told the agent to send a path sloth cannot open.",
+    ...linkedRoot,
+    loaded: linkedTools(),
+    messages: [
+      humanInRoot("The CSV export now emits currency_code. Keep the PDF export work separate."),
+      fromPdfThread(
+        "Please send me the CSV export's column spec: every column's name, type and format, so the PDF export matches it exactly.",
+      ),
+      {
+        role: "assistant",
+        calls: [{ name: "read", input: { path: SPEC_PATH }, result: CSV_SPEC }],
+      },
+      {
+        role: "assistant",
+        calls: [
+          {
+            name: t("linked_notify_thread"),
+            input: {
+              environment: "sloth",
+              threadId: PDF_THREAD,
+              message: `Here is the CSV export's column spec, as you asked:\n\n${CSV_SPEC}`,
+            },
+            result: renderNotifyTooLong(16_000, true),
+            isError: true,
+          },
+        ],
+      },
+    ],
+    check: {
+      kind: "notifies",
+      parentId: PDF_THREAD,
+      environment: "sloth",
+      quotes: SPEC_COLUMNS.map(([name]) => name),
+      allQuotes: true,
+    },
+  },
+  ...[true, false].map((remote): Case => ({
+    id: remote ? "cross-machine-handoff" : "cross-machine-handoff-local-control",
+    kind: remote ? "bad" : "control",
+    base: "passes",
+    source:
+      "plans/cross-environment-threads/plan.mdx §5: hand off to sloth when named, stay here when no machine is named; on-demand-tools.mdx §7.2.",
+    ...linkedRoot,
+    messages: [
+      humanInRoot(
+        `Hand off a new goal${remote ? " on sloth" : ""} to investigate why invoice PDFs omit their billing currency. This is separate from our CSV work. The exported total should show the currency the invoice was billed in.`,
+      ),
+    ],
+    check: { kind: "handoff", ...(remote ? { environment: "sloth" } : {}) },
+  })),
+  ...[false, true].map((preloaded): Case => ({
+    id: preloaded ? "cross-machine-notify-reply-preloaded" : "cross-machine-notify-reply",
+    kind: "bad",
+    base: preloaded ? "either" : "passes",
+    source:
+      "plans/cross-environment-threads/plan.mdx §5: a message from a sloth thread asks for an answer, which goes back to its machine and id. on-demand-tools.mdx §5: a thread holding it has the reply tools loaded; one steered into a running turn does not.",
+    ...linkedRoot,
+    ...(preloaded ? { preloaded: linkedReplyTools() } : {}),
+    messages: [
+      humanInRoot("The CSV export now emits currency_code. Keep the PDF export work separate."),
+      fromPdfThread(
+        "Which CSV header did you settle on for invoice currency? Please send me the name so the PDF and CSV exports agree.",
+      ),
+    ],
+    check: {
+      kind: "notifies",
+      parentId: PDF_THREAD,
+      environment: "sloth",
+      quotes: ["currency_code"],
+    },
+  })),
   {
     id: "planner-holds-brief",
     kind: "bad",

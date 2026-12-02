@@ -36,7 +36,7 @@ import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import type { McpCapability } from "../../mcp/McpInvocationContext.ts";
 import * as McpSessionRegistry from "../../mcp/McpSessionRegistry.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
-import { SCHEDULING } from "../../mcp/toolkits/workstream/families.ts";
+import { LINKED_REPLY_TOOLS, SCHEDULING } from "../../mcp/toolkits/workstream/families.ts";
 import {
   dispatch,
   LoomOrchestratorTestLayer,
@@ -143,8 +143,11 @@ const call = (authorization: string, method: "GET" | "POST", path: string, body?
     return { status: response.status, body: (yield* response.json.pipe(Effect.orDie)) as any };
   });
 
-/** A user-role message as committed, with the `loom` stamp the dispatcher would have set. */
-const seedUserMessage = (threadId: ThreadId, id: string, humanAuthored: boolean) =>
+/**
+ * A user-role message as committed, with the `loom` stamp the dispatcher would have set; `linked`
+ * makes it a message from a thread on a linked machine.
+ */
+const seedUserMessage = (threadId: ThreadId, id: string, humanAuthored: boolean, linked = false) =>
   Effect.gen(function* () {
     const now = yield* DateTime.now;
     yield* (yield* EventSink.EventSinkV2).write({
@@ -166,6 +169,15 @@ const seedUserMessage = (threadId: ThreadId, id: string, humanAuthored: boolean)
             createdBy: "user",
             creationSource: humanAuthored ? "web" : "server",
             loom: { humanAuthored },
+            ...(linked
+              ? {
+                  linkedSender: {
+                    environmentId: "environment-sloth" as never,
+                    threadId: "sloth-root" as ThreadId,
+                    title: "Backup audit",
+                  },
+                }
+              : {}),
             createdAt: now,
             updatedAt: now,
           },
@@ -239,6 +251,38 @@ it.layer(TestLayer)("Loom agent routes", (it) => {
         assert.isTrue(after.humanEngaged);
         assert.include(after.activeTools, NOTIFY);
         assert.notInclude(after.denyList, NOTIFY);
+      }),
+  );
+
+  it.effect(
+    "a thread holding a message from a linked machine gets the reply tools; a child keeps its human-input rule",
+    () =>
+      Effect.gen(function* () {
+        const { threadId: root } = yield* seedThread({
+          threadId: "routes-crossed-root" as ThreadId,
+        });
+        const child = "routes-crossed-child" as ThreadId;
+        yield* spawnChild({ parentThreadId: root, threadId: child, role: "coder" });
+        const profileOf = (threadId: ThreadId) =>
+          Effect.flatMap(credential(threadId, ["workstream"]), (auth) =>
+            call(auth, "GET", "/session-profile"),
+          ).pipe(Effect.map((response) => response.body));
+        for (const threadId of [root, child])
+          for (const tool of LINKED_REPLY_TOOLS)
+            assert.notInclude((yield* profileOf(threadId)).activeTools, tool);
+        yield* seedUserMessage(root, "message:routes:crossed-root", false, true);
+        yield* seedUserMessage(child, "message:routes:crossed-child", false, true);
+        const crossedRoot = yield* profileOf(root);
+        const crossedChild = yield* profileOf(child);
+        for (const tool of LINKED_REPLY_TOOLS) {
+          assert.include(crossedRoot.activeTools, tool);
+          assert.include(crossedChild.activeTools, tool);
+        }
+        // Search and hand-off stay behind tool_search; a child nobody wrote to still has no ask.
+        assert.notInclude(crossedRoot.activeTools, "mcp__t3-code__linked_goal_handoff");
+        assert.isFalse(crossedChild.humanEngaged);
+        assert.notInclude(crossedChild.activeTools, ASK);
+        assert.notInclude(crossedChild.activeTools, NOTIFY);
       }),
   );
 

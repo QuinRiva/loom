@@ -1,4 +1,5 @@
 import type {
+  HandoffRemoteEnd,
   LoomThreadShellFields,
   OrchestrationV2ThreadShell,
   ThreadId,
@@ -19,14 +20,23 @@ type StartWorkstream = Pick<
 
 /**
  * The thread a handed-off or continued root came from (the handoff's origin,
- * the predecessor) with its start kind; null for any other thread.
+ * the predecessor) with its start kind; null for any other thread. `remote`: the
+ * origin is that thread on a linked machine, not in this environment.
  */
 export const threadStartOriginOf = (
   workstream: StartWorkstream | undefined,
-): { readonly start: ThreadStart; readonly threadId: ThreadId } | null => {
+): {
+  readonly start: ThreadStart;
+  readonly threadId: ThreadId;
+  readonly remote?: HandoffRemoteEnd;
+} | null => {
   if (workstream?.handoffOrigin) {
-    const { initiatedBy, threadId } = workstream.handoffOrigin;
-    return { start: initiatedBy === "human" ? "requested" : "agent", threadId };
+    const { initiatedBy, threadId, environment, title } = workstream.handoffOrigin;
+    return {
+      start: initiatedBy === "human" ? "requested" : "agent",
+      threadId,
+      ...(environment && { remote: { ...environment, title: title ?? "" } }),
+    };
   }
   return workstream?.continuesThreadId &&
     (workstream.kickoffAt === null || workstream.kickoffOrigin === "kickoff")

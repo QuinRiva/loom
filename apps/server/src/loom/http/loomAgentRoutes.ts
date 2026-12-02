@@ -31,6 +31,7 @@ import {
 import {
   ENGAGED_CHILD_TOOLS,
   HUMAN_INPUT,
+  LINKED_REPLY_TOOLS,
   withheldFrom,
 } from "../../mcp/toolkits/workstream/families.ts";
 import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
@@ -101,13 +102,16 @@ const readership = Effect.fn("loom.sessionReadership")(function* (threadId: Thre
     ),
     // A V2 `fork` (thread_fork) is a root the human drives, not a child.
     hasParent: thread.lineage.relationshipToParent === "subagent",
+    // A message or a handed-off brief from a linked machine: the thread may owe it a reply there.
+    crossed: messages.some((message) => message.linkedSender !== undefined),
   };
 });
 
 /**
  * The thread's profile. `humanEngaged` is seam 14's stamp on any user-role message (or the human's
  * Launch of a staged continuation), never a scheduled fire. An unengaged child loses
- * `mcp__t3-code__ask_user_question`; an engaged one also gets `mcp__t3-code__notify_thread`.
+ * `mcp__t3-code__ask_user_question`; an engaged one also gets `mcp__t3-code__notify_thread`. A
+ * thread that received a crossing from a linked machine gets `LINKED_REPLY_TOOLS`.
  */
 export const sessionProfile = Effect.fn("loom.sessionProfile")(function* (
   threadId: ThreadId,
@@ -118,7 +122,7 @@ export const sessionProfile = Effect.fn("loom.sessionProfile")(function* (
   // A query thread declares its author's tools, human input included, or its first request
   // misses the author's warm cache (plan query-threads §2.3); its ask route is refused anyway.
   const author = workstream?.role === DOCUMENT_QUERY_ROLE ? workstream.forkFromThreadId : null;
-  const { humanEngaged, hasParent } =
+  const { humanEngaged, hasParent, crossed } =
     author === null ? own : yield* readership(author).pipe(Effect.orElseSucceed(() => own));
   const config = yield* ServerConfig.ServerConfig;
   const promptDebugDir = loomPaths(config).workstreamPromptDebugDir;
@@ -137,12 +141,13 @@ export const sessionProfile = Effect.fn("loom.sessionProfile")(function* (
         role: workstream?.role ?? null,
         projectRoot: thread.worktreePath ?? process.cwd(),
       }).tools;
+  const engaged = !hasParent
+    ? activeTools
+    : humanEngaged
+      ? [...new Set([...activeTools, ...ENGAGED_CHILD_TOOLS])]
+      : activeTools.filter((name) => !HUMAN_INPUT.includes(name as never));
   return {
-    activeTools: !hasParent
-      ? activeTools
-      : humanEngaged
-        ? [...new Set([...activeTools, ...ENGAGED_CHILD_TOOLS])]
-        : activeTools.filter((name) => !HUMAN_INPUT.includes(name as never)),
+    activeTools: crossed ? [...new Set([...engaged, ...LINKED_REPLY_TOOLS])] : engaged,
     humanEngaged,
     hasParent,
     denyList: withheldFrom(activeTools),

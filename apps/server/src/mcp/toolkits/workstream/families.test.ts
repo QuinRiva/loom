@@ -19,6 +19,7 @@ import { ThreadToolkit } from "../thread/tools.ts";
 import { ToolSearchToolkit } from "../toolSearch/tools.ts";
 import { WorkflowToolkit } from "../workflow/tools.ts";
 import { WorktreeToolkit } from "../worktree/tools.ts";
+import { LINK_TOOL_NAMES } from "../../../loom/link/linkTools.ts";
 import { LOOM_TOOL_DEFS } from "./defs.ts";
 import {
   agentToolName,
@@ -28,6 +29,8 @@ import {
   DOCUMENT_QUERY,
   HUMAN_INPUT,
   LEAF_CORE,
+  LINK_ONLY,
+  LINKED,
   PULL_REQUESTS,
   SCHEDULING,
   TOOLSETS,
@@ -39,22 +42,23 @@ const namesOf = (toolkit: { readonly tools: Record<string, unknown> }) =>
   Object.keys(toolkit.tools).map(agentToolName);
 
 describe("Loom tool families", () => {
-  it("LEAF_CORE, DELEGATION, HISTORY and DOCUMENT_QUERY partition the 24 MCP tools with no overlap", () => {
+  it("LEAF_CORE, DELEGATION, HISTORY, DOCUMENT_QUERY and LINKED partition the 28 MCP tools with no overlap", () => {
     const families: ReadonlyArray<string> = [
       ...LEAF_CORE,
       ...DELEGATION,
       ...HISTORY,
       ...DOCUMENT_QUERY,
+      ...LINKED,
     ];
     expect(new Set(families).size).toBe(families.length);
     expect(families.toSorted()).toEqual(
       LOOM_TOOL_DEFS.map((def) => agentToolName(def.name)).toSorted(),
     );
-    expect(LOOM_TOOL_DEFS).toHaveLength(24);
+    expect(LOOM_TOOL_DEFS).toHaveLength(28);
     expect(HISTORY).toEqual(["mcp__t3-code__thread_search"]);
   });
 
-  it("every registered tool is in exactly one of the core, human-input, query and withheld lists or one CAPABILITIES entry", async () => {
+  it("every registered tool is in exactly one of the core, human-input, query, link-only and withheld lists or one CAPABILITIES entry", async () => {
     // Every `<toolkit>/tools.ts` beside this directory, so a toolkit added there is covered unasked.
     const toolkitsDir = NodePath.join(import.meta.dirname, "..");
     const modules = await Promise.all(
@@ -73,10 +77,12 @@ describe("Loom tool families", () => {
         )
         .flatMap(namesOf),
       ...LOOM_TOOL_DEFS.map((def) => agentToolName(def.name)),
+      ...LINK_TOOL_NAMES.map(agentToolName),
     ]);
     const listed: ReadonlyArray<string> = [
       ...LEAF_CORE,
       ...HUMAN_INPUT,
+      ...LINK_ONLY,
       ...DOCUMENT_QUERY,
       ...UPSTREAM_WITHHELD_TOOLS,
       ...CAPABILITIES.flatMap((capability) => capability.tools),

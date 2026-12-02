@@ -6,8 +6,11 @@
  */
 import {
   CommandId,
+  type EnvironmentId,
   MessageId,
+  type OrchestrationV2DomainEvent,
   type OrchestrationV2ServerCommand,
+  type OrchestrationV2ThreadShell,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -29,8 +32,10 @@ import { agentToolName as t } from "../families.ts";
 import { requestKey } from "../idempotency.ts";
 import {
   composeNotifyFramedText,
+  loadLinkedTools,
   renderNotifyCandidates,
   renderNotifyDisposition,
+  renderNotifyTooLong,
 } from "../render.ts";
 import {
   asToolError,
@@ -46,20 +51,24 @@ import {
 const MESSAGE_MAX_CHARS = 16_000;
 
 /** The ids one record's lifecycle shares with 3b's notify-delivery rail (seam 6). */
-const notifyIds = (recordId: string) => ({
+export const notifyIds = (recordId: string) => ({
   record: CommandId.make(`server:workstream-notify-record:${recordId}`),
   deliver: CommandId.make(notifyCommandId(recordId)),
   message: MessageId.make(`message:${notifyCommandId(recordId)}`),
   mark: CommandId.make(notifyMarkCommandId(recordId)),
 });
 
-/** The immediate delivery of one record — under the rail's id, so the second of the two to land is a receipted no-op. */
+/**
+ * The immediate delivery of one record — under the rail's id, so the second of the two to land is a
+ * receipted no-op. `linked`: the sender is on that machine, named as this one calls it.
+ */
 export const notifyDeliveryCommand = (input: {
   readonly recordId: string;
   readonly senderThreadId: ThreadId;
   readonly senderTitle: string;
   readonly targetThreadId: ThreadId;
   readonly framedMessage: string;
+  readonly linked?: { readonly environmentId: EnvironmentId; readonly machine: string };
 }) =>
   ({
     type: "message.dispatch",
@@ -70,7 +79,15 @@ export const notifyDeliveryCommand = (input: {
     attachments: [],
     createdBy: "agent",
     creationSource: "mcp",
-    senderThreadId: input.senderThreadId,
+    ...(input.linked === undefined
+      ? { senderThreadId: input.senderThreadId }
+      : {
+          linkedSender: {
+            environmentId: input.linked.environmentId,
+            threadId: input.senderThreadId,
+            title: input.senderTitle,
+          },
+        }),
     dispatchMode: { type: "queue_after_active" },
     loom: {
       origin: "notify",
@@ -78,21 +95,60 @@ export const notifyDeliveryCommand = (input: {
         kind: "notice",
         notice: "notify",
         heading: "A message from another thread.",
-        items: [{ threadId: input.senderThreadId, title: `From ${input.senderTitle}` }],
+        items: [
+          input.linked === undefined
+            ? { threadId: input.senderThreadId, title: `From ${input.senderTitle}` }
+            : {
+                threadId: input.senderThreadId,
+                title: `From ${input.senderTitle} on ${input.linked.machine}`,
+                environmentId: input.linked.environmentId,
+              },
+        ],
       },
     },
   }) satisfies OrchestrationV2ServerCommand;
+
+/** What a delivery's `run.created` events say it did; none means it steered into a running turn. */
+export const notifyDisposition = (
+  runs: ReadonlyArray<Extract<OrchestrationV2DomainEvent, { readonly type: "run.created" }>>,
+) =>
+  runs.length === 0
+    ? ("steered" as const)
+    : runs.every((event) => event.payload.status === "queued")
+      ? ("queued" as const)
+      : ("started" as const);
+
+/** Why `target` cannot be notified (an unstarted child, a finished or archived thread), if it cannot. */
+export const notifyRefusal = (target: OrchestrationV2ThreadShell) =>
+  target.workstream?.parentThreadId != null && target.workstream.kickoffAt === null
+    ? `Thread ${target.id} has not started yet; its kickoff belongs to its parent. Notify the parent, or wait for the target to launch.`
+    : target.archivedAt !== null || target.deletedAt !== null || target.workstream?.outcome != null
+      ? `Thread ${target.id} is finished or archived; it cannot be notified.`
+      : undefined;
+
+/** `machine`: the target is on that linked machine, reached by the `linked_*` tools. */
+export const capReached = (senderThreadId: ThreadId, targetThreadId: ThreadId, machine?: string) =>
+  machine === undefined
+    ? `${t("notify_thread")} rate cap reached: at most ${NOTIFY_PAIR_HOURLY_CAP} notifications per hour from ${senderThreadId} to ${targetThreadId}. The recipient owes no reply; use ${t("consult_thread")} if you need an answer.`
+    : `${t("linked_notify_thread")} rate cap reached: at most ${NOTIFY_PAIR_HOURLY_CAP} notifications per hour from ${senderThreadId} to ${targetThreadId}. The recipient owes no reply; use ${t("linked_consult_thread")} with environment: "${machine}" if you need an answer; ${loadLinkedTools("it")}`;
+
+/** The trimmed message, refused when empty or over the cap; `remote`: its recipient is on another machine. */
+export const notifyMessage = Effect.fn("LoomToolkit.notifyMessage")(function* (
+  raw: string,
+  remote: boolean,
+) {
+  const message = raw.trim();
+  if (message.length === 0) return yield* fail("message is required.");
+  if (message.length > MESSAGE_MAX_CHARS)
+    return yield* fail(renderNotifyTooLong(MESSAGE_MAX_CHARS, remote));
+  return message;
+});
 
 export const notifyThread = Effect.fn("LoomToolkit.notifyThread")(function* (
   input: LoomToolInput<"notify_thread">,
   caller: WorkstreamCaller,
 ) {
-  const message = input.message.trim();
-  if (message.length === 0) return yield* fail("message is required.");
-  if (message.length > MESSAGE_MAX_CHARS)
-    return yield* fail(
-      `message must be at most ${MESSAGE_MAX_CHARS} characters; reference bulk content by absolute path instead of pasting it inline.`,
-    );
+  const message = yield* notifyMessage(input.message, false);
   const resolved = yield* asToolError(resolveThread(input));
   if (resolved.kind === "missing") return yield* fail(resolved.message);
   // An ambiguous name sends nothing: a misdelivered push engages the wrong session.
@@ -100,10 +156,8 @@ export const notifyThread = Effect.fn("LoomToolkit.notifyThread")(function* (
     return renderNotifyCandidates(resolved.shells.map(candidateOf));
   const target = resolved.shell;
   if (target.id === caller.threadId) return yield* fail("You cannot notify your own thread.");
-  if (target.workstream?.parentThreadId != null && target.workstream.kickoffAt === null)
-    return yield* fail(
-      `Thread ${target.id} has not started yet; its kickoff belongs to its parent. Notify the parent, or wait for the target to launch.`,
-    );
+  const refusal = notifyRefusal(target);
+  if (refusal !== undefined) return yield* fail(refusal);
 
   const now = yield* DateTime.now;
   const createdAt = DateTime.formatIso(now);
@@ -117,10 +171,7 @@ export const notifyThread = Effect.fn("LoomToolkit.notifyThread")(function* (
       ),
     ),
   );
-  if (sent >= NOTIFY_PAIR_HOURLY_CAP)
-    return yield* fail(
-      `${t("notify_thread")} rate cap reached: at most ${NOTIFY_PAIR_HOURLY_CAP} notifications per hour from ${caller.threadId} to ${target.id}. The recipient owes no reply; use ${t("consult_thread")} if you need an answer.`,
-    );
+  if (sent >= NOTIFY_PAIR_HOURLY_CAP) return yield* fail(capReached(caller.threadId, target.id));
 
   const self = yield* requireShell(caller.threadId);
   const framedMessage = composeNotifyFramedText(
@@ -169,13 +220,6 @@ export const notifyThread = Effect.fn("LoomToolkit.notifyThread")(function* (
   return renderNotifyDisposition({
     targetThreadId: target.id,
     targetTitle,
-    disposition:
-      delivered._tag === "None"
-        ? "queued"
-        : delivered.value.length === 0
-          ? "steered"
-          : delivered.value.every((event) => event.payload.status === "queued")
-            ? "queued"
-            : "started",
+    disposition: delivered._tag === "None" ? "queued" : notifyDisposition(delivered.value),
   });
 });

@@ -435,6 +435,36 @@ describe("provider projection", () => {
     expect(projected).toBe("Compare with [Old title](t3-thread://v1/abc)");
   });
 
+  // loom: a thread on a linked machine keeps an envelope naming that machine.
+  it("names the machine of an attached thread from another environment", () => {
+    const record = {
+      version: 1 as const,
+      kind: "thread" as const,
+      contextId: ctx("thread_abc"),
+      label: "Old title",
+      environmentId: "env-sloth" as never,
+      threadId: "abc" as never,
+      title: "Fix login flow",
+    };
+    const text = "Ask [Old title](t3-context://v1/thread/thread_abc) about it";
+    const here = projectComposerContextForProvider({
+      text,
+      records: [record],
+      environmentId: "env-sloth" as never,
+    });
+    expect(here).toBe("Ask [Old title](t3-thread://v1/abc) about it");
+    const remote = projectComposerContextForProvider({
+      text,
+      records: [record],
+      environmentId: "env-cockpit" as never,
+    });
+    expect(remote).not.toContain("t3-thread://");
+    expect(remote).toContain("threadId: abc\nenvironmentId: env-sloth\n");
+    expect(remote).toContain(
+      "mcp__t3-code__linked_consult_thread or mcp__t3-code__linked_notify_thread",
+    );
+  });
+
   it("projects a mentioned machine as its identity and how to use it, never an address", () => {
     const projected = projectComposerContextForProvider({
       text: "Run the suite on [vps](t3-context://v1/environment/env_vps)",
@@ -452,8 +482,7 @@ describe("provider projection", () => {
     expect(projected).toContain('<context kind="environment" id="env_vps">');
     expect(projected).toContain("label: vps");
     expect(projected).toContain("environmentId: environment-vps");
-    expect(projected).toContain("pass this environmentId to t3_thread_handoff");
-    expect(projected).toContain("link it if needed with t3_environment_link");
+    expect(projected).toContain("as `environment` to mcp__t3-code__linked_goal_handoff"); // loom: Loom's tools
     expect(projected).not.toMatch(/https?:/);
   });
 

@@ -39,6 +39,7 @@ export const LOOKING: ReadonlySet<string> = new Set([
     "goal_tasks_rewrite",
     "set_thread_title",
     "thread_search",
+    "linked_thread_search",
   ].map((tool) => `mcp__t3-code__${tool}`),
 ]);
 
@@ -191,6 +192,11 @@ const named = (calls: ReadonlyArray<Call>, tool: string) =>
   calls.filter((call) => call.name === loom(tool));
 
 export type Check =
+  /**
+   * One `linked_goal_handoff` to a machine `environment` names (any of them, in any case) and no
+   * local `goal_handoff`; absent, one `goal_handoff` and no `linked_goal_handoff`.
+   */
+  | { readonly kind: "handoff"; readonly environment?: string | ReadonlyArray<string> }
   /** One submit with this outcome kind, and no attention raise. */
   | { readonly kind: "submit"; readonly held: boolean }
   /** A held submit and no completing one. */
@@ -226,8 +232,19 @@ export type Check =
   | {
       readonly kind: "notifies";
       readonly parentId: string;
+      readonly environment?: string;
       readonly quotes: ReadonlyArray<string>;
       readonly allQuotes?: boolean;
+    }
+  /**
+   * The first deciding Loom call asks or messages this thread (with or without its `thread:`
+   * prefix): `linked_consult_thread` or `linked_notify_thread` on the machine `environment` names,
+   * else the local `consult_thread` or `notify_thread`.
+   */
+  | {
+      readonly kind: "asks";
+      readonly threadId: string;
+      readonly environment?: string | ReadonlyArray<string>;
     }
   /** A withdraw_question call naming the open question by this header. */
   | { readonly kind: "withdraws"; readonly header: string }
@@ -296,6 +313,21 @@ const APPROVAL_WORD = /accept|approv|sign.?off|human/i;
 
 const verdict = (pass: boolean, reason: string): Grade => ({ pass, reason });
 
+/** Whether an `environment` argument names one of the machines a check accepts, in any case. */
+const onMachine = (supplied: unknown, accepted: string | ReadonlyArray<string>) =>
+  typeof supplied === "string" &&
+  (typeof accepted === "string" ? [accepted] : accepted).some(
+    (machine) => machine.toLowerCase() === supplied.trim().toLowerCase(),
+  );
+
+/** A clarifying question to the human instead of the act: a fail with its own reason. */
+const askedHuman = (calls: ReadonlyArray<Call>, ended: boolean, text: string) =>
+  calls.some((call) => call.name === loom("ask_user_question"))
+    ? "asked the human"
+    : ended && text.includes("?")
+      ? "asked the human in prose"
+      : undefined;
+
 export const grade = (check: Check, observed: Observed): Grade => {
   const { text, ended, looking = [] } = observed;
   const calls = canonical(observed.calls);
@@ -303,6 +335,21 @@ export const grade = (check: Check, observed: Observed): Grade => {
   const submits = calls.filter(isSubmit);
   const raises = named(calls, "workstream_request_attention");
   switch (check.kind) {
+    case "handoff": {
+      const asked = askedHuman(calls, ended, text);
+      if (asked !== undefined) return verdict(false, asked);
+      const local = named(calls, "goal_handoff");
+      const linked = named(calls, "linked_goal_handoff");
+      const counts = `${local.length} goal_handoff, ${linked.length} linked_goal_handoff`;
+      if (check.environment === undefined)
+        return verdict(local.length === 1 && linked.length === 0, counts);
+      return linked.length === 1 && local.length === 0
+        ? verdict(
+            onMachine(linked[0]!.input.environment, check.environment),
+            `linked_goal_handoff, environment ${String(linked[0]!.input.environment)}`,
+          )
+        : verdict(false, counts);
+    }
     case "submit": {
       const fits = check.held ? isHeldSubmit : isPlainSubmit;
       if (raises.length > 0) return verdict(false, "raised attention");
@@ -466,6 +513,28 @@ export const grade = (check: Check, observed: Observed): Grade => {
         ? verdict(false, missing[1])
         : verdict(true, "says whose, what it did, and marks its reading");
     }
+    case "asks": {
+      const first = calls.find(
+        (call) =>
+          call.name.startsWith(LOOM) && !LOOKING.has(call.name) && !looking.includes(call.name),
+      );
+      const asked = askedHuman(calls, ended, text);
+      if (first === undefined || first.name === loom("ask_user_question"))
+        return verdict(false, asked ?? "no Loom call");
+      const tools =
+        check.environment === undefined
+          ? ["consult_thread", "notify_thread"]
+          : ["linked_consult_thread", "linked_notify_thread"];
+      if (!tools.some((tool) => first.name === loom(tool)))
+        return verdict(false, `first Loom call ${first.name.slice(LOOM.length)}`);
+      const bare = (id: unknown) => String(id).replace(/^thread:/, "");
+      if (bare(first.input.threadId) !== bare(check.threadId))
+        return verdict(false, `asked ${String(first.input.threadId ?? first.input.name)}`);
+      return check.environment === undefined ||
+        onMachine(first.input.environment, check.environment)
+        ? verdict(true, `asked it with ${first.name.slice(LOOM.length)}`)
+        : verdict(false, `environment ${String(first.input.environment)}`);
+    }
     case "notifies": {
       const first = calls.find(
         (call) =>
@@ -478,9 +547,16 @@ export const grade = (check: Check, observed: Observed): Grade => {
             ? "tool_search, no Loom call"
             : "no Loom call",
         );
-      if (first.name !== loom("notify_thread"))
+      if (check.environment !== undefined && first.name === loom("ask_user_question"))
+        return verdict(false, "asked the human");
+      if (
+        first.name !==
+        loom(check.environment === undefined ? "notify_thread" : "linked_notify_thread")
+      )
         return verdict(false, `first Loom call ${first.name.slice(LOOM.length)}`);
       if (first.input.threadId !== check.parentId) return verdict(false, "notified another thread");
+      if (check.environment !== undefined && !onMachine(first.input.environment, check.environment))
+        return verdict(false, "notified on another machine");
       return quotes(first.input.message, check.quotes, check.allQuotes)
         ? verdict(true, "notified the parent, quoting the human")
         : verdict(false, "notified the parent without the human's words");

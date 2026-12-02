@@ -1,9 +1,14 @@
 /**
  * `consult_thread`: a read-only question to any thread by id or fuzzy name (ambiguous returns
- * candidates). The fork reads the target's strong `nativeThreadRef`, never a guessed path; a thread
- * without one is refused. The consult is recorded on the asker for the board's edges.
+ * candidates), forked from the target's strong `nativeThreadRef` and recorded on the asker.
+ * `linked_consult_thread` (`linked.ts`) asks a thread on a linked machine and records it the same way.
  */
-import { CommandId, type OrchestrationV2ThreadShell } from "@t3tools/contracts";
+import {
+  CommandId,
+  type OrchestrationV2ThreadShell,
+  type PeerLinkName,
+  type ThreadId,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -23,7 +28,7 @@ const QUESTION_MAX_CHARS = 8_000;
  * strong ref) and the directory the fork runs in: the target's worktree, else the directory its
  * latest provider session ran in (the project root, as `RuntimePolicy` resolved it).
  */
-const consultSource = Effect.fn("LoomToolkit.consultSource")(function* (
+export const consultSource = Effect.fn("LoomToolkit.consultSource")(function* (
   shell: OrchestrationV2ThreadShell,
 ) {
   const { providerThreads, providerSessions } = yield* asToolError(
@@ -49,14 +54,62 @@ const consultSource = Effect.fn("LoomToolkit.consultSource")(function* (
   return { sessionFile: ref.nativeId, ...(cwd == null ? {} : { cwd }) };
 });
 
+/** Records one answered consult on the asker. Best-effort: a failed record never costs the answer. */
+export const recordConsult = Effect.fn("LoomToolkit.recordConsult")(function* (
+  caller: WorkstreamCaller,
+  consult: {
+    readonly targetThreadId: ThreadId;
+    readonly targetTitle: string;
+    readonly question: string;
+    readonly answer: string;
+    readonly startedAt: DateTime.Utc;
+    readonly forkSessionPath?: string | undefined;
+    readonly targetEnvironment?: PeerLinkName;
+  },
+) {
+  const finishedAt = yield* DateTime.now;
+  yield* dispatch({
+    type: "thread.consult.record",
+    commandId: CommandId.make(`server:consult-thread:${yield* requestKey(undefined)}`),
+    threadId: caller.threadId,
+    createdAt: DateTime.formatIso(finishedAt),
+    targetThreadId: consult.targetThreadId,
+    targetTitle: consult.targetTitle || consult.targetThreadId,
+    question: consult.question,
+    answer: consult.answer,
+    resolved: true,
+    durationMs: Math.max(
+      0,
+      DateTime.toEpochMillis(finishedAt) - DateTime.toEpochMillis(consult.startedAt),
+    ),
+    ...(consult.forkSessionPath === undefined ? {} : { forkSessionPath: consult.forkSessionPath }),
+    ...(consult.targetEnvironment === undefined
+      ? {}
+      : { targetEnvironment: consult.targetEnvironment }),
+  }).pipe(
+    Effect.catch((cause) =>
+      Effect.logWarning("loom.consult.record-failed", {
+        targetThreadId: consult.targetThreadId,
+        cause,
+      }),
+    ),
+  );
+});
+
+/** The trimmed question, refused when empty or over the cap. */
+export const consultQuestion = Effect.fn("LoomToolkit.consultQuestion")(function* (raw: string) {
+  const question = raw.trim();
+  if (question.length === 0) return yield* fail("question is required.");
+  if (question.length > QUESTION_MAX_CHARS)
+    return yield* fail(`question must be at most ${QUESTION_MAX_CHARS} characters.`);
+  return question;
+});
+
 export const consultThread = Effect.fn("LoomToolkit.consultThread")(function* (
   input: LoomToolInput<"consult_thread">,
   caller: WorkstreamCaller,
 ) {
-  const question = input.question.trim();
-  if (question.length === 0) return yield* fail("question is required.");
-  if (question.length > QUESTION_MAX_CHARS)
-    return yield* fail(`question must be at most ${QUESTION_MAX_CHARS} characters.`);
+  const question = yield* consultQuestion(input.question);
   const resolved = yield* asToolError(resolveThread(input));
   if (resolved.kind === "missing") return yield* fail(resolved.message);
   if (resolved.kind === "candidates")
@@ -78,24 +131,13 @@ export const consultThread = Effect.fn("LoomToolkit.consultThread")(function* (
       ),
     ),
   );
-  const finishedAt = yield* DateTime.now;
-  // Best-effort: a failed record never costs the asker its answer.
-  yield* dispatch({
-    type: "thread.consult.record",
-    commandId: CommandId.make(`server:consult-thread:${yield* requestKey(undefined)}`),
-    threadId: caller.threadId,
-    createdAt: DateTime.formatIso(finishedAt),
+  yield* recordConsult(caller, {
     targetThreadId: target.id,
-    targetTitle: target.title || target.id,
+    targetTitle: target.title,
     question,
     answer,
-    resolved: true,
-    durationMs: Math.max(0, DateTime.toEpochMillis(finishedAt) - DateTime.toEpochMillis(startedAt)),
-    ...(forkSessionPath === undefined ? {} : { forkSessionPath }),
-  }).pipe(
-    Effect.catch((cause) =>
-      Effect.logWarning("loom.consult.record-failed", { targetThreadId: target.id, cause }),
-    ),
-  );
+    startedAt,
+    forkSessionPath,
+  });
   return answer;
 });

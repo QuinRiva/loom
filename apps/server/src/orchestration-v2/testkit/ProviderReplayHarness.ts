@@ -497,6 +497,7 @@ export function layerWithRegistry<Error>(
         layerServerConfig,
         layerServerSettings,
         Layer.mock(ThreadWorktreeRestore)({ takeRecreated: () => Effect.undefined }),
+        ProviderTurnStartServiceTestkit.layerEnvironmentIdentity, // loom: thread mentions name their machine
       ),
     ),
   );
@@ -507,6 +508,7 @@ export function layerWithRegistry<Error>(
         McpAppModelContext.layerEmpty,
         layerStores,
         layerProviderSessionManagerProvided,
+        ProviderTurnStartServiceTestkit.layerEnvironmentIdentity, // loom: thread mentions name their machine
       ),
     ),
   );

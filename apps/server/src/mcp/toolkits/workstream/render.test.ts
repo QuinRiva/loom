@@ -8,12 +8,19 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Struct from "effect/Struct";
+import {
+  formatComposerContextReference,
+  projectComposerContextForProvider,
+  threadContextRecord,
+  toKindScopedComposerContextId,
+} from "@t3tools/shared/composerContextReferences";
 import { describe, expect, it } from "vite-plus/test";
 
 import { formatWakeTimestamp } from "../../../loom/orchestration/dispatcher/wakes.ts";
 import { emptyWorkstream } from "../../../loom/projection/LoomStore.ts";
 import {
   appendWarnings,
+  loadLinkedTools,
   renderConsultCandidates,
   renderSubmitOutcome,
   renderWorkstreamList,
@@ -280,5 +287,30 @@ describe("renderConsultCandidates", () => {
       ].join("\n"),
     );
     expect(renderConsultCandidates([])).toBe("No matching thread was found.");
+  });
+});
+
+describe("loadLinkedTools", () => {
+  // packages/shared cannot import this module, so its two sentences carry the clause as a literal.
+  it("ends the composer's sentences for a thread and a machine on a linked machine", () => {
+    const thread = threadContextRecord(
+      { environmentId: "environment-sloth" as never, threadId: "t1" as never },
+      "Invoice PDF currency",
+    );
+    const machine = {
+      version: 1 as const,
+      kind: "environment" as const,
+      contextId: toKindScopedComposerContextId("environment", "environment-sloth"),
+      label: "sloth",
+      environmentId: "environment-sloth" as never,
+    };
+    for (const record of [thread, machine])
+      expect(
+        projectComposerContextForProvider({
+          text: `Ask ${formatComposerContextReference(record)}.`,
+          records: [record],
+          environmentId: "environment-cockpit" as never,
+        }),
+      ).toContain(`; ${loadLinkedTools("they")}`);
   });
 });

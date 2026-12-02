@@ -12,6 +12,9 @@ export const AUTHOR_LABELS = {
   /** A root whose first message another agent wrote (`goal_handoff`, `goal_continue`). */
   agentRoot: (senderThreadId: string) =>
     `[Brief from another agent (thread ${senderThreadId}), not from the human]`,
+  /** The same from a thread on a linked machine (upstream's `linkedSender`). */
+  linkedAgentRoot: (senderThreadId: string) =>
+    `[Brief from another agent (thread ${senderThreadId} on another machine), not from the human]`,
   /** A scheduled-task fire; `createdBy` on the message is the task's creator. */
   scheduledByHuman: "[Scheduled-task prompt, written earlier by the human]",
   scheduledByAgent: "[Scheduled-task prompt, written earlier by an agent]",
@@ -29,6 +32,7 @@ export interface AuthoredMessage {
   readonly creationSource: string;
   readonly scheduledTaskId?: string | undefined;
   readonly senderThreadId?: string | undefined;
+  readonly linkedSender?: { readonly threadId: string } | undefined;
   readonly loom?:
     | {
         readonly origin?: "kickoff" | "orchestrator" | "control_notice" | "notify" | undefined;
@@ -65,6 +69,8 @@ export const authorLabel = (message: AuthoredMessage): string | null => {
   if ((origin === "orchestrator" || origin === "kickoff") && message.hasParent)
     return AUTHOR_LABELS.parent;
   if (message.senderThreadId !== undefined) return AUTHOR_LABELS.agentRoot(message.senderThreadId);
+  if (message.linkedSender !== undefined)
+    return AUTHOR_LABELS.linkedAgentRoot(message.linkedSender.threadId);
   return UPSTREAM_RESUME_MESSAGE_ID.test(message.messageId)
     ? AUTHOR_LABELS.automatedResume
     : AUTHOR_LABELS.automation;

@@ -18,6 +18,7 @@ import { MessageCopyButton } from "~/components/chat/MessageCopyButton";
 import { cn } from "~/lib/utils";
 
 import type { LoomPromotionRow, LoomReceiptState, LoomTimelineRow } from "./loomTimelineRows";
+import { RemoteThreadChip } from "./remoteThread";
 import { ThreadLinkChip } from "./verifiedFileChips";
 
 export const HANDOFF_FAILURE_REASON =
@@ -86,11 +87,21 @@ export function LoomTimelineRowView({
         {row.destinations.map((destination) => (
           <span key={destination.threadId} className="flex min-w-0 items-center gap-1.5">
             <span className="min-w-0 truncate">
-              <ThreadLinkChip
-                label={destination.title ?? "another thread"}
-                threadId={destination.threadId}
-                environmentId={environmentId}
-              />
+              {destination.machine ? (
+                <RemoteThreadChip
+                  viaEnvironmentId={environmentId}
+                  machine={destination.machine}
+                  threadId={destination.threadId}
+                  title={destination.title}
+                  panelRef={scopeThreadRef(environmentId, row.sourceThreadId)}
+                />
+              ) : (
+                <ThreadLinkChip
+                  label={destination.title ?? "another thread"}
+                  threadId={destination.threadId}
+                  environmentId={environmentId}
+                />
+              )}
             </span>
             {destination.state ? <span className="shrink-0">{destination.state}</span> : null}
           </span>

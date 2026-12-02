@@ -4,10 +4,12 @@ import {
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
 import {
+  type EnvironmentId,
   type LoomConsultStep,
   type LoomLiveConsult,
   type OrchestrationV2ProjectedTurnItem,
   ProviderInstanceId,
+  type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
@@ -21,13 +23,14 @@ import { TimelineRowCtx } from "~/components/chat/timelineRowContext";
 import { Button } from "~/components/ui/button";
 import { WorkstreamModelPill } from "~/components/WorkstreamModelPill";
 import { cn } from "~/lib/utils";
-import { useThreadShell } from "~/state/entities";
+import { useQuietThreadShell, useThreadShell } from "~/state/entities";
 import { useTurnItemDetail } from "~/state/queries";
 import { useAtomCommand } from "~/state/use-atom-command";
 
 import { formatCostUsd } from "./costFormat";
 import { useLiveConsult } from "./liveConsult";
 import { loomCommands } from "./loomGoalState";
+import { RemoteThreadChip, useRemoteThreads } from "./remoteThread";
 import { formatElapsed, StepElapsed } from "./StepElapsed";
 import { ThreadLinkChip } from "./verifiedFileChips";
 
@@ -75,12 +78,25 @@ export const ConsultCardRow = memo(function ConsultCardRow({
   > | null;
   const text = (key: string) =>
     typeof input?.[key] === "string" && input[key].trim() ? input[key].trim() : null;
-  const [targetThreadId, targetName, question] = [text("threadId"), text("name"), text("question")];
+  const [typedThreadId, targetName, question] = [text("threadId"), text("name"), text("question")];
+  // A question to a thread on a linked machine names it as the agent did: label or environment id.
+  const machine = text("environment");
+  // The asker's record of an answered consult holds the target's id and title as resolved, which a
+  // thread on a linked machine has no shell here to give. Agents add or drop the `thread:` prefix.
+  const recorded = useQuietThreadShell(
+    typedThreadId === null
+      ? null
+      : scopeThreadRef(ctx.activeThreadEnvironmentId, projectedItem.sourceThreadId),
+  )?.source.workstream?.consults.find(
+    (consult) => bareThreadId(consult.targetThreadId) === bareThreadId(typedThreadId ?? ""),
+  );
+  const targetThreadId = recorded?.targetThreadId ?? typedThreadId;
   const target = useThreadShell(
-    targetThreadId === null
+    targetThreadId === null || machine !== null
       ? null
       : scopeThreadRef(ctx.activeThreadEnvironmentId, targetThreadId as ThreadId),
   );
+  const targetTitle = target?.title ?? recorded?.targetTitle ?? targetName;
   const startedAt = item.startedAt === null ? null : DateTime.formatIso(item.startedAt);
   const completedAt =
     status === "waiting" || item.completedAt === null ? null : DateTime.formatIso(item.completedAt);
@@ -105,11 +121,19 @@ export const ConsultCardRow = memo(function ConsultCardRow({
   return (
     <ConsultCardView
       status={status}
-      targetLabel={target?.title ?? targetName ?? "another thread"}
+      targetLabel={`${targetTitle ?? "another thread"}${machine ? ` on ${machine}` : ""}`}
       target={
-        targetThreadId ? (
+        machine ? (
+          <RemoteConsultTarget
+            viaEnvironmentId={ctx.activeThreadEnvironmentId}
+            machine={machine}
+            threadId={targetThreadId as ThreadId | null}
+            name={targetTitle}
+            panelRef={ctx.threadRef}
+          />
+        ) : targetThreadId ? (
           <ThreadLinkChip
-            label={target?.title ?? targetThreadId}
+            label={targetTitle ?? targetThreadId}
             threadId={targetThreadId}
             environmentId={ctx.activeThreadEnvironmentId}
           />
@@ -167,6 +191,42 @@ export const ConsultCardRow = memo(function ConsultCardRow({
     />
   );
 });
+
+const bareThreadId = (id: string) => id.replace(/^thread:/, "");
+
+/** The asked thread on another machine, `machine` matched to a link by environment id or label. */
+export function RemoteConsultTarget({
+  viaEnvironmentId,
+  machine,
+  threadId,
+  name,
+  panelRef,
+}: {
+  viaEnvironmentId: EnvironmentId;
+  machine: string;
+  threadId: ThreadId | null;
+  name: string | null;
+  panelRef: ScopedThreadRef | null;
+}) {
+  const { machines } = useRemoteThreads(viaEnvironmentId);
+  const linked = [...(machines ?? [])].find(
+    ([environmentId, label]) =>
+      environmentId === machine || label.toLowerCase() === machine.toLowerCase(),
+  );
+  return (
+    <RemoteThreadChip
+      viaEnvironmentId={viaEnvironmentId}
+      machine={
+        linked
+          ? { environmentId: linked[0], label: linked[1] }
+          : { environmentId: null, label: machine }
+      }
+      threadId={threadId}
+      title={name ?? threadId}
+      panelRef={panelRef}
+    />
+  );
+}
 
 export type ConsultStatus = "waiting" | "answered" | "failed";
 

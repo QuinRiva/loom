@@ -678,3 +678,36 @@ export const awaitStoredEvent = Effect.fn("loom.testkit.awaitStoredEvent")(funct
     );
   return Option.getOrThrow(found).event;
 });
+
+/** A provider thread on `threadId` with the given native session ref. */
+export const seedProviderThread = Effect.fn("loom.testkit.seedProviderThread")(function* (
+  threadId: ThreadId,
+  ref: { readonly driver: string; readonly nativeId: string; readonly strength: "strong" | "weak" },
+) {
+  const now = yield* DateTime.now;
+  yield* writeEvents([
+    {
+      id: EventId.make(`event:consult-test:provider-thread:${threadId}`),
+      type: "provider-thread.updated",
+      threadId,
+      occurredAt: now,
+      payload: {
+        id: ProviderThreadId.make(`provider-thread:consult:${threadId}`),
+        driver: ProviderDriverKind.make(ref.driver),
+        providerInstanceId: testModelSelection.instanceId,
+        providerSessionId: null,
+        appThreadId: threadId,
+        ownerNodeId: null,
+        nativeThreadRef: { ...ref, driver: ProviderDriverKind.make(ref.driver) },
+        nativeConversationHeadRef: null,
+        status: "active",
+        firstRunOrdinal: 1,
+        lastRunOrdinal: 1,
+        handoffIds: [],
+        forkedFrom: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+    },
+  ]);
+});

@@ -1,61 +1,102 @@
 /**
- * `mcp__t3-code__goal_handoff`: a new goal and root in a fresh worktree, started on the brief. The
- * thread carries the goal before its first message so the first session composes with it. A cheap
- * model refuses a likely duplicate unless `notDuplicateOf` overrides; a failed check proceeds.
+ * `mcp__t3-code__goal_handoff`: a new goal and root in a fresh worktree here, started on the brief
+ * (`handOffRoot`), recorded on the caller. `linked_goal_handoff` (`linked.ts`) starts one on a
+ * linked machine and records it the same way.
  *
  * @module mcp/toolkits/workstream/handlers/goalHandoff
  */
 import {
-  type CommandId,
   GoalId,
   HANDOFF_DRAFTER_ROLE,
-  type ProjectId,
+  type HandoffRemoteEnd,
+  type LoomThreadWorkstream,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import * as GitWorkflowService from "../../../../git/GitWorkflowService.ts";
-import { findHandoffDuplicates } from "../../../../loom/handoff/handoffDuplicates.ts";
+import { handOffRoot } from "../../../../loom/handoff/handedOffRoot.ts";
+import { machineNamed } from "../../../../loom/link/LoomLinkClient.ts";
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";
-import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ProjectService from "../../../../project/ProjectService.ts";
 import type { WorkstreamCaller } from "../authorisation.ts";
-import { LoomToolError, type LoomToolInput } from "../defs.ts";
+import type { LoomToolInput } from "../defs.ts";
 import { agentToolName as t } from "../families.ts";
 import { createdUuid, requestKey, stableCommandId, stableThreadId } from "../idempotency.ts";
-import { asToolError, dispatch, fail, nowIso, publishGoal, requireShell } from "./shared.ts";
+import { renderHandoffDuplicates, renderProjectIsMachine } from "../render.ts";
+import { asToolError, dispatch, fail, nowIso, requireShell } from "./shared.ts";
 
-const slugifyTitle = (title: string): string => {
-  const slug = title.toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
-  return /[a-z0-9]/.test(slug) ? slug : "goal";
-};
-
-export const goalHandoff = Effect.fn("LoomToolkit.goalHandoff")(function* (
-  input: LoomToolInput<"goal_handoff">,
+/**
+ * A durable trace on the caller (and, for a drafter, on the session it forked from, which outlives
+ * the archived drafter) of the root a hand-off created, here or on `destinationEnvironment`.
+ */
+export const recordHandoff = Effect.fn("LoomToolkit.recordHandoff")(function* (
   caller: WorkstreamCaller,
+  workstream: LoomThreadWorkstream | null,
+  key: string,
+  destination: {
+    readonly goalId: GoalId;
+    readonly threadId: ThreadId;
+    readonly environment?: HandoffRemoteEnd;
+  },
 ) {
+  const record = (on: ThreadId, step: string) =>
+    Effect.flatMap(nowIso, (createdAt) =>
+      dispatch({
+        type: "thread.handoff.record",
+        commandId: stableCommandId(caller, key, `goal_handoff:${step}`),
+        threadId: on,
+        createdAt,
+        drafterThreadId: caller.threadId,
+        destinationGoalId: destination.goalId,
+        destinationThreadId: destination.threadId,
+        ...(destination.environment === undefined
+          ? {}
+          : { destinationEnvironment: destination.environment }),
+      }),
+    );
+  yield* record(caller.threadId, "record");
+  // The drafter is a Loom spawn with `forkFromThreadId` (3b, DL-384), not a V2 `thread.fork`.
+  const source = workstream?.forkFromThreadId ?? null;
+  if (workstream?.role === HANDOFF_DRAFTER_ROLE && source !== null)
+    yield* record(source, "record-source").pipe(Effect.ignore);
+});
+
+/** The trimmed title, brief and description every hand-off requires. */
+export const handoffText = Effect.fn("LoomToolkit.handoffText")(function* (input: {
+  readonly title: string;
+  readonly brief: string;
+  readonly description: string;
+}) {
   const [title, brief, description] = [input.title, input.brief, input.description].map((text) =>
     text.trim(),
   );
   if (!title) return yield* fail("title is required.");
   if (!brief) return yield* fail("brief is required.");
   if (!description) return yield* fail("description is required.");
+  return { title, brief, description };
+});
+
+export const goalHandoff = Effect.fn("LoomToolkit.goalHandoff")(function* (
+  input: LoomToolInput<"goal_handoff">,
+  caller: WorkstreamCaller,
+) {
+  const { title, brief, description } = yield* handoffText(input);
   const store = yield* LoomStore.LoomStoreV2;
-  const projects = yield* ProjectService.ProjectService;
   const self = yield* requireShell(caller.threadId);
   const workstream = yield* asToolError(store.getWorkstream(caller.threadId));
   const role = workstream?.role ?? null;
+  const projectRef = input.project?.trim() || undefined;
+  const key = yield* requestKey(input.clientRequestId);
 
   // The caller's own project unless `project` names another (id, else title).
   // An inbox role's project is a mailbox, not a workspace, so it must name one.
-  const active = (yield* asToolError(projects.snapshot)).projects.filter(
-    (project) => project.deletedAt === null,
-  );
+  const active = (yield* asToolError(
+    Effect.flatMap(ProjectService.ProjectService, (projects) => projects.snapshot),
+  )).projects.filter((project) => project.deletedAt === null);
   const titles = active.map((project) => `'${project.title}'`).join(", ");
-  const projectRef = input.project?.trim();
   const matches =
-    projectRef === undefined || projectRef.length === 0
+    projectRef === undefined
       ? role?.endsWith("-inbox")
         ? []
         : active.filter((project) => project.id === self.projectId)
@@ -63,160 +104,56 @@ export const goalHandoff = Effect.fn("LoomToolkit.goalHandoff")(function* (
           (project) =>
             project.id === projectRef || project.title.toLowerCase() === projectRef.toLowerCase(),
         );
+  // An agent that took a linked machine's name for a project is pointed at the tool that reaches it.
+  if (
+    matches.length === 0 &&
+    projectRef !== undefined &&
+    Option.isSome(yield* machineNamed(projectRef))
+  )
+    return yield* fail(renderProjectIsMachine(projectRef));
   if (matches.length !== 1)
     return yield* fail(
-      projectRef === undefined || projectRef.length === 0
+      projectRef === undefined
         ? `This thread's project is an inbox: handoffs must name a target project. Pass 'project' as one of: ${titles}.`
         : `Project '${projectRef}' ${matches.length === 0 ? "was not found" : "is ambiguous"}. Active projects: ${titles}.`,
     );
   const project = matches[0]!;
 
-  const key = yield* requestKey(input.clientRequestId);
-  const commandId = (step: string) => stableCommandId(caller, key, `goal_handoff:${step}`);
   const threadId = stableThreadId(caller, key, "goal_handoff");
   const goalId = GoalId.make(
     `goal:${yield* createdUuid(caller, input.clientRequestId, "goal_handoff")}`,
   );
-
-  // Slugs stay unique per project (deleted goals included); a clash takes -2, -3, ….
-  const goals = yield* asToolError(store.goals.listByProject(project.id, { includeDeleted: true }));
-  const existing = goals.find((goal) => goal.id === goalId);
-
-  // A retry of a handoff that already landed skips the check: it was handed off.
-  if (existing === undefined && !input.notDuplicateOf?.length) {
-    const duplicates = yield* findHandoffDuplicates({
-      callerThreadId: caller.threadId,
-      // A retry must not match its own thread; a fork shares its source's context.
-      exclude: [threadId, ...(workstream?.forkFromThreadId ? [workstream.forkFromThreadId] : [])],
-      projectId: project.id,
-      cwd: project.workspaceRoot,
-      title,
-      description,
-      brief,
-    });
-    if (duplicates.length > 0)
-      return yield* fail(
-        [
-          "Not handed off: this looks like work an open thread is already doing.",
-          ...duplicates.map(
-            (match) =>
-              `- "${match.title}" (thread ${match.threadId}${match.goalTitle === null ? "" : `, goal "${match.goalTitle}"`}): ${match.reason}`,
-          ),
-          `Nothing was created. If it is the same work, ${t("consult_thread")} or ${t("notify_thread")} that thread instead. If your work is genuinely distinct, call ${t("goal_handoff")} again with the same arguments plus notDuplicateOf: [${duplicates.map((match) => `"${match.threadId}"`).join(", ")}].`,
-        ].join("\n"),
-      );
-  }
-
-  const taken = new Set(goals.filter((goal) => goal.id !== goalId).map((goal) => goal.slug));
-  let slug = existing?.slug ?? slugifyTitle(title);
-  for (let suffix = 2; taken.has(slug); suffix += 1) slug = `${slugifyTitle(title)}-${suffix}`;
-  yield* asToolError(
-    store.goals.upsert({ id: goalId, projectId: project.id, slug, title, description }),
-  );
-  yield* publishGoal(goalId);
-
-  yield* dispatch({
-    type: "thread.create",
-    commandId: commandId("create"),
-    createdBy: "agent",
-    creationSource: "mcp",
-    threadId,
-    projectId: project.id,
-    title,
-    modelSelection: self.modelSelection,
-    runtimeMode: self.runtimeMode,
-    interactionMode: self.interactionMode,
-    branch: null,
-    worktreePath: null,
-  });
-  yield* dispatch({
-    type: "thread.goal.set",
-    commandId: commandId("goal-set"),
-    threadId,
-    createdAt: yield* nowIso,
-    goalId,
-  });
-
   const isDrafter = role === HANDOFF_DRAFTER_ROLE;
-  yield* launch({
-    commandId: commandId("launch"),
+  const handedOff = yield* handOffRoot({
+    project,
+    goalId,
     threadId,
-    projectId: project.id,
-    workspaceRoot: project.workspaceRoot,
+    commandId: (step) => stableCommandId(caller, key, `goal_handoff:${step}`),
     title,
-    self,
-    senderThreadId: caller.threadId,
+    description,
+    brief,
     // The drafter is a fork of the session the human flagged; the receiving
     // agent can drill into it for anything this focused brief omits.
     text: isDrafter
       ? `${brief}\n\n---\nContext snapshot: thread ${caller.threadId} holds a frozen fork of the originating session at handoff time; ${t("consult_thread")} it for anything this brief omits.`
       : brief,
+    // A fork shares its source's context.
+    duplicateCheck: input.notDuplicateOf?.length
+      ? null
+      : {
+          callerThreadId: caller.threadId,
+          exclude: workstream?.forkFromThreadId ? [workstream.forkFromThreadId] : [],
+        },
+    modes: {
+      modelSelection: self.modelSelection,
+      runtimeMode: self.runtimeMode,
+      interactionMode: self.interactionMode,
+    },
+    sender: { senderThreadId: caller.threadId },
   });
-
-  // A durable trace on the caller (and, for a drafter, on the session it forked
-  // from, which outlives the archived drafter).
-  const record = (on: ThreadId, step: string) =>
-    Effect.flatMap(nowIso, (createdAt) =>
-      dispatch({
-        type: "thread.handoff.record",
-        commandId: commandId(step),
-        threadId: on,
-        createdAt,
-        drafterThreadId: caller.threadId,
-        destinationGoalId: goalId,
-        destinationThreadId: threadId,
-      }),
-    );
-  yield* record(caller.threadId, "record");
-  // The drafter is a Loom spawn with `forkFromThreadId` (3b, DL-384), not a V2 `thread.fork`.
-  const source = workstream?.forkFromThreadId ?? null;
-  if (isDrafter && source !== null) yield* record(source, "record-source").pipe(Effect.ignore);
+  if (handedOff.outcome === "duplicates")
+    return yield* fail(renderHandoffDuplicates(handedOff.duplicates));
+  yield* recordHandoff(caller, workstream, key, { goalId, threadId });
 
   return `Handed off new goal ${goalId} (${title}) in project '${project.title}': its root session ${threadId} is starting on your brief in a fresh worktree.`;
-});
-
-/** The brief's launch into a fresh worktree based on the project checkout's current branch. */
-const launch = Effect.fn("LoomToolkit.goalHandoffLaunch")(function* (input: {
-  readonly commandId: CommandId;
-  readonly threadId: ThreadId;
-  readonly projectId: ProjectId;
-  readonly workspaceRoot: string;
-  readonly title: string;
-  readonly self: Effect.Success<ReturnType<typeof requireShell>>;
-  readonly senderThreadId: ThreadId;
-  readonly text: string;
-}) {
-  const baseRef = yield* (yield* GitWorkflowService.GitWorkflowService)
-    .localStatus({ cwd: input.workspaceRoot })
-    .pipe(
-      Effect.map((status) => Option.fromNullishOr(status.refName)),
-      Effect.orElseSucceed(() => Option.none<string>()),
-    );
-  yield* (yield* ThreadLaunchService.ThreadLaunchService)
-    .launch({
-      commandId: input.commandId,
-      threadId: input.threadId,
-      reuseExistingThread: true,
-      projectId: input.projectId,
-      title: input.title,
-      modelSelection: input.self.modelSelection,
-      runtimeMode: input.self.runtimeMode,
-      interactionMode: input.self.interactionMode,
-      workspaceStrategy: {
-        type: "worktree",
-        baseRef: Option.getOrElse(baseRef, () => "HEAD"),
-        startFromOrigin: true,
-      },
-      initialMessage: { text: input.text, attachments: [], senderThreadId: input.senderThreadId },
-      createdBy: "agent",
-      creationSource: "mcp",
-    })
-    .pipe(
-      Effect.mapError(
-        (error) =>
-          new LoomToolError({
-            message: `${error.message}${error.cause instanceof Error ? ` ${error.cause.message}` : ""} The goal and its thread exist; the brief was not started.`,
-          }),
-      ),
-    );
 });

@@ -76,9 +76,9 @@ const asThread = (fields: LoomOpenSessionFields, threadId: ThreadId) => ({
   env: { ...fields.env, ...agentGitEnv(threadId) },
 });
 
-/** The addendum and the capability line a role with these deferred families reads after it. */
+/** The addendum and the capability line a role with these deferred families reads after it; no role holds the linked machines'. */
 const addendumWith = (...deferred: ReadonlyArray<string>) =>
-  `${WORK_MODEL_ADDENDUM}\n\n${deferredCapabilitiesClause(CAPABILITIES.filter((capability) => deferred.includes(capability.id)))}`;
+  `${WORK_MODEL_ADDENDUM}\n\n${deferredCapabilitiesClause(CAPABILITIES.filter((capability) => [...deferred, "linked-machines"].includes(capability.id)))}`;
 const ORCHESTRATOR_HEAD = addendumWith("browser", "devices");
 
 /** Where the stub adapter's sessions run (the testkit's inert provider session). */
