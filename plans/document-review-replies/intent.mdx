@@ -1,10 +1,10 @@
 ---
 reader:
-  who: Carl, Loom's owner and daily reader of these documents, who asked for the guidance to be rethought and approves the intended behaviour before any text is changed
+  who: Carl, Loom's owner and daily reader of these documents, who asked for the guidance to be rethought and approved this brief on 2 Dec; later, the agents who plan, build and review against it
   knows: Loom as its user and his own request; not what message an agent receives when he comments, which lines of guidance make agents rewrite, or how often each kind of edit happens
-  after_first_screen: what an agent will do differently when he comments partway through a document, when he finishes one, and when a plan needs correcting for whoever builds from it, and that the three questions at the end are his
-kicker: "Intent brief · draft for your corrections · 2 Dec 2026"
-status: draft
+  after_first_screen: what an agent will do differently when he comments partway through a document, when he finishes one, and when a plan needs correcting for whoever builds from it, and that he answered its three questions on 2 Dec
+kicker: "Intent brief · approved 2 Dec 2026"
+status: approved
 manager_sessions:
   - id: 01a23394-e6b0-7282-94c1-c2ad59807136
     name: Reviewed-MDX response intent brief
@@ -12,9 +12,15 @@ manager_sessions:
     authored_at: 2026-12-01T22:13:36.403Z
 ---
 
-# Comments on a document are answered in chat, and the document changes only for whoever builds from it, or because you asked
+# Comments on a document are answered in chat; the document changes for whoever builds from it, when you ask, or ahead of where you have read
 
-**Proposal.** When you comment on a document or answer its form, the agent replies in the thread, comment by comment, and **never asks you to read the document again**. It changes the document in two cases only: **an agent that builds or reviews from it next would otherwise get something wrong**, or **you asked for the change**. Either way the reply gives each changed line as it was and as it now reads.
+**What was approved.** When you comment on a document or answer its form, the agent replies in the thread, comment by comment, and **never asks you to read the document again**. It changes the document in three cases only:
+
+- **an agent that builds or reviews from it next would otherwise get something wrong**;
+- **you asked for the change**;
+- **the part is one you have not reached yet**, which it may improve in light of your comments without asking.
+
+Each time the reply says what changed: a corrected line as it was and as it now reads, a rewritten part by name.
 
 Today nothing tells an agent any of this. The message it receives says where you commented and what you wrote, not whether you have finished or how to answer. The standing guidance that touches a reviewed document leans one way: revise it.
 
@@ -52,48 +58,70 @@ Today nothing tells an agent any of this. The message it receives says where you
   ]}
 />
 
-<Callout tone="decision" title="What you are deciding" focus>
-  Three questions at the end.
+<Callout tone="decision" title="What you decided, 2 Dec" focus>
+  1. A correction for whoever builds from the document lands **straight away**, even while you are partway through, and the reply lists it.
+  2. A document may be changed for your sake **when you ask, when you accept an offer made in chat, and without asking in the parts you have not reached yet**.
+  3. **No control** for saying you have finished. The agent goes by what you write and by what you sent.
 
-  1. May a correction for the implementer land **while you are still partway through**?
-  2. **When may a document be changed for your sake?** This is the "but not always" in your request.
-  3. Do you want **a control that says you have finished**?
-
-  Everything else is drafted from your request and from what the threads show. Correct any line.
+  You also said how to judge where you are up to. With comments only, you have "probably" not read "*much* beyond" the paragraph you commented on. With the form answered and no comments, you "probably skipped to the end". With both, you have "probably read most of it".
 </Callout>
 
 ## What changes, by situation
 
 <Table
   density="compact"
-  columns={["When you…", "Today", "Proposed", "Yours?"]}
+  columns={["When you…", "Today", "Approved"]}
   rows={[
     [
       "**comment or ask a question partway through**",
       "The agent is not told you are partway. It nearly always answers in chat, and 39 times it also revised the document for your benefit. Of the 10 times you typed that you were still reviewing, it waited in 3 and edited anyway in 3.",
-      "A reply per comment, in the thread, a few lines each. The document is not touched to answer you. A form you have only partly answered stays open: nothing is approved and nothing starts.",
-      { badge: { label: "Question 1", tone: "accent" }, md: "" },
+      "A reply per comment, in the thread, a few lines each. What you have read is not touched to answer you. A decision you made is recorded straight away. A form you have only partly answered stays open: nothing is approved and nothing starts.",
     ],
     [
       "**finish and say go**",
       "Your answers are written into the brief in your words, it is marked approved and the next thread starts. The reply says so.",
       "The same. This is most of the 81 and it stays.",
-      "No",
     ],
     [
       "**correct something whoever builds from it will act on**",
       "The document is corrected and the reply says what was recorded. None of the 81 asked you to look again.",
       "The same, with each changed line given as it was and as it is, so you never open the document to check.",
-      "No",
     ],
     [
       "**would be helped by a rewrite**: a clearer diagram, simpler cards",
       "The agent decides, and rewrites.",
-      "It offers in chat and rewrites when you say yes, or when you asked. A recap or an explainer, which no agent builds from, is otherwise left as you read it.",
-      { badge: { label: "Question 2", tone: "accent" }, md: "" },
+      "Parts you have not reached may be rewritten without asking, and the reply names them. For parts you have read, it offers in chat and rewrites when you say yes, or when you asked.",
     ],
   ]}
 />
+
+## Where the agent takes you to be up to
+
+Nothing tells the agent how far you have read, and you chose not to add a control. It goes by what you sent, on your rule of thumb.
+
+<Table
+  density="compact"
+  columns={["You sent", "It takes you to have read", "So"]}
+  rows={[
+    [
+      "**Comments, and the form unanswered or partly answered**",
+      "Up to about the last passage you commented on, and not much beyond it",
+      "Parts after that passage may be improved without asking. Nothing is approved and nothing starts.",
+    ],
+    [
+      "**Every form question answered, no comments**",
+      "The first screen and the questions; you skipped to the end",
+      "This is go. The reply does not lean on anything that sits only in the body: an assumption there that your answers touch is said in the reply.",
+    ],
+    [
+      "**Every form question answered, and comments**",
+      "Most of it",
+      "This is go once your comments are answered, unless one of them is a question that an answer depends on. Changes for your sake are offered first.",
+    ],
+  ]}
+/>
+
+What you write outranks the table: "still reviewing", "go", "I only read the top".
 
 ## Today, in one real case
 
@@ -137,11 +165,12 @@ Reading and commenting on a document should cost you one pass. You never re-read
 
 **You'll know it works when.**
 
-- Partway through an explainer you highlight a sentence, type "What do you mean by this?" and send. The reply quotes the passage and answers in a few lines. The explainer on screen is unchanged and nothing asks you to open it.
-- Halfway through a brief you answer two of its five questions, comment on one line and send, without saying go. The reply answers the comment and confirms the two answers. The brief is not marked approved and nothing starts. The last line says what is still open.
+- Partway through an explainer you highlight a sentence, type "What do you mean by this?" and send. The reply quotes the passage and answers in a few lines. The passage and everything before it are unchanged, and nothing asks you to open the document.
+- Partway through a recap you comment that its cards are hard to follow. The cards after the one you commented on are rewritten without asking, the ones before it are left as you read them, and the reply names which changed.
+- Halfway through a brief you answer two of its five questions, comment on one line and send, without saying go. The reply answers the comment and confirms the two answers, which are now recorded in the brief. The brief is not marked approved and nothing starts. The last line says what is still open.
 - You correct a line that whoever builds from the document will act on ("7 days overdue, not 3"). The file is corrected, and the reply gives the line as it was and as it now reads. You do not open the document to check.
 - You finish a brief and say go. Your answers are in it in your words, it is marked approved, and the reply lists what was recorded. As today.
-- You ask for a rewrite ("simplify this diagram"), or say yes when the agent offers one. The document changes, and the reply names the parts that changed so you can look at those alone.
+- You ask for a rewrite of something you have read ("simplify this diagram"), or say yes when the agent offers one. The document changes, and the reply names the parts that changed so you can look at those alone.
 - Your comments raise a new decision. It is put to you in chat, or the reply points at the one new question by name. It is never "the revised document is ready for review".
 - You comment on a document from a thread that did not write it. The answers still come back in that chat. The reply does not say the author "will answer each one inside the plan itself", as one did on 28 Oct.
 - **Must not:**
@@ -162,103 +191,31 @@ Reading and commenting on a document should cost you one pass. You never re-read
 
 - Re-reading: "which I'm never going to do". And on 30 Oct: "Are you asking me to re-read something I've already read? How would I know what's changed - it's a huge document?"
 - Corrections for the implementer: "If the agent is updating the plan to correct it for when another agent uses that plan for implementation, then that's probably fine".
-- Changes for you: "if it's updating it to *communicate* something to **me** - I think in general (but not always) that might be counter-productive." The "not always" is question 2.
+- Changes for you: "if it's updating it to *communicate* something to **me** - I think in general (but not always) that might be counter-productive."
+- Corrections while you are partway, 2 Dec. You picked the recommended option: "Yes, straight away: the document may change while I am still reading, and the reply lists each change". The label is an agent's wording and the choice is yours.
+- Changes for your sake, 2 Dec. You picked "That, and without asking for parts I have not reached yet", over the recommended option. "That" stood for the option above it: "Only when I ask, or say yes to an offer made in chat". The labels are an agent's wording and the choice is yours.
+- A control that says you have finished, 2 Dec. You picked the recommended option: "No: the agent goes by what I write, and a partly answered form means I am partway". The label is an agent's wording and the choice is yours.
+- How far you have read, 2 Dec: "I think as a general rule of thumb, I probably haven't red *much* beyond then paragraph that I've commented on; so that's probably a reasonable starting point. If I've answered the questions at the bottom, then, if I haven't left any comments in the document I probably skipped to the end; if I *have* also left comments in the doc, then I've probably read most of it."
+- _Assumed:_ "parts I have not reached" are the parts after the last passage you commented on, while the form is unanswered or partly answered. Once you have answered the whole form, nothing is rewritten for your sake without an offer. Either you have read most of it, or you skipped to the end and are not coming back to the body. Redirect if a skipped body should still be improved.
+- _Assumed:_ when you answer the whole form and comment on nothing, the agent takes the body as unread. It tells you in the reply about any assumption in the body that your answers touch, in a line each.
 - _Assumed:_ an edit "for whoever builds from it" records a decision of yours, or corrects a fact or an instruction the next agent would act on. Rewording for clarity, writing the answer to your question into the passage, and restructuring are not that. Redirect if the line is in the wrong place.
-- _Assumed:_ a form with every question answered, and no question from you beside it, counts as go, as it did on the deploy-toasts brief on 28 Oct. A form partly answered does not. Redirect if a partly answered form should take the recommended answers for the rest.
-- _Assumed:_ all four kinds of document are covered, and they differ only in who reads them next. A brief or a plan has agents that build and review from it, so it is kept correct. A recap or an explainer normally has none. Once you have read it, it changes only when you ask, or when its verdicts are the record another agent acts from.
+- _Assumed:_ a form with every question answered, and no question from you beside it, counts as go. It did on the deploy-toasts brief on 28 Oct, and on this one. A form partly answered does not. Redirect if a partly answered form should take the recommended answers for the rest.
+- _Assumed:_ all four kinds of document are covered, and they differ only in who reads them next. A brief or a plan has agents that build and review from it, so it is kept correct. A recap or an explainer normally has none. The parts of it you have read change only when you ask or accept an offer, or when its verdicts are the record another agent acts from.
 - _Assumed:_ an approved plan stays frozen, as today: departures go in one section written at the end of the build. This brief changes nothing there.
 - _Assumed:_ two things that mislead are fixed in passing. The "Expected resolver: agent" line is removed from every comment. The comment box, whose prompt reads "Request change" even when you are asking a question, is reworded.
 - _Assumed:_ this replaces the note captured on 30 Oct, "do not ask him to re-read it; give him the delta […] in chat". The note is retired from the lesson inbox when this lands.
 
-**Not doing.** Changing how a document is first written or first handed to you. Changing which thread your comments reach, settled in the document-links brief of 12 Nov. The Query button. Marking changed passages in the rendered document. Agents that start building before you have finished reviewing: the threads show that complaint too, and beyond the partly answered form above it is separate work.
+**Not doing.** Changing how a document is first written or first handed to you. Changing which thread your comments reach, settled in the document-links brief of 12 Nov. The Query button. A control that says you have finished reviewing, which you declined on 2 Dec. Marking changed passages in the rendered document. Agents that start building before you have finished reviewing: the threads show that complaint too, and beyond the partly answered form above it is separate work.
 
 **Questions for you.**
 
-<QuestionForm
-  questions={[
-    {
-      id: "correct-while-reading",
-      title: "While you are partway through a document, may the agent correct it for whoever builds from it straight away?",
-      subtitle:
-        "The agent is never told whether you have finished, so waiting relies on your saying so. A correction here means one of your decisions, or a fix the next agent would act on, listed in the reply as it was and as it is.",
-      refs: [{ label: "What changes, by situation", anchor: "what-changes-by-situation" }],
-      mode: "single",
-      allowOther: true,
-      options: [
-        {
-          id: "straight-away",
-          label: "Yes, straight away: the document may change while I am still reading, and the reply lists each change",
-          recommended: true,
-          detail:
-            "Your decision is recorded the moment you make it, and the agent needs no idea of where you are up to. Of 23 times a document was revised between two of your batches of comments, your next batch touched text the edit had added twice, both times a new question.",
-        },
-        {
-          id: "hold",
-          label: "No, hold them until I say go or say I have finished: the document stays exactly as I opened it",
-          detail:
-            "The reply lists what will change. Until then your decisions live only in the chat, and a thread that dies in between loses them.",
-        },
-      ],
-    },
-    {
-      id: "edits-for-me",
-      title: "When may an agent change a document for your sake, not for whoever builds from it?",
-      subtitle:
-        "This is the \"but not always\" in your request. 39 of the 122 revisions were of this kind: a passage rewritten to answer a question, a diagram simplified, cards restructured.",
-      mode: "single",
-      allowOther: true,
-      options: [
-        {
-          id: "ask-or-offer",
-          label: "Only when I ask, or say yes to an offer made in chat",
-          recommended: true,
-          detail:
-            "On the scorer recap of 13 Oct you wrote \"I've gotten through the first four, but I'm still reviewing\". The agent offered to rewrite the five cards you had not reached, and you said \"Yeah let's try that\".",
-        },
-        {
-          id: "unread-parts",
-          label: "That, and without asking for parts I have not reached yet",
-          detail:
-            "Saves the round trip of an offer. The agent has to guess what you have reached, since nothing tells it.",
-        },
-        {
-          id: "kept-documents",
-          label: "That, and without asking when the document is one I will keep or show someone",
-          detail:
-            "An explainer you will share stays current. It changes after you have read it, so the reply has to carry what changed.",
-        },
-      ],
-    },
-    {
-      id: "finished-signal",
-      title: "Do you want a control on the document that tells the agent you have finished reviewing?",
-      subtitle:
-        "Today your words are the only signal: you typed that you were still reviewing 10 times in 226 messages. The proposal is built so the reply is right either way.",
-      mode: "single",
-      allowOther: true,
-      options: [
-        {
-          id: "no-control",
-          label: "No: the agent goes by what I write, and a partly answered form means I am partway",
-          recommended: true,
-          detail:
-            "Nothing new to press. Costs you a line (\"go\", \"that's everything\") when you finish with questions left unanswered.",
-        },
-        {
-          id: "control",
-          label: "Yes: a \"that's everything\" control sent with my comments",
-          detail:
-            "The agent knows for certain. One more thing to press on every review, and web, desktop and the phone each need it built.",
-        },
-      ],
-    },
-  ]}
-/>
+None open. Your answers of 2 Dec are under Decided.
 
 **Still unknown.**
 
 - Whether a sentence in the comment message is enough, or the skills have to change too. The existing eval of how threads hand work back settles it: cases are added before any text changes, each failing on today's text. One already reproduces the symptom. A finished planner asked two questions and nothing else revised its own plan and told its parent in 8 of 10 samples (runs of 12 Nov).
-- Whether a model can tell a correction the next agent needs from an explanation written for you. Every sample of those cases is read, not pattern-matched. If it cannot, the fallback for a draft is the second option of question 1: hold everything until go.
+- Whether a model can tell a correction the next agent needs from an explanation written for you. Every sample of those cases is read, not pattern-matched. If it cannot, the fallback for a draft is the option you did not pick: hold every change until you say go.
+- Whether your rule of thumb places you well enough in practice. An agent has to find your last comment's position in the document and leave everything before it alone. An eval case with comments in the middle of a document shows whether it does; your reaction in use shows whether "not much beyond" was the right line.
 - Whether treating a partly answered form as partway costs you extra messages. Nothing records how often you were partway when you sent; use will show.
 - Whether you miss seeing changes marked in the document once replies carry them. Your reaction in use settles it.
 
