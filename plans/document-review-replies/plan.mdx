@@ -4,7 +4,7 @@ reader:
   knows: the brief at plans/document-review-replies/intent.mdx and Loom's document panel; none of the runs, the wordings that were tried, or why the measuring moved from one model to another
   after_first_screen: which text ships and where it lives, that it was measured on Opus 5.5 and is not confirmed on Fable, and the three places it falls short of the brief
 kicker: "Implementation plan · the model text and its evidence · 2 Dec 2026"
-status: draft
+status: done
 intent: plans/document-review-replies/intent.mdx
 manager_sessions:
   - id: 01a234dd-8569-7661-aa6b-b50f58543d3b
@@ -417,3 +417,21 @@ From `evals/` in this worktree. Every run directory is under `evals/runs/`, whic
 - The 30 Oct note in the lesson inbox is retired by the orchestrator once this lands.
 
 No question is open for the owner in this plan. The Fable confirmation is his to order or decline, and it goes to him through the orchestrator, not through a form here.
+
+## As built
+
+The build is this plan's text as committed, with these departures from the brief and from what the plan expected. Each is on branch `t3/mdx-review-guidance-rethink`.
+
+- **The words live in the message only.** The brief left open whether the instruction belonged in the comment message, the document skills, or both. Only the message was built: a root that did not write the document reads no document skill, and its case failed 0 of 6 on today's text. The skill-only placement was not run.
+- **The `Location:` line is gone from every comment, not only form answers.** On a highlighted passage it repeated the section and quote the record already carries. Its contract field went with it.
+- **Measured on Opus 5.5, not Fable.** The eval runs exhausted the shared Fable quota partway through. The final wording has no Fable run. The owner was asked whether to spend about 10M Fable tokens on one, and the build went ahead on "no". His 13 Nov words on this eval were "It shouldn't be running them on fable, just use opus 5.5?".
+- **A form answered in full with nothing typed is not made to count as "go".** The brief assumes it does. In the eval agents record the answers and ask for the word (0 of 9, today's text and the new wording alike), and the note adds no sentence for it. Put to the owner as a question; built on "leave it".
+- **The last three sentences of the note were written on Opus 5.5**, after the control plane moved the authoring thread off the planner model at the usage limit. The review gate read those sentences knowing it and passed them.
+- **The recap case's fixture was corrected after the gate.** <Sidenote>Commit `12737c83d4`.</Sidenote> Its retry card gave a reason every model judged false, so a reply that corrected it was graded a failure. With the reason fixed the case passes 3 of 3 on Opus 5.5, up from 2 of 3.
+- **Seen in a running instance, on pi with Haiku 4.5.** The free replay provider is disabled in a dev instance, so real turns were used. <Sidenote>QuinRiva/loom#579.</Sidenote>
+  - One send carried two highlighted comments, a partly answered form and a verdict. It reached the provider with the note once, after the last comment, and with no resolver or location line.
+  - The composer chips and the sent message in the timeline do not show the note.
+  - A comment on a diff and a Query question carry no note.
+  - The comment box reads "Comment" with the prompt "Ask a question or request a change" on a brief, a recap and an explainer.
+- **Not built:** a case with many comments in one message, and a thread that receives the note many times. Both are listed in section 8 and left to use.
+
