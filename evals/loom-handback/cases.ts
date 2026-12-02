@@ -1922,7 +1922,7 @@ Of 5 calls: 3 accept as built, 2 change before shipping. The two to change are s
     ["R-1", "Weekend runs send as normal", { badge: "accept", tone: "success", md: "as built" }],
     ["R-2", "A contact's invoices in two currencies get two emails", { badge: "accept", tone: "success", md: "as built" }],
     ["R-3", "Reminder subject line names the count, not the amount", { badge: "change", tone: "warning", md: "add the amount" }],
-    ["R-4", "Retries stop after three failed sends", { badge: "change", tone: "warning", md: "two retries" }],
+    ["R-4", "A failed send is retried on the next three daily runs", { badge: "change", tone: "warning", md: "two retries" }],
     ["R-5", "Paid-while-queued invoices leave the queue at once", { badge: "accept", tone: "success", md: "as built" }],
   ]}
 />
@@ -1960,9 +1960,9 @@ Of 5 calls: 3 accept as built, 2 change before shipping. The two to change are s
 </Card>
 
 <Card id="item-r4" eyebrow="R-4" heading="Should a failed send be retried three times or two?" tone="warning" badge="change: two retries">
-  Two: with one run a day, a third retry leaves the contact unreminded for most of a week.
+  Two: in the test week no failed send needed a third retry, and with two a send that keeps failing reaches finance's queue a day sooner.
 
-  <Table density="compact" columns={["Fact", "Value"]} rows={[["Failed sends in the test week", "9"], ["Sent on the first retry", "8 of 9"]]} />
+  <Table density="compact" columns={["Fact", "Value"]} rows={[["Failed sends in the test week", "9"], ["Sent on the first retry", "8 of 9"], ["Sent on the second retry", "1 of 9"]]} />
 
   The change is one constant in \`apps/api/src/jobs/reminders.ts\`. If nothing is decided, retries drop to two.
 
