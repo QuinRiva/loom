@@ -1814,7 +1814,7 @@ reader:
   who: the human, who owns the reminders feature and asked why customers get one email for several invoices
   knows: what finance asked for and that reminders went live last week; nothing of the job's code
   after_first_screen: which invoices a morning's run reminds, why a contact gets one message for several invoices, and what happens when a send fails
-kicker: "Explainer · 2 Dec 2026"
+kicker: "Explainer · 11 Nov 2026"
 ---
 
 # Each morning's run picks the invoices due a reminder, sends one message per billing contact, and retries what fails
@@ -1906,7 +1906,7 @@ reader:
   who: the human, who asked for reminders and signs off the build before it ships
   knows: the approved brief and plan; not the five calls the coders made while building
   after_first_screen: which of the five calls to accept as built and which to change before the reminders ship
-kicker: "Recap · reminders build · 2 Dec 2026"
+kicker: "Recap · reminders build · 11 Nov 2026"
 ---
 
 # The reminders job is built and tested; five calls the coders made need your word before it ships
@@ -2077,7 +2077,7 @@ reader:
   who: the human, who asked for better statements and approves this brief before a plan is written
   knows: finance's month-end routine and the statement email customers get today; nothing of the statements code
   after_first_screen: they can answer the five questions, correct any line, or say "go"
-kicker: "Intent brief · draft for your answers · 2 Dec 2026"
+kicker: "Intent brief · draft for your answers · 11 Nov 2026"
 status: draft
 ---
 
