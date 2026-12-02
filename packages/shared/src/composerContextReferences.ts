@@ -17,7 +17,7 @@ import { unified } from "unified";
 import { expandAssistantCitationsForProvider } from "./assistantCitations.ts";
 // loom: MDX-plan annotations anchor to a passage, and their anchor detail is
 // part of the payload the agent needs.
-import { planCommentAnchorDetails } from "./planCommentAnchor.loom.ts";
+import { DOCUMENT_COMMENTS_NOTE, planCommentAnchorDetails } from "./planCommentAnchor.loom.ts";
 import { formatThreadLink, replaceThreadLinks, threadLinkCandidates } from "./threadLinks.ts"; // loom: formatThreadLink (DL-752)
 
 const CONTEXT_PROTOCOL = "t3-context:";
@@ -496,11 +496,18 @@ export function projectComposerContextForProvider(input: {
   );
   const seen = new Set<ComposerContextId>();
   const entries: string[] = [];
+  let documentComment = false; // loom: see the note below
   for (const occurrence of occurrences) {
     if (seen.has(occurrence.contextId)) continue;
     seen.add(occurrence.contextId);
     const record = recordsById.get(occurrence.contextId);
     if (inlineThread(record)) continue; // loom: the link is the payload (DL-752)
+    // loom: a query thread's question carries its passage with no comment text; its overlay says how to answer.
+    documentComment ||=
+      record?.kind === "review-comment" &&
+      "mdxAnchor" in record &&
+      record.mdxAnchor !== undefined &&
+      record.text.trim() !== "";
     const entry = formatEnvelopeEntry(
       record?.kind ?? occurrence.kind,
       occurrence.contextId,
@@ -509,6 +516,8 @@ export function projectComposerContextForProvider(input: {
     entries.push(entry);
   }
   if (entries.length === 0) return body;
+  // loom: comments on a rendered document end with one note on how the document is read.
+  if (documentComment) entries.push(DOCUMENT_COMMENTS_NOTE);
   return `${body}\n\n<${CONTEXT_ENVELOPE_TAG} version="1">\n${entries.join("\n")}\n</${CONTEXT_ENVELOPE_TAG}>`;
 }
 

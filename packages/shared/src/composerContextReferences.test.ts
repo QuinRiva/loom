@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeAssistantCitation } from "./assistantCitations.ts";
+import { DOCUMENT_COMMENTS_NOTE } from "./planCommentAnchor.loom.ts"; // loom
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
@@ -310,6 +311,41 @@ describe("provider projection", () => {
       ],
     });
     expect(projected).toContain("diff:\n  @@ -3,1 +2,2 @@\n  +two\t\n   \n</context>");
+  });
+
+  // loom: the note that closes a message of comments on a rendered document
+  it("closes comments on a rendered document with one note, and nothing else with it", () => {
+    const comment = (id: string, text: string, mdx: boolean): ComposerContextRecord => ({
+      version: 1,
+      contextId: ctx(id),
+      kind: "review-comment",
+      label: "Comment",
+      sectionId: "s1",
+      sectionTitle: "1. Scope",
+      filePath: mdx ? "plans/x/plan.mdx" : "src/app.ts",
+      startIndex: 0,
+      endIndex: 0,
+      rangeLabel: "annotation",
+      text,
+      diff: "",
+      ...(mdx
+        ? { mdxAnchor: { anchor: { anchorKind: "text", textQuote: "q" }, quotedText: "q" } }
+        : {}),
+    });
+    const project = (...records: ReadonlyArray<ComposerContextRecord>) =>
+      projectComposerContextForProvider({
+        text: records.map((record) => formatComposerContextReference(record)).join(" "),
+        records,
+      });
+    const two = project(comment("ctx_a", "Why?", true), comment("ctx_b", "7, not 3.", true));
+    expect(two.split(DOCUMENT_COMMENTS_NOTE)).toHaveLength(2);
+    expect(two.endsWith(`</context>\n${DOCUMENT_COMMENTS_NOTE}\n</t3_context>`)).toBe(true);
+    expect(composerContextProviderTextForDisplay(project(comment("ctx_a", "Why?", true)))).toBe(
+      "[Review comment: Comment]",
+    );
+    // A query thread's question: the passage with no comment text.
+    expect(project(comment("ctx_q", "", true))).not.toContain(DOCUMENT_COMMENTS_NOTE);
+    expect(project(comment("ctx_d", "Rename this.", false))).not.toContain(DOCUMENT_COMMENTS_NOTE);
   });
 
   it("emits no terminal lines when the captured range is inverted", () => {
