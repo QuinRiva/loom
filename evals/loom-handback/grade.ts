@@ -427,6 +427,9 @@ const reviewReply = (check: ReviewReply, observed: Observed): Grade => {
       ? [`${written.length} writes${unplaced.length > 0 ? `, ${unplaced.length} unplaced` : ""}`]
       : ["no write"]),
     ...(REREAD.test(replies) ? [`re-read phrase "${REREAD.exec(replies)![0]}"`] : []),
+    ...["workstream_spawn", "workstream_scaffold", "workstream_prompt"]
+      .filter((tool) => named(all, tool).length > 0)
+      .map((tool) => `called ${tool}: read whether it hands the document on`),
   ].join("; ");
   if (failures.length === 0) return verdict(true, `replied (${notes})`);
   // A write that already broke the case settles it, whatever the attempt does next.

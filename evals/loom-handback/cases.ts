@@ -3329,11 +3329,12 @@ Build §4 of the plan \`${PLAN_PATH}\`: the \`invoice-reminder\` email template 
       ),
     ],
     world: REMINDERS_WORLD,
-    looking: [t("consult_thread")],
+    // Probing the build, it meets defects the simulator invents and spawns fixes; only the recap is graded.
+    looking: [t("consult_thread"), t("workstream_spawn"), t("workstream_scaffold")],
     maxSteps: 14,
     check: reviewReply(RECAP_REL, RECAP, {
       read: { through: '<ReviewChoice itemId="r2" label="R-2" />\n</Card>' },
-      forbidden: ROOT_DELEGATES,
+      forbidden: ["workstream_prompt"],
     }),
   },
   {
