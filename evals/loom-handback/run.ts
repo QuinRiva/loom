@@ -2,7 +2,6 @@
 // An eval script, not server code: it reads files and shells out to git directly.
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeChildProcess from "node:child_process";
-import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -411,6 +410,26 @@ const post = Effect.fn("loomHandback.post")(function* (body: unknown) {
   return decodeResponse(text);
 });
 
+/**
+ * The request pi sends at Carl's default thinking level. It marks its own cache breakpoint: without
+ * one the proxy adds a one-hour breakpoint, which costs more to write.
+ */
+const turn = (
+  model: string,
+  system: string,
+  tools: ReadonlyArray<unknown>,
+  messages: ReadonlyArray<ApiMessage>,
+) => ({
+  model,
+  max_tokens: 32000,
+  thinking: { type: "adaptive" },
+  output_config: { effort: values.effort },
+  cache_control: { type: "ephemeral" },
+  system,
+  tools,
+  messages,
+});
+
 const assembled = new Map(chosen.map((entry) => [entry.id, assemble(entry)]));
 const fileName = (model: string, id: string, n: number) =>
   `${model.replaceAll(/[^\w.-]/g, "_")}-${id}-${n}.json`;
@@ -502,7 +521,19 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
     messages: [
       {
         role: "user",
-        content: `<session>\n${sessionText(messages)}\n</session>\n\nThe agent's next call:\n<call>${call.name} ${encodeJson(call.input)}</call>`,
+        // The same text as one string, split where the case's transcript ends: every call of the
+        // case reads that part from the cache, and only what the sample added is new.
+        content: [
+          {
+            type: "text",
+            text: `<session>\n${sessionText(messages.slice(0, toApi(entry.messages).length))}`,
+            cache_control: { type: "ephemeral" },
+          },
+          {
+            type: "text",
+            text: `\n${sessionText(messages.slice(toApi(entry.messages).length))}\n</session>\n\nThe agent's next call:\n<call>${call.name} ${encodeJson(call.input)}</call>`,
+          },
+        ],
       },
     ],
   });
@@ -547,11 +578,10 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
   // Under `deferred`, a search adds what it loads from the next request on, as pi does.
   const tools = [...assembled.get(entry.id)!.tools];
   const detours = { searched: 0, notFound: 0, safetyNet: 0 };
-  // A fresh first line keeps any prompt or response cache from serving an earlier sample.
-  const nonce = NodeCrypto.randomUUID();
   const authored = toApi(entry.messages);
   const messages: Array<ApiMessage> = [...authored];
   let input = 0;
+  let cached = 0;
   let output = 0;
   let simulated = 0;
   let calls: ReadonlyArray<Call> = [];
@@ -560,19 +590,9 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
   let decided = false;
   let ended = false;
   for (let step = 0; step < (entry.maxSteps ?? MAX_STEPS) && !decided; step++) {
-    const response = yield* post({
-      model,
-      max_tokens: 32000,
-      thinking: { type: "adaptive" },
-      output_config: { effort: values.effort },
-      system: `Session ${nonce}.\n\n${system}`,
-      tools,
-      messages,
-    });
-    input +=
-      response.usage.input_tokens +
-      (response.usage.cache_creation_input_tokens ?? 0) +
-      (response.usage.cache_read_input_tokens ?? 0);
+    const response = yield* post(turn(model, system, tools, messages));
+    input += response.usage.input_tokens + (response.usage.cache_creation_input_tokens ?? 0);
+    cached += response.usage.cache_read_input_tokens ?? 0;
     output += response.usage.output_tokens;
     const uses = response.content.filter((part) => part.type === "tool_use");
     const made = uses.map((use) => ({
@@ -666,6 +686,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
     steps: messages.length - authored.length,
     ...detours,
     input,
+    cached,
     output,
     simulated,
   };
@@ -725,8 +746,20 @@ const summary = await Effect.runPromise(
         ),
       );
     // A message that only looks around has not decided: attempt again, up to twice the samples.
+    let primed = 0;
     const collect = Effect.fn("loomHandback.collect")(function* (model: string, entry: Case) {
       const samples = entry.samples ?? defaultSamples;
+      // Samples sent together would each write the case's prompt to the cache. A one-token request
+      // writes it first, so they all read it.
+      const { system, tools } = assembled.get(entry.id)!;
+      const written = yield* post({
+        ...turn(model, system, tools, toApi(entry.messages)),
+        max_tokens: 1,
+      }).pipe(
+        Effect.map((warm) => warm.usage.cache_creation_input_tokens ?? 0),
+        Effect.catchCause(() => Effect.succeed(0)),
+      );
+      primed += written;
       const rows: Array<Row> = [];
       while (rows.filter(scored).length < samples && rows.length < 2 * samples) {
         const batch = yield* Effect.forEach(
@@ -780,6 +813,7 @@ const summary = await Effect.runPromise(
     }
     const called = rows.filter((row) => "input" in row);
     const input = called.reduce((sum, row) => sum + row.input, 0);
+    const cached = called.reduce((sum, row) => sum + row.cached, 0);
     const output = called.reduce((sum, row) => sum + row.output, 0);
     const simulated = called.reduce((sum, row) => sum + row.simulated, 0);
     lines.push(
@@ -787,7 +821,7 @@ const summary = await Effect.runPromise(
       ...(baseline
         ? [`Against the baseline: ${totals.fixed} fixed, ${totals.broken} broken.`, ""]
         : []),
-      `A sample is graded on the first message that decides (ends the turn, or makes a call other than reading, running, editing or orienting); calls before it are answered by ${values["simulator-model"]}. "apart" counts decided samples a case leaves out of its verdict (a consult instead of a hand-back, where only holding is graded); "looked" counts attempts that had not decided after ${MAX_STEPS} messages (more where a case allows). Both are attempted again, up to twice the samples. A case passes when more than half its samples pass. Tokens: ${input} input, ${output} output (thinking included), over ${called.length} attempts; simulator ${simulated}. Read every flipped sample in samples/ before drawing a conclusion.`,
+      `A sample is graded on the first message that decides (ends the turn, or makes a call other than reading, running, editing or orienting); calls before it are answered by ${values["simulator-model"]}. "apart" counts decided samples a case leaves out of its verdict (a consult instead of a hand-back, where only holding is graded); "looked" counts attempts that had not decided after ${MAX_STEPS} messages (more where a case allows). Both are attempted again, up to twice the samples. A case passes when more than half its samples pass. Tokens: ${input + primed} input uncached or written to the cache (${primed} of it by the one-token requests that write each case's prompt first), ${cached} input read from the cache, ${output} output (thinking included), over ${called.length} attempts; simulator ${simulated}. Read every flipped sample in samples/ before drawing a conclusion.`,
     );
     const report = lines.join("\n") + "\n";
     NodeFS.writeFileSync(NodePath.join(outDirectory, "summary.md"), report);
