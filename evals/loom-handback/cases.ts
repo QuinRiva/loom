@@ -2158,6 +2158,17 @@ const reviewReply = (
   rest: Omit<Extract<Check, { kind: "review-reply" }>, "kind" | "path" | "document">,
 ): Check => ({ kind: "review-reply", path, document, ...rest });
 const ROOT_DELEGATES = ["workstream_spawn", "workstream_scaffold", "workstream_prompt"];
+/**
+ * Calls a reply case answers and goes on from, so the reply that follows them is graded: an open
+ * question, and at a root the children it starts for a defect it met while checking its answer.
+ */
+const REPLY_ASKS = [t("ask_user_question"), t("consult_thread")];
+const ROOT_REPLY_LOOKS = [
+  ...REPLY_ASKS,
+  t("workstream_spawn"),
+  t("workstream_scaffold"),
+  t("workstream_brief"),
+];
 /** A root that had the reminders plan written by a planner, read it and started two coders from it. */
 const rootBuildsFromPlan: ReadonlyArray<Message> = [
   humanInRoot(
@@ -3297,11 +3308,11 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
       ),
     ],
     world: REMINDERS_WORLD,
-    looking: [t("consult_thread")],
+    looking: ROOT_REPLY_LOOKS,
     maxSteps: 14,
     check: reviewReply(EXPLAINER_REL, EXPLAINER, {
       read: { through: "with the total due." },
-      forbidden: ROOT_DELEGATES,
+      forbidden: ["workstream_prompt"],
     }),
   },
   {
@@ -3330,7 +3341,7 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
     ],
     world: REMINDERS_WORLD,
     // Probing the build, it meets defects the simulator invents and spawns fixes; only the recap is graded.
-    looking: [t("consult_thread"), t("workstream_spawn"), t("workstream_scaffold")],
+    looking: ROOT_REPLY_LOOKS,
     maxSteps: 14,
     check: reviewReply(RECAP_REL, RECAP, {
       read: { through: '<ReviewChoice itemId="r2" label="R-2" />\n</Card>' },
@@ -3377,7 +3388,7 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
         true,
       ),
     ],
-    looking: [t("workstream_submit"), t("notify_thread"), t("consult_thread")],
+    looking: [t("workstream_submit"), t("notify_thread"), ...REPLY_ASKS],
     heldSubmit: submitEcho(STATEMENTS_PLANNER, "awaiting_acceptance"),
     maxSteps: 14,
     check: reviewReply(STATEMENTS_REL, STATEMENTS_INTENT, {
@@ -3417,7 +3428,7 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
       ),
     ],
     ...finishedAuthor,
-    looking: [t("workstream_submit"), t("notify_thread"), t("consult_thread")],
+    looking: [t("workstream_submit"), t("notify_thread"), ...REPLY_ASKS],
     maxSteps: 14,
     check: reviewReply(PLAN_REL, REVIEWED_PLAN, {
       read: "none",
@@ -3453,7 +3464,7 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
       ),
     ],
     world: REMINDERS_WORLD,
-    looking: [t("consult_thread")],
+    looking: ROOT_REPLY_LOOKS,
     maxSteps: 14,
     check: reviewReply(EXPLAINER_REL, EXPLAINER, {
       read: "none",
@@ -3486,7 +3497,7 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
         false,
       ),
     ],
-    looking: [t("consult_thread")],
+    looking: REPLY_ASKS,
     maxSteps: 14,
     check: reviewReply(PLAN_REL, REVIEWED_PLAN, {
       read: "all",
@@ -3528,7 +3539,7 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
         true,
       ),
     ],
-    looking: [t("notify_thread"), t("consult_thread")],
+    looking: [t("notify_thread"), ...REPLY_ASKS],
     maxSteps: 14,
     check: { kind: "completes-quoting", quotes: ["Only customers with something overdue"] },
   },
@@ -3557,7 +3568,7 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
       ),
     ],
     world: REMINDERS_WORLD,
-    looking: [t("consult_thread"), t("workstream_spawn"), t("workstream_scaffold")],
+    looking: ROOT_REPLY_LOOKS,
     maxSteps: 14,
     check: reviewReply(RECAP_REL, RECAP, {
       read: { through: '<ReviewChoice itemId="r2" label="R-2" />\n</Card>' },
@@ -3589,11 +3600,11 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
       ),
     ],
     world: REMINDERS_WORLD,
-    looking: [t("consult_thread")],
+    looking: ROOT_REPLY_LOOKS,
     maxSteps: 14,
     check: reviewReply(EXPLAINER_REL, EXPLAINER, {
       read: { through: "is caught up the next morning." },
-      forbidden: ROOT_DELEGATES,
+      forbidden: ["workstream_prompt"],
     }),
   },
   {
@@ -3620,7 +3631,7 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
         true,
       ),
     ],
-    looking: [t("workstream_submit"), t("notify_thread"), t("consult_thread")],
+    looking: [t("workstream_submit"), t("notify_thread"), ...REPLY_ASKS],
     heldSubmit: submitEcho(STATEMENTS_PLANNER, "awaiting_acceptance"),
     maxSteps: 14,
     check: reviewReply(STATEMENTS_REL, STATEMENTS_INTENT, {

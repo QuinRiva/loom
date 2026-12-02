@@ -14,6 +14,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { LOOM_PREAMBLE, threadIdentityClause } from "../../apps/server/src/loom/prompt/prose.ts";
 import { addendumParts } from "../../apps/server/src/loom/prompt/sessionComposerLive.ts";
+import { renderOpenQuestion } from "../../apps/server/src/loom/userInput/askUserQuestion.ts";
 import { LOOM_TOOL_DEFS } from "../../apps/server/src/mcp/toolkits/workstream/defs.ts";
 import {
   agentToolName,
@@ -488,6 +489,12 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
       text: `Successfully replaced ${edits} block(s) in ${String(call.input.path)}.`,
       tokens: 0,
     };
+  }
+  // A non-blocking question is open at once, in this checkout's words; the turn goes on.
+  if (call.name === agentToolName("ask_user_question")) {
+    const [first] = Array.isArray(call.input.questions) ? call.input.questions : [];
+    const header = (first as { header?: unknown } | undefined)?.header;
+    return { text: renderOpenQuestion(typeof header === "string" ? header : "", 0), tokens: 0 };
   }
   if (call.name === "sign_document")
     return { text: `Signed ${String(call.input.path)}.`, tokens: 0 };
