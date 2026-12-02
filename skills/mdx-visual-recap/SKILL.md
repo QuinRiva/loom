@@ -33,8 +33,7 @@ diagnoses without asking for verdicts use **`mdx-visual-explainer`**.
 
 T3 Code renders the `.mdx` in its document panel; the reader annotates spans,
 answers forms and records per-item verdicts, each arriving as a normal turn.
-The artefact is the conversation. Delivery is: write the file, run the check,
-hand back the path.
+Delivery is: write the file, run the check, hand back the path.
 
 ## Where it goes
 
