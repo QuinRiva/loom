@@ -59,6 +59,7 @@ const { values } = NodeUtil.parseArgs({
     concurrency: { type: "string", default: "4" },
     effort: { type: "string", default: "high" },
     "simulator-model": { type: "string", default: "claude-sonnet-5-5" },
+    "requests-only": { type: "boolean", default: false },
   },
 });
 if (!values.out) throw new Error("Use --out <directory>.");
@@ -749,6 +750,8 @@ const summary = await Effect.runPromise(
         }) + "\n",
       );
     }
+    if (values["requests-only"])
+      return `${startedAt}: wrote ${chosen.length} requests, ran nothing.\n`;
     const defaultSamples = Number(values.samples);
     const log = (row: Row) =>
       Effect.sync(() =>
