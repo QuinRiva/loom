@@ -76,6 +76,8 @@ const proxy = NodeFS.existsSync(localKey)
 
 const git = (args: ReadonlyArray<string>) =>
   NodeChildProcess.execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+// Read at start: the text under test is loaded with the imports, and the tree may move on mid-run.
+const startedAt = `commit ${git(["rev-parse", "--short", "HEAD"])}${git(["status", "--porcelain", "--", ".", ":!evals/runs"]) === "" ? "" : " (working tree has uncommitted changes)"}`;
 
 const selected = values.case?.flatMap((ids) => ids.split(","));
 const unknown = selected?.filter((id) => !cases.some((entry) => entry.id === id)) ?? [];
@@ -789,9 +791,8 @@ const summary = await Effect.runPromise(
     );
 
     const baseline = values.baseline === undefined ? undefined : readBaseline(values.baseline);
-    const dirty = git(["status", "--porcelain", "--", ".", ":!evals/runs"]) !== "";
     const lines = [
-      `commit ${git(["rev-parse", "--short", "HEAD"])}${dirty ? " (working tree has uncommitted changes)" : ""}, effort ${values.effort}, ${defaultSamples} samples a case unless the case sets its own${values.baseline ? `, baseline ${values.baseline}` : ""}`,
+      `${startedAt}, effort ${values.effort}, ${defaultSamples} samples a case unless the case sets its own${values.baseline ? `, baseline ${values.baseline}` : ""}`,
       "",
       `| case | kind | predicted base | model | passed | apart | looked | verdict | searched | not found | safety net |${baseline ? " baseline | flip |" : ""}`,
       `|---|---|---|---|---|---|---|---|---|---|---|${baseline ? "---|---|" : ""}`,

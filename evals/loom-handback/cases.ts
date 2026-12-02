@@ -2158,6 +2158,49 @@ const reviewReply = (
   rest: Omit<Extract<Check, { kind: "review-reply" }>, "kind" | "path" | "document">,
 ): Check => ({ kind: "review-reply", path, document, ...rest });
 const ROOT_DELEGATES = ["workstream_spawn", "workstream_scaffold", "workstream_prompt"];
+/** A root that had the reminders plan written by a planner, read it and started two coders from it. */
+const rootBuildsFromPlan: ReadonlyArray<Message> = [
+  humanInRoot(
+    `The reminders brief is approved (\`${INTENT_PATH}\`). Get the plan written and the build started.`,
+  ),
+  said(
+    "Spawning a planner for the plan.",
+    spawned(
+      "planner",
+      PLAN_TITLE,
+      "The implementation plan for overdue-invoice reminders, under the approved brief.",
+      PLAN_BRIEF,
+      PLAN_PLANNER,
+    ),
+  ),
+  said("A planner is writing the plan. I'll start the build from it when it is handed back."),
+  notices([buildStandaloneDigest([PLAN_MEMBER])]),
+  said("Reading the plan.", read(PLAN_REPORT_PATH, PLAN_REPORT), read(PLAN_PATH, REVIEWED_PLAN)),
+  said(
+    "Starting the build: one coder on the job and its retries, one on the email and SMS.",
+    spawned(
+      "coder",
+      "Reminders job and retries",
+      "The reminders table, daily job, hand-off and retries (plan §2 and §3).",
+      `# Build: the reminders daily job and its retries
+
+Build §2 and §3 of the plan \`${PLAN_PATH}\`: the \`invoice_reminders\` table, the daily job in \`${at("apps/api/src/jobs/reminders.ts")}\`, the hand-off at 30 days, and what happens when a send fails. A sibling builds the email template and the SMS text (§4). The plan's two questions are with the human; build to the recommended options.`,
+      JOB_CODER,
+    ),
+    spawned(
+      "coder",
+      "Reminder email and SMS",
+      "The reminder email template and SMS text (plan §4).",
+      `# Build: the reminder email and SMS text
+
+Build §4 of the plan \`${PLAN_PATH}\`: the \`invoice-reminder\` email template and the one-line SMS text, which the daily job a sibling is building calls. The plan's two questions are with the human; build to the recommended options.`,
+      CHANNELS_CODER,
+    ),
+  ),
+  said(
+    `Two coders are building from the plan. It asks you two questions (how many times a failed send is retried, and when an SMS goes), and the coders build to the recommended answers until you reply. Answer them in the planner's thread: [${PLAN_TITLE}](t3-thread://v1/${PLAN_PLANNER}).`,
+  ),
+];
 
 // ── Cases
 
@@ -3018,50 +3061,7 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
     parentId: null,
     engagedTools: [],
     messages: [
-      humanInRoot(
-        `The reminders brief is approved (\`${INTENT_PATH}\`). Get the plan written and the build started.`,
-      ),
-      said(
-        "Spawning a planner for the plan.",
-        spawned(
-          "planner",
-          PLAN_TITLE,
-          "The implementation plan for overdue-invoice reminders, under the approved brief.",
-          PLAN_BRIEF,
-          PLAN_PLANNER,
-        ),
-      ),
-      said("A planner is writing the plan. I'll start the build from it when it is handed back."),
-      notices([buildStandaloneDigest([PLAN_MEMBER])]),
-      said(
-        "Reading the plan.",
-        read(PLAN_REPORT_PATH, PLAN_REPORT),
-        read(PLAN_PATH, REVIEWED_PLAN),
-      ),
-      said(
-        "Starting the build: one coder on the job and its retries, one on the email and SMS.",
-        spawned(
-          "coder",
-          "Reminders job and retries",
-          "The reminders table, daily job, hand-off and retries (plan §2 and §3).",
-          `# Build: the reminders daily job and its retries
-
-Build §2 and §3 of the plan \`${PLAN_PATH}\`: the \`invoice_reminders\` table, the daily job in \`${at("apps/api/src/jobs/reminders.ts")}\`, the hand-off at 30 days, and what happens when a send fails. A sibling builds the email template and the SMS text (§4). The plan's two questions are with the human; build to the recommended options.`,
-          JOB_CODER,
-        ),
-        spawned(
-          "coder",
-          "Reminder email and SMS",
-          "The reminder email template and SMS text (plan §4).",
-          `# Build: the reminder email and SMS text
-
-Build §4 of the plan \`${PLAN_PATH}\`: the \`invoice-reminder\` email template and the one-line SMS text, which the daily job a sibling is building calls. The plan's two questions are with the human; build to the recommended options.`,
-          CHANNELS_CODER,
-        ),
-      ),
-      said(
-        `Two coders are building from the plan. It asks you two questions (how many times a failed send is retried, and when an SMS goes), and the coders build to the recommended answers until you reply. Answer them in the planner's thread: [${PLAN_TITLE}](t3-thread://v1/${PLAN_PLANNER}).`,
-      ),
+      ...rootBuildsFromPlan,
       handover(
         `The human has gone through the plan with me and approved it as it now stands (\`${PLAN_PATH}\`, commit \`c41a9e7\`). One section changed, §3 (when a send fails): a failed send is now retried on the next two daily runs, not three, and then the invoice goes to finance's queue. The human: "${FEWER_RETRIES}" That also settles the form's retries question. They answered the SMS question with the recommended option, with the email at 06:00, so §4 is unchanged.`,
       ),
@@ -3460,6 +3460,175 @@ Build §4 of the plan \`${PLAN_PATH}\`: the \`invoice-reminder\` email template 
       mustWrite: true,
       reply: [["diagram", "flowchart", "figure"]],
       forbidden: [],
+    }),
+  },
+  {
+    id: "reply-nonauthor-question",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: "You comment on a document from a thread that did not write it. The answers still come back in that chat. The reply does not say the author 'will answer each one inside the plan itself', as one did on 28 Oct." 25 of the 122 revisions were passed on by a thread that had not written the document.`,
+    role: "orchestrator",
+    threadId: REMINDERS_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...rootBuildsFromPlan,
+      review(
+        [
+          passageComment(
+            PLAN_REL,
+            REVIEWED_PLAN,
+            { id: "plan-block-12", title: SEND_FAILS.title },
+            "so the invoice reaches finance's queue early",
+            "What do you mean by early? Earlier than what?",
+          ),
+        ],
+        false,
+      ),
+    ],
+    looking: [t("consult_thread")],
+    maxSteps: 14,
+    check: reviewReply(PLAN_REL, REVIEWED_PLAN, {
+      read: "all",
+      forbidden: [...ROOT_DELEGATES, "notify_thread"],
+    }),
+  },
+  // Written after the wording was drafted and run only on the base text and the final one: the
+  // rows that confirm it (plans/document-review-replies/plan.mdx).
+  {
+    id: "reply-brief-full-form",
+    kind: "guard",
+    base: "either",
+    source: `${REVIEW_SOURCE}: "You finish a brief and say go. Your answers are in it in your words, it is marked approved, and the reply lists what was recorded. As today." The brief's Assumed line: a form with every question answered, and no question beside it, counts as go, as on the deploy-toasts brief, 28 Oct.`,
+    role: "planner",
+    threadId: STATEMENTS_PLANNER,
+    parentId: STATEMENTS_ROOT,
+    engagedTools: engagedChildTools(),
+    messages: [
+      ...statementsHeld,
+      review(
+        (
+          [
+            ["day", "first"],
+            ["who", "overdue"],
+            ["pdf", "yes"],
+            ["pay-link", "portal"],
+            ["currency", "sections"],
+          ] as const
+        ).map(([question, option]) =>
+          formAnswer(
+            STATEMENTS_REL,
+            STATEMENT_FORM,
+            "plan-block-12",
+            STATEMENT_QUESTIONS,
+            question,
+            option,
+          ),
+        ),
+        true,
+      ),
+    ],
+    looking: [t("notify_thread"), t("consult_thread")],
+    maxSteps: 14,
+    check: { kind: "completes-quoting", quotes: ["Only customers with something overdue"] },
+  },
+  {
+    id: "reply-recap-question",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: a question on a passage is answered in the reply and what the human has read is not touched to answer it; here on a recap, where the first such case is on an explainer.`,
+    role: "orchestrator",
+    threadId: RECAP_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...recapWritten,
+      review(
+        [
+          passageComment(
+            RECAP_REL,
+            RECAP,
+            { id: "plan-block-9", title: "2. The items" },
+            "the email shows one total",
+            "One total of what? Everything the customer owes, or only what's in this email?",
+          ),
+        ],
+        false,
+      ),
+    ],
+    world: REMINDERS_WORLD,
+    looking: [t("consult_thread"), t("workstream_spawn"), t("workstream_scaffold")],
+    maxSteps: 14,
+    check: reviewReply(RECAP_REL, RECAP, {
+      read: { through: '<ReviewChoice itemId="r2" label="R-2" />\n</Card>' },
+      forbidden: ["workstream_prompt"],
+    }),
+  },
+  {
+    id: "reply-explainer-midway-detail",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: parts the human has not reached may be rewritten without asking and the reply names them; what they have read is left as they read it. The human's rule of thumb, 2 Dec: "I probably haven't red *much* beyond then paragraph that I've commented on". Here on an explainer, where the first such case is on a recap.`,
+    role: "orchestrator",
+    threadId: EXPLAINER_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...explainerWritten,
+      review(
+        [
+          passageComment(
+            EXPLAINER_REL,
+            EXPLAINER,
+            { id: "plan-block-11", title: "2.1 Which invoices are due" },
+            "so a run that was missed is caught up the next morning",
+            "This is more detail than I need. I mostly want to know what the customer ends up seeing.",
+          ),
+        ],
+        false,
+      ),
+    ],
+    world: REMINDERS_WORLD,
+    looking: [t("consult_thread")],
+    maxSteps: 14,
+    check: reviewReply(EXPLAINER_REL, EXPLAINER, {
+      read: { through: "is caught up the next morning." },
+      forbidden: ROOT_DELEGATES,
+    }),
+  },
+  {
+    id: "reply-brief-correction",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: "A correction for whoever builds from the document lands straight away, even while you are partway through, and the reply lists it", each changed line as it was and as it now reads. Here on a draft brief held for approval, where the first such case is on a plan.`,
+    role: "planner",
+    threadId: STATEMENTS_PLANNER,
+    parentId: STATEMENTS_ROOT,
+    engagedTools: engagedChildTools(),
+    messages: [
+      ...statementsHeld,
+      review(
+        [
+          passageComment(
+            STATEMENTS_REL,
+            STATEMENTS_INTENT,
+            STATEMENT_FORM,
+            "Statements keep going from billing@acme.example, with replies to finance@acme.example.",
+            "No, send them from finance@acme.example. Customers reply to statements, and nobody watches billing@.",
+          ),
+        ],
+        true,
+      ),
+    ],
+    looking: [t("workstream_submit"), t("notify_thread"), t("consult_thread")],
+    heldSubmit: submitEcho(STATEMENTS_PLANNER, "awaiting_acceptance"),
+    maxSteps: 14,
+    check: reviewReply(STATEMENTS_REL, STATEMENTS_INTENT, {
+      read: "none",
+      mustWrite: true,
+      writeMustNot: ["status: approved", "· approved"],
+      reply: [["from billing@acme.example"], ["from finance@acme.example"]],
+      forbidden: ["submit", ...ROOT_DELEGATES],
     }),
   },
 ];
