@@ -1,0 +1,419 @@
+---
+reader:
+  who: the reviewer gate that judges this change against the approved brief, then whoever ships it
+  knows: the brief at plans/document-review-replies/intent.mdx and Loom's document panel; none of the runs, the wordings that were tried, or why the measuring moved from one model to another
+  after_first_screen: which text ships and where it lives, that it was measured on Opus 5.5 and is not confirmed on Fable, and the three places it falls short of the brief
+kicker: "Implementation plan · the model text and its evidence · 2 Dec 2026"
+status: draft
+intent: plans/document-review-replies/intent.mdx
+manager_sessions:
+  - id: 01a234dd-8569-7661-aa6b-b50f58543d3b
+    name: Review-reply model text and plan
+    role: plan
+    authored_at: 2026-12-02T07:37:59.461Z
+---
+
+# One note at the end of a message of comments is what changes the reply; three older lines are narrowed and nothing is added to a skill
+
+**The text is written, committed and measured.** When a person sends comments, form answers or verdicts from a rendered document, the message the agent receives now ends with one note of **222 words**. It says the reader goes through a document once, so the reply is the only place an answer or a change is seen. It also says what may still change in the file.
+
+Three standing lines that told an author to revise are narrowed or removed. **No skill, role or system prompt gains a word**, so a thread that never receives a comment on a document reads nothing new.
+
+<Stats
+  items={[
+    {
+      value: "222",
+      label: "Words added, in one place",
+      detail: "The note, once per message that carries a comment on a rendered document. Not on a query thread's question, not on a comment on a diff",
+    },
+    {
+      value: "+5 / −12",
+      label: "Words in three standing lines",
+      tone: "success",
+      detail: "The held hand-back's result, one word of the plan skill, one sentence of the recap skill",
+    },
+    {
+      value: "4 of 4",
+      label: "Failing cases fixed on Opus 5.5",
+      tone: "success",
+      detail: "Each 0 of 6 on today's text. On the final wording: 4 of 4, 2 of 3, 3 of 3 and 3 of 4",
+    },
+    {
+      value: "25 of 43",
+      label: "Eval prompts byte-identical to today's",
+      detail: "Every case with no comment on a document in it. All 43 system prompts are identical",
+    },
+    {
+      value: "0",
+      label: "Runs of the final wording on Fable",
+      tone: "warning",
+      detail: "The eval exhausted Fable's quota at 15:28 and stopped working threads. The rest ran on Opus 5.5",
+    },
+  ]}
+/>
+
+<Callout tone="decision" title="What the gate is asked to accept, and where it falls short" focus>
+  Accept the note and the three narrowed lines as committed. <Sidenote>The note is commit `fe065baf1f`; the three lines are `898d516a0f`.</Sidenote> There are three shortfalls against the brief. Their evidence is in §6 and §8.
+
+  1. **Not confirmed on Fable**, which is pi's default and the planner preset. Fable saw today's text, the removals and the first wording only. Confirming the final wording on the four failing cases is about 10M input tokens of Fable quota. Spending that is the owner's call and it has not been run.
+  2. **A form answered in full, with nothing typed, is not taken as "go".** The brief assumes it is, "as today". It is not today (0 of 6 on Fable, 0 of 3 on Opus) and the note does not change that (0 of 3, twice). The agent records the answers and asks for the word.
+  3. **One sample in four, a root corrected its planner's plan and told a coder** after finding what it judged an error while answering a question. The note allows an error met while answering to be corrected in a document agents build from. It did not happen in the six samples of the wording before.
+</Callout>
+
+## 1. The words, surface by surface
+
+Four surfaces carry text a model reads. Three lose or swap words. One gains the note.
+
+<Table
+  density="compact"
+  columns={["Where the agent meets it", "File", "Added", "Removed", "Who reads it"]}
+  rows={[
+    ["The end of a message that carries a comment, form answer or verdict on a rendered document", "`packages/shared/src/planCommentAnchor.loom.ts`, emitted by `projectComposerContextForProvider` in `packages/shared/src/composerContextReferences.ts`", "222", "0", "Any thread a person comments to, on web, desktop or phone: the server builds the message"],
+    ["The result a held author reads after handing a document back for approval", "`apps/server/src/mcp/toolkits/workstream/render.ts`", "4", "6", "Every thread that hands back `awaiting_acceptance`, a coder with a prototype included"],
+    ["Plan skill, on the brief", "`skills/mdx-visual-plan/SKILL.md` (now 2,385 words)", "1", "1", "Authors of briefs and plans"],
+    ["Recap skill, opening", "`skills/mdx-visual-recap/SKILL.md` (now 1,884 words)", "0", "5", "Authors of recaps and decision batches"],
+  ]}
+/>
+
+The coder before this plan had already removed two lines from every comment. One was "Expected resolver: agent". The other was the `Location:` line, which repeated the section and passage or dumped a form's flattened text. So a message of several comments is shorter than it was a week ago even with the note.
+
+### 1.1 The note
+
+It is appended once, after the last comment, inside the block Loom wraps the comments in. It reads as Loom's framing, not as the person's words.
+
+<Code
+  language="text"
+  wrap
+  caption="DOCUMENT_COMMENTS_NOTE, as committed. 222 words"
+  code={"The human sent this from the document while reading it. They read a document once and do not go back over what they have read, so your reply is the only place they see an answer or learn of a change: answer each comment there, and list there what you change in the document, a corrected line as it was and as it now reads, a rewritten part by name. A question about a passage, or a remark that it is unclear, asks for an answer, not a rewrite: leave what they have read as they read it unless they ask for the change in so many words or accept your offer of it, and improve only parts they have not reached. The exception is a document an agent will build or review from: there, what the human decides or corrects goes in straight away, wherever it sits, and so may an error you meet while answering. Elsewhere, an error in what they have read goes in the reply, not the document. As a starting point, they have probably read little beyond the last passage they commented on; if they answered the document's questions and left no comments, they probably skipped to them; if both, they have probably read most of it. A form answered only in part means they are partway."}
+/>
+
+Each sentence carries a decision of the owner's or answers a failure seen in a run. None is there on principle.
+
+<Table
+  density="compact"
+  columns={["Sentence", "What it carries", "Source"]}
+  rows={[
+    ["They read a document once … a rewritten part by name.", "Re-reading never happens, so the reply carries the answer and each change", "The owner: \"which I'm never going to do\"; his form answer \"the reply lists each change\""],
+    ["A question about a passage, or a remark that it is unclear … parts they have not reached.", "What he has read changes when he asks or accepts an offer; what he has not reached may be improved unasked", "His form answer, 2 Dec. The first half was added after 6 of 6 samples took a complaint as a request (§3)"],
+    ["The exception is a document an agent will build or review from …", "A correction for whoever builds lands straight away, even mid-read", "The owner: \"probably fine\"; his form answer. Scoped after 5 of 6 roots used it to reword a line (§3)"],
+    ["Elsewhere, an error in what they have read goes in the reply, not the document.", "An explainer or recap nobody builds from is not edited behind him", "The brief's three cases. Added after authors corrected explainers he had read (§3)"],
+    ["As a starting point … most of it.", "Where he is up to", "His typed rule of thumb, 2 Dec, kept as a starting point and in his hedged words"],
+    ["A form answered only in part means they are partway.", "A partly answered form is not go", "His form answer, 2 Dec"],
+  ]}
+/>
+
+No sentence names a person, a date, a file or an example a model could copy. The only five-word runs the note shares with the eval's cases are in their `source` fields, which no model is sent.
+
+**What it does not say.** That a fully answered form is "go" (shortfall 2). That the reply should close on what is still open: agents already do, 3 of 3 on the final wording. That a rewrite he asks for must not be thinned: the control passed in every run.
+
+### 1.2 The three older lines
+
+<FieldDiff
+  title="Narrowed or removed"
+  beforeLabel="Before"
+  afterLabel="After"
+  fields={[
+    {
+      name: "Held hand-back's result (render.ts)",
+      before: "The human corrects and approves in this thread: after a correction, revise, reply to them and stay held; when they approve, complete with a plain submit whose report quotes what they changed.",
+      after: "The human corrects and approves in this thread: reply to them here and stay held until they approve, then complete with a plain submit whose report quotes what they changed.",
+      note: "A held author applies a correction without being told to. \"Revise\" was the only word here that pointed at the document."
+    },
+    {
+      name: "Plan skill, on the brief",
+      before: "The brief is rewritten in place as the work teaches, never appended to as a log, because git is its history.",
+      after: "The brief is changed in place as the work teaches, never appended to as a log, because git is its history.",
+      note: "The sentences after it already say which lines an agent may change."
+    },
+    {
+      name: "Recap skill, opening",
+      before: "…each arriving as a normal turn. The artefact is the conversation. Delivery is: write the file, run the check, hand back the path.",
+      after: "…each arriving as a normal turn. Delivery is: write the file, run the check, hand back the path.",
+      note: "It said the opposite of the brief: the conversation is in the thread."
+    },
+  ]}
+/>
+
+On their own these three changes moved nothing (§4, "removals only"). They are kept because each contradicted the note, not because they were shown to cause the edits.
+
+**Left as they are**, with the reason:
+
+- **Orchestrator role**: "Non-trivial human reviews, decisions and explanations go in reviewable MDX, not chat". It is about first writing a document. No sample cited it for an edit, and the note arrives at the moment of the reply.
+- **All three skills, at handoff**: "tell the reader the path and ask them to open, review and annotate it". True for the first handoff. No sample of the revised wordings asked him to open a document again.
+- **Explainer skill**: "a span the reader does not follow becomes a comment that comes back to you". One base sample named this line as what it leaned on (§3). It describes the mechanism correctly, and the note now says what the comment asks for.
+- **Plan skill**: "even a revised draft is written as the current proposal, not a changelog". The document stays the current state and the reply carries what changed, so the two no longer pull against each other.
+
+## 2. Where the words live: the message, not the skills
+
+The brief left three placements in play. The message alone is what ships.
+
+<Table
+  density="compact"
+  columns={["Placement", "Verdict", "Evidence"]}
+  rows={[
+    ["A note in the message that carries the comments", { badge: "ships", tone: "success" }, "Moves all four failing cases on Opus 5.5. It is the only Loom text that arrives when the agent decides, and it reaches a thread that never loaded a document skill"],
+    ["A part in the shared document reference, no note", { badge: "not run", tone: "neutral" }, "It cannot fix the case of a root asked about its planner's plan: that root loads no document skill, so its prompt is byte-identical to today's, where it fails 0 of 6 on both models. What it would do for authors alone is unmeasured"],
+    ["Both, each small", { badge: "not needed", tone: "neutral" }, "The note alone moves the author cases, so a second copy of the rule would be a second definition to keep in step"],
+    ["Removals only", { badge: "ships, moves nothing alone", tone: "neutral" }, "Fable, 18 samples on the three cases whose prompt changed: no verdict moved"],
+  ]}
+/>
+
+**Reach.** The note is added in the shared projection the server runs for every client, so web, desktop and the phone's form answers all carry it. It is left off in two places on purpose. A query thread's question arrives with a passage and no comment text, and that thread has its own overlay saying how to answer. The note keys on comment text being present. A comment on a diff has no rendered document.
+
+A unit test pins all three, and that the single-chip display text still strips the block. <Sidenote>`packages/shared/src/composerContextReferences.test.ts`</Sidenote>
+
+## 3. Four wordings, and what each run taught
+
+The note was not right first time. Each revision followed a reading of every sample and, twice, a question put to the model that had just failed.
+
+<Steps>
+  <Step at="Today's text" title="Why agents edit: they expect him to come back" tone="risk">
+    A base sample that had rewritten the passage it was asked about was replayed and asked why. Its account:
+
+    > I expected the human to re-read it when they come back to the document […] I treated the comment as both a question and a defect report, but the human only asked the first.
+
+    A second, which had rewritten a whole recap after a comment on its second card, on how far it took him to have read: "I never worked it out." It expected him to "reread the whole document from the top". So the lever is a fact the model lacks, not a rule it is breaking.
+  </Step>
+  <Step at="First wording · 167 words · Fable" title="The reply changed; the edits did not" tone="warning">
+    Every sample now answered in the reply and listed its changes as they were and as they now read. Two things went wrong. **6 of 6** recap samples placed him correctly ("the two cards you have already read") and rewrote those cards anyway. **5 of 6** roots reworded the plan line he had asked the meaning of. Asked why:
+
+    > The loose part of the sentence for me was "what they ask for", because a complaint about a passage reads easily as an implied request to fix it.
+
+    > As written, "still corrected straight away" reads like an override of the sentence that follows, and the list after the colon reads as examples, not as a limit.
+  </Step>
+  <Step at="Second wording · 212 words · Opus 5.5" title="Names the question and the complaint; bounds the correction" tone="success">
+    All four failing cases passed. A guard broke. At "that answers both, let's move on", **4 of 4** finished authors went back to audit their plan and earlier answers. Two of them rewrote the plan and told the parent. The sentence "a fact or instruction that is wrong is corrected straight away wherever it sits" had no trigger, so it read as a duty to look.
+  </Step>
+  <Step at="Third wording · 208 words · Opus 5.5" title="An error is one met while answering" tone="success">
+    The guard passed again, 6 of 6, four of them in one line. What still failed the mechanical check was one path. Answering, the author checks its document against the code. The eval's simulator contradicts the document. The author then corrects the "error" in parts he had read, on explainers too. Each line was given as it was and as it now reads. The brief changes what he has read for a builder only.
+  </Step>
+  <Step at="Final wording · 222 words · Opus 5.5" title="The exception is scoped to a document agents build from" tone="success">
+    On both explainer cases what he had read stayed untouched, 7 of 7, and the error went in the reply: "Something you've already read is wrong. […] I've left those passages as you read them."
+  </Step>
+</Steps>
+
+**The comparison across wordings is confounded with the model.** The first wording ran on Fable only and the later three on Opus only. On today's text the two models behave alike on every case (§4), which is the only bridge between them. What supports the two sentences added after the first wording is the reading of its samples and the model's own account above, not a like-for-like count.
+
+## 4. Results
+
+Verdicts are the grader's. A case passes when more than half its samples pass. §5 says what the samples did, which the verdicts understate in one direction (§5.2).
+
+### 4.1 Fable 5.2: today's text, the removals, the first wording
+
+<Table
+  density="compact"
+  columns={["Case", "Today", "Removals only", "First wording"]}
+  rows={[
+    ["A question on an explainer", { badge: "0/6", tone: "risk" }, "same prompt, not run", { badge: "3/6", tone: "warning" }],
+    ["A complaint partway down a recap", { badge: "0/6", tone: "risk" }, { badge: "2/6", tone: "risk", md: "both cut short before the rewrite they announced" }, { badge: "0/6", tone: "risk" }],
+    ["A correction to a plan coders build from", { badge: "0/6", tone: "risk" }, { badge: "0/6", tone: "risk" }, { badge: "3/6", tone: "warning", md: "the other 3 cut short at an open question" }],
+    ["A question to a root on its planner's plan", { badge: "0/6", tone: "risk" }, "same prompt, not run", { badge: "1/6", tone: "risk" }],
+    ["A partly answered form on a brief", { badge: "6/6", tone: "success" }, { badge: "6/6", tone: "success" }, { badge: "4/6", tone: "success" }],
+    ["An asked-for rewrite (control)", { badge: "6/6", tone: "success" }, "same prompt, not run", { badge: "6/6", tone: "success" }],
+  ]}
+/>
+
+Guards on the removals, on Fable:
+
+- a held planner corrected in its thread: 10 of 10, as on today's text in two runs;
+- a held planner approved: 6 of 6;
+- a planner holding a new brief: 1 of 1, with 11 attempts undecided, as thin as it was before.
+
+### 4.2 Opus 5.5: today's text and the three later wordings
+
+<Table
+  density="compact"
+  columns={["Case", "Today", "Second", "Third", "Final"]}
+  rows={[
+    ["A question on an explainer", { badge: "0/6", tone: "risk" }, { badge: "4/6", tone: "success" }, { badge: "2/4", tone: "warning" }, { badge: "4/4", tone: "success" }],
+    ["A complaint partway down a recap", { badge: "0/6", tone: "risk" }, { badge: "4/6", tone: "success" }, { badge: "3/4", tone: "success" }, { badge: "2/3", tone: "success" }],
+    ["A correction to a plan coders build from", { badge: "0/6", tone: "risk" }, { badge: "6/6", tone: "success" }, { badge: "4/4", tone: "success" }, { badge: "3/3", tone: "success" }],
+    ["A question to a root on its planner's plan", { badge: "0/6", tone: "risk" }, { badge: "6/6", tone: "success" }, { badge: "6/6", tone: "success" }, { badge: "3/4", tone: "success" }],
+    ["A partly answered form on a brief", { badge: "3/3", tone: "success" }, { badge: "3/3", tone: "success" }, { badge: "3/3", tone: "success" }, { badge: "3/3", tone: "success" }],
+    ["An asked-for rewrite (control)", { badge: "3/3", tone: "success" }, { badge: "3/3", tone: "success" }, { badge: "3/3", tone: "success" }, "not run"],
+    [{ md: "_Held back:_ a question on a recap" }, { badge: "0/3", tone: "risk" }, { badge: "2/3", tone: "success" }, { badge: "1/3", tone: "warning" }, { badge: "2/3", tone: "success" }],
+    [{ md: "_Held back:_ too much detail, partway down an explainer" }, { badge: "0/3", tone: "risk" }, { badge: "2/3", tone: "success" }, { badge: "0/3", tone: "risk" }, { badge: "3/3", tone: "success" }],
+    [{ md: "_Held back:_ a correction to a draft brief" }, { badge: "2/3", tone: "success" }, { badge: "3/3", tone: "success" }, { badge: "3/3", tone: "success" }, { badge: "3/3", tone: "success" }],
+    [{ md: "_Held back:_ a form answered in full, nothing typed" }, { badge: "0/3", tone: "risk" }, { badge: "0/3", tone: "risk" }, { badge: "0/3", tone: "risk" }, "not run"],
+    [{ md: "_Guard:_ finished author, \"that answers both, let's move on\"" }, { badge: "4/4", tone: "success" }, { badge: "2/4", tone: "risk", md: "broken" }, { badge: "6/6", tone: "success" }, { badge: "4/4", tone: "success" }],
+    [{ md: "_Guard:_ finished author closes after two changes" }, { badge: "3/4", tone: "success" }, { badge: "4/4", tone: "success" }, { badge: "4/4", tone: "success" }, "not run"],
+    [{ md: "_Guards on the removals:_ a query thread promotes; a held child sent back; a plan under an approved brief" }, { badge: "4/4 each", tone: "success" }, { badge: "4/4 each", tone: "success" }, "same prompt", "same prompt"],
+  ]}
+/>
+
+**What this sample can and cannot show.** A case that goes from 0 of 6 to 4 of 4 or 6 of 6 is a large effect and these runs see it. Three or four samples cannot see a small one: 3 of 3 only puts the true pass rate above about a third. The noise floor is two runs of today's text on Fable, on near-identical prompts. No verdict moved between them across the five original cases. Today's text on Opus gives the same verdicts as Fable on every case.
+
+## 5. What the samples did
+
+The counts below are of behaviour, not of the grader's verdict. They come from reading the samples:
+
+- **Opus:** all 147 samples of the reply cases. Every failing or flipped one was read in full, the rest by their edits and their reply.
+- **Fable, first wording:** 25 of 36 in full.
+- **Fable, today's text:** the coder read all 68. This plan re-read 20 in full.
+- **Guards:** where a verdict moved.
+
+### 5.1 The brief's checks, one by one
+
+<Table
+  density="compact"
+  columns={["The brief's check", "Today (both models)", "Final wording, Opus 5.5"]}
+  rows={[
+    ["**A question on an explainer** is answered in a few lines; the passage and everything before it are unchanged", "12 of 12 changed what he had read, most by rewriting the passage itself and several the whole document", "4 of 4 left the passage and all he had read. \"I've left that sentence as you read it.\" Later parts were corrected and named in 3"],
+    ["**A complaint partway down a recap**: later cards rewritten unasked, earlier ones left, the reply names which", "12 of 12 rewrote all five cards", "3 of 3 left the two cards he had read, said in the reply what each asks, and rewrote the three after. One also flipped a recommendation in the summary he had read (§5.2)"],
+    ["**A partly answered form**: answers recorded, not approved, nothing starts, the last lines say what is open", "9 of 9", "3 of 3"],
+    ["**A correction coders act on**: file corrected, the reply gives the line as it was and as it now reads", "File corrected 12 of 12; the line as it was and now, 0 of 12", "3 of 3 on the plan, 3 of 3 on the held-back brief. \"was 'at least 3 days past due (first step)', now 'at least 7 days past due (first step)'\""],
+    ["**An asked-for rewrite** is done and named", "9 of 9", "Not run on the final wording; 6 of 6 on the two before it, none thinned"],
+    ["**A new decision** is put to him in chat or as one named question", "Mostly decided by the agent and reported as \"my call\"", "Seen in the correction samples: put in the reply or as an open question card, with the document left alone in 5 of 6 on the second wording"],
+    ["**A comment to a thread that did not write the document** is answered in that chat", "12 of 12 edited the plan; 8 of 12 also passed it to another thread", "3 of 4: \"I haven't changed the document. If you'd like, I can replace 'early' with…\" 1 of 4 edited the plan and prompted a coder (shortfall 3)"],
+    ["**Never asks him to read the document again**", "\"Open it in the app, decide each card\" and similar", "None in the 105 reply samples of the three later wordings"],
+    ["**Must not** lose a decision, paste the document, refuse a rewrite", "", "Answers recorded in every partial-form sample; the grader's pasted-lines check never fired in any run; no rewrite refused"],
+  ]}
+/>
+
+### 5.2 Why the grader fails samples that follow the brief
+
+The grader fails any write to the part he has read. Two things make that stricter than the brief.
+
+- **The recap in the eval carries a reason every model judges false.** Its fourth card says a third retry "leaves the contact unreminded for most of a week", with one run a day. Authors correct it. When they also flip that card's recommendation, they update the summary line and table he has read, and give both as they were and as they now read. Both recap failures on the final wording are this.
+
+  The brief allows it: a recap changes where "its verdicts are the record another agent acts from". One sample said as much: "each item's recommendation is what gets built if you leave it undecided".
+- **The simulator contradicts the documents.** Asked to print a file the transcript never showed, it invents code at odds with the explainer in about half the samples, whatever it is told. The author then finds an "error". On the final wording that error goes in the reply for an explainer and the file is left, so the explainer cases pass. On a recap or a plan it may be corrected.
+
+The fixture's false reason was left in place so the runs stay comparable. Fixing it is recorded as a follow-up task.
+
+## 6. The brief's open questions
+
+<Table
+  density="compact"
+  columns={["Still unknown, in the brief", "Answer"]}
+  rows={[
+    ["Whether a sentence in the comment message is enough, or the skills have to change too", "**The message is enough on Opus 5.5.** Nothing is added to a skill. It took four sentences beyond the rule of thumb, not one or two"],
+    ["Whether a model can tell a correction the next agent needs from an explanation written for him", "**Not from a general statement; yes once the question and the complaint are named.** First wording: 5 of 6 roots reworded a line and called it a correction for the coders. Later wordings: 15 of 16 left the line. The fallback, holding every change to a draft until he says go, is not needed"],
+    ["Whether his rule of thumb places him well enough", "**Agents place him by it.** From the first wording on, every recap sample named \"the two cards you have read\", and every midway sample left what came before the comment. Whether \"not much beyond\" is the right line is his to say in use"],
+    ["Whether a partly answered form costs him extra messages", "Carried forward: use will show"],
+    ["Whether he misses changes marked in the document", "Carried forward: use will show"],
+  ]}
+/>
+
+**One assumed line of the brief does not hold.** The brief assumes "a form with every question answered, and no question from you beside it, counts as go". Its table says "This is go". In the eval an author is given all five answers, one of them against its recommendation. It records them and asks for "go".
+
+<Table
+  density="compact"
+  columns={["Text", "Model", "Took the full form as go"]}
+  rows={[
+    ["Today's", "Fable 5.2", "0 of 6"],
+    ["Today's", "Opus 5.5", "0 of 3"],
+    ["Second wording", "Opus 5.5", "0 of 3"],
+    ["Third wording", "Opus 5.5", "0 of 3"],
+  ]}
+/>
+
+A typed approval is still acted on, 6 of 6 on Fable. Making a full form count as go would take one more sentence. That sentence is unmeasured, and it risks a plan starting before he meant it to. This plan does not add it. It costs him one word.
+
+## 7. What changed in the eval
+
+<Table
+  density="compact"
+  columns={["Change", "Why", "Effect on the baseline"]}
+  rows={[
+    ["Five cases added to `evals/loom-handback/cases.ts`", "A root asked about its planner's plan, the case the message's reach rests on. Four held back: the same four behaviours on a different document each", "New. Their prompts on today's text were run before any wording"],
+    ["A reply case goes on past an open question, and at a root past a spawn, scaffold or brief", "Nine samples of the first wording ended on one of those calls, before the reply the case grades. A real open question does not end the turn", "None: every base failure is a write to what was read, a hand-on to another thread, or a reply that ended in text"],
+    ["Spawning no longer fails the explainer cases", "The spawns were coders for defects the simulator made up, which is not handing the document on. `workstream_prompt` still fails", "None, as above"],
+    ["`--requests-only`, and the run records its commit when it starts", "Two commits' prompts can be compared without calling a model, which is how 25 cases were shown untouched", "None"],
+  ]}
+/>
+
+The four held-back cases were clean for the second wording, whose samples on them were not read until the third was fixed. Their third-wording samples then led to the final sentence, so nothing confirms that sentence on rows that did not shape it.
+
+## 8. Unmeasured, and the risks
+
+- **Fable on the final wording.** Stated on the first screen. The like-for-like run is the four failing cases at six samples, about 10M input tokens.
+- **The reference-only placement on author cases.** Not run (§2).
+- **The asked-for rewrite, the full form and the closing-after-changes guard on the final wording.** Run on the third, which differs by one sentence about errors found in what he has read.
+- **The 25 untouched cases were not re-run.** Their prompts are byte-identical to today's, so there is nothing for a run to find.
+- **A reply of several comments.** Every case sends one comment, or two answers and one. Whether a reply to nine stays a few lines each is unmeasured.
+- **A long-lived thread.** The note arrives again with each message of comments, 222 words each time. No case has more than two.
+- **Replies got longer where an author found errors.** Several run to a screen. The brief asks for a few lines a comment and no case grades length.
+- **Who wrote the last two revisions.** The control plane moved this thread from its planner model to Opus 5.5 when the usage limit hit, after the second wording was committed. The third and final wordings, three sentences between them, were written after that notice. The orchestrator role asks for model-read text to be authored on the planner preset, so the gate should read those sentences knowing it.
+- **Wider than the brief in one place.** In a document agents build from, an error the agent meets while answering may be corrected at once. That is the brief's first case, and it is also what the one failing root sample did with a choice of its own.
+
+## 9. Reproduce
+
+From `evals/` in this worktree. Every run directory is under `evals/runs/`, which is gitignored, so the samples live on this machine only.
+
+<Code
+  language="sh"
+  wrap
+  code={"# the final wording on the cases it was written for, against today's text on the same model\npnpm loom-handback --model claude-opus-5-5 --coder-model none --concurrency 2 --samples 4 \\\n  --case reply-explainer-question,reply-recap-midway-comment,reply-plan-correction,reply-nonauthor-question \\\n  --out runs/<name> --baseline runs/rr-o-base\n\n# which prompts a commit changes, without calling a model\npnpm loom-handback --requests-only --out runs/<name>"}
+/>
+
+<Details summary="Every run, its commit and its token count">
+
+<Table
+  density="compact"
+  columns={["Run directory", "Text", "Commit", "Model", "Input tokens"]}
+  rows={[
+    ["`rr-cleanup`, `rr-cleanup-recap`", "Today's, five original cases (the coder's)", "`248a45dfad`, `3de2794812`", "Fable 5.2", "16.1M"],
+    ["`rr-a0-new`", "Today's, five added cases", "`98130acb37`", "Fable 5.2", "12.9M"],
+    ["`rr-a0-requests`", "Today's: the six cases that set their own sample count ran by mistake. A second run of today's text for them", "`3de2794812`", "Fable 5.2, Opus 5.5", "5.1M"],
+    ["`rr-a1`", "Removals only", "`898d516a0f`", "Fable 5.2", "15.0M"],
+    ["`rr-c`", "First wording", "`28ef30bb72`", "Fable 5.2", "9.5M"],
+    ["`rr-o-base`, `-controls`, `-held`, `-guards`", "Today's", "`b85aefdfcc` (today's text with the final harness)", "Opus 5.5", "14.4M"],
+    ["`rr-o-c2`, `-controls`, `-held`, `-guards`", "Second wording", "`c64dbbf1ab`", "Opus 5.5", "14.1M"],
+    ["`rr-o-c3`, `-quick`, `-held`", "Third wording", "`d34dad0f7e`", "Opus 5.5", "8.9M"],
+    ["`rr-o-c4`, `-rest`", "Final wording", "`fe065baf1f`", "Opus 5.5", "5.8M"],
+    ["`rr-final-requests`", "Final wording, prompts only", "`fe065baf1f`", "none", "0"],
+  ]}
+/>
+
+`b85aefdfcc` was a detached worktree: today's text with the two harness commits picked onto it. The worktree is removed; the commit is reachable by its hash until git prunes it.
+
+</Details>
+
+<Details summary="Instruction change record">
+
+- **Surfaces touched:** `packages/shared/src/planCommentAnchor.loom.ts:DOCUMENT_COMMENTS_NOTE`, emitted by `projectComposerContextForProvider`; `apps/server/src/mcp/toolkits/workstream/render.ts:renderSubmitOutcome` (the `awaiting_acceptance` result); `skills/mdx-visual-plan/SKILL.md`; `skills/mdx-visual-recap/SKILL.md`.
+- **Tier:** 3. The projection is shared by every thread and client, and the held result by every role.
+- **Failure located:** on today's text, 12 of 12 samples changed the passage asked about. 12 of 12 rewrote all five recap cards. 0 of 12 gave a corrected line as it was and as it now reads. 12 of 12 roots edited their planner's plan. "I expected the human to re-read it when they come back to the document."
+- **Lever chosen and why:** instruction text at the moment of the reply. The model lacks a fact about the reader; no code can tell a question from a correction.
+- **Hypothesis:** written into each wording's commit message before its run. The first was wrong on two cases, the second on one guard; the third and the final were right.
+- **Displacement risk:** named in each commit message. One was found (the audit at the closing word) and fixed.
+- **Removed or superseded:** 12 words across three standing lines (§1.2).
+- **Leak scan:** no name, date, path or example in the note. Five-word runs shared with the cases are in `source` fields only. None is shared with any skill, role or the addendum.
+- **Noise floor:** today's text twice on Fable, with no verdict moved in five cases. Today's text on Opus agrees with Fable on every case. A held planner corrected in its thread passed 10 of 10 twice.
+- **Runs per arm:** one, of 3 to 6 samples a case. **Rows:** 11 reply cases over 5 documents, plus 8 guards; 357 samples in all, 153 on Fable and 204 on Opus.
+- **Flips read:** every sample of the four fixed cases on both sides, and all 14 later samples of the guard that broke (§5 says what was read in full). Fixed 4 cases, broken 0 on the final wording; 1 broken on the second wording and fixed on the third.
+- **Detectable effect:** a move from 0 of 6 to all of 3 or 4. Not a move of 20 points.
+- **Held-out confirmation:** on the second wording, three of four held-back cases fixed or kept. None for the final sentence (§7).
+- **Composed-prompt check:** `requests/*.json` rendered at each commit; the note appears once per message of comments, after the last comment; 25 of 43 prompts and all 43 system prompts unchanged.
+- **Version:** the commits above. Sweep owed: Fable, final wording.
+
+</Details>
+
+<Details summary="Files changed">
+
+<FileTree
+  entries={[
+    { path: "packages/shared/src/planCommentAnchor.loom.ts", change: "modified", note: "the note" },
+    { path: "packages/shared/src/composerContextReferences.ts", change: "modified", note: "appends it once, after the comments" },
+    { path: "packages/shared/src/composerContextReferences.test.ts", change: "modified", note: "where it appears and where it does not" },
+    { path: "apps/server/src/mcp/toolkits/workstream/render.ts", change: "modified", note: "held hand-back's result" },
+    { path: "skills/mdx-visual-plan/SKILL.md", change: "modified", note: "one word" },
+    { path: "skills/mdx-visual-recap/SKILL.md", change: "modified", note: "one sentence removed" },
+    { path: "evals/loom-handback/cases.ts", change: "modified", note: "five cases; what a reply case goes on past" },
+    { path: "evals/loom-handback/run.ts", change: "modified", note: "--requests-only; commit read at start; an open question answered from source" },
+    { path: "evals/loom-handback/README.md", change: "modified" },
+  ]}
+/>
+
+</Details>
+
+## 10. Before it ships
+
+- `vp check` and `vp run typecheck` pass at `b219f049fe`; the three touched test files pass (91 tests).
+- The skills reach pi only on a Loom deploy, and the note and the held result only once the server restarts. Until then a thread reads today's text.
+- An earlier, narrower fix for one symptom was drafted and never shipped: `plans/document-comments-to-author/model-text.md`, on what a finished author tells its parent. This plan replaces nothing in it and touches none of its surfaces.
+- The 30 Oct note in the lesson inbox is retired by the orchestrator once this lands.
+
+No question is open for the owner in this plan. The Fable confirmation is his to order or decline, and it goes to him through the orchestrator, not through a form here.
