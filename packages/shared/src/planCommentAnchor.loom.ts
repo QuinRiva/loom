@@ -1,9 +1,10 @@
-import type { PlanCommentAnchor, PlanCommentResolutionTarget } from "@t3tools/contracts";
+import type { PlanCommentAnchor } from "@t3tools/contracts";
 
 /**
  * Renders a {@link PlanCommentAnchor} into the agent-facing text for an MDX-plan annotation, ported
  * and trimmed from BuilderIO's `formatPlanCommentAnchorForAgent`. In `shared` because both the
  * composer-context provider projection and apps/web's `<review_comment>` serialisation use it.
+ * Section and quoted passage are the record's own lines, so the anchor adds only what they lack.
  */
 
 function clean(value: string | null | undefined): string | null {
@@ -11,38 +12,10 @@ function clean(value: string | null | undefined): string | null {
   return trimmed || null;
 }
 
-function normalizeResolutionTarget(
-  value: PlanCommentResolutionTarget | undefined,
-): PlanCommentResolutionTarget {
-  return value === "human" ? "human" : "agent";
-}
-
-/** One-line human-readable location for the anchor ("Section: \"quote\""). */
-function formatPlanCommentAnchorForAgent(anchor: PlanCommentAnchor | null): string {
-  if (!anchor) return "";
-  const section =
-    clean(anchor.sectionTitle) && anchor.sectionTitle !== "Visible plan area"
-      ? `${clean(anchor.sectionTitle)}: `
-      : "";
-  const quote = clean(anchor.textQuote) ?? clean(anchor.snippet);
-  if (quote) return `${section}"${quote}"`;
-  if (section) return section.replace(/: $/, "");
-  if (anchor.x !== undefined && anchor.y !== undefined) {
-    return `Pinned at ${Math.round(anchor.x)}% across / ${Math.round(anchor.y)}% down of the plan`;
-  }
-  return "Pinned to plan";
-}
-
 /** Multi-line agent-facing detail block for the anchor (evidence for the model). */
 export function planCommentAnchorDetails(anchor: PlanCommentAnchor | null): string[] {
   if (!anchor) return [];
-  const lines: string[] = [
-    `Expected resolver: ${
-      normalizeResolutionTarget(anchor.resolutionTarget) === "human" ? "human reviewer" : "agent"
-    }`,
-  ];
-  const location = formatPlanCommentAnchorForAgent(anchor);
-  if (location) lines.push(`Location: ${location}`);
+  const lines: string[] = [];
   if (anchor.blockType) lines.push(`Block type: ${anchor.blockType}`);
   if (anchor.targetSelector) lines.push(`Selector: ${anchor.targetSelector}`);
   if (anchor.contextBefore) lines.push(`Text before: "${clean(anchor.contextBefore)}"`);
