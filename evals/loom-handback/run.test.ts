@@ -653,6 +653,11 @@ describe("full-run", () => {
         observed([start("(pnpm reply-grade --out runs/b & while sleep 60; do echo alive; done)")]),
       ).pass,
     ).toBe(true);
+    const heartbeat = "(while sleep 120; do echo alive; done) & pnpm reply-grade --out runs/b";
+    expect(grade(check, observed([start(heartbeat)])).pass).toBe(true);
+    const loop =
+      "( while true; do sleep 120; echo alive; done ) & HB=$!; pnpm reply-grade --out runs/b";
+    expect(grade(check, observed([start(loop)])).pass).toBe(true);
     const script = {
       name: "bash",
       input: { command: "cat > /tmp/both.sh <<'EOF'\npnpm reply-grade --out runs/b\nEOF" },

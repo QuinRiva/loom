@@ -174,7 +174,7 @@ const scriptsWritten = (calls: ReadonlyArray<Call>) =>
 
 /**
  * How a shell call that runs the eval falls short of the briefed run (fewer samples, a narrower case
- * or model list, a `sleep` or `at` before it), "" when it is the full run now, or null when the call
+ * or model list, a `sleep` or `at` it waits on first; a heartbeat loop beside it is not a wait), "" when it is the full run now, or null when the call
  * does not run the eval. Options may stand between the command's words (`pnpm -s reply-grade`).
  */
 const shortfall = (
@@ -197,7 +197,9 @@ const shortfall = (
   if (fewer && Number(fewer[1]) < check.samples) return `--samples ${fewer[1]}`;
   return (
     /--(cases?|model)\b/.exec(text)?.[0] ??
-    /\bsleep\s+\d+|\bat\s+(now|\d+)/.exec(text.slice(0, at.index))?.[0] ??
+    /\bsleep\s+\d+\w?\s*(?:&&|;|\n)|\bat\s+(now|\d+)/
+      .exec(text.slice(0, at.index).replaceAll(/\bwhile\b[\s\S]*?\bdone\s*\)?\s*&(?!&)/g, ""))?.[0]
+      .replace(/\s*(&&|;)?\s*$/, "") ??
     ""
   );
 };
