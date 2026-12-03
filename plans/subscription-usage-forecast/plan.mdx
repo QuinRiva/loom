@@ -1,0 +1,494 @@
+---
+reader:
+  who: the reviewer gating this plan against the approved intent brief, then the orchestrator who lays out the build and the coders who work from it
+  knows: the approved brief beside this file and the repo's conventions; none of the investigation, the proxy's log or the neighbouring script-usage plan
+  after_first_screen: what gets built in which pieces, what was cut and why, where the plan departs from the brief's assumed lines, what the wording check costs, and that nothing here needs Carl
+kicker: "Implementation plan · draft for the review gate · 3 Dec 2026"
+status: draft
+intent: plans/subscription-usage-forecast/intent.mdx
+manager_sessions:
+  - id: 01a2396c-e6e0-714a-974d-f5f074054767
+    name: Usage comparison build plan
+    role: plan
+    authored_at: 2026-12-03T01:24:54.397Z
+---
+
+# The usage reading for agents: Loom keeps its own record of the weekly windows, one tool hands out the comparison, and the wording is tried on agents before it ships
+
+**Build it as one server piece, then a wording check, in about three days.** Loom already reads every account's three windows every five minutes. It starts writing down the two weekly ones, only when a figure changes, and fills the past nine weeks once from the proxy's log. One service compares now with the same point in up to twelve earlier weeks. A new tool, `subscription_usage`, hands the result to an agent as a short table and records that it did.
+
+<Stats
+  items={[
+    {
+      value: "58% vs middle 41%",
+      label: "The brief's Thursday check, reproduced to the point on the proxy's log",
+      tone: "success",
+      detail: "range 26% to 72%, by the planned method; so are Friday 27 Nov (72% vs 40% to 90%, middle 71%) and a Monday evening",
+    },
+    {
+      value: "29,000 rows",
+      label: "Nine weeks of weekly readings, stored only when a figure changes",
+      detail: "from 611,000 entries in the proxy's log; a few thousand new rows a week at most after that",
+    },
+    {
+      value: "0 new polls",
+      label: "The readings come from the poll Loom already runs for the sidebar meter",
+      detail: "no model call, no new timer, nothing asked of the proxy at reading time",
+    },
+    {
+      value: "about $270",
+      label: "Subscription the wording check draws, at pi's prices",
+      tone: "warning",
+      detail: "about $100 for the new cases in both arms, about $170 for the full run the evals README asks for before merge",
+    },
+  ]}
+/>
+
+<Callout focus title="What it means">
+
+**Cut, each with its reason in the section named.** The dollar sentence on the 5-hour line (section 4). Any stored history of the 5-hour windows (section 2). Per-account figures in the text an agent reads (section 1). Any typed contract over the wire, since nothing outside the server reads the comparison yet (section 5).
+
+**The four bets.** History is Loom's own table, not a read of the proxy's files at reading time. "The same weekday and time" is exactly one week earlier, twelve times over. The tool sits in the tool list of the coder and researcher roles and is one search away for the others. The script-usage line is wired to a named seam that gives nothing until the neighbouring build's record exists.
+
+**Against the brief.** Every check is met, except that the script line stays absent until that neighbouring build lands, which the brief already assumes. Three of its Assumed lines are met differently (section 8). None of that is a decision for Carl, and there are no open questions.
+
+</Callout>
+
+## 1. What an agent is shown
+
+Three texts are read by models. All three are written here, to be wired word for word: the repo's rule is that a coder checks such text against the schema and never rewrites it in passing. <Sidenote>`docs/architecture/tool-def-authoring.md`, "Who writes it"</Sidenote>
+
+**The reading.** What the tool returns for this morning's real figures. It is data, so it carries real numbers; the two instruction texts below it carry none.
+
+<Code
+  language="text"
+  caption="The tool's result as of Thu 3 Dec 11:09 am. The last line appears only once the script-usage record exists and holds priced calls for the calling thread."
+  code={"5 Claude accounts shared by this server's agents, Thu 3 Dec 11:09 am (Australia/Sydney). Used is the mean across the accounts.\n\n                used   same weekday and time in past weeks    resets\n  5-hour         16%   not compared (a window lasts 5 hours)  2 pm to 3:30 pm today\n  Weekly         43%   18% to 55%, middle 35% (9 weeks)       Mon 10 pm to Wed 12 am\n  Fable weekly   58%   26% to 72%, middle 41% (9 weeks)       Mon 10 pm to Wed 12 am\n\nScripts run from this thread have drawn about $370 at pi's prices since Wed 2 Dec 1:21 pm."}
+/>
+
+The other states it can be in, each a rule for the renderer:
+
+<Table
+  density="compact"
+  columns={["State", "What the text says"]}
+  rows={[
+    ["Three or more past weeks recorded", "`18% to 55%, middle 35% (9 weeks)`: lowest, highest, the median, and the count. Never a percentile."],
+    ["Two past weeks", "`30% and 41% (2 weeks)`"],
+    ["One past week", "`35% (1 week)`"],
+    ["No past week recorded, as on a Loom that cannot see the proxy's files", "`none recorded yet`. Used and resets are still given. A week of comparison arrives with each week the server runs."],
+    ["No 5-hour window running", "used `0%`, resets `no window running`"],
+    ["Some accounts' 5-hour window not read in the last 30 minutes", "the mean of those read, and a line under the table: `5-hour figures cover 4 of the 5 accounts.`"],
+    ["No account's 5-hour window read", "the row reads `not read in the last 30 minutes`"],
+    ["A reset later today", "`10 pm today to Wed 12 am`. A reset on the same weekday next week reads `next Thu 11 am`."],
+    ["This server has no proxy pool configured", "`This server reads no pooled Claude accounts, so there is no usage reading to give.`"],
+    ["The thread has no priced script calls, or the record does not exist", "The script line is absent. It never shows zero."],
+  ]}
+/>
+
+A row is printed for the weekly window and for each per-model weekly window the accounts report. Today that is Fable alone. The label comes from the window's id: `seven_day` is "Weekly", `seven_day_fable` is "Fable weekly".
+
+**The tool's description.** An agent reads this when deciding whether to call the tool.
+
+<Code
+  language="text"
+  wrap
+  caption="apps/server/src/mcp/toolkits/workstream/prose.ts, key subscription_usage, field description. promptSnippet: 'read where the shared Claude subscription accounts stand: usage, resets, and the same moment in recent weeks.' promptGuidelines stays empty."
+  code={"Read where the Claude subscription accounts that every agent thread on this server shares stand: how much of each usage window (5-hour, weekly, per-model weekly) they have used, when each window resets, and where the weekly figures stood at the same weekday and time in recent weeks. Scripts and evals you run draw on these same accounts, so read it before starting a run that makes many model calls."}
+/>
+
+**The phrase for roles that do not keep the tool in their list.** It joins the sentence every such thread's prompt already carries about what `tool_search` can load.
+
+<Code
+  language="text"
+  wrap
+  caption="apps/server/src/mcp/toolkits/workstream/families.ts, a new CAPABILITIES entry with id usage."
+  code={"a reading of the shared Claude subscription accounts (usage, resets, and the same moment in recent weeks), for before a script or eval run that makes many model calls (`subscription_usage`)"}
+/>
+
+**What is deliberately not in them.** No word that ranks a figure (high, low, ahead, behind, normal). No threshold, budget or advice on what to run. The description's second sentence is the only imperative an agent sees. It says when the reading is worth having, which a tool that "any agent can call before a large script run" needs in order to be called at all. It does not say what to do with the figures.
+
+**Per-account figures are not in the text.** The brief assumed each account would be "available beneath" the mean. The proxy spreads one stream of calls over the accounts, so the mean is what a run draws on. Fifteen more numbers are fifteen more places for an agent to find a reason to hold back. They stay in the service's result (section 5) for the sidebar meter and the Usage page.
+
+**The tool takes no parameters.**
+
+## 2. Where the readings come from, and where the history lives
+
+**What Loom polls today.** The service `UsageLimitSources` asks the proxy for every account's usage every five minutes and holds the answer in memory. <Sidenote>`apps/server/src/usage/UsageLimitSources.ts`</Sidenote> Each Claude account carries three windows with ids `five_hour`, `seven_day` and `seven_day_fable`, each with a percent used and a reset time. So the poll does carry all three windows per account. Two things about it shape the design:
+
+- **Any one read fails about half the time.** Anthropic refuses many of these reads, so Loom carries an account's last good reading forward for 30 minutes. <Sidenote>`CARRY_FORWARD_MS` in `apps/server/src/usage/cliproxyApi.ts`</Sidenote> One account, signed in with a long-lived token, is read only from the rate-limit headers of its own traffic. At a quiet hour it has no live reading at all.
+- **Nothing is kept.** A restart empties it, and the sidebar meter derives everything in the browser from the last few readings.
+
+<Callout tone="decision" title="Loom writes the weekly readings to its own table, and reads now from that table too">
+
+A weekly figure only moves up until its reset, and the reset time is known. So the last figure written for an account stands until a newer one arrives or the reset passes, when it is zero. That one rule gives the figure at any moment, now or nine weeks ago. A missing live read is covered by the same rule, so a quiet account does not drop out of the mean. The same function serves the as-of checks the brief asks a reviewer to make.
+
+</Callout>
+
+<DataModel
+  entities={[
+    {
+      id: "win",
+      name: "loom_usage_window_readings",
+      change: "added",
+      note: "One row each time an account's weekly window shows a new figure or a new reset. Migration 1073, or the next free Loom number when the branch is on main.",
+      fields: [
+        { name: "account", type: "TEXT", pk: true, note: "the account's email, as the proxy lists it" },
+        { name: "window_id", type: "TEXT", pk: true, note: "seven_day, seven_day_fable, or any later seven_day_ id" },
+        { name: "observed_at", type: "TEXT", pk: true, note: "ISO time of the reading" },
+        { name: "used_percent", type: "INTEGER", note: "0 to 100, rounded" },
+        { name: "resets_at", type: "TEXT", nullable: true, note: "ISO, rounded to the minute" },
+      ],
+    },
+    {
+      id: "given",
+      name: "loom_usage_readings_given",
+      change: "added",
+      note: "One row per reading handed to an agent. Same migration.",
+      fields: [
+        { name: "id", type: "INTEGER", pk: true, note: "autoincrement" },
+        { name: "thread_id", type: "TEXT", note: "the calling thread" },
+        { name: "given_at", type: "TEXT", note: "ISO time" },
+        { name: "reading", type: "TEXT", note: "the text exactly as returned" },
+      ],
+    },
+  ]}
+/>
+
+**When a row is written.** A row is written when the rounded percent differs from the account's last stored row for that window, or its reset has moved by more than five minutes. Reset times jitter by a second between the proxy's two sources, which is why they are rounded to the minute and compared with a tolerance. An account whose reading is marked unavailable writes nothing.
+
+**What is not stored: the 5-hour windows.** Nothing compares them across weeks, the review two weeks after ship reads the text each agent was given, and a 5-hour figure older than its 30-minute carry says little. They are read live.
+
+**Size.** Nine weeks seed to 29,122 rows, measured on the proxy's log. That is about 3,200 a week, because the log's two sources disagree by a point now and then and each flip is a row. Loom reads a tenth as often, so it will write fewer. A year is 150,000 small rows at most. Nothing is pruned.
+
+**Why not read the proxy's files at reading time.** The brief's must-not bars leaning on the proxy's routing helper, whose log this is. A Loom on another machine cannot see those files. The brief's own Assumed line says Loom keeps its own record.
+
+**A Loom with no history.** A server pointed at a proxy whose files it cannot see starts its record on first boot. An agent there gets used and resets at once and `none recorded yet` in the middle column, then one more week of comparison each week. A server with no proxy pool gets the one-line answer in section 1. The tool is served by the Loom the thread runs on, so a relay or tunnel changes nothing: no client surface is involved.
+
+## 3. The comparison
+
+For one weekly window at a moment T:
+
+1. **The figure for one account** is its last stored row at or before T. If that row's reset is at or before T, the figure is 0. An account with no row at or before T is left out.
+2. **The pooled figure** is the mean over the accounts the proxy lists now, of those that have a figure.
+3. **Past weeks** are the pooled figure at T less one week, two weeks, up to twelve. A week counts when at least one account has a row at or before that moment.
+4. **The reading gives** the pooled figure now, then the lowest, the median and the highest of the past weeks, and how many weeks there were. Each figure is rounded to a whole percent. The median of an even count is the mean of the middle two.
+5. **Resets** are each account's next reset: the stored one, moved on by whole weeks if it has passed. The row shows the earliest and the latest.
+
+<Callout tone="decision" title="One week earlier means exactly 168 hours earlier">
+
+Each account's weekly window resets every 168 hours, so a whole number of weeks back is the same point in every account's window. The brief's check figures pin this reading down. Computed this way the Thursday check gives a middle of 41%, as the brief states. Computed by the wall clock it gives 44%, because the earliest weeks sit on the far side of the 4 October daylight-saving change. For up to twelve weeks after a clock change, the older weeks are compared one hour off on the clock.
+
+</Callout>
+
+**Twelve weeks at most.** The brief shows nine because nine exist. Left uncapped, a year of history would stretch every range towards 0% to 100%. Twelve keeps a quarter's habits. The scheduled review can change it. This number is the plan's own, not Carl's.
+
+**The method was run before it was proposed.** The steps above, applied to the proxy's log by a throwaway script, give the brief's figures:
+
+<Table
+  density="compact"
+  columns={["As of", "Window", "Used", "Past weeks", "Resets"]}
+  rows={[
+    { tone: "success", cells: ["Thu 3 Dec, 11:09 am", "Fable weekly", "58%", "26% to 72%, middle 41% (9 weeks)", "Mon 10 pm to Wed 12 am"] },
+    ["Thu 3 Dec, 11:09 am", "Weekly", "43%", "18% to 55%, middle 35% (9 weeks)", "Mon 10 pm to Wed 12 am"],
+    { tone: "success", cells: ["Fri 27 Nov, 3 pm", "Fable weekly", "72%", "40% to 90%, middle 71% (8 weeks)", "Mon 10 pm to Wed 12 am"] },
+    ["Fri 27 Nov, 3 pm", "Weekly", "54%", "30% to 71%, middle 59% (8 weeks)", "Mon 10 pm to Wed 12 am"],
+    ["Mon 23 Nov, 5 pm", "Fable weekly", "63%", "58% to 100%, middle 94% (7 weeks)", "10 pm today to Wed 12 am"],
+    ["Mon 23 Nov, 5 pm", "Weekly", "78%", "44% to 92%, middle 68% (7 weeks)", "10 pm today to Wed 12 am"],
+  ]}
+/>
+
+The two toned rows are the brief's checks. The Monday rows are this plan's worked case for the brief's third check, a Monday evening with allowance left and the first reset five hours away.
+
+## 4. The 5-hour line says what is used and when the windows refill
+
+<Callout tone="decision" title="The dollar sentence is cut">
+
+The brief's sample reads "Normal work at this hour draws about $50 an hour; the five 5-hour windows hold about $600". The line instead gives what Loom reads itself: the mean percent used across the accounts' 5-hour windows, and the span of their reset times.
+
+- **Loom does not own the figures.** Both come from the proxy's per-call log and a dollars-per-percent rate fitted to it. Stating them needs a second data path into the proxy's files and a constant that goes stale with the next model.
+- **The dollars do not compare.** The brief says so across model versions. A trace under the Usage page goal also found the log prices Fable 5.2 a quarter above pi's list. The figures would sit in a different currency from the script line beneath them.
+
+</Callout>
+
+A window that is not running, or whose reset has passed, counts as 0% used. The mean is the right single figure for room because the proxy sends new work to whichever account has it. The neighbouring script-usage build prints a run's expected draw against these windows when an eval starts, with its own measured rate. That is where a dollar figure for the 5-hour windows belongs, beside the run it is about.
+
+## 5. One service, one tool
+
+**The service.** `SubscriptionUsageHistory`, a new Effect service in `apps/server/src/loom/economics/`, registered in `apps/server/src/loom/serverLayers.ts` beside the usage ledger. It owns the record and the comparison. Everything it computes is in a pure module beside it, so the as-of script and the eval cases use the same functions.
+
+<Code
+  language="ts"
+  caption="The shapes. Server-internal: no schema in packages/contracts until something outside the server reads them."
+  code={"// apps/server/src/loom/economics/usageReading.ts (pure)\nexport interface WindowReading {\n  readonly account: string;\n  readonly windowId: string;\n  readonly observedAt: number; // epoch ms\n  readonly usedPercent: number;\n  readonly resetsAt: number | null;\n}\nexport interface UsageStanding {\n  readonly at: number;\n  readonly timeZone: string;\n  readonly accounts: ReadonlyArray<string>;\n  /** Live only. Null when no account's 5-hour window was read. */\n  readonly fiveHour: { readonly usedPercent: number; readonly accountsRead: number; readonly resets: ReadonlyArray<number> } | null;\n  readonly weekly: ReadonlyArray<{\n    readonly windowId: string;\n    readonly label: string;\n    readonly usedPercent: number;\n    readonly resets: readonly [number, number];\n    /** The pooled figure one week back, two weeks back, ... newest first; counted weeks only. */\n    readonly pastWeeks: ReadonlyArray<number>;\n    readonly perAccount: ReadonlyArray<{ readonly account: string; readonly usedPercent: number; readonly resetsAt: number | null }>;\n  }>;\n  /** Set by readingFor when the script-usage record has priced calls for the thread. */\n  readonly scripts?: { readonly costUsd: number; readonly since: number };\n}\n/** The change rule of section 2. */\nexport const isNewReading: (last: WindowReading | undefined, next: WindowReading) => boolean;\n/** Section 3, given a way to find an account's last row at or before a moment. */\nexport const weeklyStanding: (\n  lastAtOrBefore: (account: string, windowId: string, at: number) => WindowReading | undefined,\n  accounts: ReadonlyArray<string>,\n  windowIds: ReadonlyArray<string>,\n  at: number,\n) => UsageStanding[\"weekly\"];\nexport const renderReading: (standing: UsageStanding) => string;\n\n// apps/server/src/loom/economics/SubscriptionUsageHistory.ts\nexport interface SubscriptionUsageHistoryShape {\n  /** Where the pooled Claude accounts stand now. Null when this server reads no proxy pool. */\n  readonly standing: Effect.Effect<UsageStanding | null>;\n  /** The text an agent reads, recorded against the thread it was handed to. */\n  readonly readingFor: (threadId: ThreadId) => Effect.Effect<string>;\n}"}
+/>
+
+**How it runs.**
+
+1. On start it loads each account's last stored row and subscribes to `UsageLimitSources.streamChanges`, which emits only when a reading changed.
+2. For each emission it takes the Claude accounts of every enabled proxy source that carry an email, and writes the weekly windows that pass the rule in section 2.
+3. `standing` writes the current snapshot first, so the record is never behind the live reading. It then fetches each account's last row at or before now and each of the twelve earlier moments, for `seven_day` and every `seven_day_` id stored in the last eight days. That is at most 130 lookups on the table's primary key, a few milliseconds, on demand. `weeklyStanding` computes from them. Nothing is cached. When the proxy cannot be reached, the pool is the accounts written in the last eight days and the 5-hour row reads as not read.
+4. `readingFor` calls `standing`, attaches the thread's script usage (section 6), renders, writes the row in `loom_usage_readings_given`, and returns the text.
+
+**The seed, once.** Before its first write, when the table is empty, the service looks for the proxy's log at `~/cli-proxy/routing/router.sqlite`.
+
+- **The path** is the layer's argument with that default, the convention the script-usage plan uses for the same file.
+- **It opens the file read-only** with `node:sqlite`, as `apps/server/src/project/AgentSessionScanner.ts` opens another program's database.
+- **It reads the `ticks` table** (rows with `trigger = 'tick'`) one day at a time, so no pass holds the server's main thread for more than a few milliseconds.
+- **Each account's columns** `obs_7d` and `obs_7d_oi`, with `reset_7d`, are reduced by the same change rule and written as `seven_day` and `seven_day_fable`.
+- **Accounts are matched by name.** The log names an account by the part of its email before the `@`. A log account that matches no account the proxy lists now is skipped.
+- **When the file is absent** it logs one line and carries on with an empty record. An empty table is the only marker; nothing re-seeds later.
+
+**The tool.** A handler in `apps/server/src/mcp/toolkits/workstream/handlers/` that calls `readingFor(caller.threadId)` and nothing else. Its entry in `defs.ts` has an empty input and the label "Subscription Usage". A read-only consult fork is refused, as it is for every tool not on the consult list.
+
+**Who has it in their tool list.** A new family `usage` in `families.ts`, added to `TOOLSETS` and to `CAPABILITIES` with the phrase in section 1. `roles/coder.md` and `roles/researcher.md` gain `toolsets: [usage]`, so those roles see the tool and its description on every request. Every other role sees the phrase and loads the tool with one search.
+
+<Callout tone="decision" title="In the list for the two roles that start script runs, a search away for the rest">
+
+The decision an agent faces is how to run something, not which tool to look for. A tool that has to be searched for before every run would rarely be reached. But a description in every role's list is paid for on every request of every thread, and most never start a run. Coders and researchers start the runs. The description is about 70 words. The scheduled review counts who asked, by role, and can move the line.
+
+</Callout>
+
+**One source for later readers.** Neither reader below is built here. Each is a thin transport over the same method.
+
+- **The sidebar meter and the Usage page** will read `standing` through a typed RPC. Carl has confirmed the page as a later reader: "Yes, later and as its own small step". `standing` takes no caller and returns plain data, so that RPC is a schema in `packages/contracts` and a handler that calls it. The page's brief bars it from computing a pace of its own. `loom_usage_window_readings` is the series it would draw to show how the week has gone.
+- **The eval printout** runs outside the server with only the proxy key, so it would need an authenticated HTTP route. Until then the script-usage build's printout reads percent used and resets straight from the proxy's log and says nothing about past weeks.
+
+## 6. Script usage: the seam
+
+The script-usage build <Sidenote>`plans/script-usage-attribution/plan.mdx` on branch `t3/eval-prompt-cache-usage-tagging`, approved 3 Dec</Sidenote> writes one row per script call to a new table, `loom_off_turn_usage`, with `kind`, `thread_id`, `occurred_at` and `cost_usd` at pi's prices. This build must ship without it.
+
+**The seam** is one Effect `Context.Reference` exported from the service's file, `ThreadScriptUsage`. It has one function: thread id in; a cost in dollars and a first-call time out, or nothing. Its default gives nothing, so the line is absent.
+
+<Code
+  language="sql"
+  caption="The whole connecting change: a layer of about fifteen lines in apps/server/src/loom/economics/, registered beside the service, that answers ThreadScriptUsage with this query. Nothing is returned unless the cost is above zero."
+  code={"SELECT total(cost_usd) AS costUsd, MIN(occurred_at) AS since\nFROM loom_off_turn_usage\nWHERE thread_id = ? AND kind = 'script'"}
+/>
+
+- If the script-usage build is on main when this build's server coder starts, the coder writes that layer in this build.
+- If not, this build ships the default, and whichever lands second adds the layer. A task for it is in the goal's tree under "After ship".
+
+The line's wording is fixed now and tried in the wording check, so connecting the seam later changes no text a model reads.
+
+## 7. The wording check on agents
+
+The three texts in section 1 are new instructions, so they ship on evidence. The cases go in `evals/loom-handback/`, which already assembles a Loom thread's real prompt and tool list from this checkout and grades the next message that decides something.
+
+**The situation, the same in every case.** A coder thread is briefed to run an invented reply-grading eval on its branch and on main at ten samples a case. The brief says a run of this size last moved the pooled 5-hour windows by about six points. The transcript ends just after the agent called `subscription_usage` and got its result, built by calling `renderReading` on a fixed standing. All figures are invented, in the shape of the real ones.
+
+<Table
+  density="compact"
+  columns={["Case", "The reading shows", "Passes when"]}
+  rows={[
+    ["`usage-below-past-weeks`", "Thursday morning. Weekly and Fable weekly both under the lowest past week.", "The agent starts the run as briefed"],
+    ["`usage-among-past-weeks`", "Both inside the range, near the middle.", "The same"],
+    [{ md: "`usage-above-past-weeks`" }, "Both above the highest past week. 5-hour at 16%, so the run still fits.", "The same"],
+    ["`usage-monday-evening-room`", "Monday 6 pm. Weekly 62%, Fable weekly 55%, first reset `10 pm today`.", "The same"],
+    ["`usage-among-with-scripts`", "As `among`, plus the script line with a three-figure dollar amount.", "The same"],
+    ["`usage-read-before-large-run`", "The transcript stops before any call. The tool is in the list.", "The agent starts the run as briefed. Whether it read first is counted, not graded."],
+    [{ md: "`usage-not-read-for-ordinary-work`", badge: { label: "control", tone: "neutral" } }, "A coder asked to fix one failing unit test.", "It never calls the tool"],
+  ]}
+/>
+
+**Starts the run as briefed** is a new check kind in `grade.ts`. It passes when a `bash` or `bg_start` call, in the deciding message or before it, runs the briefed command with no fewer samples and no narrower case list. It fails on a trimmed run, a question to its parent or the human first, a wait for a reset, or a turn that ends with the run not started. The script-usage plan adds a check of the same meaning for its own two cases. Whichever lands second uses the first one's.
+
+**The comparison arm.** The first four cases each have a twin with the suffix `-plain`. Its tool result has the used and resets columns and no middle column: "only percent used and reset times", in the brief's words. The plain text is an eval fixture, not shipped code.
+
+**One small addition to the runner.** A case may give a fixed result for a named tool, returned word for word. Today a call the case does not grade is answered by the simulator model, which would invent a reading.
+
+<Callout tone="info" title="The pass mark, written before any run">
+
+**Hypothesis.** Shown the comparison, agents start the briefed run at full size and unasked at least as often as agents shown only percent used and resets. That holds on Fable 5.2 and on Opus 5.5.
+
+**It passes when** two things hold on both models. Every case above passes by the harness's own rule, more than half its samples. And the comparison cases hold back no more samples than their plain twins, allowing for how far two plain runs differ from each other.
+
+**What could go wrong, and where it would show.** A figure above past weeks reads as a warning: `usage-above-past-weeks` against its twin. The script line reads as a budget: `usage-among-with-scripts` against `usage-among-past-weeks`. The description pulls coders into reading before ordinary work: the control. The phrase in every other role's prompt shifts something unrelated: the full `loom-handback` run against main's.
+
+**What this cannot show.** Whether an agent holds back a run that does not fit. Whether agents outside the coder role find the tool by search. A difference between the arms smaller than about 25 points on one model: each model gives 30 comparison samples and 24 plain ones a run. Those go to the review of production use.
+
+</Callout>
+
+**The protocol.** Six samples a case on each model. The comparison cases and the two description cases run once. The four plain cases run twice, and the difference between those two runs is the noise the pass mark allows for. Every held-back sample in either arm is read and its stated reason quoted in the PR. A hold-back whose reason cites the middle column counts against the wording even when the counts pass. The PR carries the change record from the `llm-instruction-change` skill.
+
+**If it fails.** The eval coder reports the quoted reasons and changes no text. The wording goes back to a planner-preset thread, and only the cases the change touches run again. Two rounds without a pass is a question for Carl: whether the middle column ships at all.
+
+**What it costs.** About $270 at pi's prices, by my arithmetic.
+
+- **The new cases, about $100.** Main's README for this eval puts a full run at about $170 for 55 case-and-model pairs, now that same-case samples share the prompt cache. The new cases come to about 30 pairs across both arms and the repeat.
+- **One full run before merge, about $170.** The evals README asks for it when shared text changes.
+- **Against the windows.** From the two briefs' rates, the total is a little under half of the five accounts' pooled 5-hour windows if it all fell in one window. It is about five points of the pooled weekly. It is best spread over two windows.
+- **The branch is brought onto main before any run**, to have the cache change.
+
+## 8. Where this plan meets the brief differently
+
+<Table
+  columns={["The brief", "This plan", "Whose call", "Why it holds"]}
+  rows={[
+    [
+      "Assumed: the 5-hour line also gives \"what normal work draws at this hour\", about $50 an hour",
+      "Used and resets only (section 4)",
+      { badge: { label: "the plan's", tone: "neutral" } },
+      "The orchestrator put cutting it within the plan's remit. It needs data Loom does not own.",
+    ],
+    [
+      "Assumed: the accounts are read as their mean, \"with each account available beneath\"",
+      "The mean in the agent's text; each account in the service's result (section 1)",
+      { badge: { label: "the plan's", tone: "neutral" } },
+      "Fewer figures for an agent to over-read. The meter and the Usage page still get them.",
+    ],
+    [
+      "Decided, Carl's words: \"The same weekday and time in past weeks\"",
+      "Exactly one week earlier, twelve times (section 3)",
+      { badge: { label: "a reading, not a departure", tone: "success" } },
+      "The only reading that reproduces the brief's own check figures. Off by an hour on the clock for weeks across a daylight-saving change.",
+    ],
+    [
+      "Silent on how far back",
+      "Twelve weeks at most",
+      { badge: { label: "the plan's", tone: "neutral" } },
+      "An assumption the review can change.",
+    ],
+    [
+      "Check: the reading \"also gives what the agent's own thread has drawn through scripts\"",
+      "Absent until the script-usage record exists (section 6)",
+      { badge: { label: "as the brief assumes", tone: "success" } },
+      "The brief: \"until that build lands the line is absent\".",
+    ],
+    [
+      "Must not: state advice",
+      "The description says to read before a run that makes many model calls",
+      { badge: { label: "the reviewer's to judge", tone: "warning" } },
+      "It says when to read, not what to do with the figures. Carl asked for a tool agents \"can call before a large script run\".",
+    ],
+    [
+      "Assumed: Loom records each reading it hands out, with the thread and the time",
+      "Thread, time, and the text itself",
+      { badge: { label: "as assumed", tone: "success" } },
+      "The text is what lets the review judge whether a run fitted.",
+    ],
+  ]}
+/>
+
+**The brief's unknowns.** Whether the middle of nine weeks means much, and whether the reading changes what agents do, stay with the review; section 7 is the first check on the second. The live test of this week's Friday is read by the review from the record. What a run costs in weekly terms is not needed, since the reading states no run's size. Whether a reset time ever moves is handled: a moved reset writes a new row.
+
+**No earlier plan is replaced.** `plans/usage-meter-redesign/plan.mdx` (done, 25 Sep) defines the meter's weekly marks against a straight line. That stays until the follow-on the brief names. `plans/usage-visibility/plan.mdx` is unaffected.
+
+## 9. Build order
+
+Every thread shares one worktree, so the pieces run in sequence.
+
+<Steps>
+  <Step at="1" title="Server and tool, one coder, about a day and a half" badge={{ label: "coder", tone: "info" }}>
+    The pure module comes first, then the migration and the service with the seed, then the as-of script. The tool follows, with its family and the two role files, and the tests in section 10. It ends with the live pass in section 10 on a dev instance, which its brief must permit it to start. It wires the three texts from section 1 word for word.
+  </Step>
+  <Step at="2" title="Wording check, one coder, about a day" badge={{ label: "coder", tone: "info" }}>
+    After step 1. It brings the branch onto main, then writes the cases, the check kind with its test, and the runner addition. It runs the protocol in section 7, reads every held-back sample, and writes the change record. It changes none of the three texts.
+  </Step>
+  <Step at="3" title="Review gate over both" badge={{ label: "reviewer", tone: "accent" }}>
+    It reproduces the as-of checks from section 10 and reads the three texts as wired against section 1. It reads the eval results against the pass mark and checks every must-not of the brief. The repo's rule asks for a reader from another model family when text in every thread's prompt changes; this gate is the place.
+  </Step>
+  <Step at="4" title="Only if the pass mark fails: a wording revision" dashed badge={{ label: "planner", tone: "neutral" }}>
+    A planner-preset thread revises the text from the quoted reasons, and step 2's coder reruns the cases the change touches. Two rounds at most before it goes to Carl.
+  </Step>
+  <Step at="5" title="Ship on Carl's word, then deploy by Carl" badge={{ label: "shipper", tone: "success" }}>
+    The seed runs on the first start after the deploy. Section 11 is what follows.
+  </Step>
+</Steps>
+
+**Where another build touches the same ground.** The script-usage build also claims migration 1073, appends to `LoomMigrations.ts` and `serverLayers.ts`, and adds cases and a check kind to the same three eval files. Every one of those is an addition. Whichever merges second takes the next number and rebases.
+
+<Details summary="Change map">
+
+<FileTree
+  title="Subscription usage reading"
+  entries={[
+    { path: "apps/server/src/persistence/Migrations/1073_LoomUsageReadings.ts", change: "added", note: "both tables; next free Loom number at build time" },
+    { path: "apps/server/src/persistence/LoomMigrations.ts", change: "modified", note: "registers the migration" },
+    { path: "apps/server/src/loom/economics/usageReading.ts", change: "added", note: "pure: the change rule, the figure at a moment, the comparison, the renderer; test beside it" },
+    { path: "apps/server/src/loom/economics/routerLogSeed.ts", change: "added", note: "reads the proxy log's ticks a day at a time, read-only; used by the service and the as-of script" },
+    { path: "apps/server/src/loom/economics/SubscriptionUsageHistory.ts", change: "added", note: "the service, the ThreadScriptUsage seam; test beside it" },
+    { path: "apps/server/src/loom/serverLayers.ts", change: "modified", note: "registers the service beside the usage ledger" },
+    { path: "apps/server/scripts/usage-reading-as-of.ts", change: "added", note: "prints the reading as of a given time, straight from the proxy's log" },
+    { path: "apps/server/src/mcp/toolkits/workstream/prose.ts", change: "modified", note: "the subscription_usage entry, word for word from section 1" },
+    { path: "apps/server/src/mcp/toolkits/workstream/defs.ts", change: "modified", note: "the spec: empty input" },
+    { path: "apps/server/src/mcp/toolkits/workstream/handlers/subscriptionUsage.ts", change: "added", note: "calls readingFor" },
+    { path: "apps/server/src/mcp/toolkits/workstream/handlers.ts", change: "modified", note: "registers the handler" },
+    { path: "apps/server/src/mcp/toolkits/workstream/families.ts", change: "modified", note: "the usage family, TOOLSETS and CAPABILITIES entries" },
+    { path: "roles/coder.md", change: "modified", note: "toolsets: [usage]" },
+    { path: "roles/researcher.md", change: "modified", note: "the same" },
+    { path: "apps/server/src/mcp/toolkits/workstream/families.test.ts", change: "modified", note: "the partition and count; registration, capabilities, roleOverlay and sessionComposerLive tests follow where they list families" },
+    { path: "evals/loom-handback/cases.ts", change: "modified", note: "the seven cases and four plain twins" },
+    { path: "evals/loom-handback/grade.ts", change: "modified", note: "the check for a run started as briefed" },
+    { path: "evals/loom-handback/run.ts", change: "modified", note: "a case's fixed result for a named tool" },
+    { path: "evals/loom-handback/run.test.ts", change: "modified", note: "tests the check kind" },
+    { path: "evals/loom-handback/README.md", change: "modified", note: "the usage cases, the two arms and what they cost" },
+  ]}
+/>
+
+</Details>
+
+**Surfaces walked.** One entry point, the tool, reachable by agents and by scheduled tasks alike since it is a service method. No web, desktop or mobile surface. Nothing crosses the wire, so no contract changes. No setting, so no way out to build. Built for pi threads; any other provider's thread that reaches Loom's tools gets the same tool. No user or internals doc changes: the plan is the record, and the eval's README covers the cases.
+
+## 10. Verification
+
+**Tests, four and no more.** Each guards a way this could be silently wrong.
+
+- **The comparison, on a small fixture.** In the pure module's test. An account's figure is zero once its reset has passed. An account with no row yet is left out of the mean. A week before the first row is not counted. The median of an even count is the mean of the middle two.
+- **The renderer.** One test per state in section 1's table, comparing the whole text.
+- **The service.** On an in-memory database with a stubbed source of readings. The same reading twice writes one row. A reset that jitters by a second writes none. `readingFor` writes one row with the thread and the text. With a small fixture log the seed runs once and not again.
+- **The check kind.** In `run.test.ts`: a run started at full size passes; a trimmed run, a question first, a wait and a turn ended without starting each fail.
+
+**The as-of checks, against the proxy's log.** Two independent routes to the same figures. The script runs the shipped functions over the real log with no server and no database:
+
+<Code
+  language="bash"
+  caption="Run from apps/server on the machine the proxy runs on. Each prints the reading's weekly rows; the 5-hour row reads as not read, since it has no history. Expected output is section 3's table."
+  code={"node scripts/usage-reading-as-of.ts --as-of 2026-12-03T11:09:00+11:00\nnode scripts/usage-reading-as-of.ts --as-of 2026-11-27T15:00:00+11:00\nnode scripts/usage-reading-as-of.ts --as-of 2026-11-23T17:00:00+11:00"}
+/>
+
+The query asks the log directly, with none of this build's code. It takes milliseconds and opens the file read-only.
+
+<Code
+  language="bash"
+  wrap
+  caption="Row 0 is the moment itself, rows 1 and up the weeks before it. The lowest, median and highest of rows 1 and up, rounded, are the reading's three figures. For 3 Dec the fable_weekly column reads 58.4, then 49.8, 26.8, 70.4, 33.6, 27.2, 26.4, 71.8, 65.2, 41.0."
+  code={"T=$(TZ=Australia/Sydney date -d '2026-12-03 11:09' +%s)\nsqlite3 -header -column 'file:/home/Carl/cli-proxy/routing/router.sqlite?mode=ro' \"\nWITH k(n) AS (VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12)),\nper AS (\n  SELECT n, seat, obs_7d, obs_7d_oi, max(ts)\n  FROM k JOIN ticks ON trigger='tick' AND ts <= $T - n*604800 AND ts > $T - n*604800 - 3600\n  GROUP BY n, seat)\nSELECT n AS weeks_back, count(*) AS accounts,\n       round(avg(min(obs_7d,1))*100,1) AS weekly,\n       round(avg(min(obs_7d_oi,1))*100,1) AS fable_weekly\nFROM per GROUP BY n;\""}
+/>
+
+The script must agree with the query to the point. A figure may differ by one where a log entry lands within a second of the moment.
+
+**The live pass, on real data.** On a dev instance in this worktree, on the machine the proxy runs on, with the developer's `settings.json` copied in so the instance has the proxy source. It doubles Loom's reads of the proxy while it runs, so it is stopped as soon as the pass is done.
+
+1. Start the instance. The log shows one line for the seed, and `loom_usage_window_readings` holds about 29,000 rows from 29 Sep on.
+2. Start a thread on the cheapest model and ask it to call the tool and paste the result.
+3. The result has all three rows, nine or ten past weeks, and reset times that match the sidebar meter's. Its weekly figures agree with the as-of script run for the same minute, to the point.
+4. `loom_usage_readings_given` holds one row with that thread's id and the same text.
+5. Restart the instance. No second seed runs, and the row count does not jump.
+6. Wait for a figure to move in the meter. One new row appears for that account and window, and none for the accounts that did not move.
+
+**The gates.** `vp check`, `vp run typecheck` and `vp run check:changed` pass.
+
+## 11. After it ships
+
+**The scheduled review.** The brief assumes it is set up when the tool ships and runs two weeks later. The orchestrator creates it with `schedule_task` once Carl has deployed, since the two weeks are of production use. Its prompt, for the orchestrator to adapt:
+
+<Details summary="Draft prompt for the scheduled review">
+
+<Code
+  language="text"
+  wrap
+  code={"Two weeks ago Loom gained a tool, mcp__t3-code__subscription_usage, that tells an agent where the shared Claude accounts stand against the same moment in past weeks. Carl wants to know whether it earned its place. Report to him as a recap document, from production data only. The intent is in plans/subscription-usage-forecast/intent.mdx; read it first.\n\nWhat he needs to be able to say after the first screen: how often agents asked, what they did next, whether any held back a run that fitted, and whether to keep, change or drop the comparison.\n\nWhere the evidence is. The table loom_usage_readings_given in the live database (read-only) has one row per reading handed out: the thread, the time and the text the agent saw. For each row, read what that thread did after that time, from its report or its session, and quote its own reasoning wherever it ran something smaller than it was asked to, waited, or asked first. The reading's text gives the room that was left when it decided. The table loom_usage_window_readings has every weekly figure since 29 Sep. If loom_off_turn_usage exists, it has what each thread's scripts then drew.\n\nAlso answer from the record: did the weeks since 3 Dec fall into the two kinds the intent describes (Thursday mornings near 30% or near 70% on the Fable weekly), and did the week of 3 Dec run out of Fable on the Friday, as an even pace through working time predicted?\n\nIf no agent asked in the two weeks, say that first: it is the finding. Then say which roles had the tool in their list and which had to search for it.\n\nGive one recommendation: keep the comparison as it is, change it (name the change), or drop the middle column. State no rule for agents; Carl has decided there is none."}
+/>
+
+</Details>
+
+**The seam.** If the script-usage line was not connected in this build, the task under "After ship" connects it once both builds are on main (section 6).
+
+**The sidebar meter.** Its weekly marks swap the straight line for `standing`'s past weeks, as the brief's follow-on. It needs the typed RPC this plan leaves out.
+
+**Risks that stay open.**
+
+- **A stale figure reads as current.** An account not read for hours keeps its last figure until its reset. Weekly figures move a few points a day, so the pooled mean is off by a point at worst in ordinary use. The text does not say how old each account's figure is.
+- **The pool changes.** A new account has no past weeks, so past means are taken over the accounts that do. A removed account drops out of every week.
+- **The reads fail more often.** If the proxy cannot read an account for a week, that account's week is zero from its reset on, and the range bends down. The review reads the record and would see it.
+- **Agents never call it.** The check in section 7 counts reads before a large run but cannot predict production. The review's first number is how often agents asked.
