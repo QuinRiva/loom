@@ -12,6 +12,7 @@ import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 import * as NodeUtil from "node:util";
 
 import {
@@ -593,6 +594,25 @@ export const SETTINGS_WARNING = "failed to parse settings.json, using defaults";
 export const FOREIGN_HOME_LINE =
   "foreign-home guard: this database was copied from another T3 home";
 
+/** The guard engages only on a database that records a worktree path (detectForeignDatabaseAtBoot). */
+function recordsWorktreePath(database: string): boolean {
+  const db = new NodeSqlite.DatabaseSync(database, { readOnly: true });
+  try {
+    return (
+      db
+        .prepare(
+          `SELECT 1 FROM projection_threads WHERE worktree_path IS NOT NULL
+           UNION ALL
+           SELECT 1 FROM orchestration_v2_projection_threads
+           WHERE json_extract(payload_json, '$.worktreePath') IS NOT NULL LIMIT 1`,
+        )
+        .get() !== undefined
+    );
+  } finally {
+    db.close();
+  }
+}
+
 async function trialStart(config: DeployConfig, releaseDir: string): Promise<number> {
   const id = NodePath.basename(releaseDir);
   const scratch = NodePath.join(storePaths(config.root).trial, id);
@@ -629,6 +649,9 @@ async function trialStart(config: DeployConfig, releaseDir: string): Promise<num
       if (NodeFS.existsSync(source))
         NodeFS.copyFileSync(source, NodePath.join(scratch, "userdata", name));
     }
+    // A home whose threads never ran in a worktree (the home machine's) gives the guard nothing to
+    // refuse, so the trial does not wait for its line.
+    const guarded = recordsWorktreePath(NodePath.join(scratch, "userdata", "statev2.sqlite"));
     const logFile = NodePath.join(scratch, "server.log");
     const out = NodeFS.openSync(logFile, "w");
     const server = NodeChildProcess.spawn(
@@ -652,7 +675,7 @@ async function trialStart(config: DeployConfig, releaseDir: string): Promise<num
       let up = false;
       for (let waited = 0; waited < 120 && !ended(); waited++) {
         up ||= await answers(config.trialPort);
-        if (up && logText().includes(FOREIGN_HOME_LINE)) break;
+        if (up && (!guarded || logText().includes(FOREIGN_HOME_LINE))) break;
         await sleep(1_000);
       }
       // Settings load in the same start-up sequence as the guard; give it a moment to finish.
@@ -666,7 +689,7 @@ async function trialStart(config: DeployConfig, releaseDir: string): Promise<num
         return finish(
           "The new release did not answer within 120 s of starting on a slice of real data.",
         );
-      if (!text.includes(FOREIGN_HOME_LINE)) {
+      if (guarded && !text.includes(FOREIGN_HOME_LINE)) {
         return finish("The trial server did not engage the foreign-home guard on copied data.");
       }
       return finish(null);
