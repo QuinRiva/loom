@@ -1,7 +1,7 @@
 /**
- * One `loom_usage_ledger` row per ended provider turn carrying `turnTokenUsage` (pi's `tokenUsage`
- * counts are session totals, never read). The model slug splits at its first `/` as V1 stored it;
- * `input_tokens` excludes cache buckets. `INSERT OR IGNORE` makes a replayed event a no-op.
+ * One `loom_usage_ledger` row per ended provider turn carrying `turnTokenUsage` or a cost (pi's
+ * `tokenUsage` counts are session totals, never read). The model slug splits at its first `/` as V1
+ * stored it; `input_tokens` excludes cache buckets. `INSERT OR IGNORE` makes a replayed event a no-op.
  */
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -18,13 +18,22 @@ type ProviderTurnEvent = Extract<OrchestrationV2DomainEvent, { type: "provider-t
 const isTerminalTurn = (event: OrchestrationV2DomainEvent): event is ProviderTurnEvent =>
   event.type === "provider-turn.updated" &&
   event.payload.status !== "pending" &&
-  event.payload.status !== "running" &&
-  event.payload.turnTokenUsage !== undefined;
+  event.payload.status !== "running";
 
 const recordTurnUsage = Effect.fn("loom.usage-ledger.record")(function* (event: ProviderTurnEvent) {
   const sql = yield* SqlClient.SqlClient;
   const turn = event.payload;
-  const usage = turn.turnTokenUsage!;
+  // No terminal `tokenUsage` when pi's process exited: the projection keeps its last live cost.
+  // A turn cut at shutdown has no `turnTokenUsage`, so its row is cost only.
+  const costUsd =
+    (turn.tokenUsage === undefined
+      ? (yield* sql<{ readonly costUsd: number | null }>`
+          SELECT json_extract(payload_json, '$.tokenUsage.costUsd') AS "costUsd"
+          FROM orchestration_v2_projection_provider_turns WHERE provider_turn_id = ${turn.id}`)[0]
+          ?.costUsd
+      : turn.tokenUsage.costUsd) ?? 0;
+  const usage = turn.turnTokenUsage;
+  if (usage === undefined && costUsd <= 0) return;
   const [run] = yield* sql<{ readonly runId: string; readonly model: string | null }>`
     SELECT run_id AS "runId", json_extract(payload_json, '$.modelSelection.model') AS "model"
     FROM orchestration_v2_projection_runs
@@ -33,8 +42,8 @@ const recordTurnUsage = Effect.fn("loom.usage-ledger.record")(function* (event: 
     ))`;
   const model = run?.model ?? null;
   const slash = model?.indexOf("/") ?? -1;
-  const cacheRead = usage.cachedInputTokens ?? 0;
-  const cacheWrite = usage.cacheCreationTokens ?? 0;
+  const cacheRead = usage?.cachedInputTokens ?? 0;
+  const cacheWrite = usage?.cacheCreationTokens ?? 0;
   yield* sql`
     INSERT OR IGNORE INTO loom_usage_ledger (
       event_id, thread_id, turn_id, run_id, provider_turn_id, provider_instance_id,
@@ -45,8 +54,8 @@ const recordTurnUsage = Effect.fn("loom.usage-ledger.record")(function* (event: 
       ${event.id}, ${event.threadId}, NULL, ${run?.runId ?? event.runId ?? null}, ${turn.id},
       ${event.providerInstanceId ?? null},
       ${slash > 0 ? model!.slice(0, slash) : null}, ${slash > 0 ? model!.slice(slash + 1) : model}, NULL,
-      ${Math.max(0, (usage.inputTokens ?? 0) - cacheRead - cacheWrite)}, ${cacheRead}, ${cacheWrite},
-      ${usage.outputTokens ?? 0}, ${turn.tokenUsage?.costUsd ?? 0},
+      ${Math.max(0, (usage?.inputTokens ?? 0) - cacheRead - cacheWrite)}, ${cacheRead}, ${cacheWrite},
+      ${usage?.outputTokens ?? 0}, ${costUsd},
       ${DateTime.formatIso(event.occurredAt)}
     )`;
 });

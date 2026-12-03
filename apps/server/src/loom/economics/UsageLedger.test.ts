@@ -41,12 +41,17 @@ const react = (afterSequence: number, lastId: EventId) =>
     );
   });
 
-/** A thread with one seeded run, its turn then updated to `status` with this turn's usage. */
+/**
+ * A thread with one seeded run, its turn then updated to `status` with this turn's usage.
+ * `liveCostUsd` first reports a running turn's live cost; `omit` drops a usage slot from the end.
+ */
 const turnEnds = Effect.fn("test.turnEnds")(function* (input: {
   readonly threadId: ThreadId;
-  readonly status: "running" | "completed" | "failed";
+  readonly status: "running" | "completed" | "failed" | "interrupted" | "cancelled";
   readonly model?: string;
   readonly costUsd?: number;
+  readonly liveCostUsd?: number;
+  readonly omit?: "tokenUsage" | "turnTokenUsage";
 }) {
   yield* seedThread({ threadId: input.threadId });
   const ids = yield* seedRunningRun({ threadId: input.threadId });
@@ -57,37 +62,54 @@ const turnEnds = Effect.fn("test.turnEnds")(function* (input: {
   const turn = projection.providerTurns.find((entry) => entry.id === ids.providerTurnId)!;
   const occurredAt = yield* DateTime.now;
   const id = EventId.make(`test:turn-${input.status}:${input.threadId}`);
+  const tokenUsage = (costUsd: number | undefined) => ({
+    usedTokens: 5_000,
+    maxTokens: 200_000,
+    // Session-wide totals, as pi reports them: never read by the ledger.
+    inputTokens: 99_999,
+    outputTokens: 99_999,
+    ...(costUsd === undefined ? {} : { costUsd }),
+    updatedAt: DateTime.formatIso(occurredAt),
+  });
+  const base = {
+    type: "provider-turn.updated",
+    threadId: input.threadId,
+    runId: ids.runId,
+    nodeId: ids.nodeId,
+    providerInstanceId: ProviderInstanceId.make("codex"),
+    occurredAt,
+  } as const;
   const events: Array<OrchestrationV2DomainEvent> = [
+    ...(input.liveCostUsd === undefined
+      ? []
+      : [
+          {
+            ...base,
+            id: EventId.make(`test:turn-live:${input.threadId}`),
+            payload: { ...turn, tokenUsage: tokenUsage(input.liveCostUsd) },
+          },
+        ]),
     {
+      ...base,
       id,
-      type: "provider-turn.updated",
-      threadId: input.threadId,
-      runId: ids.runId,
-      nodeId: ids.nodeId,
-      providerInstanceId: ProviderInstanceId.make("codex"),
-      occurredAt,
       payload: {
         ...turn,
         status: input.status,
         completedAt: input.status === "running" ? null : occurredAt,
-        tokenUsage: {
-          usedTokens: 5_000,
-          maxTokens: 200_000,
-          // Session-wide totals, as pi reports them: never read by the ledger.
-          inputTokens: 99_999,
-          outputTokens: 99_999,
-          ...(input.costUsd === undefined ? {} : { costUsd: input.costUsd }),
-          updatedAt: DateTime.formatIso(occurredAt),
-        },
-        turnTokenUsage: {
-          usageScope: "main_agent",
-          usageStatus: input.status === "completed" ? "complete" : "partial",
-          inputTokens: 1_000,
-          cachedInputTokens: 600,
-          cacheCreationTokens: 80,
-          outputTokens: 40,
-          hasSubagents: false,
-        },
+        ...(input.omit === "tokenUsage" ? {} : { tokenUsage: tokenUsage(input.costUsd) }),
+        ...(input.omit === "turnTokenUsage"
+          ? {}
+          : {
+              turnTokenUsage: {
+                usageScope: "main_agent",
+                usageStatus: input.status === "completed" ? "complete" : "partial",
+                inputTokens: 1_000,
+                cachedInputTokens: 600,
+                cacheCreationTokens: 80,
+                outputTokens: 40,
+                hasSubagents: false,
+              },
+            }),
       },
     },
   ];
@@ -217,6 +239,67 @@ it.layer(Layer.provideMerge(LoomUsageLedgerLayer, LoomOrchestratorTestLayer))(
           [
             [opus, 0.5],
             [bare, 0],
+          ],
+        );
+      }),
+    );
+
+    it.effect("records turns ended by pi's exit or a shutdown at the cost pi reported", () =>
+      Effect.gen(function* () {
+        const sink = yield* EventSink.EventSinkV2;
+        const start = yield* sink.latestSequence();
+        const exited = ThreadIdSchema.make("ledger-exited");
+        const cut = ThreadIdSchema.make("ledger-cut");
+        const unpriced = ThreadIdSchema.make("ledger-cut-unpriced");
+        // Pi's process exited: tokens, but no terminal `tokenUsage`; its live cost stands.
+        const exit = yield* turnEnds({
+          threadId: exited,
+          status: "interrupted",
+          liveCostUsd: 3,
+          omit: "tokenUsage",
+        });
+        // Cut at shutdown: the projected turn, live cost and all, with no turn tokens.
+        const cancelled = yield* turnEnds({
+          threadId: cut,
+          status: "cancelled",
+          costUsd: 2,
+          omit: "turnTokenUsage",
+        });
+        const nothing = yield* turnEnds({
+          threadId: unpriced,
+          status: "cancelled",
+          omit: "turnTokenUsage",
+        });
+
+        yield* react(start, nothing.eventId);
+        const rows = (yield* ledgerRows).filter((row) =>
+          [exited, cut, unpriced].includes(row["thread_id"] as ThreadId),
+        );
+        assert.deepEqual(
+          rows.map((row) => [
+            row["provider_turn_id"],
+            row["input_tokens"],
+            row["output_tokens"],
+            row["cost_usd"],
+          ]),
+          [
+            [exit.providerTurnId, 320, 40, 3],
+            [cancelled.providerTurnId, 0, 0, 2],
+          ].toSorted((a, b) => String(a[0]).localeCompare(String(b[0]))),
+        );
+
+        const ledger = yield* LoomUsageLedger;
+        const spend = yield* ledger.threadSpend([exited, cut, unpriced]);
+        assert.deepEqual(
+          [spend.get(exited)?.costUsd, spend.get(cut)?.costUsd, spend.get(unpriced)],
+          [3, 2, undefined],
+        );
+        const top = yield* ledger.topSpend(10, "1969-01-01T00:00:00.000Z" as IsoDateTime);
+        assert.includeDeepMembers(
+          top.map((row) => [row.threadId, row.costUsd]),
+          [
+            [exited, 3],
+            [cut, 2],
           ],
         );
       }),
