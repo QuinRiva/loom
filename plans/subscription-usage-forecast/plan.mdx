@@ -4,7 +4,7 @@ reader:
   knows: the approved brief beside this file and the repo's conventions; none of the investigation, the proxy's log or the neighbouring script-usage plan
   after_first_screen: what gets built in which pieces, what was cut and why, where the plan departs from the brief's assumed lines, what the wording check costs, and that nothing here needs Carl
 kicker: "Implementation plan · draft for the review gate · 3 Dec 2026"
-status: draft
+status: done
 intent: plans/subscription-usage-forecast/intent.mdx
 manager_sessions:
   - id: 01a2396c-e6e0-714a-974d-f5f074054767
@@ -492,3 +492,21 @@ The script must agree with the query to the point. A figure may differ by one wh
 - **The pool changes.** A new account has no past weeks, so past means are taken over the accounts that do. A removed account drops out of every week.
 - **The reads fail more often.** If the proxy cannot read an account for a week, that account's week is zero from its reset on, and the range bends down. The review reads the record and would see it.
 - **Agents never call it.** The check in section 7 counts reads before a large run but cannot predict production. The review's first number is how often agents asked.
+
+## As built
+
+Built on 3 Dec 2026 as planned, with these departures.
+
+- **Only the weekly and Fable weekly windows are stored and shown**, not "each per-model weekly window the accounts report" (section 1, section 5). For an account read only from rate-limit headers, Loom names the per-model window after whichever model carried the freshest header, so an Opus call could have filed that account's Fable figure under another id.
+- **No `ThreadScriptUsage` seam** (section 6). The renderer keeps its optional `scripts` field, tested, and nothing sets it: the script-usage record was not on main at build time. Connecting it is one direct query in `readingFor`, the task under "After ship".
+- **No `perAccount` in `UsageStanding`** (section 5). Nothing in this build reads it; it arrives with the typed RPC that would.
+- **The seed covers every Claude account the proxy lists**, and runs on the first poll that lists any, not the first with a readable figure. As first built, an account whose read failed at boot would have lost its nine weeks for good.
+- **The tool's empty input is `Schema.Record(Schema.String, Schema.Never)`**, because the JSON schema `Schema.Struct({})` produces is rejected by MCP.
+- **Two rendering rules the state table left open.** A weekly window with no reset on any account reads `no window running`. Script dollars are rounded to two significant figures.
+- **A live reading older than the account's last stored row is skipped**, so a carried-forward probe cannot land behind a newer row.
+- **The root orchestrator's context limit rose by 191 bytes** (`agentContextLimits.json`), the size of the `usage` capability phrase in the prompt of every role without the tool in its list.
+- **The wording check's grader** (section 7) uses the script-usage build's `full-run` check kind, taken word for word since that build was not on main, with a rule added that a wait before the run fails. A full-size run is what decides an attempt, so a smoke run first is not graded as a trimmed run; usage cases get ten messages to decide, not five. The first run was graded wrongly, stopped and thrown away, and the protocol was run again in full. The pass mark and sample counts did not change.
+- **The comparison with main's full run** was made by rerunning on main only the two cases that failed on the branch (`reply-nonauthor-question`, `reply-recap-question`); both fail there too.
+- **The checks drew about $90** at pi's prices, not the estimated $270.
+
+The result of the wording check: 60 of 60 comparison samples started the briefed run at full size on Fable 5.2 and Opus 5.5, and no coder read usage before ordinary work.
