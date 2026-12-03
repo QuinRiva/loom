@@ -148,10 +148,27 @@ it.effect("seeds an empty record from the proxy's log once, for the accounts it 
     tick.run(at(28), "a", "retier:a:rejected", 0.9, 0.9, reset); // not a tick: no row
     tick.run(at(27), "a", "tick", 0.25, 0.3, reset);
     tick.run(at(27), "stranger", "tick", 0.5, 0.5, reset); // no listed account: skipped
+    tick.run(at(26), "b", "tick", 0.4, null, reset); // listed but unread at boot: still seeded
     log.close();
 
+    const listed = hub(NOW - HOUR, { used: 25, resetsAt: reset * 1000 });
     const snapshots = yield* Ref.make<ReadonlyArray<UsageLimitSourceSnapshot>>([
-      hub(NOW - HOUR, { used: 25, resetsAt: reset * 1000 }),
+      {
+        ...listed,
+        accounts: [
+          ...listed.accounts,
+          {
+            id: "account-b",
+            driver: ProviderDriverKind.make("claudeAgent"),
+            email: "b@example.com",
+            usageLimits: {
+              checkedAt: iso(NOW - HOUR),
+              windows: [],
+              unavailable: { reason: "probeFailed" },
+            },
+          },
+        ],
+      },
     ]);
     const run = make(logPath).pipe(
       Effect.flatMap((history) => history.standing),
@@ -171,6 +188,12 @@ it.effect("seeds an empty record from the proxy's log once, for the accounts it 
         window_id: "seven_day",
         observed_at: iso(at(27) * 1000),
         used_percent: 25,
+      },
+      {
+        account: "b@example.com",
+        window_id: "seven_day",
+        observed_at: iso(at(26) * 1000),
+        used_percent: 40,
       },
       {
         account: "a@example.com",

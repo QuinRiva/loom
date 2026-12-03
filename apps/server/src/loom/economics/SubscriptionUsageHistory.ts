@@ -155,17 +155,18 @@ export const make = Effect.fn("SubscriptionUsageHistory.make")(function* (router
   const record = Effect.fn("SubscriptionUsageHistory.record")(function* (
     snapshots: ReadonlyArray<UsageLimitSourceSnapshot>,
   ) {
-    const readings = weeklyReadings(claudeAccounts(snapshots) ?? []);
-    if (readings.length === 0) return;
+    const listed = claudeAccounts(snapshots) ?? [];
+    if (listed.length === 0) return;
+    // Every listed account, read or not, so one unread at boot keeps its history.
     if (seedPending) {
       seedPending = false;
-      yield* seed([...new Set(readings.map((reading) => reading.account))]).pipe(
+      yield* seed([...new Set(listed.map((account) => account.email!))]).pipe(
         Effect.catchCause((cause) =>
           Effect.logWarning("subscription usage: seed from the proxy log failed", { cause }),
         ),
       );
     }
-    const fresh = readings.filter((reading) => {
+    const fresh = weeklyReadings(listed).filter((reading) => {
       const previous = last.get(key(reading.account, reading.windowId));
       return (
         (previous === undefined || reading.observedAt > previous.observedAt) &&
