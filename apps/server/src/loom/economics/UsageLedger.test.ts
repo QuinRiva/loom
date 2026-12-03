@@ -23,11 +23,12 @@ import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import {
   LoomOrchestratorTestLayer,
   seedRunningRun,
+  seededRunIds,
   seedThread,
   writeEvents,
 } from "../testkit/loomOrchestratorLayer.ts";
 import { LoomUsageLedger, layer as LoomUsageLedgerLayer } from "./LoomUsageLedger.ts";
-import { recordTerminalTurns } from "./UsageLedgerReactor.ts";
+import { ledgerCursor, recordTerminalTurns } from "./UsageLedgerReactor.ts";
 
 /** Runs the reactor's pipeline over every stored event after `afterSequence`, up to `lastId`. */
 const react = (afterSequence: number, lastId: EventId) =>
@@ -43,7 +44,8 @@ const react = (afterSequence: number, lastId: EventId) =>
 
 /**
  * A thread with one seeded run, its turn then updated to `status` with this turn's usage.
- * `liveCostUsd` first reports a running turn's live cost; `omit` drops a usage slot from the end.
+ * `liveCostUsd` first reports a running turn's live cost; `omit` drops a usage slot from the end;
+ * `again` ends the same thread's turn a second time instead of seeding one.
  */
 const turnEnds = Effect.fn("test.turnEnds")(function* (input: {
   readonly threadId: ThreadId;
@@ -52,16 +54,20 @@ const turnEnds = Effect.fn("test.turnEnds")(function* (input: {
   readonly costUsd?: number;
   readonly liveCostUsd?: number;
   readonly omit?: "tokenUsage" | "turnTokenUsage";
+  readonly again?: true;
 }) {
-  yield* seedThread({ threadId: input.threadId });
-  const ids = yield* seedRunningRun({ threadId: input.threadId });
+  if (input.again === undefined) yield* seedThread({ threadId: input.threadId });
+  const ids =
+    input.again === undefined
+      ? yield* seedRunningRun({ threadId: input.threadId })
+      : seededRunIds(input.threadId, 1);
   const projection = yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(
     input.threadId,
   );
   const run = projection.runs.find((entry) => entry.id === ids.runId)!;
   const turn = projection.providerTurns.find((entry) => entry.id === ids.providerTurnId)!;
   const occurredAt = yield* DateTime.now;
-  const id = EventId.make(`test:turn-${input.status}:${input.threadId}`);
+  const id = EventId.make(`test:turn-${input.status}:${input.threadId}${input.again ?? ""}`);
   const tokenUsage = (costUsd: number | undefined) => ({
     usedTokens: 5_000,
     maxTokens: 200_000,
@@ -301,6 +307,55 @@ it.layer(Layer.provideMerge(LoomUsageLedgerLayer, LoomOrchestratorTestLayer))(
             [exited, 3],
             [cut, 2],
           ],
+        );
+      }),
+    );
+
+    it.effect("resumes after its newest row, so turns ended while it was not listening count", () =>
+      Effect.gen(function* () {
+        const start = yield* (yield* EventSink.EventSinkV2).latestSequence();
+        const before = ThreadIdSchema.make("ledger-before-restart");
+        const restarted = ThreadIdSchema.make("ledger-cut-at-boot");
+        const recorded = yield* turnEnds({ threadId: before, status: "completed", costUsd: 1 });
+        yield* react(start, recorded.eventId);
+        // Boot recovery cancels a turn before the reactor subscribes.
+        const cut = yield* turnEnds({
+          threadId: restarted,
+          status: "cancelled",
+          costUsd: 4,
+          omit: "turnTokenUsage",
+        });
+        yield* react(yield* ledgerCursor, cut.eventId);
+        const spend = yield* (yield* LoomUsageLedger).threadSpend([before, restarted]);
+        assert.deepEqual([spend.get(before)?.costUsd, spend.get(restarted)?.costUsd], [1, 4]);
+      }),
+    );
+
+    it.effect("fills a Force-stopped turn's row with the tokens pi reports later", () =>
+      Effect.gen(function* () {
+        const sink = yield* EventSink.EventSinkV2;
+        const start = yield* sink.latestSequence();
+        const forced = ThreadIdSchema.make("ledger-force-stopped");
+        // Force stop closes the turn at its live cost, without its tokens.
+        yield* turnEnds({
+          threadId: forced,
+          status: "interrupted",
+          costUsd: 2,
+          omit: "turnTokenUsage",
+        });
+        const late = yield* turnEnds({
+          threadId: forced,
+          status: "interrupted",
+          costUsd: 1.5,
+          again: true,
+        });
+        yield* react(start, late.eventId);
+        // A replay neither adds a row nor changes this one.
+        yield* react(start, late.eventId);
+        const rows = (yield* ledgerRows).filter((row) => row["thread_id"] === forced);
+        assert.deepEqual(
+          rows.map((row) => [row["input_tokens"], row["output_tokens"], row["cost_usd"]]),
+          [[320, 40, 2]],
         );
       }),
     );
