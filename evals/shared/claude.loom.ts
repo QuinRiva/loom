@@ -240,6 +240,15 @@ export const usageNotice = (
   now = new Date(),
 ) => {
   const expected = [...run.expected.values()].reduce((sum, usd) => sum + usd, 0);
+  // expectedUsd and drawnUsd count a model pi cannot price as $0; say so rather than show the zero.
+  const unpriced = [...run.expected.keys()].filter(
+    (model) =>
+      piCostUsd(model, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0 }) ===
+      null,
+  );
+  const unpricedLine = unpriced.length
+    ? [`pi has no price for ${unpriced.join(", ")}, so its calls are not in these dollars.`]
+    : [];
   const share =
     accounts &&
     [...run.expected].reduce(
@@ -251,10 +260,12 @@ export const usageNotice = (
     run.drawn === undefined
       ? [
           `This run: about ${dollars(expected)} expected at pi's prices${share === null ? "" : `, ${share < 1 ? "under 1%" : `about ${Math.round(share)}%`} of the ${accounts!.count === 5 ? "five" : accounts!.count} accounts' 5-hour windows`}.`,
+          ...unpricedLine,
           ...(accounts ? accountLines(accounts, now) : []),
         ]
       : [
           `This run drew ${dollars(run.drawn)} at pi's prices (about ${dollars(expected)} was expected).`,
+          ...unpricedLine,
           ...(accounts && END_NOTICE_READINGS ? accountLines(accounts, now) : []),
         ];
   return lines.map((line) => `[usage] ${line}\n`).join("");
