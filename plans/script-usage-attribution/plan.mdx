@@ -4,7 +4,7 @@ reader:
   knows: the approved brief beside this file and the repo's conventions; none of the investigation, the proxy's log or the test calls behind this plan
   after_first_screen: what gets built in which pieces, the four bets it makes, where it departs from the brief's assumed lines, and that nothing here needs Carl
 kicker: "Implementation plan · reviewed against the approved brief · 3 Dec 2026"
-status: approved
+status: done
 intent: plans/script-usage-attribution/intent.mdx
 manager_sessions:
   - id: 01a23962-1149-7458-aad7-0591cc47be74
@@ -394,3 +394,29 @@ The tag has no test of its own. Its builder and parser sit in one module, and st
 - **The proxy's log changes shape at a proxy upgrade.** The reader idles and logs, and spend falls back to conversations only. This is the keeping cost the brief accepted.
 - **Node's HTTP client refuses a custom caller name.** Not expected, since Node's `fetch` lets it be set, and step 3 shows it on the first real call. There is no second header the proxy logs, so a refusal would come back to the orchestrator.
 - **The live server backfills on its first start after deploy.** A few minutes of small reads; nothing to do by hand.
+
+## As built
+
+The build is this plan's text as committed, with these departures and measurements. Each is on branch `t3/eval-prompt-cache-usage-tagging`.
+
+- **The evals' shared code is in `evals/shared/claude.loom.ts`, not `evals/shared/proxy.ts`.** `proxy.ts` is an upstream file, and a sizeable Loom addition there would be dropped at the next upstream pull.
+- **Rows without an execution id take their id from the log's row number.** Only 158,000 of the log's 354,000 rows carry an execution id, and none before November, so those rows are stored as `proxy:row-<rowid>`.
+- **The expected draw is estimated from prompt size, not from a fixed output per sample.** For `loom-handback` the reads and output per sample grow with the prompt, fitted to about 3,500 earlier attempts. <Sidenote>Commit `4395df1154`.</Sidenote>
+  - One-sample runs: $0.31 expected against $0.29 drawn, and $0.36 against $0.38.
+  - A six-case run at five samples: $11 expected, $19 drawn, 1.7 times.
+  - The four-case model check: $3.51 expected, $1.30 drawn, 2.7 times high.
+  - A long case alone can miss by more: `planner-plan-under-approved-brief` cost about 4 times its estimate. A mixed run stays within a factor of two because short cases come in under.
+- **The end notice keeps the accounts' readings.** Both section 7 cases passed with and without the notice, 40 of 40 samples on Fable 5.2 and Opus 5.5, so the plan's default applied. The point was put to the owner as an open question and built on the default; `END_NOTICE_READINGS` in the shared file switches it.
+  - Some Opus samples read the figures as a go or no-go check before going ahead ("the usage meters have room for a second run").
+  - Not tested: readings near the limits, and an agent stopping a run on seeing the start notice.
+- **The notice gained one line after the model check.** When a run uses a model pi has no price for, both notices say its calls are not in the dollars shown, where they would otherwise have counted as $0. The cases were not run again for it. <Sidenote>Commit `449b17d870`.</Sidenote>
+- **An idle look is not always one bounded query.** The reader stores only calls that are not pi's, so after a restart it re-reads the log from the last stored call. After a quiet week that is about 100,000 rows in passes of a few milliseconds, and nothing is stored twice.
+- **The `loom-handback` README no longer gives a dollar figure for a full run.** The suite is now 73 case and model pairs and no full run has been measured at that size; the run prints its own expected and actual draw.
+- **Five test calls from planning are stored under a thread id that matches no thread.** They used an earlier tag format. Together they cost $0.009 and show nowhere.
+- **Seen on a dev instance reading the live proxy log.**
+  - The backfill finished within three minutes of boot. Calls from caller `node` between 3 Nov and 2 Dec came to $2,727.51, and 2 Dec alone to $807.25, against this plan's $2,730 and $807.
+  - A call reached the database a median of 14 seconds after it ended and 27 seconds at the slowest, over 1,981 calls. With the web app's 30-second refresh that is under a minute.
+  - The thread's spend block read $0.75 with "of which scripts it ran" $0.29 after the one-sample run, then climbed through $2.13, $5.78 and $8.13 to $19.52 during the six-case run. The workstream total rose by exactly that run's $19.23.
+  - A plain `curl` call and a run with no thread id were each stored with no thread, and no call from pi's own client was stored.
+  - During the 45-minute pass, 1,595 untagged eval calls worth $39 arrived from a checkout without this branch, and were stored with no thread.
+- **Two things the Usage page goal changes after this merges**, by its own approved plan (`plans/usage-page-redesign/plan.mdx` on branch `t3/usage-page-gap-analysis`). Its grouped query replaces `topSpend` as the Usage page's list and carries these rows itself. It also moves the reader's resume point to a table of proxy totals, when the reader starts totalling every call in the log.
