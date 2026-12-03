@@ -1,3 +1,8 @@
+// @effect-diagnostics nodeBuiltinImport:off - publish is tested against real git repositories.
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
 import type { LoomDeployChange, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -13,7 +18,11 @@ import {
   nextVersion,
   parseSkillFlags,
   planRetention,
+  publish,
+  readPublished,
   type ReleaseRecord,
+  run,
+  storePaths,
 } from "./store.ts";
 
 describe("nextVersion", () => {
@@ -225,5 +234,55 @@ describe("the ported skill links", () => {
       "mdx-visual-recap",
     ]);
     expect(linkPlan(["mdx-visual-plan"], ["mdx-visual-plan"]).prune).toEqual([]);
+  });
+});
+
+describe("publish", () => {
+  it("forces the branch to the running commit, backwards too, and never throws", () => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "loom-publish-"));
+    try {
+      const remote = NodePath.join(root, "remote.git");
+      const git = (...args: ReadonlyArray<string>) => {
+        const done = run("git", args, root, {
+          env: {
+            ...process.env,
+            GIT_AUTHOR_NAME: "test",
+            GIT_AUTHOR_EMAIL: "test@example.invalid",
+            GIT_COMMITTER_NAME: "test",
+            GIT_COMMITTER_EMAIL: "test@example.invalid",
+          },
+        });
+        expect(done.code, done.stderr).toBe(0);
+        return done.stdout.trim();
+      };
+      git("init", "--bare", "--quiet", remote);
+      const tree = git("-C", remote, "hash-object", "-t", "tree", "-w", "/dev/null");
+      const older = git("-C", remote, "commit-tree", tree, "-m", "older");
+      const newer = git("-C", remote, "commit-tree", tree, "-p", older, "-m", "newer");
+      git("-C", remote, "update-ref", "refs/heads/main", newer);
+      git("clone", "--bare", "--quiet", remote, storePaths(root).mirror);
+
+      const lines: Array<string> = [];
+      const config = { root, publishRef: "cockpit-live" };
+      expect(readPublished(remote, "cockpit-live")).toBeNull();
+      publish(config, newer, (line) => lines.push(line));
+      expect(readPublished(remote, "cockpit-live")).toBe(newer);
+      publish(config, older, (line) => lines.push(line));
+      expect(readPublished(remote, "cockpit-live")).toBe(older);
+      expect(lines).toEqual([
+        `publish: cockpit-live at ${newer.slice(0, 7)}`,
+        `publish: cockpit-live at ${older.slice(0, 7)}`,
+      ]);
+
+      git("-C", storePaths(root).mirror, "remote", "set-url", "origin", `${root}/gone.git`);
+      publish(config, newer, (line) => lines.push(line));
+      expect(lines[2]).toMatch(/^publish: could not push cockpit-live: /);
+      expect(readPublished(`${root}/gone.git`, "cockpit-live")).toBeUndefined();
+
+      publish({ root, publishRef: null }, newer, (line) => lines.push(line));
+      expect(lines).toHaveLength(3);
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

@@ -41,10 +41,12 @@ import {
   nowIso,
   planRetention,
   pruneKeptCopies,
+  publish,
   readConfig,
   readHistory,
   readJson,
   readManifest,
+  readPublished,
   readRecord,
   readStatus,
   realpathOr,
@@ -487,8 +489,10 @@ async function engine(config: DeployConfig, releaseDir: string, args: ReadonlyAr
       return callOff(`The install failed (pnpm install exited ${installed}).`, true);
     installedAt = nowIso();
     report({ stopAt: estimateStopAt(history, startedAt, installedAt) });
-    const compiled = await step("pnpm", ["build"], dir);
-    if (compiled !== 0) return callOff(`The build failed (pnpm build exited ${compiled}).`, true);
+    const [buildCommand, ...buildArgs] = config.build;
+    const compiled = await step(buildCommand!, buildArgs, dir);
+    if (compiled !== 0)
+      return callOff(`The build failed (${config.build.join(" ")} exited ${compiled}).`, true);
     if (!NodeFS.existsSync(releasePaths(dir).bin))
       return callOff("The build left no server bundle.", true);
     recordBuilt();
@@ -726,6 +730,12 @@ async function statusVerb(config: DeployConfig, args: ReadonlyArray<string>) {
       `launcher     ${update.status} ${update.fromVersion} -> ${update.targetVersion}${"reason" in update && update.reason ? ` (${update.reason})` : ""}`,
     );
   }
+  if (config.publishRef !== null) {
+    const published = readPublished(config.repoUrl, config.publishRef);
+    say(
+      `published    ${config.publishRef} ${published === undefined ? "unknown (no answer from the remote)" : published === null ? "not on the remote" : `at ${published.slice(0, 7)}`}`,
+    );
+  }
   say(`last deploy  ${status ? describe(status) : "none recorded"}`);
   if (status)
     say(
@@ -842,6 +852,7 @@ export async function back(config: DeployConfig, service: ServiceControl = syste
   if (config.bridge !== null) systemctl("restart", "--no-block", config.bridge.unit);
   reconcileMobile(config, previous, say);
   say(`Back on ${fromRelease}.`);
+  publish(config, releaseSha(config.root, previous), say);
   return 0;
 }
 
@@ -994,6 +1005,7 @@ function afterAccept(config: DeployConfig, releaseDir: string) {
   }
   installPiSkills(config, log);
   refreshCheckouts(config, sha, log);
+  publish(config, sha, log);
   return 0;
 }
 

@@ -43,6 +43,17 @@ fast-forward, the pi skills folder and the agent slice to stop before each serve
 `engineUnit` names the engine's unit; it defaults to `loom-deploy` and a scratch store must set
 its own.
 
+Two optional keys change what a deploy builds and tells others. `build` is the build command as a
+list, run with no shell after `pnpm install`; it defaults to `["pnpm", "build"]`, and a machine
+that needs only the server and web client sets
+`["pnpm", "exec", "vp", "run", "--filter", "t3", "build"]`. `publishRef` names a branch on
+`repoUrl` that follows the commit this machine runs: once a release's watch passes, and again at
+the end of `back`, the mirror force-pushes the running commit to it, with a 60 second limit. A
+failed push is logged (`publish: could not push <branch>`) and never fails the deploy; `status`
+then shows a `published    <branch> at <sha7>` line that differs from the `running` line, or
+`unknown` when the remote does not answer in 10 seconds. Another machine follows it by setting its
+`defaultRef` to that branch. Without the key nothing is pushed.
+
 The optional `mobile` key turns on the phone app's APK build
 ([`docs/operations/loom-android-apk.md`](../docs/operations/loom-android-apk.md)):
 
