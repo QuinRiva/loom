@@ -1,9 +1,9 @@
 ---
 reader:
-  who: Carl, choosing how script usage gets tied to the thread that launched it, or rejecting the lot, before anything is planned or built
-  knows: the 2 Dec incident and its figures, Loom threads, the local proxy and its five accounts; not the proxy's code, how a session is matched to a thread, or where Loom's spend figures come from
-  after_first_screen: which approach is recommended, what it would and would not have shown on 2 Dec to him and to the agent, where the usage would appear, and roughly what it costs to build and to keep
-kicker: "Intent brief · draft for your corrections · 3 Dec 2026"
+  who: Carl, approving what this build is for after choosing the approach and splitting two pieces off as their own work
+  knows: the 2 Dec incident and its figures, Loom threads, the local proxy and its five accounts, and his own answers; not the proxy's code or where Loom's spend figures come from
+  after_first_screen: what gets built, what it would and would not have shown on 2 Dec to him and to the agent, what was split off, and roughly what it costs
+kicker: "Intent brief · your answers folded in, awaiting your go · 3 Dec 2026"
 status: draft
 manager_sessions:
   - id: 01a23913-71b7-74fc-bcee-fdf7c80964b3
@@ -12,11 +12,11 @@ manager_sessions:
     authored_at: 2026-12-02T23:38:15.721Z
 ---
 
-# Script usage counts against the thread that ran it, and the agent sees the room before a large run
+# Script usage counts against the thread that ran it, and an eval run tells its agent where the accounts stand
 
-**Recommend tagging the calls where they are made and reading the proxy's own log.** The eval scripts put the id of the agent session that launched them on every call. Loom reads the request log the proxy already keeps. Tagged usage counts on the thread that ran the script, and usage with no tag shows as its own line instead of vanishing. Before its first call, an eval run also tells the agent what it expects to draw and how much room the five accounts have left.
+**The eval scripts tag each call with the session that launched them, and Loom counts what they draw as part of that thread's cost.** Loom reads the request log the proxy already keeps. Usage with no tag is recorded as not tied to any thread, so it stops vanishing. Before its first call, an eval run also tells the agent what it expects to draw and where the five accounts stand. That covers their 5-hour, weekly and Fable-only weekly windows, with the resets.
 
-All of it is about **three to four days of agent work**, changes nothing in the proxy and leaves nothing new running. The gap is real but narrow: every dollar of it so far came from Node scripts making the kind of call the eval runners make. So the narrow fix is the recommendation, and the heavier ones below are not.
+It is about **three days of agent work**, changes nothing in the proxy and leaves nothing new running. The Usage page is not touched. Its redesign is now its own piece of work. So is a forecast of usage against its expected run rate, which any agent can ask for.
 
 <Stats
   items={[
@@ -48,168 +48,87 @@ All of it is about **three to four days of agent work**, changes nothing in the 
 
 <Callout focus title="What it would and would not have shown on 2 Dec">
 
-**To you.** From 1:21 pm, "Review-reply evals and comment message cleanup" climbing by about $230 within the hour. You would see it on the thread's own spend figure and at the top of the Usage page's thread list. The first account hit 100% in the 2 pm hour. Loom showed that thread at $11 for the whole day.
+**To you.** From 1:21 pm, the spend figure of "Review-reply evals and comment message cleanup" climbing by about $230 within the hour. The first account hit 100% in the 2 pm hour. Loom showed that thread at $11 for the whole day.
 
-**To the agent.** Before the first call of each run: what the run is expected to draw, how much room the five accounts have left in their 5-hour windows, and when each resets. The thread that planned about 95M input tokens would have read that as roughly $1,190, against about $600 across all five accounts with nothing yet used.
+**To the agent.** Before the first call of each run: what the run is expected to draw, and how much of each window the five accounts have used. The windows are the 5-hour, the weekly and the Fable-only weekly, each with its reset. The thread that planned about 95M input tokens would have read roughly $1,190, against about $600 across all five accounts' 5-hour windows with nothing yet used.
 
-**Not.** It would not have stopped a run or asked anyone's leave. A script that reaches the proxy some other way than the evals' shared code is not named. Its usage shows as a "not tied to a thread" total, which is the cue to bring that script onto the shared code.
+**Not.** It would not have stopped a run or asked anyone's leave. It would not have said whether usage was ahead of or behind its usual pace: that needs the forecast. A script that reaches the proxy some other way than the evals' shared code is counted but not named.
 
 </Callout>
 
-**Goal.** "This is the *biggest* problem - I'm not sure *what* the solution is, but *somehow* we should probably do something *like* tagging the usage to the thread that made the call." When a script an agent launches spends the shared subscriptions, you can see which thread it was and how much, while it is happening. And the agent launching it can see how the run compares with the room there is: "Why don't we feed this info to them for these sorts of tasks?"
+**Goal.** "This is the *biggest* problem - I'm not sure *what* the solution is, but *somehow* we should probably do something *like* tagging the usage to the thread that made the call." When a script an agent launches spends the shared subscriptions, the thread that ran it carries the cost, while it is happening. And the agent launching it can see where the accounts stand: "Why don't we feed this info to them for these sorts of tasks?"
 
 **You'll know it works when.**
 
 - An agent starts a `loom-handback` run from its thread. Within about a minute the thread's spend has grown by what the run has drawn, with a line beneath saying how much of it is scripts. The workstream total includes it.
-- On the Usage page, Cost tab, "Top threads by cost" ranks that thread by everything it drew, scripts included.
-- Before the run's first call, the output the agent reads gives three figures. They are the run's expected draw, the room left across the five accounts, and when each 5-hour window resets. When the run ends it says what it drew.
+- Before the run's first call, the output the agent reads gives the run's expected draw. It also gives, for the 5-hour, weekly and Fable-only weekly windows, how much the five accounts have used and when they reset. When the run ends it says what it drew.
 - A run that fits comfortably goes ahead at its full size. The agent does not trim samples because a figure was shown.
-- You call the proxy from a plain terminal, with no thread behind the call. The amount appears on a "Not tied to a thread" line for that period.
-- Past 30 days shows about $2,300 not tied to a thread, largest on 2 Dec. Those calls carried no tag, so they cannot be named after the fact, but they are now counted.
-- **Must not:** add an ask-first step, a budget or a limit for agents. Word the room figures as a warning or an instruction. Restart, rebuild or reconfigure the proxy. Change how the proxy spreads calls across the five accounts. Count a conversation's usage twice. Stop an eval run started outside Loom from working (it runs, untagged).
+- You call the proxy from a plain terminal, with no thread behind the call. Loom records the amount as not tied to a thread.
+- The same holds for the past: about $2,300 since 3 Nov is recorded as not tied to a thread, largest on 2 Dec. Those calls carried no tag, so they cannot be named after the fact.
+- **Must not:** add an ask-first step, a budget or a limit for agents. Word the figures as a warning or an instruction, or say anything about pace. Change the Usage page. Restart, rebuild or reconfigure the proxy. Change how the proxy spreads calls across the five accounts. Count a conversation's usage twice. Stop an eval run started outside Loom from working (it runs, untagged).
 
-**Approaches in play.** They differ in who has to cooperate. Loom's spend figures today come only from what each agent conversation reports about itself, so a script's calls reach Loom from nowhere. Every approach below needs Loom to read the proxy's log; the question is how a call gets a thread's name on it.
+**Approaches in play.** Loom's spend figures today come only from what each agent conversation reports about itself, so a script's calls reach Loom from nowhere. Each approach has Loom read the proxy's log; they differ in how a call gets a thread's name on it.
 
-<Card heading="Tag the calls in the evals' shared code" tone="success" badge="RECOMMENDED" meta={["2 to 3 days", "nothing new running"]}>
-
-The session id is already in every agent shell. The two eval runners each carry a copy of the code that reaches the proxy. That code moves into the one file the evals share and sends the id with each call.
-
-- **Without anyone remembering?** For evals, yes: a new eval built on the shared file is tagged without trying. Any other script shows as an unnamed total.
-- **2 Dec would have shown:** both threads by name, as it happened.
-- **To keep:** Loom comes to depend on the layout of a log file the proxy tooling owns.
-
-</Card>
-
-<Card heading="Also watch which processes are connected to the proxy" tone="info" badge="ADD-ON TO THE ABOVE" meta={["1 to 2 days more", "a poller that runs forever"]}>
-
-Every few seconds Loom lists the processes holding a connection to the proxy. Each process's environment names its thread, which I checked on the live machine.
-
-- **Without anyone remembering?** Yes, for anything launched from an agent shell on this machine.
-- **2 Dec would have shown:** both threads by name with the evals unchanged. Dollars become an estimate whenever two threads run scripts at once.
-- **Wins if** the "not tied to a thread" line ever shows real money from a script nobody thought to tag. Until then it is machinery for a case that has not happened.
-
-</Card>
-
-<Card heading="Scripts call Claude through Loom, not the proxy" tone="neutral" badge="THE LITERAL READING" meta={["5 days or more", "a Loom deploy interrupts running evals"]}>
-
-What "We shouldn't be running things outside of loom" says literally: Loom forwards each call and records it itself.
-
-- **Without anyone remembering?** No. The script still has to be pointed at Loom. Every agent runs as the same Linux user, so nothing stops a direct call.
-- **2 Dec would have shown:** the same as the recommended approach.
-- **Wins if** you want Loom able to pace or refuse script calls later, which you have said you do not. For visibility alone it buys nothing the tag does not.
-
-</Card>
-
-<Card heading="An unnamed total only" tone="neutral" badge="CHEAPEST" meta={["about a day"]}>
-
-Loom shows usage that did not come from an agent conversation as one line. This line is part of the recommended approach either way.
-
-- **Without anyone remembering?** Yes.
-- **2 Dec would have shown:** "$230 this hour from scripts", with no thread.
-- **Wins if** knowing it is scripts is enough and you would ask around for the thread.
-
-</Card>
-
-- Dropped: the proxy working out the caller by itself. It runs in a container and sees every caller at one address, so it cannot see the process. Making it do so means a second patch carried through every proxy upgrade.
+- **Tag the calls in the evals' shared code.** _Your pick._ The session id is already in every agent shell. The two eval runners each carry a copy of the code that reaches the proxy. That code moves into the one file the evals share and sends the id with each call, so a new eval built on it is tagged without trying. Any other script is counted but not named.
+- Not chosen: Loom also watching which processes are connected to the proxy. It names the thread for any script from an agent shell, at the price of a poller that runs forever and estimated dollars when two overlap. It comes back if the untagged total ever shows real money.
+- Not chosen: scripts calling Claude through Loom instead of the proxy. Five days or more for the same visibility, and a Loom deploy would interrupt running evals.
+- Not chosen: an unnamed total only. It is part of the pick either way.
+- Dropped: the proxy working out the caller by itself. It runs in a container and sees every caller at one address, so it cannot see the process.
 - Dropped: a separate proxy key per thread. More moving parts than a tag, and the script must still cooperate.
-- Dropped: leaving it. Finding the two threads by hand took the investigating agent two attempts; the first summed conversations only and missed the evals entirely.
 
-**Where you would see it.** On the thread, as part of what the thread cost: "I think, and I could be wrong - but should it be tied to that thread - I think treating it *like* a tool call, that thread "owns" that work." So a thread's cost is one figure that includes its scripts, and everything that adds threads up counts it. The scripts' share is a detail beneath. With 2 Dec's figures:
+**Where you would see it.** On the thread, as part of what the thread cost: "I think, and I could be wrong - but should it be tied to that thread - I think treating it *like* a tool call, that thread "owns" that work." A thread's cost is one figure that includes its scripts, and the scripts' share is a detail beneath. With 2 Dec's figures, the spend block that opens from the thread's context meter:
 
 <Screen
-  surface="desktop"
-  caption="Usage page, Cost tab, as the thread list would have read for 2 Dec. The two script figures are the investigating agent's rough split of the $673. Today the same list tops out at $28."
-  html={'<div style="box-sizing:border-box;height:100%;padding:18px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:8px;white-space:nowrap"><strong>Top threads by cost</strong><div style="flex:1"></div><span class="wf-pill">Past 24h</span></div><div style="display:grid;grid-template-columns:minmax(0,1fr) 90px 140px;gap:0"><small style="padding:6px 0;border-bottom:1.4px solid var(--wf-line)">Thread</small><small style="padding:6px 0;text-align:right;border-bottom:1.4px solid var(--wf-line)">Cost</small><small style="padding:6px 0;text-align:right;border-bottom:1.4px solid var(--wf-line)">of which scripts</small><div style="padding:8px 0;border-bottom:1px solid var(--wf-line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Review-reply evals and comment message cleanup</div><div style="padding:8px 0;text-align:right;border-bottom:1px solid var(--wf-line)"><strong>$381</strong></div><div style="padding:8px 0;text-align:right;border-bottom:1px solid var(--wf-line);color:var(--wf-warn)">$370</div><div style="padding:8px 0;border-bottom:1px solid var(--wf-line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Review-reply model text and plan</div><div style="padding:8px 0;text-align:right;border-bottom:1px solid var(--wf-line)"><strong>$328</strong></div><div style="padding:8px 0;text-align:right;border-bottom:1px solid var(--wf-line);color:var(--wf-warn)">$300</div><div style="padding:8px 0;border-bottom:1px solid var(--wf-line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Document facts PR: dates on documents</div><div style="padding:8px 0;text-align:right;border-bottom:1px solid var(--wf-line)"><strong>$27</strong></div><div style="padding:8px 0;text-align:right;border-bottom:1px solid var(--wf-line)" class="wf-muted">·</div><div style="padding:8px 0;border-bottom:1px solid var(--wf-line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Linking PR: references in context</div><div style="padding:8px 0;text-align:right;border-bottom:1px solid var(--wf-line)"><strong>$27</strong></div><div style="padding:8px 0;text-align:right;border-bottom:1px solid var(--wf-line)" class="wf-muted">·</div><div style="padding:8px 0" class="wf-muted">Not tied to a thread</div><div style="padding:8px 0;text-align:right"><strong>$3</strong></div><div style="padding:8px 0;text-align:right">$3</div></div></div>'}
+  surface="popover"
+  caption="The first eval thread's spend block as it would have read for 2 Dec. Today it reads $11. The $370 is the investigating agent's rough split."
+  html={'<div style="box-sizing:border-box;padding:14px 16px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;white-space:nowrap"><strong>Spend</strong><div style="flex:1"></div><strong>$381</strong></div><div style="display:flex;align-items:center;white-space:nowrap"><span>This thread</span><div style="flex:1"></div><span>$381</span></div><div style="display:flex;align-items:center;white-space:nowrap;padding-left:14px"><small style="color:var(--wf-warn)">of which scripts it ran</small><div style="flex:1"></div><small style="color:var(--wf-warn)">$370</small></div></div>'}
 />
 
-The spend block that opens from a thread's context meter reads the same way ("This thread $381, of which scripts it ran $370"), and the workstream total counts the lot.
+Nothing on the Usage page changes: "the redesign of the usage page is a separate piece of work. We should do that, and integrate this concept, but that is outside this scope of work." The scripts' share per thread and the total not tied to any thread are recorded by this build, ready for that redesign to show.
 
-**What the agent is told.** The shared code that tags the calls also prints three figures before a run's first call. They are what the run is expected to draw, the room left across the five accounts, and when each window resets. When the run ends it prints what it drew. The agent reads this in the run's own output, so nobody has to remember to ask, and it arrives only at the tasks it concerns. It adds about a day to the build.
+**What the agent is told.** The shared code that tags the calls also prints, before a run's first call, the run's expected draw and where the five accounts stand. With this morning's real readings it would read something like:
 
-The room figure rests on a rate measured from the proxy's log. One account's 5-hour window holds about $120 of Fable-heavy work at pi's prices, so about $600 across five. On Opus alone it is roughly $210 to $230 an account, by the investigating agent's measure. The proxy tooling's own estimate ($91 an account) dates from 13 Oct and reads low against November's windows. So the build takes the rate from recent windows in the log.
+<Code
+  language="text"
+  caption="An illustration with the five accounts' readings at 11:09 am on Thursday 3 Dec. The run's figure is invented. The wording is tried on real agents before it ships."
+  code={"This run: about $40 expected at pi's prices, about 7% of the five accounts' 5-hour windows.\nThe five accounts now:\n  5-hour        16% used   reset 2:00 pm to 3:30 pm today\n  Weekly        43% used   reset Mon 10 pm to Wed 12 am\n  Fable weekly  58% used   reset Mon 10 pm to Wed 12 am"}
+/>
 
-The risk is the one you named: agents are "overly cautious about using the subscription", and a bare figure can turn into a budget an agent sets for itself. The design answers it three ways. The figures appear only when a run starts, not in every agent's context. They are stated as facts with the reset times, with no threshold and no advice. And the wording is tried on real agents before it ships, the way this repo already tests text that models read, with the fourth check above as the pass mark.
+When the run ends it prints what it drew. The agent reads this in the run's own output, so nobody has to remember to ask, and it arrives only at the tasks it concerns.
 
-**Decided.** "tagging the usage to the thread that made the call" is the aim. No ask-before-running gate and no budget rule for agents: "typically agents are overly cautious about using the subscription and I've never needed to pull them back". Agents get the room and the run's size as information: "Why don't we feed this info to them for these sorts of tasks?"
+These are readings, not a judgement of pace. That 58% is the case you called "*way* above the run rate", two days into the week. And "being at 70% usage on friday afternoon is often fine". Percent used and a reset time cannot tell those two apart. Telling them apart is the forecast, which is its own piece of work; until it exists the printout says nothing about pace.
 
+The dollar figure for the 5-hour windows rests on a rate measured from the proxy's log. One account's 5-hour window holds about $120 of Fable-heavy work at pi's prices, so about $600 across five. On Opus alone it is roughly $210 to $230 an account, by the investigating agent's measure. The weekly windows are given as percentages only, because nobody has measured their dollar size recently.
+
+The risk is the one you named. Agents are "overly cautious about using the subscription", and a bare figure can turn into a budget an agent sets for itself. The design answers it three ways. The figures appear only when a run starts, not in every agent's context. They are stated as readings with the reset times, with no threshold and no advice. And the wording is tried on real agents before it ships, the way this repo already tests text that models read. The third check above is the pass mark.
+
+**Decided.**
+
+- "tagging the usage to the thread that made the call" is the aim. It is built by tagging the calls in the evals' shared code and recording untagged usage as its own total, your answer to which approach gets built.
+- No ask-before-running gate and no budget rule for agents: "typically agents are overly cautious about using the subscription and I've never needed to pull them back".
+- The agent is told the 5-hour windows and more: "Also include the weekly windows, both the whole and the fable-only, and when the reset is."
+- The Usage page is "outside this scope of work".
+- A tool any agent can call, with the forecast behind it, is wanted and is separate: "I think this probably also needs to be handed of as it's own piece of work, as it'll need some basic predictive modelling."
 - _Your lean, not yet settled:_ the usage belongs to the thread, "*like* a tool call". The brief is written that way; say if it should be otherwise.
-- _Assumed:_ the usage counts on the thread, not on the individual command that launched the script. Redirect if you want it shown against the command in the timeline.
-- _Assumed:_ no new screen and nothing added to the sidebar meter. Redirect if the meter is where you would look when the accounts are draining.
-- _Assumed:_ the agent's figures ship in the same build as the attribution. Say so if you would rather see the attribution first.
+- _Assumed:_ the thread's own spend figure and the workstream total still change in this build, since they sit on the thread and not on the Usage page. Redirect if those should wait for the redesign too.
+- _Assumed:_ script usage goes into the same per-thread record that conversation usage does. The Usage page's existing "Top threads by cost" list reads that record, so it would rank a thread by a cost that includes its scripts, with the page itself untouched. Redirect if that list should stay conversations-only until the redesign.
+- _Assumed:_ the total not tied to any thread is recorded but shown nowhere until the redesign. Redirect if you want a stopgap line for it now.
+- _Assumed:_ the usage counts on the thread, not on the individual command that launched the script.
 - _Assumed:_ dollars at pi's prices, the same currency as thread spend today.
 - _Assumed:_ Loom does its own matching of a session to a thread, from its own records. It does not lean on the proxy tooling's matching, which silently stopped working in November (last note below).
-- _Assumed:_ this covers the machine the proxy runs on. On any other machine the script lines are simply absent.
+- _Assumed:_ this covers the machine the proxy runs on.
 
-**Not doing.** Gates, budgets or limits. Any change to the proxy. Naming the threads behind past usage. Usage that never touches the local Claude proxy, such as the GPT evals' route. The evals' prompt-cache defect, which another thread has fixed on this branch.
+**Not doing.** Gates, budgets or limits. Any change to the Usage page, which is now the goal "Usage page redesign from Carl's original". A tool agents call on request and any judgement of pace, which are now the goal "Usage run-rate forecast for agents". Any change to the proxy. Naming the threads behind past usage. Usage that never touches the local Claude proxy, such as the GPT evals' route.
 
-**Questions for you.**
-
-<QuestionForm
-  questions={[
-    {
-      id: "approach",
-      title: "Which approach gets built?",
-      subtitle: "This is about how a call gets a thread's name on it. The approaches differ in who has to cooperate and in what is left running afterwards. Telling the agent the room left is a day on top of whichever you pick.",
-      mode: "single",
-      allowOther: true,
-      options: [
-        {
-          id: "tag",
-          label: "Tag the calls in the evals' shared code, and show untagged usage as an unnamed line",
-          detail: "2 to 3 days for the attribution, nothing new running. Names every case seen so far; a script outside the shared code shows as an unnamed total.",
-          recommended: true,
-        },
-        {
-          id: "tag-and-watch",
-          label: "That, and also have Loom watch which processes are connected to the proxy",
-          detail: "1 to 2 days more and a poller that runs forever. Names the thread for any script launched from an agent shell, with estimated dollars when two overlap.",
-        },
-        {
-          id: "through-loom",
-          label: "Scripts call Claude through Loom instead of the proxy",
-          detail: "5 days or more. The literal reading of your words; the same visibility, with every eval call passing through the Loom server.",
-        },
-        {
-          id: "unnamed-only",
-          label: "Only the unnamed total: show that scripts are spending, not which thread",
-          detail: "About a day.",
-        },
-        {
-          id: "none",
-          label: "Do not build this",
-        },
-      ],
-    },
-    {
-      id: "room-on-request",
-      title: "Beyond the eval runs printing it, should any agent be able to ask Loom for the room left and its own script usage?",
-      subtitle: "The eval runs tell the agent without being asked. A script that is not an eval tells it nothing, so an agent about to run one would have to think to ask. Every dollar of script usage so far has been evals.",
-      mode: "single",
-      allowOther: true,
-      options: [
-        {
-          id: "runs-only",
-          label: "No: the eval runs print it, and that is the first build",
-          detail: "It reaches the agent at the tasks concerned with nobody remembering. Asking on request can follow if the unnamed line shows scripts that are not evals.",
-          recommended: true,
-        },
-        {
-          id: "also-on-request",
-          label: "Yes: also a Loom tool any agent can call before a large script run",
-          detail: "About a day more. Works only when the agent thinks to call it, and it puts the figures within reach of every agent, which is where the over-caution risk is largest.",
-        },
-      ],
-    },
-  ]}
-/>
+**Questions for you.** None open. Say "go", or correct any line above.
 
 **Still unknown.**
 
 - Whether tagging by session id pulls a whole eval run onto the one account already serving that thread's conversation, since the proxy keeps a session on one account. Today's test showed the tag can instead ride in the caller's name, which the proxy logs and does not route on. A small run each way on Haiku settles which the plan uses.
 - How quickly a call shows up. The proxy's log is written by a helper that collects every 15 seconds, so under a minute is expected; it is measured at build.
-- How close a run's estimate can be before it starts, since the length of the model's answers is not known ahead. Telling a tenth of the room from twice the room needs only a factor of two; it is checked against what a real run then draws.
-- How steady the dollars-per-window rate is. Six Fable-heavy windows since 4 Nov gave $1.00 to $1.23 per 1% of a window; A dollar of Opus work uses about half the room. The estimate is labelled rough for that reason.
-- Whether the two eval runners account for all $2,277. Only 2 Dec was traced to its threads; the other eight days match the same kind of caller and were not traced. It does not change the choice.
+- How close a run's estimate can be before it starts, since the length of the model's answers is not known ahead. Telling a tenth of a window from twice a window needs only a factor of two; it is checked against what a real run then draws.
+- How steady the dollars-per-window rate is. Six Fable-heavy windows since 4 Nov gave $1.00 to $1.23 per 1% of a window. A dollar of Opus work uses about half the room. The estimate is labelled rough for that reason.
+- Whether the two eval runners account for all $2,277. Only 2 Dec was traced to its threads; the other eight days match the same kind of caller and were not traced.
 
 <Details summary="The evidence: script usage by day, and today's tagging test">
 
@@ -266,4 +185,4 @@ Today's test: three one-token Haiku calls to the running proxy, each carrying th
 
 </Details>
 
-**Found on the way, not part of this.** The proxy's routing helper keeps its own match of sessions to threads, to predict each account's load. It has matched nothing since 11 Nov: pi's client name changed form the day before and the helper stopped recognising pi's calls. Its weekly recalibration has also failed every week since at least 28 Oct, so it is still running on figures from 13 Oct. Neither caused 2 Dec, and both are separate fixes in the proxy's tooling.
+**Found on the way, not part of this.** The proxy's routing helper keeps its own match of sessions to threads, to predict each account's load. It has matched nothing since 11 Nov: pi's client name changed form the day before and the helper stopped recognising pi's calls. Its weekly recalibration has also failed every week since at least 28 Oct, so it is still running on figures from 13 Oct. Neither caused 2 Dec. Both are written into the forecast goal's brief, since that tooling is the nearest thing to a forecast that exists.
