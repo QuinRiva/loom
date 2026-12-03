@@ -64,7 +64,7 @@ It is about **three days of agent work**, changes nothing in the proxy and leave
 - Before the run's first call, the output the agent reads gives the run's expected draw. It also gives, for the 5-hour, weekly and Fable-only weekly windows, how much the five accounts have used and when they reset. When the run ends it says what it drew.
 - A run that fits comfortably goes ahead at its full size. The agent does not trim samples because a figure was shown.
 - You call the proxy from a plain terminal, with no thread behind the call. Loom records the amount as not tied to a thread.
-- The same holds for the past: about $2,300 since 3 Nov is recorded as not tied to a thread, largest on 2 Dec. Those calls carried no tag, so they cannot be named after the fact.
+- The same holds for the past: at least $2,700 since 3 Nov is recorded as not tied to a thread, largest on 2 Dec. Those calls carried no tag, so they cannot be named after the fact.
 - **Must not:** add an ask-first step, a budget or a limit for agents. Word the figures as a warning or an instruction, or say anything about pace. Change the Usage page. Restart, rebuild or reconfigure the proxy. Change how the proxy spreads calls across the five accounts. Count a conversation's usage twice. Stop an eval run started outside Loom from working (it runs, untagged).
 
 **Approaches in play.** Loom's spend figures today come only from what each agent conversation reports about itself, so a script's calls reach Loom from nowhere. Each approach has Loom read the proxy's log; they differ in how a call gets a thread's name on it.
@@ -98,7 +98,7 @@ When the run ends it prints what it drew. The agent reads this in the run's own 
 
 These are readings, not a judgement of pace. That 58% is the case you called "*way* above the run rate", two days into the week. And "being at 70% usage on friday afternoon is often fine". Percent used and a reset time cannot tell those two apart. Telling them apart is the forecast, which is its own piece of work; until it exists the printout says nothing about pace.
 
-The dollar figure for the 5-hour windows rests on a rate measured from the proxy's log. One account's 5-hour window holds about $120 of Fable-heavy work at pi's prices, so about $600 across five. On Opus alone it is roughly $210 to $230 an account, by the investigating agent's measure. The weekly windows are given as percentages only, because nobody has measured their dollar size recently.
+The dollar figure for the 5-hour windows rests on a rate measured from the proxy's log. One account's 5-hour window holds about $120 of Fable-heavy work at the log's prices, so about $600 across five. On Opus alone it is roughly $210 to $230 an account, by the investigating agent's measure. The weekly windows are given as percentages only, because nobody has measured their dollar size recently.
 
 The risk is the one you named. Agents are "overly cautious about using the subscription", and a bare figure can turn into a budget an agent sets for itself. The design answers it three ways. The figures appear only when a run starts, not in every agent's context. They are stated as readings with the reset times, with no threshold and no advice. And the wording is tried on real agents before it ships, the way this repo already tests text that models read. The third check above is the pass mark.
 
@@ -114,7 +114,7 @@ The risk is the one you named. Agents are "overly cautious about using the subsc
 - _Assumed:_ script usage goes into the same per-thread record that conversation usage does. The Usage page's existing "Top threads by cost" list reads that record, so it would rank a thread by a cost that includes its scripts, with the page itself untouched. Redirect if that list should stay conversations-only until the redesign.
 - _Assumed:_ the total not tied to any thread is recorded but shown nowhere until the redesign. Redirect if you want a stopgap line for it now.
 - _Assumed:_ the usage counts on the thread, not on the individual command that launched the script.
-- _Assumed:_ dollars at pi's prices, the same currency as thread spend today.
+- _Assumed:_ dollars at pi's prices, the same currency as thread spend today. The proxy's log prices calls on an older list, so the build prices each call from its token counts, not from the log's dollar column.
 - _Assumed:_ Loom does its own matching of a session to a thread, from its own records. It does not lean on the proxy tooling's matching, which silently stopped working in November (last note below).
 - _Assumed:_ this covers the machine the proxy runs on.
 
@@ -132,7 +132,7 @@ The risk is the one you named. Agents are "overly cautious about using the subsc
 
 <Details summary="The evidence: script usage by day, and today's tagging test">
 
-Script usage by day, from the proxy's request log, at pi's prices. Every row came from a caller identifying itself as `node` and making non-streamed calls, which is how the two eval runners call. No other kind of caller has spent more than $9 in the 58 days the log covers.
+Script usage by day, from the proxy's request log, in the log's own dollars. The log prices calls on an older list than pi's. At pi's current prices the same calls come to about $2,730 in all and $807 on 2 Dec, about a fifth more, so every script figure in this brief is on the low side. Every row came from a caller identifying itself as `node` and making non-streamed calls, which is how the two eval runners call. No other kind of caller has spent more than $9 in the 58 days the log covers.
 
 <Table
   density="compact"
@@ -153,7 +153,7 @@ Script usage by day, from the proxy's request log, at pi's prices. Every row cam
 
 On 2 Dec the script calls ran at $230 in the 1 pm hour, $142 in the 2 pm hour and $200 in the 3 pm hour. In that third hour 40 calls were refused for want of capacity. The runs resumed after the windows reset at about 5 pm.
 
-What a 5-hour window holds, from the six windows since 1 Nov in which one account went through more than 60% of its window. In each, at least 85% of the work was Fable. Dollars are everything that account served in the window, at pi's prices.
+What a 5-hour window holds, from the six windows since 1 Nov in which one account went through more than 60% of its window. In each, at least 85% of the work was Fable. Dollars are everything that account served in the window, in the log's own dollars.
 
 <Table
   density="compact"
@@ -169,7 +169,7 @@ What a 5-hour window holds, from the six windows since 1 Nov in which one accoun
   ]}
 />
 
-At about $1.20 per 1%, one account's window is about $120 and five are about $600. The 95M input tokens one thread planned, at pi's Fable price for writing uncached prompt ($12.50 a million), come to about $1,190.
+At about $1.20 per 1%, one account's window is about $120 and five are about $600. The 95M input tokens one thread planned, at the log's Fable price for writing uncached prompt ($12.50 a million), come to about $1,190. Both sides of that comparison are in the log's dollars.
 
 Today's test: three one-token Haiku calls to the running proxy, each carrying this planning session's id a different way. All three landed in the log within 25 seconds with the id readable, and Loom's own records map that id to this thread.
 
