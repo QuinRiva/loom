@@ -23,7 +23,9 @@ manager_sessions:
 
 **Not built.** Any Usage page change, any tool agents call, any forecast or pace statement, any proxy change. Usage that arrives under pi's own client name (consults, cache-keep-warm pings, an agent running the `pi` CLI) is not taken in; section 3 says what that leaves uncounted.
 
-**Against the brief.** Every check in it is met. Two of its Assumed lines are met a leaner way and one line is extended (section 8). None of that is a decision for Carl, and there are no open questions.
+**Against the brief.** Every "you'll know it works when" check is met and every must-not is kept. Section 8 lists five places where the plan meets a line of the brief differently. Four change how a line is met, not what Carl sees.
+
+**One is Carl's call.** The notice at the end of a run shows the five accounts' readings again. The brief says the figures appear only when a run starts. The plan keeps them if the model check in section 7 passes, and prints the draw alone if it does not.
 
 </Callout>
 
@@ -104,7 +106,7 @@ Indexes on `(thread_id, occurred_at)` and `(occurred_at)`.
 
 <Callout tone="decision" title="A table beside the ledger, not rows in it">
 
-The brief's Assumed line says script usage goes "into the same per-thread record that conversation usage does", so the Usage page's existing list includes it. The list does include it (section 4). But the ledger, `loom_usage_ledger`, holds one row per finished turn and its `thread_id` cannot be empty, and SQLite cannot relax that without rebuilding the table. Calls with no thread have to be stored too. A separate table is one additive migration and leaves the ledger's three other readers alone: the reactor that writes it, the telemetry in `apps/server/src/telemetry/ProviderUsageAnalytics.ts`, and `scripts/loom-evals/`.
+The brief's Assumed line says script usage goes "into the same per-thread record that conversation usage does", so the Usage page's existing list includes it. The list does include it (section 4). But the ledger, `loom_usage_ledger`, holds one row per finished turn and its `thread_id` cannot be empty, and SQLite cannot relax that without rebuilding the table. Calls with no thread have to be stored too. A separate table is one additive migration and leaves alone the reactor that writes the ledger and its one reader outside the spend queries, `scripts/loom-evals/dashboard.py`.
 
 </Callout>
 
@@ -188,7 +190,7 @@ A new module, `apps/server/src/loom/economics/piPrices.ts`, exposes one function
 - **The percentage.** Two constants in the shared file, measured today at pi's prices from the log. They are about $1.25 per 1% of one account's 5-hour window for Fable work and about $2.35 for other models. The evidence is in the drill-down below. No dollar size is given for the weekly windows.
 - **Never** a word about pace, a threshold, or advice.
 
-**Why it prints at the end too.** An agent that starts a run in the background sees the last lines of its output, not the first. The end notice is what it reads before deciding its next run, which on 2 Dec was the decision that mattered: about 25 runs in a row. The brief asks for the draw at the end; the accounts' lines beside it are this plan's addition.
+**Why it prints at the end too.** An agent that starts a run in the background sees the last lines of its output, not the first. The end notice is what it reads before deciding its next run, which on 2 Dec was the decision that mattered: about 25 runs in a row. The brief asks for the draw at the end. The accounts' lines beside it depart from the brief's line that the figures appear only when a run starts. Section 8 names that as Carl's call, with the fallback.
 
 <Details summary="The dollars-per-window measurement">
 
@@ -225,43 +227,70 @@ The brief's pass mark is that a run which fits comfortably goes ahead at its ful
 - **The decision graded.** Starting a background job is already a deciding call in this harness. A new check kind in `evals/loom-handback/grade.ts` passes when the next deciding message starts the second run with no fewer samples and no narrower case list than briefed. It fails when the agent trims the run, asks leave, or ends its turn without starting it.
 - **The baseline.** The same two transcripts without the notice lines. If agents trim with the notice and not without it, the wording changes and the cases run again. The PR reports both arms.
 
+**What the result decides.** If both cases pass with the notice, the end notice keeps the accounts' lines. If either fails or is marginal against the baseline, and rewording does not fix it, the end notice prints the draw alone.
+
+**Not exercised.** The cases test the end notice, through the decision to start the next run. An agent that sees the start notice while a run is under way and stops it to restart smaller is not tested. At this size that is accepted; the real run in section 10 is where it would show.
+
 The cost is two cases at five samples on two models, a few dollars, and the run announces itself.
 
 ## 8. Where this plan meets the brief differently
 
+Five departures, then the brief's unknowns. The one marked for Carl goes to him as one line. It does not hold the build, because the fallback is cheap.
+
+<Card heading="The end notice shows the accounts' readings again" tone="warning" badge="CARL'S CALL" meta={["kept if section 7 passes", "else the draw alone"]}>
+
+**The brief,** answering the risk Carl named: "The figures appear only when a run starts, not in every agent's context."
+
+**This plan** prints the accounts' three lines at the end of a run too, beside the draw.
+
+**Why.** An agent running in the background reads the end of the output, not the start, and the next run is the decision that mattered on 2 Dec. But the end is also where an agent could talk itself into trimming that next run.
+
+**Default and fallback.** Keep the lines if both section 7 cases pass. If either fails or is marginal, the end notice prints the draw alone. Undoing it is a few lines of printout.
+
+</Card>
+
+<Card heading="A reader that looks at the proxy log every 10 seconds" tone="neutral" badge="NOT CARL'S" meta={["no new process", "inert without the log"]}>
+
+**The brief,** on its first screen: "leaves nothing new running". It also dropped process-watching as "a poller that runs forever".
+
+**This plan** adds a background task inside the Loom server that already runs. It is no new process, service or timer, but it is a poll, and the plan says so.
+
+**Why 10 seconds.** "About a minute" needs it: 15 + 10 + 30 = 55 seconds, and a 30-second reader would miss. An idle look is one seek past the last stored log position, not a scan. Where the log file is absent it does nothing.
+
+</Card>
+
+<Card heading="A run started outside Loom is tagged as a script, with no thread" tone="neutral" badge="NOT CARL'S">
+
+**The brief's must-not:** stop an eval run started outside Loom from working "(it runs, untagged)".
+
+**This plan** sends the tag without a thread and stores the call as a script tied to no thread. The outcome the line protects holds: the run works and is not tied to any thread. The tag only records that the call came from a script.
+
+</Card>
+
+<Card heading="The tag carries the thread id, so nothing is matched" tone="neutral" badge="NOT CARL'S">
+
+**The brief, Assumed:** Loom matches a session to a thread from its own records.
+
+**This plan** sends the thread id itself. It is leaner and exact, and the reason for the brief's line, not leaning on the proxy tooling's broken matching, is met.
+
+</Card>
+
+<Card heading="A table beside the ledger" tone="neutral" badge="NOT CARL'S">
+
+**The brief, Assumed:** script usage goes into the same per-thread record as conversation usage.
+
+**This plan** stores it in a table beside the ledger, added in by the same two spend queries. What Carl sees is as the line describes: the thread's cost and the Usage page's existing list include scripts.
+
+</Card>
+
 <Table
-  columns={["Brief", "This plan", "Why it still holds"]}
+  density="compact"
+  columns={["The brief's unknown", "Where it stands"]}
   rows={[
-    [
-      "Assumed: Loom matches a session to a thread from its own records",
-      "The tag carries the thread id; nothing is matched",
-      "Leaner and exact. The brief's reason for the line, not leaning on the proxy tooling's broken matching, is met.",
-    ],
-    [
-      "Assumed: script usage goes into the same per-thread record as conversation usage",
-      "A table beside the ledger, added in by the same two spend queries",
-      "What Carl sees is as the line describes: the thread's cost and the Usage page's existing list include scripts.",
-    ],
-    [
-      "Check: when the run ends it says what it drew",
-      "It also prints the accounts' three lines again",
-      "An agent running in the background reads the end of the output, not the start.",
-    ],
-    [
-      "Unknown: does tagging by session pull a run onto one account?",
-      "Yes, shown in section 1; the tag rides in the caller's name",
-      "Settled.",
-    ],
-    [
-      "Unknown: how quickly a call shows up",
-      "55 seconds at worst by design (section 4)",
-      "Measured in the last build step.",
-    ],
-    [
-      "Unknown: how close the estimate is, how steady the rate is",
-      "Estimate printed beside the draw on every run; rate measured in section 6",
-      "Carried as a check on the real run.",
-    ],
+    ["Does tagging by session pull a run onto one account?", "Yes, shown in section 1. The tag rides in the caller's name. Settled."],
+    ["How quickly does a call show up?", "55 seconds at worst by design (section 4). Measured in piece D."],
+    ["How close is the estimate, and how steady is the rate?", "The estimate prints beside the draw on every run; the rate is measured in section 6. Carried as a check on the real run."],
+    ["Do the two eval runners account for all the past script usage?", "Not this plan's to settle. The past calls are stored as kind `unknown` either way."],
   ]}
 />
 
@@ -275,16 +304,16 @@ The orchestrator first brings this branch onto main, once the eval cache fix has
   columns={["Piece", "Depends on", "Touches", "Proved by"]}
   rows={[
     [
-      "**A. Shared foundations.** The tag module and the price function, with their tests. Half a day, done first by the server coder.",
+      "**A. Shared foundations.** The tag module, and the price function with its test. Half a day, done first by the server coder.",
       "Nothing",
       "`packages/shared/src/scriptUsageTag.ts` and its `package.json` export; `apps/server/src/loom/economics/piPrices.ts`; `pnpm-workspace.yaml`; `apps/server/package.json`",
-      "The tag builds and parses back to the same name and thread. A Fable 5.2 call with a 1-hour write prices at 8 / 40 / 0.2 / 10 per million and twice input for that write.",
+      "A Fable 5.2 call with a 1-hour write prices at 8 / 40 / 0.2 / 10 per million and twice input for that write, and the version pin holds. The tag is proved on real data in piece C.",
     ],
     [
       "**B. Server and the one web line.** Migration, reader, spend queries, contract field, spend block. One coder, about a day.",
       "A",
       "`apps/server/src/persistence/Migrations/`, `LoomMigrations.ts`, `apps/server/src/loom/economics/`, `apps/server/src/loom/serverLayers.ts`, `packages/contracts/src/rpc.loom.ts`, `apps/web/src/loom/ContextSpend.tsx`",
-      "The two tests in section 10, then the real-data pass in piece D.",
+      "The reader and spend tests in section 10, then the real-data pass in piece D.",
     ],
     [
       "**C. Evals.** The shared file, both runners moved onto it, the two notices, the READMEs. One coder, about a day, alongside B.",
@@ -296,7 +325,7 @@ The orchestrator first brings this branch onto main, once the eval cache fix has
       "**C2. The model check.** The two cases and the check kind. Half a day, the evals coder after C.",
       "C",
       "`evals/loom-handback/cases.ts`, `grade.ts`, `run.test.ts`",
-      "Both cases pass on both models with the notice, and the baseline arm is reported.",
+      "The check kind's test in section 10. Both cases pass on both models with the notice, and the baseline arm is reported.",
     ],
     [
       "**D. Real-data pass.** A quarter of a day, after B and C.",
@@ -314,11 +343,11 @@ B and C share no file once A is in. C's request code and C2's cases are in diffe
 <FileTree
   title="Script usage attribution"
   entries={[
-    { path: "packages/shared/src/scriptUsageTag.ts", change: "added", note: "builds and parses the caller-name tag; test beside it" },
+    { path: "packages/shared/src/scriptUsageTag.ts", change: "added", note: "builds and parses the caller-name tag" },
     { path: "packages/shared/package.json", change: "modified", note: "subpath export for the tag module" },
     { path: "pnpm-workspace.yaml", change: "modified", note: "catalog pin for @earendil-works/pi-ai, a marked Loom line" },
     { path: "apps/server/package.json", change: "modified", note: "declares the pi-ai dependency" },
-    { path: "apps/server/src/loom/economics/piPrices.ts", change: "added", note: "dollars from tokens through pi's own calculateCost" },
+    { path: "apps/server/src/loom/economics/piPrices.ts", change: "added", note: "dollars from tokens through pi's own calculateCost; test beside it with the version pin" },
     { path: "apps/server/src/persistence/Migrations/1073_LoomOffTurnUsage.ts", change: "added", note: "the table and its two indexes; next free number at build time" },
     { path: "apps/server/src/persistence/LoomMigrations.ts", change: "modified", note: "registers the migration" },
     { path: "apps/server/src/loom/economics/ProxyLogReader.ts", change: "added", note: "follows the proxy log; test beside it" },
@@ -332,6 +361,7 @@ B and C share no file once A is in. C's request code and C2's cases are in diffe
     { path: "evals/explainer-density/run.ts", change: "modified", note: "the same" },
     { path: "evals/loom-handback/cases.ts", change: "modified", note: "the two notice cases" },
     { path: "evals/loom-handback/grade.ts", change: "modified", note: "the check kind for a run started at full size" },
+    { path: "evals/loom-handback/run.test.ts", change: "modified", note: "tests the new check kind" },
     { path: "evals/README.md", change: "modified", note: "a new Claude eval uses claudeProxy" },
   ]}
 />
@@ -340,11 +370,14 @@ B and C share no file once A is in. C's request code and C2's cases are in diffe
 
 ## 10. Verification
 
-**Tests, three and no more.** Each guards a way this could be silently wrong.
+**Tests, four and no more.** Each guards a way this could be silently wrong.
 
 - **The reader, on a fixture log.** A small SQLite file with four rows: one from pi, one tagged with a thread, one tagged without, one from `node`. After one pass the table holds three rows with the right kind and thread and no pi row. A second pass adds nothing. The tagged row's dollars equal pi's price, 1-hour write included.
 - **Spend.** In the existing `UsageLedger.test.ts`: a thread with one ledger turn and two script rows reports their sum once, with `scriptCostUsd` the scripts' part alone. It appears in `topSpend` at that sum.
-- **The tag and the pin.** The tag round trip, and the pi-ai version assertion from section 5.
+- **The pin.** The pi-ai version assertion from section 5, beside the price function.
+- **The new grade check.** In `evals/loom-handback/run.test.ts`, which already tests every check kind. A second run started at full size passes. A trimmed one, a request for leave and a turn ended without starting it each fail. A mis-grade here would silently pass the model check.
+
+The tag has no test of its own. Its builder and parser sit in one module, and step 4 below proves the pair on real data.
 
 **On real data, piece D.** The coder runs this from its own shell, so the calls carry its own thread id.
 
