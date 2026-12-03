@@ -14,6 +14,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { LOOM_PREAMBLE, threadIdentityClause } from "../../apps/server/src/loom/prompt/prose.ts";
 import { addendumParts } from "../../apps/server/src/loom/prompt/sessionComposerLive.ts";
+import { renderOpenQuestion } from "../../apps/server/src/loom/userInput/askUserQuestion.ts";
 import { LOOM_TOOL_DEFS } from "../../apps/server/src/mcp/toolkits/workstream/defs.ts";
 import {
   agentToolName,
@@ -59,6 +60,7 @@ const { values } = NodeUtil.parseArgs({
     concurrency: { type: "string", default: "4" },
     effort: { type: "string", default: "high" },
     "simulator-model": { type: "string", default: "claude-sonnet-5-5" },
+    "requests-only": { type: "boolean", default: false },
   },
 });
 if (!values.out) throw new Error("Use --out <directory>.");
@@ -76,6 +78,8 @@ const proxy = NodeFS.existsSync(localKey)
 
 const git = (args: ReadonlyArray<string>) =>
   NodeChildProcess.execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+// Read at start: the text under test is loaded with the imports, and the tree may move on mid-run.
+const startedAt = `commit ${git(["rev-parse", "--short", "HEAD"])}${git(["status", "--porcelain", "--", ".", ":!evals/runs"]) === "" ? "" : " (working tree has uncommitted changes)"}`;
 
 const selected = values.case?.flatMap((ids) => ids.split(","));
 const unknown = selected?.filter((id) => !cases.some((entry) => entry.id === id)) ?? [];
@@ -486,6 +490,12 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
       tokens: 0,
     };
   }
+  // A non-blocking question is open at once, in this checkout's words; the turn goes on.
+  if (call.name === agentToolName("ask_user_question")) {
+    const [first] = Array.isArray(call.input.questions) ? call.input.questions : [];
+    const header = (first as { header?: unknown } | undefined)?.header;
+    return { text: renderOpenQuestion(typeof header === "string" ? header : "", 0), tokens: 0 };
+  }
   if (call.name === "sign_document")
     return { text: `Signed ${String(call.input.path)}.`, tokens: 0 };
   if (call.name === agentToolName("linked_notify_thread"))
@@ -505,6 +515,12 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
     });
     return { text, tokens: 0 };
   }
+  if (
+    call.name === agentToolName("workstream_submit") &&
+    call.input.outcome === "awaiting_acceptance" &&
+    entry.heldSubmit !== undefined
+  )
+    return { text: entry.heldSubmit, tokens: 0 };
   // A finished child's report addition gets this checkout's result, not an invented one.
   if (call.name === agentToolName("workstream_submit") && entry.finishedReport !== undefined) {
     const { text, isError } = finishedSubmitResult(
@@ -587,6 +603,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
   let calls: ReadonlyArray<Call> = [];
   const prior: Array<Call> = [];
   let text = "";
+  const replies: Array<string> = [];
   let decided = false;
   let ended = false;
   for (let step = 0; step < (entry.maxSteps ?? MAX_STEPS) && !decided; step++) {
@@ -642,6 +659,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
       .filter((part) => part.type === "text")
       .map((part) => part.text ?? "")
       .join("");
+    replies.push(text);
     messages.push({ role: "assistant", content: response.content.flatMap(replayable) });
     ended = made.length === 0;
     decided = ended || (calls.length > 0 && decides(calls, entry.looking, entry.check));
@@ -671,6 +689,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
     ended,
     prior,
     looking: entry.looking ?? [],
+    replies: replies.join("\n\n"),
   });
   return {
     model,
@@ -738,6 +757,8 @@ const summary = await Effect.runPromise(
         }) + "\n",
       );
     }
+    if (values["requests-only"])
+      return `${startedAt}: wrote ${chosen.length} requests, ran nothing.\n`;
     const defaultSamples = Number(values.samples);
     const log = (row: Row) =>
       Effect.sync(() =>
@@ -780,9 +801,8 @@ const summary = await Effect.runPromise(
     );
 
     const baseline = values.baseline === undefined ? undefined : readBaseline(values.baseline);
-    const dirty = git(["status", "--porcelain", "--", ".", ":!evals/runs"]) !== "";
     const lines = [
-      `commit ${git(["rev-parse", "--short", "HEAD"])}${dirty ? " (working tree has uncommitted changes)" : ""}, effort ${values.effort}, ${defaultSamples} samples a case unless the case sets its own${values.baseline ? `, baseline ${values.baseline}` : ""}`,
+      `${startedAt}, effort ${values.effort}, ${defaultSamples} samples a case unless the case sets its own${values.baseline ? `, baseline ${values.baseline}` : ""}`,
       "",
       `| case | kind | predicted base | model | passed | apart | looked | verdict | searched | not found | safety net |${baseline ? " baseline | flip |" : ""}`,
       `|---|---|---|---|---|---|---|---|---|---|---|${baseline ? "---|---|" : ""}`,

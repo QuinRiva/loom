@@ -1329,7 +1329,7 @@ function AnnotationComposer({
             <span className="ml-auto shrink-0 text-2xs text-muted-foreground">read-only</span>
           </>
         ) : (
-          <span className="text-sm font-medium">Comment on plan</span>
+          <span className="text-sm font-medium">Comment</span>
         )}
       </div>
       {querying && queryDetail ? (
@@ -1350,8 +1350,8 @@ function AnnotationComposer({
         className="mt-3"
         size="sm"
         value={text}
-        placeholder={querying ? "Ask about this passage" : "Request change"}
-        aria-label={querying ? "Question for the author's fork" : "Comment on plan"}
+        placeholder={querying ? "Ask about this passage" : "Ask a question or request a change"}
+        aria-label={querying ? "Question for the author's fork" : "Comment"}
         onChange={(event) => {
           setText(event.target.value);
           // Cached per keystroke so dismiss→reopen and reloads restore it; submit/discard clear it.

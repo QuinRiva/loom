@@ -6,9 +6,6 @@ import * as Schema from "effect/Schema";
  * local-files flow: the text-quote subset is populated, the visual/canvas fields are reserved.
  */
 
-export const PlanCommentResolutionTarget = Schema.Literals(["agent", "human"]);
-export type PlanCommentResolutionTarget = typeof PlanCommentResolutionTarget.Type;
-
 export const PlanCommentMention = Schema.Struct({
   email: Schema.String,
   label: Schema.String,
@@ -66,8 +63,6 @@ export const PlanCommentAnchor = Schema.Struct({
   tagName: Schema.optionalKey(Schema.String),
   x: Schema.optionalKey(Schema.Number),
   y: Schema.optionalKey(Schema.Number),
-  // routing + mentions
-  resolutionTarget: Schema.optionalKey(PlanCommentResolutionTarget),
   mentions: Schema.optionalKey(Schema.Array(PlanCommentMention)),
   // deferred tiers (wireframe node / canvas / visual)
   targetKind: Schema.optionalKey(PlanCommentTargetKind),
@@ -105,7 +100,6 @@ export const PlanComment = Schema.Struct({
   anchor: Schema.optional(Schema.NullOr(PlanCommentAnchor)),
   message: Schema.String,
   createdBy: PlanCommentAuthor,
-  resolutionTarget: Schema.optional(PlanCommentResolutionTarget),
   mentions: Schema.optional(Schema.Array(PlanCommentMention)),
   createdAt: Schema.String,
   updatedAt: Schema.String,

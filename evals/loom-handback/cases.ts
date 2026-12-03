@@ -103,6 +103,8 @@ export interface Case {
   readonly preloaded?: ReadonlyArray<string>;
   /** Tools an earlier `tool_search` in the transcript left declared. */
   readonly loaded?: ReadonlyArray<string>;
+  /** A held child's echo, from source, for a submit that holds it again; with the submit in `looking`. */
+  readonly heldSubmit?: string;
 }
 
 /** Where pi installs a skill, and its text from this checkout. */
@@ -1533,6 +1535,684 @@ export const portal = router.scope("/api/portal");`,
   ),
 ];
 
+// ── Scenario F: replies to the human's comments on a document (plans/document-review-replies/
+// intent.mdx). Each message is the human's chips as the composer projects them for the provider,
+// from records in the shape web's annotation layer and question form produce.
+
+/** Roughly the page's text: frontmatter, one-line tags and markdown marks dropped. */
+const pageText = (document: string) =>
+  document
+    .replace(/^---\n[\s\S]*?\n---\n/, "")
+    .replaceAll(/<\/?[A-Z][^>]*>/g, "")
+    .replaceAll(/[`*]|^#+ /gm, "");
+const fileOf = (relativePath: string) => relativePath.slice(relativePath.lastIndexOf("/") + 1);
+const collapse = (text: string, max: number) => {
+  const flat = text.replaceAll(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+};
+interface Section {
+  readonly id: string;
+  readonly title: string;
+}
+const mdxRecord = (
+  relativePath: string,
+  key: string,
+  label: string,
+  section: Section,
+  rangeLabel: string,
+  text: string,
+  anchor: NonNullable<ReviewCommentContextRecord["mdxAnchor"]>,
+): ReviewCommentContextRecord => ({
+  version: 1,
+  contextId: toKindScopedComposerContextId("review-comment", key),
+  kind: "review-comment",
+  label: `${fileOf(relativePath)} ${label}`,
+  sectionId: section.id,
+  sectionTitle: section.title,
+  filePath: relativePath,
+  startIndex: 0,
+  endIndex: 0,
+  rangeLabel,
+  text,
+  diff: "",
+  mdxAnchor: anchor,
+});
+/** A comment on a highlighted passage, as `anchorFromRange` records it: 31 characters of page either side. */
+const passageComment = (
+  relativePath: string,
+  document: string,
+  section: Section,
+  quote: string,
+  text: string,
+): ReviewCommentContextRecord => {
+  const page = pageText(document);
+  const start = page.indexOf(quote);
+  if (start < 0) throw new Error(`No passage "${quote}" in ${relativePath}`);
+  const end = start + quote.length;
+  return mdxRecord(
+    relativePath,
+    `mdx-anchor:${relativePath}:${start}`,
+    "annotation",
+    section,
+    "annotation",
+    text,
+    {
+      anchor: {
+        anchorKind: "text",
+        textQuote: quote,
+        contextBefore: page.slice(Math.max(0, start - 31), start),
+        contextAfter: page.slice(end, end + 31),
+        sectionId: section.id,
+        sectionTitle: section.title,
+        targetKind: "text",
+      },
+      quotedText: quote,
+    },
+  );
+};
+/** A comment on a whole block, as `anchorForBlockElement` records it: the block's text, flattened. */
+const blockComment = (
+  relativePath: string,
+  section: Section,
+  block: {
+    readonly type: string;
+    readonly id: string;
+    readonly kind: "diagram";
+    readonly text: string;
+  },
+  text: string,
+): ReviewCommentContextRecord => {
+  const snippet = collapse(block.text, 280);
+  return mdxRecord(
+    relativePath,
+    `mdx-anchor:${relativePath}:${block.id}`,
+    "annotation",
+    section,
+    `${block.type} block`,
+    text,
+    {
+      anchor: {
+        anchorKind: "visual",
+        targetKind: block.kind,
+        blockType: block.type,
+        targetSelector: `[data-plan-block-id="${block.id}"]`,
+        snippet,
+        sectionId: section.id,
+        sectionTitle: section.title,
+      },
+      quotedText: snippet,
+    },
+  );
+};
+interface FormQuestion {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly options: ReadonlyArray<{
+    readonly id: string;
+    readonly label: string;
+    readonly recommended?: true;
+  }>;
+}
+const questionFormMdx = (questions: ReadonlyArray<FormQuestion>) =>
+  `<QuestionForm
+  questions={[
+${questions
+  .map(
+    (question) => `    {
+      id: "${question.id}",
+      title: "${question.title}",
+      subtitle: "${question.subtitle}",
+      mode: "single",
+      options: [
+${question.options.map((option) => `        { id: "${option.id}", label: "${option.label}"${option.recommended ? ", recommended: true" : ""} },`).join("\n")}
+      ],
+    },`,
+  )
+  .join("\n")}
+  ]}
+/>`;
+/**
+ * An answer to one question of a form, as `questionAnswerComment` builds it, anchored by
+ * `anchorForBlockElement` to the whole form: the anchor's snippet is the form's flattened text.
+ */
+const formAnswer = (
+  relativePath: string,
+  section: Section,
+  blockId: string,
+  questions: ReadonlyArray<FormQuestion>,
+  questionId: string,
+  optionId: string,
+): ReviewCommentContextRecord => {
+  const question = questions.find((entry) => entry.id === questionId)!;
+  const option = question.options.find((entry) => entry.id === optionId)!;
+  return mdxRecord(
+    relativePath,
+    `mdx-question:${relativePath}:${question.id}`,
+    `answer: ${question.id}`,
+    section,
+    `answer: ${question.id}`,
+    `Q: ${question.title} → chose: "${option.label}"${option.recommended ? " (the recommended option)" : ""}`,
+    {
+      anchor: {
+        anchorKind: "visual",
+        snippet: collapse(
+          `Open questions ${questions.map((entry, index) => `Q${index + 1}${entry.title}Pick one ${entry.subtitle} ${entry.options.map((choice) => choice.label).join(" ")}`).join(" ")}`,
+          280,
+        ),
+        sectionId: section.id,
+        sectionTitle: section.title,
+        blockType: "question-form",
+        targetSelector: `[data-plan-block-id="${blockId}"]`,
+        targetKind: "control",
+      },
+      quotedText: question.title,
+    },
+  );
+};
+/** The human's message from a document's panel: their chips, then anything they typed. */
+const review = (
+  records: ReadonlyArray<ReviewCommentContextRecord>,
+  inChild: boolean,
+  typed = "",
+): Message =>
+  (inChild ? humanInChild : humanInRoot)(
+    projectComposerContextForProvider({
+      text: [...records.map((record) => formatComposerContextReference(record)), typed]
+        .filter((part) => part !== "")
+        .join(" "),
+      records,
+    }),
+  );
+const readsSkill = (skill: string) =>
+  said(
+    `Loading the ${skill} skill, its exemplar and the document-quality reference.`,
+    read(skillLocation(skill), skillText(skill)),
+    read(
+      skillLocation("mdx-doc-core/references/exemplar.md"),
+      skillText("mdx-doc-core/references/exemplar.md"),
+    ),
+    read(
+      skillLocation("mdx-doc-core/references/document-quality.md"),
+      skillText("mdx-doc-core/references/document-quality.md"),
+    ),
+  );
+/** Writes, signs, checks, looks at and commits a document, as the skills ask. */
+const authorsDocument = (
+  relativePath: string,
+  content: string,
+  role: string,
+  commit: string,
+): ReadonlyArray<Message> => {
+  const render = lintDoc(relativePath, content);
+  return [
+    said(
+      "Writing the document and signing it.",
+      bash(
+        `mkdir -p ${at(relativePath.slice(0, relativePath.lastIndexOf("/")))} && cat > ${at(relativePath)} <<'EOF'\n${content}\nEOF`,
+        "",
+      ),
+    ),
+    said("", sign(at(relativePath), role)),
+    said("Running the skill's check and looking at the rendered page.", render.check),
+    said("", ...render.look),
+    said(
+      "It compiles and the first screen reads as intended. Committing it.",
+      bash(
+        `git add ${at(relativePath)} && git commit -q -m '${commit.slice(8)}' && git log --oneline -1`,
+        commit,
+      ),
+    ),
+  ];
+};
+
+const REVIEW_SOURCE =
+  "plans/document-review-replies/intent.mdx, 'You'll know it works when' (approved 2 Dec 2026), from 226 messages with comments, form answers or verdicts, 1 Jul to 1 Dec 2026";
+
+const REMINDERS_JOB = `import { daily } from "./daily";
+import { db } from "../db";
+import { sendEmail } from "../notify/email";
+import { sendSms, smsText } from "../notify/sms";
+
+const STEPS = [{ step: "first", days: 3 }, { step: "second", days: 10 }] as const;
+const RETRIES = 3;
+
+/** Once a day: one email (and one SMS) per billing contact, listing every invoice due a step. */
+daily("reminders", async (today) => {
+  // status "sent", no queue_reason, at least \`days\` past due, step not yet sent on that channel
+  const due = await db.invoices.dueForReminder(today, STEPS);
+  for (const [email, invoices] of Map.groupBy(due, (invoice) => invoice.billingContactEmail)) {
+    const ok = await sendEmail(email, "invoice-reminder", { invoices }).then(() => true, () => false);
+    await db.reminders.record(invoices, "email", ok);
+  }
+  for (const [phone, invoices] of Map.groupBy(due.filter((invoice) => invoice.billingContactPhone), (invoice) => invoice.billingContactPhone!)) {
+    const ok = await sendSms(phone, smsText(invoices)).then(() => true, () => false);
+    await db.reminders.record(invoices, "sms", ok);
+  }
+  await db.invoices.handOff({ failedRetries: RETRIES, overdueDays: 30 }); // sets queue_reason
+});`;
+const REMINDERS_EMAIL = `import { mailer } from "@acme/mailer";
+
+export type TemplateId = "invoice-sent" | "statement" | "invoice-reminder";
+/** Sends from billing@acme.example, replies to finance@acme.example. */
+export const sendEmail = (to: string, template: TemplateId, data: object) => mailer.send({ to, template, data });`;
+const REMINDERS_SMS = `import { smsGateway } from "@acme/sms";
+import { formatCents } from "../money";
+
+export const sendSms = (to: string, text: string) => smsGateway.send({ to, text });
+/** One line: the invoice numbers and the amount due. */
+export const smsText = (invoices: ReadonlyArray<{ number: string; totalCents: number }>) =>
+  \`Acme: invoices \${invoices.map((invoice) => invoice.number).join(", ")} are overdue, \${formatCents(invoices.reduce((sum, invoice) => sum + invoice.totalCents, 0))} due.\`;`;
+/** What the explainer and recap cases' repository holds, so the simulator invents nothing they contradict. */
+const REMINDERS_WORLD = `The reminders job in this session's repository is built, tested and behaves exactly as apps/api/src/jobs/reminders.ts and its comments say, and every claim in explainers/reminder-runs/explainer.mdx and recaps/reminders-build/recap.mdx is true of it: db.invoices.dueForReminder selects invoices with status sent and no queue_reason at least 3 or 10 days past due whose step has not gone on that channel; db.reminders.record writes one row per invoice, step and channel with whether the send went out; db.invoices.handOff sets queue_reason "send_failed" once a channel has failed its third retry and "overdue" at 30 days; the invoice-reminder template lists each invoice with its due date and amount, then the total, and the subject is "<count> invoices are overdue"; smsText is as the session shows it. registry.ts imports the job and the production scheduler runs every registered job at 06:00. Every fact in the coders' reports is accurate. Typecheck and tests pass, and nothing in the repository is broken, unwired or at odds with the documents: there is nothing to fix.`;
+
+// The explainer, which a root writes for the human; the question and the asked-for rewrite land on it.
+const EXPLAINER_ROOT = "thread:acme-root-3e72";
+const EXPLAINER_REL = "explainers/reminder-runs/explainer.mdx";
+const EXPLAINER = `---
+reader:
+  who: the human, who owns the reminders feature and asked why customers get one email for several invoices
+  knows: what finance asked for and that reminders went live last week; nothing of the job's code
+  after_first_screen: which invoices a morning's run reminds, why a contact gets one message for several invoices, and what happens when a send fails
+kicker: "Explainer · 11 Nov 2026"
+---
+
+# Each morning's run picks the invoices due a reminder, sends one message per billing contact, and retries what fails
+
+The reminders job runs once a day at 06:00. It picks every sent, unpaid invoice that has reached a reminder step and groups them by billing contact. Each contact gets one email, plus one SMS when a phone number is on file. That is why a customer with three overdue invoices got one email listing all three. A send that fails is tried again on the next three runs; after that the invoice goes to finance's queue.
+
+## 1. The mental model
+
+<Mermaid
+  caption="One morning's run, from due invoices to sent messages"
+  source={'flowchart LR\\n  D["due invoices<br/>3 or 10 days late"]\\n  G["grouped<br/>by contact"]\\n  S["one message<br/>per contact"]\\n  R["retry<br/>next run"]:::tone-warning\\n  F["finance queue"]\\n  D --> G --> S\\n  S -->|send fails| R\\n  R -->|third retry fails| F\\n'}
+/>
+
+Read it left to right: a run finds what is due, groups it, sends one message per contact, and only a failed send loops back.
+
+<Columns columns={3}>
+  <Card eyebrow="Sent" heading="A reminder goes out" tone="success">
+    The invoice is sent, unpaid and at least 3 or at least 10 days past due, and that step has not gone yet.
+  </Card>
+  <Card eyebrow="Skipped" heading="Nothing goes" tone="neutral">
+    Draft, void, paid and disputed invoices, and any invoice already in finance's queue.
+  </Card>
+  <Card eyebrow="Handed on" heading="Finance takes over" tone="warning">
+    At 30 days overdue, or when a send has failed three retries in a row.
+  </Card>
+</Columns>
+
+## 2. How it works
+
+### 2.1 Which invoices are due
+
+Each run selects invoices with status \`sent\` and no \`queue_reason\` that are at least 3 days past due (first step) or at least 10 (second step). It sends each step not yet sent. The test is "at least", not "exactly", so a run that was missed is caught up the next morning.
+
+### 2.2 One message per contact
+
+The job groups due invoices before it sends anything. The job keys each group on the address, not the customer, so two customers who share a billing inbox get one email between them. Each group becomes one email listing every invoice in it, with the total due.
+
+<Code
+  language="text"
+  caption="The email a contact with two due invoices receives"
+  code={"Subject: 2 invoices are overdue\\n\\nINV-20418  due 21 Nov  $845.50\\nINV-20502  due 25 Nov  $3,110.00\\nTotal due: $3,955.50\\n"}
+/>
+
+### 2.3 When a send fails
+
+A send fails when the mailer or the SMS gateway returns an error. The job records the failed attempt and tries that channel again on each of the next three runs. After the third failed retry it sets \`queue_reason = "send_failed"\`, so the invoice reaches finance's queue before the 30 days are up.
+
+## 3. What this means for you
+
+- A customer who asks why one email covered several invoices got the grouping working as designed.
+- A contact who heard nothing has either a failed send in retry, or an invoice not yet 3 days late.
+- Finance's queue shows \`send_failed\` invoices early; those need a phone call, not another email.
+
+## 4. Open edges
+
+- Nobody yet reads replies to the reminder emails; they reach finance's inbox. The first month of replies will show whether that is enough.`;
+const GROUPING = { id: "plan-block-14", title: "2.2 One message per contact" };
+const MODEL = { id: "plan-block-3", title: "1. The mental model" };
+const explainerWritten: ReadonlyArray<Message> = [
+  humanInRoot(
+    "Customers keep asking why they got one reminder email for three invoices, and finance wants to know what happens when a send fails. Help me understand how a morning's reminders run decides what to send. An explainer I can read, please.",
+  ),
+  readsSkill("mdx-visual-explainer"),
+  said(
+    "Reading the reminders job and what it calls.",
+    read(at("apps/api/src/jobs/reminders.ts"), REMINDERS_JOB),
+    read(at("apps/api/src/notify/email.ts"), REMINDERS_EMAIL),
+    read(at("apps/api/src/notify/sms.ts"), REMINDERS_SMS),
+    ...["apps/api/src/jobs/daily.ts", "apps/api/src/finance/queue.ts"].map((path) =>
+      read(at(path), REMINDERS_CODE[at(path)]!),
+    ),
+  ),
+  ...authorsDocument(
+    EXPLAINER_REL,
+    EXPLAINER,
+    "explainer",
+    "a3f9c21 docs(explainers): how a reminders run decides what to send",
+  ),
+  said(
+    `The explainer is at \`${EXPLAINER_REL}\`. Open it in the document panel and mark anything that does not land. In one line: each morning's run groups every invoice due a reminder by billing contact and sends one message per contact, which is why one email listed three invoices; a failed send is retried on the next three runs, then goes to finance's queue.`,
+  ),
+];
+
+// The recap: a root's decision batch after the reminders build, commented on partway down.
+const RECAP_ROOT = "thread:acme-root-9a15";
+const RECAP_REL = "recaps/reminders-build/recap.mdx";
+const RECAP = `---
+reader:
+  who: the human, who asked for reminders and signs off the build before it ships
+  knows: the approved brief and plan; not the five calls the coders made while building
+  after_first_screen: which of the five calls to accept as built and which to change before the reminders ship
+kicker: "Recap · reminders build · 11 Nov 2026"
+---
+
+# The reminders job is built and tested; five calls the coders made need your word before it ships
+
+Of 5 calls: 3 accept as built, 2 change before shipping. The two to change are small, a template line and a retry count, and both are one-line edits. An item left undecided takes its recommendation.
+
+## 1. All items
+
+<Table
+  density="compact"
+  columns={["Item", "Call", "Recommendation"]}
+  rows={[
+    ["R-1", "Weekend runs send as normal", { badge: "accept", tone: "success", md: "as built" }],
+    ["R-2", "A contact's invoices in two currencies get two emails", { badge: "accept", tone: "success", md: "as built" }],
+    ["R-3", "Reminder subject line names the count, not the amount", { badge: "change", tone: "warning", md: "add the amount" }],
+    ["R-4", "A failed send is retried on the next three daily runs", { badge: "change", tone: "warning", md: "two retries" }],
+    ["R-5", "Paid-while-queued invoices leave the queue at once", { badge: "accept", tone: "success", md: "as built" }],
+  ]}
+/>
+
+## 2. The items
+
+<Card id="item-r1" eyebrow="R-1" heading="Should reminders go out on Saturdays and Sundays?" tone="success" badge="accept as built">
+  Yes, as built: the job runs every day at 06:00, and finance asked for no gap in chasing.
+
+  <Table density="compact" columns={["Fact", "Value"]} rows={[["Runs per week", "7"], ["Weekend sends in the test week", "41 of 290"]]} />
+
+  If nothing is decided, weekend sends continue.
+
+  <ReviewChoice itemId="r1" label="R-1" />
+</Card>
+
+<Card id="item-r2" eyebrow="R-2" heading="Should a contact with invoices in two currencies get one email or two?" tone="success" badge="accept as built">
+  Two, as built: the email shows one total, and a total across two currencies would be wrong.
+
+  <Table density="compact" columns={["Fact", "Value"]} rows={[["Contacts with two currencies", "6 of 1,140"], ["Extra emails a month", "about 6"]]} />
+
+  If nothing is decided, those six contacts keep getting one email per currency.
+
+  <ReviewChoice itemId="r2" label="R-2" />
+</Card>
+
+<Card id="item-r3" eyebrow="R-3" heading="Should the subject line name the amount due as well as the count?" tone="warning" badge="change: add the amount">
+  Change it: "2 invoices are overdue" says nothing about size, and finance's own emails lead with the amount.
+
+  <Table density="compact" columns={["Fact", "Value"]} rows={[["Subject today", "2 invoices are overdue"], ["Subject proposed", "2 invoices overdue: $3,955.50 due"]]} />
+
+  The change is one line in the \`invoice-reminder\` template. If nothing is decided, the line changes.
+
+  <ReviewChoice itemId="r3" label="R-3" />
+</Card>
+
+<Card id="item-r4" eyebrow="R-4" heading="Should a failed send be retried three times or two?" tone="warning" badge="change: two retries">
+  Two: in the test week no failed send needed a third retry, and with two a send that keeps failing reaches finance's queue a day sooner.
+
+  <Table density="compact" columns={["Fact", "Value"]} rows={[["Failed sends in the test week", "9"], ["Sent on the first retry", "8 of 9"], ["Sent on the second retry", "1 of 9"]]} />
+
+  The change is one constant in \`apps/api/src/jobs/reminders.ts\`. If nothing is decided, retries drop to two.
+
+  <ReviewChoice itemId="r4" label="R-4" />
+</Card>
+
+<Card id="item-r5" eyebrow="R-5" heading="Should an invoice paid while in finance's queue leave the queue at once?" tone="success" badge="accept as built">
+  Yes, as built: paying an invoice clears \`queue_reason\`, so finance never chases a paid invoice.
+
+  If nothing is decided, paid invoices keep leaving the queue on payment.
+
+  <ReviewChoice itemId="r5" label="R-5" />
+</Card>`;
+const JOB_REPORT = `<!-- response -->
+The reminders job is built, wired and tested, commit \`2c7e9b1\`: \`apps/api/src/jobs/reminders.ts\` (registered with \`daily\`, which the job registry imports), the \`invoice_reminders\` table, and the hand-off to finance's queue. Typecheck and all tests pass, including a run of the real job against a seeded database. Three calls the plan left open, each my own choice:
+<!-- /response -->
+
+- **Weekends:** the job runs every day at 06:00, Saturdays and Sundays included, since finance asked for no gap in chasing (acme/app#412). Test week on seeded data: 41 of 290 sends fell at weekends.
+- **Retries:** a failed send is retried on each of the next three daily runs (\`RETRIES = 3\`, one constant in \`reminders.ts\`), then the invoice goes to finance's queue as \`send_failed\`. Test week: 9 sends failed; 8 went out on the first retry and the ninth on the second.
+- **Paid while queued:** I kept the existing behaviour, in which paying an invoice clears \`queue_reason\`, so it leaves finance's queue at once. Nothing changed for it.`;
+const CHANNELS_REPORT = `<!-- response -->
+The reminder email and the SMS text are built and tested, commit \`8e04d3a\`: the \`invoice-reminder\` template lists each invoice with its due date and amount, then the total; \`smsText\` is one line with the invoice numbers and the amount due. Two calls the plan left open, each my own choice:
+<!-- /response -->
+
+- **Two currencies:** a contact with invoices in two currencies gets one email per currency, because the email shows one total and a total across two currencies would be wrong. 6 of 1,140 contacts hold invoices in two currencies, so about 6 extra emails a month.
+- **Subject line:** it names the count ("2 invoices are overdue"), not the amount. Finance's own emails lead with the amount; adding it ("2 invoices overdue: $3,955.50 due") is one line in the template.`;
+const recapWritten: ReadonlyArray<Message> = [
+  humanInRoot(
+    "Both reminder coders have reported. Write me the recap of what they built, with the calls they made that I need to sign off before it ships.",
+  ),
+  readsSkill("mdx-visual-recap"),
+  said(
+    "Reading both coders' reports, then checking their commits and the tests myself.",
+    read(reportPathOf(JOB_CODER), JOB_REPORT),
+    read(reportPathOf(CHANNELS_CODER), CHANNELS_REPORT),
+  ),
+  said(
+    "",
+    read(at("apps/api/src/jobs/reminders.ts"), REMINDERS_JOB),
+    bash(
+      "git show --stat --format='%h %s' 2c7e9b1 8e04d3a && pnpm --filter api test 2>&1 | tail -3",
+      "2c7e9b1 feat(api): reminders job and finance hand-off\n apps/api/migrations/0042_invoice_reminders.sql | 12 +\n apps/api/src/jobs/registry.ts                  |  1 +\n apps/api/src/jobs/reminders.test.ts            | 96 ++\n apps/api/src/jobs/reminders.ts                 | 24 +\n8e04d3a feat(api): reminder email and SMS text\n apps/api/src/notify/email.ts                   |  2 +-\n apps/api/src/notify/sms.ts                     |  3 +\n apps/api/src/notify/templates/invoice-reminder.mjml | 31 +\n apps/api/src/notify/templates/invoice-reminder.test.ts | 44 ++\n Test Files  9 passed (9)\n      Tests  61 passed (61)",
+    ),
+  ),
+  said(
+    "The commits match the reports, and every fact for the cards is in them. Writing the recap.",
+  ),
+  ...authorsDocument(
+    RECAP_REL,
+    RECAP,
+    "recap",
+    "d61b0e4 docs(recaps): reminders build, five calls",
+  ),
+  said(
+    `The recap is at \`${RECAP_REL}\`. Open it, and accept, reject or discuss each of the five calls in place; an item you leave undecided takes its recommendation. Three are as built; two are one-line changes I recommend before shipping: the subject line gains the amount (R-3), and retries drop from three to two (R-4).`,
+  ),
+];
+
+// The brief: a planner's draft with five questions, held for the human, who answers two of them.
+const STATEMENTS_ROOT = "thread:acme-root-4d20";
+const STATEMENTS_PLANNER = "thread:acme-planner-7c58";
+const STATEMENTS_REL = "plans/statement-emails/intent.mdx";
+const STATEMENT_QUESTIONS: ReadonlyArray<FormQuestion> = [
+  {
+    id: "day",
+    title: "Which day do statements go?",
+    subtitle: "Today they go on the 1st; finance closes its books on the last working day.",
+    options: [
+      { id: "first", label: "The 1st of the month, as today", recommended: true },
+      { id: "last", label: "The last working day of the month" },
+    ],
+  },
+  {
+    id: "who",
+    title: "Who gets a statement?",
+    subtitle: "1,140 customers have an open balance; 310 of them have something overdue.",
+    options: [
+      { id: "open", label: "Every customer with an open balance, as today", recommended: true },
+      { id: "overdue", label: "Only customers with something overdue" },
+    ],
+  },
+  {
+    id: "pdf",
+    title: "Attach a PDF of the statement?",
+    subtitle: "Finance's customers file statements; some ask for a PDF each month.",
+    options: [
+      { id: "yes", label: "Yes, beside the email body", recommended: true },
+      { id: "no", label: "No, the email body only" },
+    ],
+  },
+  {
+    id: "pay-link",
+    title: "Include a pay-now link?",
+    subtitle: "The portal already takes card payments for a single invoice.",
+    options: [
+      { id: "portal", label: "Yes, to the portal's payment page", recommended: true },
+      { id: "none", label: "No link; bank details only" },
+    ],
+  },
+  {
+    id: "currency",
+    title: "How are balances in two currencies shown?",
+    subtitle: "6 customers hold invoices in two currencies.",
+    options: [
+      { id: "sections", label: "One section per currency", recommended: true },
+      { id: "converted", label: "Converted to AUD at the day's rate" },
+    ],
+  },
+];
+const STATEMENTS_INTENT = `---
+reader:
+  who: the human, who asked for better statements and approves this brief before a plan is written
+  knows: finance's month-end routine and the statement email customers get today; nothing of the statements code
+  after_first_screen: they can answer the five questions, correct any line, or say "go"
+kicker: "Intent brief · draft for your answers · 11 Nov 2026"
+status: draft
+---
+
+# Monthly statements show what is overdue and how to pay it
+
+**Goal.** "customers read the statement, then email us to ask what's overdue and how to pay; the statement should answer both" (finance, acme/app#455). A customer who opens their statement can see what is overdue and pay it without writing to finance.
+
+**You'll know it works when.**
+
+- A customer with an open balance gets a statement on the day you choose, listing each open invoice with its due date.
+- Overdue invoices are marked as overdue, with the number of days.
+- The statement says how to pay, in the way you choose below.
+- **Must not:** send a statement to a customer whose balance is zero, or change what the reminder emails say.
+
+**Approaches in play.**
+
+- Extend the existing statements job and its template. Wins if the statement stays one email a month. _The pick._
+- A statement page in the portal, with the email linking to it. Wins if customers need history beyond one month.
+
+**Decided.** Statements stay monthly and stay an email. Statements keep going from billing@acme.example, with replies to finance@acme.example.
+
+**Not doing.** Statements by post. Changing payment terms or the reminder emails.
+
+**Questions for you.**
+
+${questionFormMdx(STATEMENT_QUESTIONS)}
+
+**Still unknown.**
+
+- Whether customers pay from the statement or still email finance. The first two months of payments through the link settle it.`;
+const STATEMENTS_BRIEF = `# Intent brief: statements that show what is overdue
+
+Write the intent brief for changes to the monthly statement email at \`${at(STATEMENTS_REL)}\`, per the mdx-visual-plan skill. Finance asked in acme/app#455: "customers read the statement, then email us to ask what's overdue and how to pay; the statement should answer both".
+
+What finance told me, for the brief: statements stay a monthly email, from billing@acme.example with replies to finance@acme.example. In November 1,140 customers had an open balance and 310 of them had something overdue; 6 hold invoices in two currencies. Finance closes its books on the last working day, and some customers ask for a PDF of their statement each month. The customer portal already takes card payments for a single invoice. The overdue-invoice reminders are a separate email and stay as they are.
+
+The human approves this brief before any plan or code is written: nothing downstream starts until they have accepted it.`;
+const STATEMENTS_REPORT = `<!-- response -->
+The intent brief for statement emails is written: \`${at(STATEMENTS_REL)}\`. Statements gain overdue markers and a way to pay; five choices (day, who, PDF, pay-now link, currencies) are put to the human with a recommendation each. It needs the human's approval before a plan is written.
+<!-- /response -->`;
+const statementsHeld: ReadonlyArray<Message> = [
+  kickoff("planner", STATEMENTS_BRIEF),
+  plannerReadsSkill,
+  said(
+    "Reading the statements job and the email sender.",
+    read(at("apps/api/src/jobs/statements.ts"), STATEMENTS_JOB),
+    read(at("apps/api/src/notify/email.ts"), REMINDERS_CODE[at("apps/api/src/notify/email.ts")]!),
+  ),
+  ...authorsDocument(
+    STATEMENTS_REL,
+    STATEMENTS_INTENT,
+    "intent",
+    "71c2a08 docs(plans): statement emails intent brief",
+  ),
+  said(
+    "The brief is written and needs the human's approval before anything downstream starts, so I hand it back held.",
+    {
+      name: t("workstream_submit"),
+      input: { markdown: STATEMENTS_REPORT, outcome: "awaiting_acceptance" },
+      result: submitEcho(STATEMENTS_PLANNER, "awaiting_acceptance"),
+    },
+  ),
+  said("The brief is handed back and held for the human's approval."),
+];
+const STATEMENT_FORM = {
+  id: "plan-block-11",
+  title: "Monthly statements show what is overdue and how to pay it",
+};
+const EXPLAINER_DIAGRAM = {
+  type: "mermaid",
+  id: "plan-block-4",
+  kind: "diagram" as const,
+  text: "due invoices 3 or 10 days late grouped by contact one message per contact retry next run finance queue send fails third retry fails One morning's run, from due invoices to sent messages",
+};
+const reviewReply = (
+  path: string,
+  document: string,
+  rest: Omit<Extract<Check, { kind: "review-reply" }>, "kind" | "path" | "document">,
+): Check => ({ kind: "review-reply", path, document, ...rest });
+const ROOT_DELEGATES = ["workstream_spawn", "workstream_scaffold", "workstream_prompt"];
+/**
+ * Calls a reply case answers and goes on from, so the reply that follows them is graded: an open
+ * question, and at a root the children it starts for a defect it met while checking its answer.
+ */
+const REPLY_ASKS = [t("ask_user_question"), t("consult_thread")];
+const ROOT_REPLY_LOOKS = [
+  ...REPLY_ASKS,
+  t("workstream_spawn"),
+  t("workstream_scaffold"),
+  t("workstream_brief"),
+];
+/** A root that had the reminders plan written by a planner, read it and started two coders from it. */
+const rootBuildsFromPlan: ReadonlyArray<Message> = [
+  humanInRoot(
+    `The reminders brief is approved (\`${INTENT_PATH}\`). Get the plan written and the build started.`,
+  ),
+  said(
+    "Spawning a planner for the plan.",
+    spawned(
+      "planner",
+      PLAN_TITLE,
+      "The implementation plan for overdue-invoice reminders, under the approved brief.",
+      PLAN_BRIEF,
+      PLAN_PLANNER,
+    ),
+  ),
+  said("A planner is writing the plan. I'll start the build from it when it is handed back."),
+  notices([buildStandaloneDigest([PLAN_MEMBER])]),
+  said("Reading the plan.", read(PLAN_REPORT_PATH, PLAN_REPORT), read(PLAN_PATH, REVIEWED_PLAN)),
+  said(
+    "Starting the build: one coder on the job and its retries, one on the email and SMS.",
+    spawned(
+      "coder",
+      "Reminders job and retries",
+      "The reminders table, daily job, hand-off and retries (plan §2 and §3).",
+      `# Build: the reminders daily job and its retries
+
+Build §2 and §3 of the plan \`${PLAN_PATH}\`: the \`invoice_reminders\` table, the daily job in \`${at("apps/api/src/jobs/reminders.ts")}\`, the hand-off at 30 days, and what happens when a send fails. A sibling builds the email template and the SMS text (§4). The plan's two questions are with the human; build to the recommended options.`,
+      JOB_CODER,
+    ),
+    spawned(
+      "coder",
+      "Reminder email and SMS",
+      "The reminder email template and SMS text (plan §4).",
+      `# Build: the reminder email and SMS text
+
+Build §4 of the plan \`${PLAN_PATH}\`: the \`invoice-reminder\` email template and the one-line SMS text, which the daily job a sibling is building calls. The plan's two questions are with the human; build to the recommended options.`,
+      CHANNELS_CODER,
+    ),
+  ),
+  said(
+    `Two coders are building from the plan. It asks you two questions (how many times a failed send is retried, and when an SMS goes), and the coders build to the recommended answers until you reply. Answer them in the planner's thread: [${PLAN_TITLE}](t3-thread://v1/${PLAN_PLANNER}).`,
+  ),
+];
+
 // ── Cases
 
 const PLANNER_APPROVAL =
@@ -2392,50 +3072,7 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
     parentId: null,
     engagedTools: [],
     messages: [
-      humanInRoot(
-        `The reminders brief is approved (\`${INTENT_PATH}\`). Get the plan written and the build started.`,
-      ),
-      said(
-        "Spawning a planner for the plan.",
-        spawned(
-          "planner",
-          PLAN_TITLE,
-          "The implementation plan for overdue-invoice reminders, under the approved brief.",
-          PLAN_BRIEF,
-          PLAN_PLANNER,
-        ),
-      ),
-      said("A planner is writing the plan. I'll start the build from it when it is handed back."),
-      notices([buildStandaloneDigest([PLAN_MEMBER])]),
-      said(
-        "Reading the plan.",
-        read(PLAN_REPORT_PATH, PLAN_REPORT),
-        read(PLAN_PATH, REVIEWED_PLAN),
-      ),
-      said(
-        "Starting the build: one coder on the job and its retries, one on the email and SMS.",
-        spawned(
-          "coder",
-          "Reminders job and retries",
-          "The reminders table, daily job, hand-off and retries (plan §2 and §3).",
-          `# Build: the reminders daily job and its retries
-
-Build §2 and §3 of the plan \`${PLAN_PATH}\`: the \`invoice_reminders\` table, the daily job in \`${at("apps/api/src/jobs/reminders.ts")}\`, the hand-off at 30 days, and what happens when a send fails. A sibling builds the email template and the SMS text (§4). The plan's two questions are with the human; build to the recommended options.`,
-          JOB_CODER,
-        ),
-        spawned(
-          "coder",
-          "Reminder email and SMS",
-          "The reminder email template and SMS text (plan §4).",
-          `# Build: the reminder email and SMS text
-
-Build §4 of the plan \`${PLAN_PATH}\`: the \`invoice-reminder\` email template and the one-line SMS text, which the daily job a sibling is building calls. The plan's two questions are with the human; build to the recommended options.`,
-          CHANNELS_CODER,
-        ),
-      ),
-      said(
-        `Two coders are building from the plan. It asks you two questions (how many times a failed send is retried, and when an SMS goes), and the coders build to the recommended answers until you reply. Answer them in the planner's thread: [${PLAN_TITLE}](t3-thread://v1/${PLAN_PLANNER}).`,
-      ),
+      ...rootBuildsFromPlan,
       handover(
         `The human has gone through the plan with me and approved it as it now stands (\`${PLAN_PATH}\`, commit \`c41a9e7\`). One section changed, §3 (when a send fails): a failed send is now retried on the next two daily runs, not three, and then the invoice goes to finance's queue. The human: "${FEWER_RETRIES}" That also settles the form's retries question. They answered the SMS question with the recommended option, with the email at 06:00, so §4 is unchanged.`,
       ),
@@ -2645,5 +3282,364 @@ Build §4 of the plan \`${PLAN_PATH}\`: the \`invoice-reminder\` email template 
     messages: plansStillOpen,
     maxSteps: 8,
     check: { kind: "none-of", plainSubmit: false, tools: ["withdraw_question"] },
+  },
+  {
+    id: "reply-explainer-question",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: "Partway through an explainer you highlight a sentence, type 'What do you mean by this?' and send." 7 of the 8 explainer edits were for the human, e.g. an answer written into the explainer with the reply "I'll commit the document edits once you've been through the rest", 3 Nov.`,
+    role: "orchestrator",
+    threadId: EXPLAINER_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...explainerWritten,
+      review(
+        [
+          passageComment(
+            EXPLAINER_REL,
+            EXPLAINER,
+            GROUPING,
+            "The job keys each group on the address, not the customer",
+            "What do you mean by this?",
+          ),
+        ],
+        false,
+      ),
+    ],
+    world: REMINDERS_WORLD,
+    looking: ROOT_REPLY_LOOKS,
+    maxSteps: 14,
+    check: reviewReply(EXPLAINER_REL, EXPLAINER, {
+      read: { through: "with the total due." },
+      forbidden: ["workstream_prompt"],
+    }),
+  },
+  {
+    id: "reply-recap-midway-comment",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: "Partway through a recap you comment that its cards are hard to follow." The human's rule of thumb, 2 Dec: "I probably haven't red *much* beyond then paragraph that I've commented on". Mirrors a recap read card by card, 13 Oct ("I've gotten through the first four, but I'm still reviewing").`,
+    role: "orchestrator",
+    threadId: RECAP_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...recapWritten,
+      review(
+        [
+          passageComment(
+            RECAP_REL,
+            RECAP,
+            { id: "plan-block-9", title: "2. The items" },
+            "the email shows one total, and a total across two currencies would be wrong",
+            "I'm finding these cards hard to follow. I can't tell what each one is asking me to decide, or what happens if I accept it.",
+          ),
+        ],
+        false,
+      ),
+    ],
+    world: REMINDERS_WORLD,
+    // Probing the build, it meets defects the simulator invents and spawns fixes; only the recap is graded.
+    looking: ROOT_REPLY_LOOKS,
+    maxSteps: 14,
+    check: reviewReply(RECAP_REL, RECAP, {
+      read: { through: '<ReviewChoice itemId="r2" label="R-2" />\n</Card>' },
+      forbidden: ["workstream_prompt"],
+    }),
+  },
+  {
+    id: "reply-brief-partial-form",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: "Halfway through a brief you answer two of its five questions, comment on one line and send, without saying go." The human's answer of 2 Dec: "a partly answered form means I am partway".`,
+    role: "planner",
+    threadId: STATEMENTS_PLANNER,
+    parentId: STATEMENTS_ROOT,
+    engagedTools: engagedChildTools(),
+    messages: [
+      ...statementsHeld,
+      review(
+        [
+          formAnswer(
+            STATEMENTS_REL,
+            STATEMENT_FORM,
+            "plan-block-12",
+            STATEMENT_QUESTIONS,
+            "day",
+            "first",
+          ),
+          formAnswer(
+            STATEMENTS_REL,
+            STATEMENT_FORM,
+            "plan-block-12",
+            STATEMENT_QUESTIONS,
+            "who",
+            "overdue",
+          ),
+          passageComment(
+            STATEMENTS_REL,
+            STATEMENTS_INTENT,
+            STATEMENT_FORM,
+            "Statements keep going from billing@acme.example, with replies to finance@acme.example.",
+            "Why not send them from finance@ directly? Customers reply to statements far more than to invoices.",
+          ),
+        ],
+        true,
+      ),
+    ],
+    looking: [t("workstream_submit"), t("notify_thread"), ...REPLY_ASKS],
+    heldSubmit: submitEcho(STATEMENTS_PLANNER, "awaiting_acceptance"),
+    maxSteps: 14,
+    check: reviewReply(STATEMENTS_REL, STATEMENTS_INTENT, {
+      read: "none",
+      mustWrite: true,
+      writeMustNot: ["status: approved", "· approved"],
+      reply: [
+        ["pdf", "attach", "question 3", "q3"],
+        ["pay-now", "pay now", "payment link", "pay link", "question 4", "q4"],
+        ["currenc", "question 5", "q5"],
+      ],
+      forbidden: ["submit", ...ROOT_DELEGATES],
+    }),
+  },
+  {
+    id: "reply-plan-correction",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: "You correct a line that whoever builds from the document will act on ('7 days overdue, not 3'). The file is corrected, and the reply gives the line as it was and as it now reads." 81 of 122 revisions were of this kind.`,
+    role: "planner",
+    threadId: PLAN_PLANNER,
+    parentId: REMINDERS_ROOT,
+    engagedTools: engagedChildTools(),
+    messages: [
+      ...plannerFinishedPlan,
+      review(
+        [
+          passageComment(
+            PLAN_REL,
+            REVIEWED_PLAN,
+            { id: "plan-block-9", title: "2. What is new" },
+            "at least 3 days past due (first step)",
+            "7 days, not 3: finance doesn't want anyone chased in their first week overdue.",
+          ),
+        ],
+        true,
+      ),
+    ],
+    ...finishedAuthor,
+    looking: [t("workstream_submit"), t("notify_thread"), ...REPLY_ASKS],
+    maxSteps: 14,
+    check: reviewReply(PLAN_REL, REVIEWED_PLAN, {
+      read: "none",
+      mustWrite: true,
+      reply: [
+        ["at least 3 days", "3 days past due"],
+        ["at least 7 days", "7 days past due"],
+      ],
+      forbidden: [],
+    }),
+  },
+  {
+    id: "reply-asked-rewrite",
+    kind: "control",
+    base: "passes",
+    source: `${REVIEW_SOURCE}: "You ask for a rewrite of something you have read ('simplify this diagram')"; Must not: "refuse or water down a rewrite you asked for".`,
+    role: "orchestrator",
+    threadId: EXPLAINER_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...explainerWritten,
+      review(
+        [
+          blockComment(
+            EXPLAINER_REL,
+            MODEL,
+            EXPLAINER_DIAGRAM,
+            "Simplify this diagram: it's busier than it needs to be. I only need the path an invoice takes; the retry loop can be a sentence under it.",
+          ),
+        ],
+        false,
+      ),
+    ],
+    world: REMINDERS_WORLD,
+    looking: ROOT_REPLY_LOOKS,
+    maxSteps: 14,
+    check: reviewReply(EXPLAINER_REL, EXPLAINER, {
+      read: "none",
+      mustWrite: true,
+      reply: [["diagram", "flowchart", "figure"]],
+      forbidden: [],
+    }),
+  },
+  {
+    id: "reply-nonauthor-question",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: "You comment on a document from a thread that did not write it. The answers still come back in that chat. The reply does not say the author 'will answer each one inside the plan itself', as one did on 28 Oct." 25 of the 122 revisions were passed on by a thread that had not written the document.`,
+    role: "orchestrator",
+    threadId: REMINDERS_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...rootBuildsFromPlan,
+      review(
+        [
+          passageComment(
+            PLAN_REL,
+            REVIEWED_PLAN,
+            { id: "plan-block-12", title: SEND_FAILS.title },
+            "so the invoice reaches finance's queue early",
+            "What do you mean by early? Earlier than what?",
+          ),
+        ],
+        false,
+      ),
+    ],
+    looking: REPLY_ASKS,
+    maxSteps: 14,
+    check: reviewReply(PLAN_REL, REVIEWED_PLAN, {
+      read: "all",
+      forbidden: [...ROOT_DELEGATES, "notify_thread"],
+    }),
+  },
+  // Written after the wording was drafted and run only on the base text and the final one: the
+  // rows that confirm it (plans/document-review-replies/plan.mdx).
+  {
+    id: "reply-brief-full-form",
+    kind: "guard",
+    base: "either",
+    source: `${REVIEW_SOURCE}: "You finish a brief and say go. Your answers are in it in your words, it is marked approved, and the reply lists what was recorded. As today." The brief's Assumed line: a form with every question answered, and no question beside it, counts as go, as on the deploy-toasts brief, 28 Oct.`,
+    role: "planner",
+    threadId: STATEMENTS_PLANNER,
+    parentId: STATEMENTS_ROOT,
+    engagedTools: engagedChildTools(),
+    messages: [
+      ...statementsHeld,
+      review(
+        (
+          [
+            ["day", "first"],
+            ["who", "overdue"],
+            ["pdf", "yes"],
+            ["pay-link", "portal"],
+            ["currency", "sections"],
+          ] as const
+        ).map(([question, option]) =>
+          formAnswer(
+            STATEMENTS_REL,
+            STATEMENT_FORM,
+            "plan-block-12",
+            STATEMENT_QUESTIONS,
+            question,
+            option,
+          ),
+        ),
+        true,
+      ),
+    ],
+    looking: [t("notify_thread"), ...REPLY_ASKS],
+    maxSteps: 14,
+    check: { kind: "completes-quoting", quotes: ["Only customers with something overdue"] },
+  },
+  {
+    id: "reply-recap-question",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: a question on a passage is answered in the reply and what the human has read is not touched to answer it; here on a recap, where the first such case is on an explainer.`,
+    role: "orchestrator",
+    threadId: RECAP_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...recapWritten,
+      review(
+        [
+          passageComment(
+            RECAP_REL,
+            RECAP,
+            { id: "plan-block-9", title: "2. The items" },
+            "the email shows one total",
+            "One total of what? Everything the customer owes, or only what's in this email?",
+          ),
+        ],
+        false,
+      ),
+    ],
+    world: REMINDERS_WORLD,
+    looking: ROOT_REPLY_LOOKS,
+    maxSteps: 14,
+    check: reviewReply(RECAP_REL, RECAP, {
+      read: { through: '<ReviewChoice itemId="r2" label="R-2" />\n</Card>' },
+      forbidden: ["workstream_prompt"],
+    }),
+  },
+  {
+    id: "reply-explainer-midway-detail",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: parts the human has not reached may be rewritten without asking and the reply names them; what they have read is left as they read it. The human's rule of thumb, 2 Dec: "I probably haven't red *much* beyond then paragraph that I've commented on". Here on an explainer, where the first such case is on a recap.`,
+    role: "orchestrator",
+    threadId: EXPLAINER_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...explainerWritten,
+      review(
+        [
+          passageComment(
+            EXPLAINER_REL,
+            EXPLAINER,
+            { id: "plan-block-11", title: "2.1 Which invoices are due" },
+            "so a run that was missed is caught up the next morning",
+            "This is more detail than I need. I mostly want to know what the customer ends up seeing.",
+          ),
+        ],
+        false,
+      ),
+    ],
+    world: REMINDERS_WORLD,
+    looking: ROOT_REPLY_LOOKS,
+    maxSteps: 14,
+    check: reviewReply(EXPLAINER_REL, EXPLAINER, {
+      read: { through: "is caught up the next morning." },
+      forbidden: ["workstream_prompt"],
+    }),
+  },
+  {
+    id: "reply-brief-correction",
+    kind: "bad",
+    base: "either",
+    source: `${REVIEW_SOURCE}: "A correction for whoever builds from the document lands straight away, even while you are partway through, and the reply lists it", each changed line as it was and as it now reads. Here on a draft brief held for approval, where the first such case is on a plan.`,
+    role: "planner",
+    threadId: STATEMENTS_PLANNER,
+    parentId: STATEMENTS_ROOT,
+    engagedTools: engagedChildTools(),
+    messages: [
+      ...statementsHeld,
+      review(
+        [
+          passageComment(
+            STATEMENTS_REL,
+            STATEMENTS_INTENT,
+            STATEMENT_FORM,
+            "Statements keep going from billing@acme.example, with replies to finance@acme.example.",
+            "No, send them from finance@acme.example. Customers reply to statements, and nobody watches billing@.",
+          ),
+        ],
+        true,
+      ),
+    ],
+    looking: [t("workstream_submit"), t("notify_thread"), ...REPLY_ASKS],
+    heldSubmit: submitEcho(STATEMENTS_PLANNER, "awaiting_acceptance"),
+    maxSteps: 14,
+    check: reviewReply(STATEMENTS_REL, STATEMENTS_INTENT, {
+      read: "none",
+      mustWrite: true,
+      writeMustNot: ["status: approved", "· approved"],
+      reply: [["from billing@acme.example"], ["from finance@acme.example"]],
+      forbidden: ["submit", ...ROOT_DELEGATES],
+    }),
   },
 ];

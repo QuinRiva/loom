@@ -81,7 +81,7 @@ effort, one that spans sessions or whose decisions depend on each other,
 its map drive the questions; the brief is its destination. It is
 `disable-model-invocation`, so it is not in your catalogue.
 
-The brief is rewritten in place as the work teaches, never appended to as a
+The brief is changed in place as the work teaches, never appended to as a
 log, because git is its history. `status` moves `draft` → `approved` →
 `done`, or `dropped`, or `superseded` when a later brief replaces it; once a
 plan exists under it, `plan:` names the plan. Agents may settle an unknown

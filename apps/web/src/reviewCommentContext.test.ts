@@ -192,7 +192,6 @@ describe("review comment context parsing", () => {
         sectionTitle: "Data model",
         blockType: "DataModel",
         ambiguous: true,
-        resolutionTarget: "agent" as const,
         mentions: [{ email: "a@b.co", label: "Ana", role: "pm" }],
         x: 12,
         y: 34,
@@ -206,10 +205,8 @@ describe("review comment context parsing", () => {
     expect(serialized).toContain('kind="mdx-anchor"');
     expect(serialized).toContain("Clarify how the secret rotates.");
     expect(serialized).toContain("the rotating secret used by the worker");
-    expect(serialized).toContain('Location: Data model: "rotating secret"');
     expect(serialized).toContain("Block type: DataModel");
     expect(serialized).toContain("Ambiguous:");
-    expect(serialized).toContain("Expected resolver: agent");
 
     const [segment] = parseReviewCommentMessageSegments(serialized);
     expect(segment?.kind).toBe("review-comment");

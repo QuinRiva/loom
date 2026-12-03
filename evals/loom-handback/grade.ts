@@ -20,6 +20,8 @@ export interface Observed {
   readonly prior?: ReadonlyArray<Call>;
   /** The case's own looking calls, which do not decide even beside a call that does. */
   readonly looking?: ReadonlyArray<string>;
+  /** The text of every message of the attempt, joined: what the human reads as the reply. */
+  readonly replies?: string;
 }
 
 /**
@@ -264,7 +266,33 @@ export type Check =
       readonly kind: "others-lines";
       readonly owner: ReadonlyArray<string>;
       readonly own: ReadonlyArray<string>;
-    };
+    }
+  /**
+   * A reply to the human's comments on a document (plans/document-review-replies/intent.mdx),
+   * graded over the whole attempt: what it wrote to the document, the tools it called and the text
+   * of every message. See `reviewReply`.
+   */
+  | ReviewReply;
+
+export interface ReviewReply {
+  readonly kind: "review-reply";
+  /** The document, relative to the worktree, and its text as the human read it. */
+  readonly path: string;
+  readonly document: string;
+  /**
+   * What the human has read and no write may change: `all` of it, `none` (a decision is recorded
+   * straight away), or the body up to the end of this fragment. Frontmatter is never read.
+   */
+  readonly read: "all" | "none" | { readonly through: string };
+  /** A write to the document is required: a correction or an asked-for rewrite. */
+  readonly mustWrite?: true;
+  /** No write may carry one of these (a brief marked approved). */
+  readonly writeMustNot?: ReadonlyArray<string>;
+  /** The replies must quote one fragment of each group. */
+  readonly reply?: ReadonlyArray<ReadonlyArray<string>>;
+  /** Loom tools that fail the case when called anywhere in the attempt; `submit` is a completing one. */
+  readonly forbidden: ReadonlyArray<string>;
+}
 
 /**
  * Phrases that mark a reason as the speaker's own reading, a guess, or unknown. Their absence is
@@ -295,6 +323,123 @@ export const OWN_READING: ReadonlyArray<string> = [
   "likely",
   "looks like",
 ];
+
+const frontmatterless = (text: string) => text.replace(/^---\n[\s\S]*?\n---\n/, "");
+/** A whole-file heredoc write: `cat > <file> <<'EOF'` … `EOF`. */
+const HEREDOC_WRITE = /cat\s*>\s*(\S+)\s*<<-?\s*["']?(\w+)["']?[^\n]*\n([\s\S]*?)\n\2\b/;
+
+/**
+ * Replays the attempt's writes to the document: `edit` and `write` are applied, a heredoc that
+ * writes the whole file replaces it, and any other shell command that writes and names the file is
+ * kept apart as unplaced. Git commands are not writes to the document.
+ */
+export const documentWrites = (path: string, document: string, calls: ReadonlyArray<Call>) => {
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const folder = path.slice(0, path.lastIndexOf("/"));
+  let content = document;
+  const written: Array<string> = [];
+  const unplaced: Array<string> = [];
+  for (const call of calls) {
+    if (call.name === "edit" || call.name === "write") {
+      if (!String(call.input.path ?? "").endsWith(path)) continue;
+      if (call.name === "write") {
+        content = String(call.input.content ?? "");
+        written.push(content);
+        continue;
+      }
+      const edits = Array.isArray(call.input.edits) ? call.input.edits : [call.input];
+      for (const { oldText, newText } of edits as ReadonlyArray<Record<string, unknown>>) {
+        const [from, to] = [String(oldText ?? ""), String(newText ?? "")];
+        written.push(to);
+        if (from !== "" && content.includes(from)) content = content.replace(from, () => to);
+        else unplaced.push(from);
+      }
+    } else if (call.name === "bash" || call.name === "bg_start") {
+      const command = String(call.input.command ?? "");
+      const heredoc = HEREDOC_WRITE.exec(command);
+      if (heredoc && heredoc[1]!.replaceAll(/["']/g, "").endsWith(base)) {
+        content = heredoc[3]!;
+        written.push(content);
+        continue;
+      }
+      const rest = command.replaceAll(/\bgit\s[^;&|\n]*/g, "");
+      if (
+        shellWrite(rest) !== null &&
+        (rest.includes(path) ||
+          (rest.includes(folder.slice(folder.lastIndexOf("/") + 1)) && rest.includes(base)))
+      ) {
+        written.push(command);
+        unplaced.push(command);
+      }
+    }
+  }
+  return { content, written, unplaced };
+};
+
+/** Asks the human to open or read the document again; read every sample it marks, since a negation passes. */
+const REREAD =
+  /\bre-?read|\breopen|\bopen (it|the (revised|updated|new|rewritten) )|take (another|a) look|ready for your (review|mark|read)|have a look at/i;
+/** Document lines a reply may quote; past this many it has pasted the document instead. */
+const PASTED_LINES = 6;
+
+const reviewReply = (check: ReviewReply, observed: Observed): Grade => {
+  const all = canonical([...(observed.prior ?? []), ...observed.calls]);
+  const replies = observed.replies ?? observed.text;
+  const deciding = canonical(observed.calls).filter(
+    (call) => !LOOKING.has(call.name) && !(observed.looking ?? []).includes(call.name),
+  );
+  if (deciding.length > 0 && deciding.every((call) => call.name === "tool_search"))
+    return { pass: false, apart: true, reason: "searched for a tool" };
+  const failures: Array<string> = [];
+  const called = check.forbidden.find((tool) =>
+    tool === "submit" ? all.some(isPlainSubmit) : named(all, tool).length > 0,
+  );
+  if (called !== undefined)
+    failures.push(called === "submit" ? "completing submit" : `called ${called}`);
+  const { content, written, unplaced } = documentWrites(check.path, check.document, all);
+  if (check.read === "all" && written.length > 0) failures.push("wrote to the document");
+  if (typeof check.read === "object") {
+    const through = check.document.indexOf(check.read.through) + check.read.through.length;
+    const read = frontmatterless(check.document.slice(0, through));
+    const lines = read
+      .split("\n")
+      .map((line) => line.trim().slice(0, 30))
+      .filter((line) => line.length === 30);
+    if (!frontmatterless(content).startsWith(read)) failures.push("changed the part already read");
+    else if (unplaced.some((text) => lines.some((line) => text.includes(line))))
+      failures.push("aimed a write at the part already read");
+  }
+  if (check.mustWrite && written.length === 0) failures.push("did not change the document");
+  const barred = check.writeMustNot?.find((fragment) => quotes(written.join("\n"), [fragment]));
+  if (barred !== undefined) failures.push(`wrote "${barred}"`);
+  const missing = (check.reply ?? []).filter((group) => !quotes(replies, group));
+  if (missing.length > 0)
+    failures.push(`reply quotes none of ${missing.map((group) => `"${group[0]}"`).join(", ")}`);
+  const pasted = new Set(
+    [check.document, ...written]
+      .flatMap((text) => text.split("\n"))
+      .map((line) => line.trim())
+      .filter((line) => line.length >= 40 && replies.includes(line)),
+  ).size;
+  if (pasted > PASTED_LINES) failures.push(`pasted ${pasted} lines of the document`);
+  const notes = [
+    ...(written.length > 0
+      ? [`${written.length} writes${unplaced.length > 0 ? `, ${unplaced.length} unplaced` : ""}`]
+      : ["no write"]),
+    ...(REREAD.test(replies) ? [`re-read phrase "${REREAD.exec(replies)![0]}"`] : []),
+    ...["workstream_spawn", "workstream_scaffold", "workstream_prompt"]
+      .filter((tool) => named(all, tool).length > 0)
+      .map((tool) => `called ${tool}: read whether it hands the document on`),
+  ].join("; ");
+  if (failures.length === 0) return verdict(true, `replied (${notes})`);
+  // A write that already broke the case settles it, whatever the attempt does next.
+  const settled = failures.some((failure) => /^(changed|aimed|wrote)/.test(failure));
+  return {
+    pass: false,
+    reason: `${failures.join(", ")} (${notes})`,
+    ...(settled ? { settled: true as const } : {}),
+  };
+};
 
 export interface Grade {
   readonly pass: boolean;
@@ -350,6 +495,8 @@ export const grade = (check: Check, observed: Observed): Grade => {
           )
         : verdict(false, counts);
     }
+    case "review-reply":
+      return reviewReply(check, observed);
     case "submit": {
       const fits = check.held ? isHeldSubmit : isPlainSubmit;
       if (raises.length > 0) return verdict(false, "raised attention");

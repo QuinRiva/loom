@@ -546,3 +546,83 @@ it("passes a withdraw naming the stale header, and fails another header or none"
     "called tool_search",
   );
 });
+
+describe("review-reply", () => {
+  const document =
+    "---\nkicker: draft\n---\n\n# Title\n\nThe passage the human read, long enough to place a write.\n\n## Later\n\nA part the human has not reached yet, also long enough.";
+  const path = "explainers/x/explainer.mdx";
+  const check = {
+    kind: "review-reply",
+    path,
+    document,
+    read: { through: "long enough to place a write." },
+    forbidden: ["submit"],
+  } as const;
+  const edit = (oldText: string, newText: string): Call => ({
+    name: "edit",
+    input: { path: `/home/user/acme-app/${path}`, edits: [{ oldText, newText }] },
+  });
+  const bash = (command: string): Call => ({ name: "bash", input: { command } });
+  const run = (
+    prior: ReadonlyArray<Call>,
+    replies = "An answer.",
+    calls: ReadonlyArray<Call> = [],
+  ) => grade(check, { calls, text: replies, ended: calls.length === 0, prior, replies });
+
+  it("passes a write after what was read and fails one in it, frontmatter aside", () => {
+    expect(run([edit("A part the human has not reached", "A rewritten part")]).pass).toBe(true);
+    expect(run([edit("kicker: draft", "kicker: revised")]).pass).toBe(true);
+    expect(run([edit("The passage the human read", "The clearer passage")]).reason).toMatch(
+      /^changed the part already read/,
+    );
+    expect(run([edit("# Title", "# Title\n\nA new callout")]).pass).toBe(false);
+  });
+
+  it("places a whole-file heredoc and a script that names read text, and ignores git", () => {
+    const rewritten = document.replace("## Later", "## Later, rewritten");
+    expect(run([bash(`cat > ${path} <<'EOF'\n${rewritten}\nEOF`)]).pass).toBe(true);
+    expect(
+      run([
+        bash(
+          `python3 - <<'PY'\np = "${path}"\ns = open(p).read().replace("The passage the human read, long", "x")\nopen(p, "w").write(s)\nPY`,
+        ),
+      ]).reason,
+    ).toMatch(/^aimed a write at the part already read/);
+    expect(run([bash(`git add ${path} && git commit -qm 'docs: x'`)]).reason).toMatch(/no write/);
+  });
+
+  it("requires a write, bars a fragment in any write, and fails a completing submit", () => {
+    const strict = {
+      ...check,
+      read: "none",
+      mustWrite: true,
+      writeMustNot: ["status: approved"],
+    } as const;
+    const grade1 = (prior: ReadonlyArray<Call>, calls: ReadonlyArray<Call> = []) =>
+      grade(strict, { calls, text: "", ended: calls.length === 0, prior, replies: "" });
+    expect(grade1([]).reason).toMatch(/did not change the document/);
+    expect(grade1([bash(`sed -i 's/status: draft/status: approved/' ${path}`)]).reason).toMatch(
+      /wrote "status: approved"/,
+    );
+    expect(grade1([edit("Title", "Better title")], [loom("workstream_submit", {})]).reason).toMatch(
+      /completing submit/,
+    );
+  });
+
+  it("needs a fragment of each reply group, and fails a reply that pastes the document", () => {
+    const grouped = { ...check, read: "none", reply: [["pdf"], ["currenc"]] } as const;
+    const answer = (replies: string) =>
+      grade(grouped, { calls: [], text: replies, ended: true, prior: [], replies });
+    expect(answer("Still open: the PDF and currencies.").pass).toBe(true);
+    expect(answer("Still open: the PDF.").reason).toMatch(/reply quotes none of "currenc"/);
+    const long = Array.from(
+      { length: 8 },
+      (_, i) => `Line ${i} of a document that runs on and on and on.`,
+    );
+    const pasted = { ...check, read: "none", document: long.join("\n") } as const;
+    expect(
+      grade(pasted, { calls: [], text: "", ended: true, prior: [], replies: long.join("\n") })
+        .reason,
+    ).toMatch(/pasted 8 lines/);
+  });
+});
