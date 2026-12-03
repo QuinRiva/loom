@@ -1,12 +1,11 @@
 /**
  * The usage ledger on the real orchestrator: terminal provider turns become `loom_usage_ledger` rows,
  * a replay adds nothing, a live turn update adds no row (its cost still counts in `threadSpend`),
- * and the spend queries sum and rank, a thread's script calls counted once beside its turns.
+ * and `threadSpend` sums a thread's turns and its script calls, each once.
  */
 import { assert, it } from "@effect/vitest";
 import {
   EventId,
-  type IsoDateTime,
   type OrchestrationV2DomainEvent,
   ProviderInstanceId,
   type ThreadId,
@@ -253,30 +252,6 @@ it.layer(Layer.provideMerge(LoomUsageLedgerLayer, LoomOrchestratorTestLayer))(
           cachedTokens: 920,
           scriptCostUsd: 2.5,
         });
-
-        const epoch = "1969-01-01T00:00:00.000Z" as IsoDateTime;
-        assert.deepEqual(
-          (yield* ledger.topSpend(10, epoch)).map((row) => [row.threadId, row.costUsd]),
-          [
-            [scripted, 3.5],
-            [opus, 0.5],
-            [bare, 0.25],
-          ],
-        );
-        assert.deepEqual(
-          (yield* ledger.topSpend(1, epoch)).map((row) => row.threadId),
-          [scripted],
-        );
-        // `since` drops the older V1 row and the older script call.
-        const today = DateTime.formatIso(yield* DateTime.now) as IsoDateTime;
-        assert.deepEqual(
-          (yield* ledger.topSpend(10, today)).map((row) => [row.threadId, row.costUsd]),
-          [
-            [scripted, 3],
-            [opus, 0.5],
-            [bare, 0],
-          ],
-        );
       }),
     );
 
@@ -329,14 +304,6 @@ it.layer(Layer.provideMerge(LoomUsageLedgerLayer, LoomOrchestratorTestLayer))(
         assert.deepEqual(
           [spend.get(exited)?.costUsd, spend.get(cut)?.costUsd, spend.get(unpriced)],
           [3, 2, undefined],
-        );
-        const top = yield* ledger.topSpend(10, "1969-01-01T00:00:00.000Z" as IsoDateTime);
-        assert.includeDeepMembers(
-          top.map((row) => [row.threadId, row.costUsd]),
-          [
-            [exited, 3],
-            [cut, 2],
-          ],
         );
       }),
     );

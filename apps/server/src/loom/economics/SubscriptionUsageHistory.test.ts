@@ -1,7 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off - writes a fixture proxy log.
 /**
  * The record behind `subscription_usage`: the change rule decides what is written, a handed-out
- * reading is kept with its thread, and the proxy's log seeds an empty record once.
+ * reading is kept with its thread and names its scripts' draw above zero, and the proxy's log seeds
+ * an empty record once.
  */
 import { assert, it } from "@effect/vitest";
 import {
@@ -126,6 +127,24 @@ it.effect(
         assert.deepEqual(
           yield* sql`SELECT thread_id, given_at, reading FROM loom_usage_readings_given`,
           [{ thread_id: "thread-usage", given_at: iso(NOW), reading }],
+        );
+        assert.notInclude(reading, "Scripts run from this thread");
+        // The scripts line: what the thread's own script calls drew, never a zero.
+        yield* sql`
+          INSERT INTO loom_off_turn_usage (id, kind, thread_id, occurred_at, input_tokens,
+            cache_read_tokens, cache_write_tokens, cache_write_1h_tokens, output_tokens, cost_usd)
+          VALUES
+            ('s1', 'script', 'thread-usage', ${iso(NOW - 3 * HOUR)}, 0, 0, 0, 0, 0, 2.5),
+            ('s2', 'script', 'thread-usage', ${iso(NOW - HOUR)}, 0, 0, 0, 0, 0, 1.25),
+            ('s3', 'unknown', 'thread-usage', ${iso(NOW - HOUR)}, 0, 0, 0, 0, 0, 50),
+            ('s4', 'script', 'thread-free', ${iso(NOW - HOUR)}, 0, 0, 0, 0, 0, 0)`;
+        assert.include(
+          yield* history.readingFor(ThreadId.make("thread-usage")),
+          "\n\nScripts run from this thread have drawn about $3.8 at pi's prices since ",
+        );
+        assert.notInclude(
+          yield* history.readingFor(ThreadId.make("thread-free")),
+          "Scripts run from this thread",
         );
       }).pipe(Effect.scoped, Effect.provide(withSources(snapshots)));
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),

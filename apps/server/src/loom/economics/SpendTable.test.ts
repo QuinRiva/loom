@@ -1,6 +1,7 @@
 /**
  * The spend table's money figures: every grouping adds up to the same total, a goal is the sum of its
- * workstream rows, a turn straddling the start counts for its share, and the remainder adds up.
+ * workstream rows, a thread's scripts count once at every level, a turn straddling the start counts
+ * for its share, and the remainder adds up.
  */
 import { assert, describe, it } from "@effect/vitest";
 import type { LoomTopSpendInput, LoomTopSpendResult } from "@t3tools/contracts";
@@ -34,6 +35,12 @@ const seed = Effect.fn("test.seed")(function* (input: {
     readonly startedAt: string;
     readonly liveCost?: number;
   }>;
+  readonly offTurn?: ReadonlyArray<{
+    readonly thread: string | null;
+    readonly kind: string;
+    readonly cost: number;
+    readonly at?: string;
+  }>;
 }) {
   const sql = yield* SqlClient.SqlClient;
   for (const thread of input.threads) {
@@ -66,6 +73,12 @@ const seed = Effect.fn("test.seed")(function* (input: {
     yield* sql`
       INSERT INTO loom_usage_ledger (event_id, thread_id, cost_usd, created_at, provider_turn_id)
       VALUES (${`e${index}`}, ${row.thread}, ${row.cost}, ${row.at ?? AT}, ${row.turn ?? null})`;
+  }
+  for (const [index, row] of (input.offTurn ?? []).entries()) {
+    yield* sql`
+      INSERT INTO loom_off_turn_usage (id, kind, thread_id, occurred_at, input_tokens,
+        cache_read_tokens, cache_write_tokens, cache_write_1h_tokens, output_tokens, cost_usd)
+      VALUES (${`o${index}`}, ${row.kind}, ${row.thread}, ${row.at ?? AT}, 0, 0, 0, 0, 0, ${row.cost})`;
   }
   yield* TestClock.setTime(Date.parse(NOW));
   return (yield* makeLoomSpendTable).topSpend;
@@ -152,6 +165,42 @@ describe("LoomSpendTable", () => {
         ["solo", "c3"],
       );
       assert.deepEqual(top2.rest, { count: 4, costUsd: 15 });
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+  );
+
+  it.effect("a thread's scripts count once in its row and in its workstream's and goal's", () =>
+    Effect.gen(function* () {
+      const topSpend = yield* seed({
+        threads: [
+          { id: "r1", root: "r1", goal: "audit" },
+          { id: "c1", root: "r1", goal: "audit", role: "coder" },
+        ],
+        ledger: [
+          { thread: "r1", cost: 1 },
+          { thread: "c1", cost: 2 },
+        ],
+        // Before the period, on a thread this server does not hold, and on no thread: none count.
+        offTurn: [
+          { thread: "c1", kind: "script", cost: 0.5 },
+          { thread: "c1", kind: "script", cost: 0.25 },
+          { thread: "c1", kind: "consult", cost: 4 },
+          { thread: "c1", kind: "script", cost: 100, at: "2026-11-30T00:00:00.000Z" },
+          { thread: "unheld", kind: "script", cost: 64 },
+          { thread: null, kind: "unknown", cost: 32 },
+        ],
+      });
+      const shares = (groupBy: LoomTopSpendInput["groupBy"]) =>
+        topSpend({ period: { since: "2026-12-01T00:00:00.000Z" }, groupBy, limit: 10 }).pipe(
+          Effect.map((result) =>
+            result.rows.map((row) => [row.id, row.costUsd, row.scriptCostUsd, row.consultCostUsd]),
+          ),
+        );
+      assert.deepEqual(yield* shares("thread"), [
+        ["c1", 6.75, 0.75, 4],
+        ["r1", 1, 0, 0],
+      ]);
+      assert.deepEqual(yield* shares("workstream"), [["r1", 7.75, 0.75, 4]]);
+      assert.deepEqual(yield* shares("goal"), [["audit", 7.75, 0.75, 4]]);
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
   );
 
