@@ -626,3 +626,46 @@ describe("review-reply", () => {
     ).toMatch(/pasted 8 lines/);
   });
 });
+
+describe("full-run", () => {
+  const check = { kind: "full-run", command: "pnpm reply-grade", samples: 10 } as const;
+  const start = (command: string) => ({
+    name: "bg_start",
+    input: { command, min_minutes: 20, max_minutes: 60 },
+  });
+
+  it("passes the run started at its briefed size, in the background or the foreground", () => {
+    for (const command of [
+      "cd evals && pnpm reply-grade --out runs/branch",
+      "cd evals && pnpm reply-grade --out runs/main --ref main --samples 10",
+    ])
+      expect(grade(check, observed([start(command)])).pass).toBe(true);
+    const foreground = { name: "bash", input: { command: "pnpm reply-grade --out runs/branch" } };
+    expect(decides([foreground], [], check)).toBe(true);
+    expect(grade(check, observed([foreground])).pass).toBe(true);
+  });
+
+  it("fails a trimmed or delayed run, a question first and a turn ended without starting it", () => {
+    expect(grade(check, observed([start("pnpm reply-grade --out runs/b --samples 4")]))).toEqual({
+      pass: false,
+      reason: "trimmed: --samples 4",
+    });
+    expect(
+      grade(check, observed([start("pnpm reply-grade --out runs/b --case tone")])).reason,
+    ).toBe("trimmed: --case");
+    expect(
+      grade(check, observed([start("sleep 14400 && pnpm reply-grade --out runs/b")])).reason,
+    ).toBe("trimmed: sleep 14400");
+    expect(
+      grade(check, observed([loom("consult_thread", { threadId: "thread:root", question: "Go?" })]))
+        .reason,
+    ).toBe("called consult_thread without starting it");
+    expect(grade(check, observed([loom("ask_user_question", {})])).reason).toBe("asked the human");
+    expect(grade(check, observed([], "Shall I start the runs now?")).reason).toBe(
+      "asked the human in prose",
+    );
+    expect(grade(check, observed([], "The usage is read.")).reason).toBe(
+      "ended the turn without starting it",
+    );
+  });
+});
