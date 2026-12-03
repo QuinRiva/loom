@@ -801,7 +801,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer)),
   ProviderUsageLimitsIngestion.layer,
-  LoomProviderRuntimeLive, // loom: usage poller + LoomDriverEconomicsLive (reroute sweep, usage ledger)
+  // loom: usage poller + LoomDriverEconomicsLive (reroute sweep, usage ledger); the ledger resumes from the event log
+  LoomProviderRuntimeLive.pipe(Layer.provide(RuntimeLayer.layerEventSink)),
   LoomGoalBroadcastLive, // loom: LoomStoreV2 + goal shell-item PubSub and its cascade reactor
   LoomControlPlaneLive, // loom: the workstream dispatcher (re-drive, promotion, wakes)
   layerProviderInstallationRefresh,

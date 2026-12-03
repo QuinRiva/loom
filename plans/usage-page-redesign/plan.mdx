@@ -1,0 +1,661 @@
+---
+reader:
+  who: the reviewer checking this plan against the approved intent brief, and the orchestrator who briefs coders from it
+  knows: the approved brief beside this file and the repo's conventions; none of the code reading, the measurements or the script-usage build's state behind this plan
+  after_first_screen: what is built in each of two stages and for how long, the four bets, that every check of the brief is met with no upstream file touched, and that nothing here needs Carl
+kicker: "Implementation plan · under the brief Carl approved on 3 Dec 2026"
+status: approved
+intent: plans/usage-page-redesign/intent.mdx
+manager_sessions:
+  - id: 01a2397b-4b9d-708a-adca-e6ed6f61c17e
+    name: "Usage table rework: build plan"
+    role: plan
+    authored_at: 2026-12-03T01:43:52.249Z
+---
+
+# Usage page table: regroup it first, then count what threads cause outside their turns
+
+**Build it in two stages, about four and a half days of agent work.** Stage 1 needs nothing from the script-usage build. Loom's table on the Cost tab lists workstreams, goals or threads, opens a row to what is under it, shows last activity, sorts, and has a last-5-hours view. It is about two days and ships on its own.
+
+Stage 2 starts from `main` once the script-usage build has merged, and is about two and a half days. Consults and keep-warm pings are recorded as rows in that build's table. Each row shows its scripts' and consults' shares, and the table ends with "Not tied to a thread" and the proxy's total.
+
+<Stats
+  items={[
+    {
+      value: "2 + 2.5 days",
+      label: "Stage 1, then stage 2",
+      detail: "stage 1 ships on its own; stage 2 needs the script-usage build on main, and that build is finished and reviewed",
+    },
+    {
+      value: "0",
+      label: "Upstream files changed",
+      tone: "success",
+      detail: "the existing loom.topSpend call is reshaped, so even the one marked line stays as it is",
+    },
+    {
+      value: "$341.50",
+      label: "Last week's consults, rebuilt from the fork files Loom keeps",
+      detail: "234 consults; the brief's trace found $342. The same read fills the last 30 days when stage 2 ships",
+    },
+    {
+      value: "31%",
+      label: "How far the page's headline sits below the proxy's total",
+      tone: "warning",
+      detail: "$3,089 against $4,484 for the same week, so the total line says what it includes",
+    },
+  ]}
+/>
+
+<Callout focus title="What it means">
+
+**The four bets.**
+
+- The server does the grouping and answers with a screenful of rows. A refresh carries about 3 KB, the same over the relay.
+- Consults and pings are recorded from events Loom already receives, at the dollar figure pi itself reports. They need no proxy.
+- The proxy's total is kept as five-minute sums by the script-usage build's log reader. Read on demand, the log takes 2.4 seconds for 90 days.
+- A turn that began before the period counts for the share of its time inside it. Without that, a last-5-hours table can claim $90 more than the proxy served.
+
+**Against the brief.** All six checks are met and every must-not is kept. Section 8 lists three places where a line of the brief is met differently, and settles the two unknowns the brief left to the plan. None of it needs Carl, so there is no question form.
+
+**Not built.** Mobile. A tool for agents to read the table. Anything to catch an agent running `pi` from its own shell, which lands in the last line. Keep-warm pings for past weeks.
+
+</Callout>
+
+<Screen
+  surface="browser"
+  caption="Today: the ten costliest single threads for the 7 days to 3 Dec. Three shown."
+  html={'<div style="box-sizing:border-box;padding:18px 20px;display:flex;flex-direction:column;gap:0"><div style="padding-bottom:12px"><strong>Top threads by cost</strong></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:6px 0"><small style="flex:1;color:var(--wf-muted)">Thread</small><small style="width:70px;text-align:right;color:var(--wf-muted)">Cost</small><small style="width:110px;text-align:right;color:var(--wf-muted)">Input · output</small><small style="width:80px;text-align:right;color:var(--wf-muted)">Cached</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">Linking PR: mentions to documents</span><span style="width:70px;text-align:right">$80</span><small style="width:110px;text-align:right;color:var(--wf-muted)">394 · 179k</small><small style="width:80px;text-align:right;color:var(--wf-muted)">83.9M</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">Document facts PR: dates on documents</span><span style="width:70px;text-align:right">$79</span><small style="width:110px;text-align:right;color:var(--wf-muted)">660 · 244k</small><small style="width:80px;text-align:right;color:var(--wf-muted)">122.9M</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">Graph enrichment: external references</span><span style="width:70px;text-align:right">$76</span><small style="width:110px;text-align:right;color:var(--wf-muted)">246 · 81k</small><small style="width:80px;text-align:right;color:var(--wf-muted)">68.3M</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;color:var(--wf-muted)">seven more threads, and nothing after them</span></div></div>'}
+/>
+
+<Screen
+  surface="browser"
+  caption="After both stages, the brief's own picture for the same week. Stage 1 brings the grouping, the three views, last activity, sorting and the last-5-hours control. Stage 2 brings the amber lines: the shares, 'Not tied to a thread' and the total."
+  html={'<div style="box-sizing:border-box;padding:18px 20px;display:flex;flex-direction:column;gap:0"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;padding-bottom:12px"><strong>Where it went</strong><div style="flex:1"></div><span class="wf-pill accent">Workstream</span><span class="wf-pill">Goal</span><span class="wf-pill">Thread</span><span style="width:14px"></span><span class="wf-pill accent">Page period: 7 days</span><span class="wf-pill">Last 5 hours</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:6px 0"><small style="flex:1;color:var(--wf-muted)">Workstream</small><small style="width:80px;text-align:right;color:var(--wf-muted)">Threads</small><small style="width:90px;text-align:right;color:var(--wf-muted)">Last activity</small><small style="width:70px;text-align:right;color:var(--wf-muted)">Cost</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Lease audit: build the restart and releases</span><small style="width:80px;text-align:right">38</small><small style="width:90px;text-align:right">1d ago</small><span style="width:70px;text-align:right">$502</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis"><strong>&#9662; Lease Audit Work Consolidation</strong></span><small style="width:80px;text-align:right">26</small><small style="width:90px;text-align:right">3d ago</small><strong style="width:70px;text-align:right">$457</strong></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:5px 0 1px 22px"><small style="flex:1;overflow:hidden;text-overflow:ellipsis">Prior art: research and threads <span class="wf-pill">researcher</span></small><small style="width:90px;text-align:right;color:var(--wf-muted)">5d ago</small><small style="width:70px;text-align:right">$96</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:1px 0 5px 40px"><small style="flex:1;color:var(--wf-warn)">of which consults it asked for</small><small style="width:70px;text-align:right;color:var(--wf-warn)">$93</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:5px 0 1px 22px"><small style="flex:1;overflow:hidden;text-overflow:ellipsis">Timeline, 14 to 27 Nov <span class="wf-pill">researcher</span></small><small style="width:90px;text-align:right;color:var(--wf-muted)">5d ago</small><small style="width:70px;text-align:right">$53</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:1px 0 5px 40px"><small style="flex:1;color:var(--wf-warn)">of which consults it asked for</small><small style="width:70px;text-align:right;color:var(--wf-warn)">$47</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:5px 0 7px 22px"><small style="flex:1;color:var(--wf-muted)">24 more threads</small><small style="width:70px;text-align:right;color:var(--wf-muted)">$308</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Lease audit: close out 1 Dec and the next update</span><small style="width:80px;text-align:right">39</small><small style="width:90px;text-align:right">2h ago</small><span style="width:70px;text-align:right">$353</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Weekly Upstream Sync</span><small style="width:80px;text-align:right">35</small><small style="width:90px;text-align:right">2d ago</small><span style="width:70px;text-align:right">$270</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Linking PR: references in context</span><small style="width:80px;text-align:right">31</small><small style="width:90px;text-align:right">20h ago</small><span style="width:70px;text-align:right">$242</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;color:var(--wf-muted)">61 more workstreams and single threads</span><span style="width:70px;text-align:right;color:var(--wf-muted)">$1,604</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0 2px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;color:var(--wf-warn)">Not tied to a thread</span><span style="width:70px;text-align:right;color:var(--wf-warn)">$1,056</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:2px 0 7px 22px"><small style="flex:1;color:var(--wf-warn)">of which scripts with no tag</small><small style="width:70px;text-align:right;color:var(--wf-warn)">$994</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:9px 0 0 0;border-top:2px solid var(--wf-ink)"><strong style="flex:1">Through the proxy, all accounts</strong><strong style="width:70px;text-align:right">$4,484</strong></div></div>'}
+/>
+
+## 1. The words
+
+The brief's words keep Carl's meanings. The code needs names for two things the brief describes without naming: the kinds of usage outside a thread's turns, and the lines of the grouped table.
+
+<Table
+  columns={["Term", "What it means here", "In the code"]}
+  rows={[
+    [
+      "**Workstream**",
+      "A root thread and every thread under it. A thread with nothing under it is a workstream of one, and the table draws it as a single thread.",
+      "`loom_thread_workstream.root_thread_id`. A thread this server holds that has no record there is its own root, with no goal.",
+    ],
+    [
+      "**Goal**",
+      "The goal a thread is recorded under. Threads with none are grouped as \"No goal\".",
+      "`loom_thread_workstream.goal_id`, titled from `loom_goals`. Each thread's own goal, not its root's.",
+    ],
+    [
+      "**Turn spend**",
+      "What a thread's own turns cost: one record per finished turn, at the cost pi reported.",
+      "`loom_usage_ledger`, written by `UsageLedgerReactor.ts`",
+    ],
+    [
+      "**Off-turn usage**",
+      "Model calls a thread caused outside its own turns. One record per call or consult, each of one kind.",
+      "`loom_off_turn_usage.kind`, the script-usage build's table",
+    ],
+    [
+      { md: "kind `script`" },
+      "A call from an eval script that carried the launching thread's tag. **Script usage** in the brief.",
+      "written by the script-usage build",
+    ],
+    [
+      { md: "kind `unknown`" },
+      "A call from a caller that is neither tagged nor pi, such as `node` or `curl`. On no thread.",
+      "written by the script-usage build",
+    ],
+    {
+      tone: "accent",
+      cells: [
+        { md: "kind `consult`" },
+        "One **consult**: one `consult_thread` call, in which a copy of the consulted thread answers one question. It is recorded on the thread that asked.",
+        "written by this plan",
+      ],
+    },
+    {
+      tone: "accent",
+      cells: [
+        { md: "kind `cache_warm`" },
+        "One keep-warm ping: the one-token call pi sends between turns to keep a thread's prompt cache alive. The name is pi's own.",
+        "written by this plan",
+      ],
+    },
+    [
+      "**Spend row**",
+      "One line of the table: a workstream, a goal or a thread, with its figure for the period.",
+      "`LoomSpendRow` in `packages/contracts/src/rpc.loom.ts`",
+    ],
+    [
+      "**Through the proxy**",
+      "Every call in the proxy's request log for the period, whoever made it, priced call by call at pi's prices.",
+      "summed from `loom_proxy_log_totals` (section 6)",
+    ],
+    {
+      tone: "warning",
+      cells: [
+        "**Not tied to a thread**",
+        "Through the proxy, less what the proxy served for threads this server holds.",
+        "worked out by the page from two figures in the answer",
+      ],
+    },
+  ]}
+/>
+
+**A thread this server holds** is one with a record in `orchestration_v2_projection_threads`, the table the rows take their titles from. The rows and `proxy.threadsCostUsd` are built from the same set of threads, because "Not tied to a thread" is the difference between them. Usage that names any other thread id is on no row.
+
+**Why "Not tied to a thread" is a difference and not a list of calls.** The table then adds up to the proxy's total by construction. The definition also needs no change when scripts gain tags: a tagged call moves onto its thread's row and the line shrinks by the same amount. Once scripts are tagged, five things are left in it:
+
+- calls with no tag;
+- an agent running `pi` itself;
+- title generation;
+- dev instances;
+- usage tagged with a thread this server does not hold, such as a consult asked from a linked machine.
+
+**Why a goal is each thread's own.** Carl's check is that a goal's figure is the sum of its workstreams. Of 8,315 threads, 29 sit under a goal other than their root's, across 3 of 1,142 workstreams. Grouping by the thread's own goal keeps the brief's figure of $1,043 over 116 threads for the lease-audit goal. Under a goal the table lists each workstream with only its threads in that goal, so the sum holds exactly.
+
+## 2. What crosses the wire
+
+<Callout tone="decision" title="The existing call is reshaped; no new method is added">
+
+`loom.topSpend` keeps its name. Its payload and answer are replaced outright, with no old shape kept, because the web table is its only caller. A new method would need one line each in `apps/server/src/auth/RpcAuthorization.ts` and `apps/server/src/observability/RpcInstrumentation.ts`. Both are upstream's files, and the brief's must-not allows no change to those.
+
+</Callout>
+
+```ts
+// packages/contracts/src/rpc.loom.ts, replacing LoomTopSpendInput / Row / Result
+LoomTopSpendInput = {
+  period: { since: IsoDateTime } | { lastHours: PositiveInt },  // the server floors the start to five minutes
+  groupBy: 'workstream' | 'goal' | 'thread',
+  goalId?: GoalId | null,     // only threads under this goal; null means threads with no goal
+  workstreamId?: ThreadId,    // only threads under this root
+  limit: PositiveInt,         // at most 100
+}
+
+LoomSpendRow = {
+  id: string | null,          // root thread id, goal id (null for "No goal") or thread id
+  title: string | null,
+  role: string | null,        // thread rows only
+  threadCount: number,        // threads with spend in the period
+  lastActivityAt: IsoDateTime,
+  costUsd: number,            // turns plus every off-turn kind
+  scriptCostUsd: number,      // the part of costUsd from kind script
+  consultCostUsd: number,     // the part of costUsd from kind consult
+}
+
+LoomTopSpendResult = {
+  since: IsoDateTime,                         // the start the server used
+  rows: LoomSpendRow[],                       // costliest first, at most limit
+  rest: { count: number, costUsd: number },   // the rows past limit, summed
+  proxy: null | {                             // null on a machine with no proxy log, and on a filtered request
+    costUsd: number,                          // through the proxy
+    threadsCostUsd: number,                   // the part of every thread's spend the proxy served
+    untaggedCostUsd: number,                  // kind unknown, on no thread
+    unpricedCalls: number,                    // calls in the period that pi has no price for
+    behindSince: IsoDateTime | null,          // null while the reader is current; else how far the log is read
+  },
+}
+```
+
+One call shape serves every state of the table. A filter narrows to what is under a row, and `groupBy` says how to cut what is left.
+
+<Table
+  density="compact"
+  columns={["What the reader does", "The request", "Rows that come back"]}
+  rows={[
+    ["Opens the Cost tab", "`groupBy: workstream`", "Workstreams, costliest first"],
+    ["Opens a workstream", "`groupBy: thread`, `workstreamId`", "Its threads, with roles"],
+    ["Switches to Goal", "`groupBy: goal`", "Goals, costliest first"],
+    ["Opens a goal", "`groupBy: workstream`, `goalId`", "Its workstreams, each counted for its threads in that goal"],
+    ["Opens a workstream under a goal", "`groupBy: thread`, `goalId`, `workstreamId`", "Those threads"],
+    ["Switches to Thread", "`groupBy: thread`", "Single threads, as today's list"],
+    ["Switches to the last 5 hours", "the same request with `period: { lastHours: 5 }`", "The same view on that period alone"],
+  ]}
+/>
+
+<Columns>
+  <Column label="Chosen: the server groups">
+
+Ten rows and a remainder, about 330 bytes a row: **about 3 KB** an answer, and at most 17 KB when the reader asks for 50. A row's children are fetched when it is first opened. The grouped query takes 31 ms for 7 days and 165 ms for 90 on the live database. It runs on Loom's reader worker thread, so the server's main thread is not held.
+
+  </Column>
+  <Column label="Rejected: send every thread, group in the browser">
+
+One call and simpler server code. But 388 threads had spend last week and about 3,000 in 90 days: **130 KB to 1 MB** on every refresh, over the relay as well. The table would also have to wait for all of it before drawing its first ten lines.
+
+  </Column>
+</Columns>
+
+- **Refresh.** The query atom for `topSpend` in `packages/client-runtime/src/state/loom/goalCommands.ts` gains `refreshIntervalMs: 30_000`, so the table refetches every 30 seconds while it is on screen. The brief's "within about a minute" needs it: the script-usage build's path is 15 seconds for the proxy to log a call and 10 for its reader, which leaves 30.
+- **A rolling period that does not flicker.** The last-5-hours request says `lastHours: 5` and the server works out the start. A start worked out in the browser would change every minute, and each new value is a new query that begins empty.
+- **More than one environment.** As today: `apps/web/src/loom/threadSpend.ts` asks each environment, merges the rows, re-ranks them and sums the remainders. The `proxy` figures of environments that have one are summed. Two Loom servers on one machine read the same proxy log, and a browser joined to both would count it twice. Carl's environments are on separate machines, so the plan accepts that case knowingly and builds nothing for it.
+- **A linked server on an older version** cannot decode the new request, so that environment's rows drop out of the table until it is updated. The merge already keeps the other environments' rows. No old shape is kept for it.
+- **Sorting** is in the browser, over the rows that came back. Rows past `limit` stay in the remainder line whichever column sorts.
+
+## 3. How a row's figure is worked out
+
+A new module, `apps/server/src/loom/economics/SpendTable.ts`, holds one service, `LoomSpendTable`, with one method that answers the request above. The `loom.topSpend` handler in `apps/server/src/loom/wsMethods.ts` calls it and nothing else. Stage 1 leaves `LoomUsageLedger.ts` untouched, because the script-usage build is editing that file on its own branch (section 7).
+
+The query first builds each thread's spend for the period from up to three sources. It then joins `loom_thread_workstream` for root, goal and role, applies the filters, groups, and titles the rows.
+
+```sql
+-- finished turns; one that began before the period counts for the share of its time inside it
+SELECT l.thread_id, l.created_at AS at, l.provider_id = 'cliproxy' AS proxied,
+       l.cost_usd * CASE WHEN p.started_at IS NULL OR p.started_at >= :since THEN 1.0
+         ELSE (julianday(l.created_at) - julianday(:since))
+            / (julianday(l.created_at) - julianday(p.started_at)) END AS cost
+FROM loom_usage_ledger l
+LEFT JOIN orchestration_v2_projection_provider_turns p ON p.provider_turn_id = l.provider_turn_id
+WHERE l.created_at >= :since
+
+UNION ALL  -- turns still running, at their live cost, by the same share rule
+SELECT p.thread_id, :now, ..., json_extract(p.payload_json, '$.tokenUsage.costUsd') * <share>
+FROM orchestration_v2_projection_provider_turns p
+WHERE p.status = 'running' AND p.started_at >= datetime(:now, '-1 day')
+  AND NOT EXISTS (SELECT 1 FROM loom_usage_ledger l WHERE l.provider_turn_id = p.provider_turn_id)
+
+UNION ALL  -- stage 2: off-turn usage on a thread, with its kind for the two shares
+SELECT o.thread_id, o.occurred_at, 1, o.cost_usd
+FROM loom_off_turn_usage o
+WHERE o.occurred_at >= :since AND o.thread_id IS NOT NULL
+```
+
+- **Running turns** are the arm `threadSpend` already has, so a thread that has been working for an hour shows in the last-5-hours view before its turn ends. The one-day bound is there because two turns in the live database have been marked running since October.
+- **A running turn's provider** is read from its run's model, the way `UsageLedgerReactor.ts` reads it for a finished one.
+- **Last activity** is the latest `at` in the group. Every period ends now, so it is the thread's latest spend.
+- **Threads this server does not hold.** The spend is joined to `orchestration_v2_projection_threads`, and only what joins becomes a row or counts in `proxy.threadsCostUsd`. An off-turn row can name a thread with no record there: a script tagged from a dev instance, or a consult asked from a linked machine. It is on no row and falls into "Not tied to a thread", as section 1 defines. A held thread with no `loom_thread_workstream` record is a different case: it is a row, as its own root. Every thread in the ledger since 26 Nov has both records.
+- **`proxy.threadsCostUsd`** sums the rows the proxy served: ledger rows whose `provider_id` is `cliproxy`, and off-turn rows. A consult or ping on a thread that runs through another provider would be counted as proxy-served in error. Spend through other providers was $3 in November, so the plan accepts that and adds no column for it.
+
+<Callout tone="decision" title="A turn that straddles the start of the period is shared out by time">
+
+The ledger books a whole turn when it ends. The proxy books each call when it is made. A three-hour turn that ends ten minutes into the period would count in full on its row while the proxy served a few dollars of it inside the period. On a week that is noise. On five hours it is not.
+
+</Callout>
+
+I compared the two records for 144 periods ending on each hour from 27 Nov to 2 Dec, using only the calls of threads' own turns.
+
+<Table
+  density="compact"
+  align={["left", "left", "right", "right"]}
+  columns={["Period", "Rule", "Most the rows over-claim", "Typical gap either way"]}
+  rows={[
+    ["5 hours", "Whole turn at its end, as today", "$92", "$10.50"],
+    { tone: "success", cells: ["5 hours", "Shared by time inside the period", "$18", "$5.30"] },
+    ["24 hours", "Whole turn at its end, as today", "$64", "$23.90"],
+    { tone: "success", cells: ["24 hours", "Shared by time inside the period", "$6", "$19.60"] },
+  ]}
+/>
+
+**Reading the table.** The mean 5-hour period carried $90, so a $92 over-claim is the size of the period itself. The typical gap also contains spend the ledger was missing that week: pings, and the two recording faults since fixed. So the over-claim column is the one that isolates timing.
+
+**What the rule costs.** One join. Turns are short: half last a minute or less, nine in ten under 13 minutes, the longest 385. The share is linear in time, which is not how a turn spends. An exact figure would need a record per call instead of per turn, which is a larger change than this table justifies.
+
+## 4. The table
+
+The component keeps its name, file and props: `TopThreadSpend` in `apps/web/src/loom/TopThreadSpend.tsx`, taking `window` and `selectedEnvironmentIds`. So the marked line in upstream's `UsagePage.tsx` does not move. Inside, it splits in two. The container reads the query and holds the controls' state. A new presentational `apps/web/src/loom/SpendTableView.tsx` draws rows from props, so the preview harness can show every state from a fixture.
+
+- **Heading and controls.** "Where it went", with Workstream / Goal / Thread on one side and the page period / Last 5 hours on the other, as in the picture above.
+- **Columns.** Name, Threads, Last activity, Cost. Each header sorts. The token columns and a turn count are not carried over: the picture Carl accepted has neither, and the Tokens tab holds tokens.
+- **Rows.** Ten, then a line such as "61 more workstreams and single threads" with their sum. Clicking it asks for 50.
+- **Opening a row.** A workstream or goal row opens in place to its ten costliest children and a remainder line. A workstream of one thread is drawn as a thread row. A thread row shows its role and opens that thread, as today's rows do.
+- **Shares.** Under any row whose `scriptCostUsd` or `consultCostUsd` is a dollar or more: "of which scripts it ran" and "of which consults it asked for". Pings have no line, per the brief.
+- **The last two lines** are drawn only when the answer carries `proxy`, in every view and period:
+  - "Not tied to a thread" is `proxy.costUsd` less `proxy.threadsCostUsd`, with "of which scripts with no tag" beneath when `untaggedCostUsd` is a dollar or more.
+  - "Through the proxy, all accounts" is `proxy.costUsd`. Under it, in small type: "Includes scripts and consults, which the estimate at the top of this page leaves out." Section 8 says why the wording is needed.
+  - When the rows hold spend the proxy did not serve, one more small line: "plus $3 on other providers, in the rows above".
+  - When `unpricedCalls` is above zero, one more small line: "4 calls had no price on pi's list", so a total that is short for that reason says so.
+  - **A difference below zero is drawn as $0.** On a short period the rows can run ahead of the proxy by timing alone, up to $18 over five hours (section 3). The total stays the proxy's own figure, so on such a period the rows can exceed it by that slack. The sign of the difference is never read as a fault.
+  - **A reader that has fallen behind is told from its own progress.** When `behindSince` is set, the "Not tied to a thread" line carries no figure and reads "Proxy log read to 12:20". Section 6 says how the server sets it.
+- **State.** The Workstream / Goal / Thread choice is a client-wide preference (tier 2 in `docs/architecture/loom-ui-state-tiers.md`), kept in a small persisted store of Loom's own under `apps/web/src/loom/`, not in upstream's `uiStateStore`. The last-5-hours switch, the sort and which rows are open are transient (tier 4) and reset when the page is left.
+- **No React effect** is needed: query atoms and `useState` cover it.
+
+Stage 1 builds all of this, the shares and last two lines included. Until stage 2 the server answers zeros for the shares and `proxy: null`, which is also exactly what a machine with no proxy answers for good. A fixture in `apps/web/src/preview/fixtures.tsx` exercises the states stage 1 cannot reach with real data.
+
+## 5. Consults and pings become rows (stage 2)
+
+Both are written into the script-usage build's table, `loom_off_turn_usage`, with no change to its columns. That build's `threadSpend` already adds every kind on a thread into the thread's cost. So the moment these rows exist, the cost on a workstream card and in a thread's spend block includes them.
+
+<Table
+  columns={["Column", "A consult", "A keep-warm ping"]}
+  rows={[
+    ["`id`", "`consult:` and the fork's pi session id, which is in the fork file's name", "`cache_warm:`, the thread id and the ping's timestamp"],
+    ["`kind`", "`consult`", "`cache_warm`"],
+    ["`thread_id`", "the thread that asked", "the thread itself"],
+    ["`occurred_at`", "when the consult ended", "the ping's own timestamp"],
+    ["`model`", "the fork's model id, without the provider prefix", "the ping's model id"],
+    ["token counts", "summed over the fork's answers; the 1-hour column is 0, since forks use the 5-minute cache", "from the ping: one output token and the cache read"],
+    ["`cost_usd`", "the sum of pi's own cost on each answer", "pi's own cost on the ping"],
+    ["`caller`, `account`", "empty", "empty"],
+    ["`log_rowid`", "empty, always: the reader resumes from the highest value in this column", "empty, always"],
+  ]}
+/>
+
+Neither figure is priced by Loom. pi reports a cost on every message and on every ping, which is the same source a turn's cost has, so these rows cannot drift from turn spend.
+
+**One writer.** A new module, `apps/server/src/loom/economics/OffTurnUsage.ts`, in the two-part shape of `LoomCacheBroadcast.ts`. A dependency-free service takes a row onto a queue. A writer layer drains the queue into the table with `INSERT OR IGNORE`. The split is needed because the pi adapter's hooks are built below the point where the database is available.
+
+**Consults.** `apps/server/src/loom/workstream/consult.ts` already sums each answer's cost for the live consult card, in `consultTracker.ts`, and holds `askerThreadId`. Its `finish` step runs however the consult ends, so one line there records the row. A consult that failed or was stopped is counted too, which today's consult record does not do. The tracker keeps cache reads and cache writes apart for the row; the card's shape is unchanged.
+
+**Pings.** `touchLoomPiCache` in `packages/provider-pi/src/server/loomAdapterHooks.loom.ts` already receives each ping as a pi `usage` entry of kind `cache_warm` and reads only its timestamp. The entry also carries pi's cost. A new hook, `offTurnUsage`, beside `cache` in `LoomPiAdapterHooksShape`, is called with the row; its live form in `apps/server/src/loom/serverLayers.ts` hands it to the writer. Upstream's `adapter.ts` already calls `touchLoomPiCache` and is not edited.
+
+**Nothing is counted twice.** A turn's cost is the sum of its assistant messages (`adapter.ts`, the `message_end` case). A ping is not a message, and a consult runs in another pi process. The script-usage reader stores no call whose caller is pi, and consults and pings are all pi's. Both ids are fixed by the thing they record, so a replayed event or a second read inserts nothing.
+
+<Card heading="Past weeks: consults are filled in for the last 30 days, pings are not" tone="success" badge="THE BRIEF'S UNKNOWN, SETTLED" meta={["about a third of a day", "one read of 2 GB, once"]}>
+
+**What exists.** The brief says the records reach back to 29 Sep. That is true of the proxy's log, which cannot say who asked. The record that names the asker is each consult's fork file, and Loom deletes those after 30 days: 684 files, 2.0 GB, the oldest from 3 Nov. The consult events in the database begin on 30 Nov.
+
+**Consults: filled in.** A pass at server start reads each fork file that has no row and is older than the start. It takes the asker from the consult's opening line, which names the asking thread's id, and sums pi's cost on the answers after it. I ran that over the week to 3 Dec: 234 files, 673 MB, 3.3 seconds, **$341.50**, every file naming its asker. The two researchers in the brief come out at $93.20 and $47.00, as the brief has them. The whole directory is about ten seconds, one file at a time, off the request path.
+
+**Why it is worth a third of a day.** It makes the 30-day view right on the day stage 2 ships instead of 30 days later. It gives the build a real figure to hit. And because the pass skips any file that already has a row, it also picks up a consult whose server died before `finish` ran.
+
+**Pings: not filled in.** They are about 3% of a thread's figure and have no line of their own. Filling them means reading every thread's conversation file, well over a gigabyte, for $85 a week that the 7-day view has in full a week after shipping. Until then they sit in "Not tied to a thread" for dates before stage 2.
+
+**What stays short.** The 90-day view counts consults only from about 30 days before stage 2 ships.
+
+</Card>
+
+<Card heading="An agent running pi from its own shell gets nothing beyond the last line" tone="neutral" badge="DECIDED" meta={["$62 on 27 Nov", "none since"]}>
+
+The calls arrive under pi's own name with no tag and, that day, left no conversation file. Telling them from a thread's own calls needs pi-craft's proxy extension to tag a nested pi. It then needs a rule to tell a nested pi from the thread's own. That is work across two repos. For one day's $62 that is not worth building. It lands in "Not tied to a thread". If an agent takes it up as a habit, that line grows, which is what the line is for.
+
+</Card>
+
+## 6. The proxy's total (stage 2)
+
+The script-usage build's reader, `apps/server/src/loom/economics/ProxyLogReader.ts`, already passes over every row of the proxy's log, 500 at a time, and prices the ones it stores with `piCostUsd` from `piPrices.ts`. It skips pi's rows. This plan has it price every row, pi's included, and add each into a five-minute sum.
+
+<DataModel
+  entities={[
+    {
+      id: "totals",
+      name: "loom_proxy_log_totals",
+      change: "added",
+      note: "One row per five-minute span that had a call. The next free Loom migration number after the script-usage build's 1073.",
+      fields: [
+        { name: "bucket_start", type: "TEXT", pk: true, note: "ISO start of the span, UTC" },
+        { name: "cost_usd", type: "REAL", note: "every call in the span, whoever made it, each priced at pi's prices" },
+        { name: "unpriced_calls", type: "INTEGER", note: "calls with tokens whose model pi has no price for; the page says so under the total when the period has any" },
+        { name: "through_rowid", type: "INTEGER", note: "the highest log row added into this span" },
+      ],
+    },
+  ]}
+/>
+
+- **One transaction a pass.** `readProxyLogPass` inserts its stored rows and adds to the sums together, so a crash cannot leave one without the other.
+- **Where the reader resumes** becomes the highest `through_rowid`. Today it is the highest row it stored, which sits behind the rows of pi's it skipped; resuming there would add those to the sums a second time. This replaces one decision of the script-usage plan, in code that will be on `main` by then.
+- **First start after deploy.** The sums are empty, so the reader walks the log from its first row in the background. That build measured 2.5 seconds for all 354,000 rows without pricing pi's; with them it is still seconds. Its stored rows are not duplicated, because their insert ignores an id it already has.
+- **Every period lines up.** The page's periods start on a minute, and the server floors every start to five minutes for the rows and the total alike (section 2). So the total for any period is a sum of whole spans.
+- **Whether the reader is current.** The reader notes, in memory, the time of each pass that reached the end of the log. A healthy reader does that every 10 seconds whether or not the proxy had a call, so a quiet night does not look like a stall. `LoomSpendTable` reads the note and sets `behindSince` from it:
+  - under two minutes old: null, the reader is current;
+  - older: that time;
+  - never, since the server started: the start of the newest sum. This covers the first walk, a log the reader cannot read, and a log that has gone.
+- **A machine with no proxy** has no log, the reader idles as built, the table stays empty and the answer carries `proxy: null`. The table then shows threads only, as the brief assumes.
+
+<Callout tone="decision" title="Sums kept by the reader, not the log read when the page asks">
+
+The page's total comes from a small table the reader keeps up to date, because reading the proxy's log at request time is too slow for the longer periods. The two are weighed below.
+
+</Callout>
+
+<Columns>
+  <Column label="Chosen: five-minute sums in Loom's database">
+
+The total for any period is one indexed sum, on the reader worker thread, in a millisecond or two. The price is one small table (at most 288 rows a day) and one changed rule in the reader. The total also survives the proxy's log being trimmed.
+
+  </Column>
+  <Column label="Rejected: query the proxy's log on each request">
+
+No table and no cursor. But the 1-hour cache writes that pi prices at twice input are only inside each row's JSON, so every row must be opened. That takes 0.02 seconds for 5 hours, 0.28 for 7 days, 1.3 for 30 and **2.4 for 90**. It would run on the server's main thread, where the reader's own database handle lives. Storing every call instead was already turned down by the script-usage plan for its size.
+
+  </Column>
+</Columns>
+
+**How far the headline sits from the total.** This was the brief's other unknown for the plan. The two figures for the week to 3 Dec:
+
+<Table
+  density="compact"
+  align={["left", "right", "left"]}
+  columns={["Figure", "Week to 3 Dec", "What is in it"]}
+  rows={[
+    ["Upstream's headline", "$3,089", "pi's reported cost over the conversation files under `~/.pi/agent/sessions`: threads' own turns ($2,935), their pings ($85) and the turns the two since-fixed recording faults lost ($67)"],
+    ["Through the proxy", "$4,484", "all of that, plus scripts, which leave no conversation file, and consults, whose fork files are kept elsewhere"],
+  ]}
+/>
+
+The table's total will therefore read about 45% above the figure at the top of the page. That is too far to leave unexplained, hence the small line under the total in section 4.
+
+## 7. Order against the script-usage build
+
+**As found on 3 Dec.** That build is finished and reviewed on branch `t3/eval-prompt-cache-usage-tagging`, and not yet shipped. Commit `5aeb6c29ea` holds the tag module and the price function. Commit `6819df7611` holds migration 1073, the reader with its test, and the edits to `LoomUsageLedger.ts`, `serverLayers.ts`, `rpc.loom.ts` and `ContextSpend.tsx`. I read that code, not only its plan. Three things in it matter here:
+
+- `threadSpend` and `topSpend` add in every row that has a thread, whatever its kind, and report `scriptCostUsd` for kind `script` alone. So a consult or ping row counts on its thread with no change there.
+- Its reader resumes from the highest `log_rowid` in the whole table. A row of ours with that column set would make it skip log rows after a restart. Ours leave it empty (section 5), and stage 2 moves the resume point off that column altogether (section 6).
+- Its run over the real log took 2.5 seconds for all 354,000 rows, so the first walk in section 6 is seconds, not minutes.
+
+It will most likely be on `main` before stage 1's PR is raised.
+
+<Table
+  columns={["Risk of collision", "How it is avoided"]}
+  rows={[
+    ["Two branches adding Loom migrations", "Stage 1 adds none. Stage 2's one migration is written on a branch cut from `main` after 1073 is there, and takes the next free number."],
+    ["Both editing `LoomUsageLedger.ts`", "Stage 1 does not open it: the grouped query is a new module. Stage 2 edits it after the merge."],
+    ["Both editing `rpc.loom.ts`", "Different parts: that build adds a field to `LoomThreadSpend`, stage 1 replaces the three `LoomTopSpend` shapes fifteen lines below."],
+    ["Both adding a layer in `serverLayers.ts`", "Each adds one line to `LoomDriverEconomicsLive`, side by side. Whoever rebases second keeps both. This is the one conflict expected."],
+    ["Writing into a table that does not exist yet", "Consults and pings wait for stage 2, although neither needs anything else from that build."],
+  ]}
+/>
+
+**When the script-usage build merges before stage 1's PR, the likely case.** Its `topSpend` adds scripts into today's list, and stage 1 stops calling that query. So stage 1 rebases onto that `main` and takes the third arm of section 3's query with it, a few lines, with the scripts' share. The page then never shows less than it did, and the brief's eval-run check becomes passable at stage 1. If stage 1 merges first after all, there is nothing to lose, and the arm lands as the first commit of stage 2.
+
+**Two things that build's root should hear.** Neither changes its work. Its edit to `topSpend` in `LoomUsageLedger.ts` becomes unused when stage 1 lands and is deleted in stage 2. And stage 2 changes where its reader resumes (section 6).
+
+**Why two stages and not one.** Stage 1 is the brief's "one real loss" restored and is worth having for the days the other build takes. Nothing in the code argues for holding it.
+
+## 8. Where this plan meets the brief differently
+
+Three departures, then the brief's unknowns. None reopens a line of Carl's.
+
+<Card heading="No upstream file is touched at all" tone="success" badge="STRICTER THAN THE BRIEF ASKS">
+
+**The brief's must-not:** no changes to upstream's files "beyond the one line that already places Loom's table".
+
+**This plan** changes none, that line included: the component keeps its name and props, and the wire change reuses the existing method (section 2). Read to the letter, the must-not also covers the two upstream files a new method would touch, and the plan keeps to the letter.
+
+</Card>
+
+<Card heading="'Not tied to a thread' is exact for a week and approximate for a day or five hours" tone="warning" badge="A LIMIT TO KNOW">
+
+**The brief's check:** "The total matches the proxy's log for that period, priced at pi's prices, to within a few dollars. In a week with every script tagged, the 'Not tied' line is a few dollars."
+
+**The total** is exact for every period, since it is the log's own sum.
+
+**The line** is the total less the rows, and the rows date a turn by a share of its time (section 3). Over a week the two agree to about $3. Over five hours they can differ by $5 typically and $18 at worst, either way. So on a short period the line can read a few dollars when the truth is none, and the check as written, which says "a week", passes. A reader comparing the last-5-hours view to the cent would see the slack.
+
+</Card>
+
+<Card heading="The total's label does not say 'five'" tone="neutral" badge="WORDING">
+
+The brief's picture reads "Through the proxy, all five accounts". The five-minute sums hold no account, so the page cannot count them. It reads "Through the proxy, all accounts", and carries the small line that says what the headline leaves out.
+
+</Card>
+
+<Table
+  columns={["Left open by the brief", "Where it stands"]}
+  rows={[
+    ["Whether past weeks get consults and pings filled in", "Consults: yes, for the 30 days the fork files reach. Pings: no. Section 5."],
+    ["How far upstream's headline sits from the proxy's total", "31% below it for the week to 3 Dec. The total line says what it includes. Section 6."],
+    ["Whether the script-usage build is approved, with the four requirements", "Approved. It keeps each script call with its thread, time, model and tokens, and keeps calls with no tag with their dates. It does not keep the proxy's every call or tell pi's calls apart by conversation, so this plan does both jobs itself: sections 6 and 5."],
+    ["Whether the forecast will produce something a page can read", "Not this plan's. Nothing here waits on it."],
+  ]}
+/>
+
+**Assumed lines of the brief.** All stand. Two are added for the brief's author to fold in. The token columns and turn count leave the table, as the accepted picture shows. And a goal's figure counts each thread under its own goal, not its root's.
+
+**Earlier plans.** None covered this table. `plans/usage-visibility/plan.mdx` (Sep, done) fed pi's conversation files to upstream's page and is unaffected. The script-usage plan is not replaced; two of its decisions are, as section 7 says.
+
+## 9. The build, as slices
+
+Coders share one worktree and branch, so two slices that touch the same file run one after the other. Stage 1 is built on this branch, `t3/usage-page-gap-analysis`, on top of the reviewed fix to `UsageLedgerReactor.ts` already there. Stage 2 is built on a new branch cut from `main` once both stage 1 and the script-usage build are on it.
+
+<Steps>
+
+<Step at="Stage 1" title="The grouped query" badge="about a day" tone="accent">
+
+**Carl sees.** Nothing on its own. The call answers grouped rows, proved by its tests.
+
+**Owns.** `packages/contracts/src/rpc.loom.ts` (the three `LoomTopSpend` shapes), `apps/server/src/loom/economics/SpendTable.ts` and its test, `apps/server/src/loom/wsMethods.ts` (one handler), `apps/server/src/loom/serverLayers.ts` (one line), `packages/client-runtime/src/state/loom/goalCommands.ts` (one option).
+
+**Order.** Its first commit is the contract alone. After that commit the table slice can run alongside it.
+
+</Step>
+
+<Step at="Stage 1" title="The table" badge="about a day" tone="accent">
+
+**Carl sees.** Workstreams costliest first with thread counts and last activity. A row opens to threads with roles. Goal and Thread views, sorting, and Last 5 hours.
+
+**Owns.** `apps/web/src/loom/TopThreadSpend.tsx`, `SpendTableView.tsx` (new), `threadSpend.ts` (the top-spend half), a small preference store (new), `apps/web/src/preview/fixtures.tsx`.
+
+**Order.** Alongside the query slice once the contract commit is in. They share no file.
+
+**Makes passable.** Workstreams listed and opening; goals summing; last 5 hours re-ranking. Also an eval run showing on its row, if the script-usage build is on `main` first (section 7).
+
+</Step>
+
+<Step at="Stage 1" title="Live pass and PR" badge="a quarter of a day" tone="success">
+
+**Carl sees.** Those three checks on real data, with before and after pictures on the PR. This is the point where stage 1 is ready to ship.
+
+**Owns.** No file.
+
+**Order.** After both slices above.
+
+</Step>
+
+<Step at="Stage 2" title="Consults and pings recorded" badge="about a day" tone="accent">
+
+**Carl sees.** A thread's spend block and its workstream card grow by its consults and pings, since those surfaces already add every off-turn kind.
+
+**Owns.** `apps/server/src/loom/economics/OffTurnUsage.ts` (new), `apps/server/src/loom/workstream/consult.ts`, `consultTracker.ts`, `consultBackfill.ts` (new) and its test, `packages/provider-pi/src/server/loomAdapterHooks.loom.ts`, `apps/server/src/loom/serverLayers.ts`.
+
+**Order.** First in stage 2, alongside the slice below. They share no file.
+
+</Step>
+
+<Step at="Stage 2" title="The proxy's total kept" badge="half a day" tone="accent">
+
+**Carl sees.** Nothing on its own.
+
+**Owns.** A new migration under `apps/server/src/persistence/Migrations/`, `LoomMigrations.ts` and its migration-list test, `apps/server/src/loom/economics/ProxyLogReader.ts` and its test.
+
+**Order.** Alongside the slice above.
+
+</Step>
+
+<Step at="Stage 2" title="Shares and the last two lines" badge="half a day" tone="accent">
+
+**Carl sees.** "of which scripts it ran" and "of which consults it asked for" under rows, then "Not tied to a thread" and the total. The consult share also appears in a thread's spend block.
+
+**Owns.** `SpendTable.ts` and its test. `LoomUsageLedger.ts`, where `topSpend` is deleted and `consultCostUsd` added, with `UsageLedger.test.ts`. `LoomThreadSpend` in `rpc.loom.ts`. `apps/web/src/loom/ContextSpend.tsx`.
+
+**Order.** After both slices above; it reads what they write.
+
+**Makes passable.** An eval run showing on its row; a consult showing on the asker's row; the table adding up.
+
+</Step>
+
+<Step at="Stage 2" title="Live pass and PR" badge="half a day" tone="success">
+
+**Carl sees.** All six checks on real data.
+
+**Owns.** `docs/internals/glossary.md` (the terms of section 1).
+
+**Order.** Last.
+
+</Step>
+
+</Steps>
+
+<Details summary="Change map">
+
+<FileTree
+  title="Usage page table, both stages"
+  entries={[
+    { path: "packages/contracts/src/rpc.loom.ts", change: "modified", note: "stage 1: LoomTopSpendInput, LoomSpendRow, LoomTopSpendResult replace the old three. Stage 2: LoomThreadSpend gains consultCostUsd" },
+    { path: "apps/server/src/loom/economics/SpendTable.ts", change: "added", note: "stage 1: the grouped query as the LoomSpendTable service; test beside it. Stage 2: the off-turn arm, the shares, the proxy figures" },
+    { path: "apps/server/src/loom/wsMethods.ts", change: "modified", note: "stage 1: the loom.topSpend handler calls LoomSpendTable" },
+    { path: "apps/server/src/loom/serverLayers.ts", change: "modified", note: "stage 1: registers LoomSpendTable. Stage 2: the off-turn writer and the offTurnUsage hook's live form" },
+    { path: "packages/client-runtime/src/state/loom/goalCommands.ts", change: "modified", note: "stage 1: topSpend refetches every 30 seconds while mounted" },
+    { path: "apps/web/src/loom/TopThreadSpend.tsx", change: "modified", note: "stage 1: the container; same export and props, so upstream's UsagePage.tsx is untouched" },
+    { path: "apps/web/src/loom/SpendTableView.tsx", change: "added", note: "stage 1: the presentational table, shares and last two lines included" },
+    { path: "apps/web/src/loom/threadSpend.ts", change: "modified", note: "stage 1: the per-environment merge for the new answer" },
+    { path: "apps/web/src/preview/fixtures.tsx", change: "modified", note: "stage 1: a fixture with shares, a proxy block, a difference below zero and the behind state" },
+    { path: "docs/internals/glossary.md", change: "modified", note: "stage 2: off-turn usage and its kinds, spend row, through the proxy, not tied to a thread" },
+    { path: "apps/server/src/loom/economics/OffTurnUsage.ts", change: "added", note: "stage 2: queue service and the writer that drains it" },
+    { path: "apps/server/src/loom/workstream/consult.ts", change: "modified", note: "stage 2: finish records the consult row" },
+    { path: "apps/server/src/loom/workstream/consultTracker.ts", change: "modified", note: "stage 2: keeps cache reads and writes apart" },
+    { path: "apps/server/src/loom/workstream/consultBackfill.ts", change: "added", note: "stage 2: the pass at start over fork files with no row; test beside it" },
+    { path: "packages/provider-pi/src/server/loomAdapterHooks.loom.ts", change: "modified", note: "stage 2: the offTurnUsage hook; touchLoomPiCache passes each ping's usage to it" },
+    { path: "apps/server/src/persistence/Migrations/10NN_LoomProxyLogTotals.ts", change: "added", note: "stage 2: the five-minute sums; next free Loom number" },
+    { path: "apps/server/src/persistence/LoomMigrations.ts", change: "modified", note: "stage 2: registers the migration" },
+    { path: "apps/server/src/loom/economics/ProxyLogReader.ts", change: "modified", note: "stage 2: prices every row into the sums, one transaction a pass, resumes from through_rowid, notes each pass that reaches the end of the log" },
+    { path: "apps/server/src/loom/economics/LoomUsageLedger.ts", change: "modified", note: "stage 2: topSpend deleted; threadSpend returns consultCostUsd" },
+    { path: "apps/web/src/loom/ContextSpend.tsx", change: "modified", note: "stage 2: 'of which consults it asked for' under 'This thread'" },
+  ]}
+/>
+
+</Details>
+
+## 10. Verification
+
+**Tests.** Tests are rare in this repo by Carl's standing preference, and the repo asks for focused ones on backend behaviour. These are all on money: each guards a way a figure could be silently wrong.
+
+<Table
+  columns={["Stage", "Test", "What it would catch"]}
+  rows={[
+    ["1", "`SpendTable.test.ts`: the same seeded threads grouped three ways give one total, and a goal's figure equals the sum of the workstream rows under it", "A join that drops or doubles threads"],
+    ["1", "The same file: a turn that began before the period counts for its share; a running turn counts at its live cost; one marked running for two days does not", "The share rule, and stale rows inflating every period"],
+    ["1", "The same file: rows past `limit` come back as the remainder, count and sum", "A table that does not add up to its own remainder"],
+    ["2", "The same file: a thread with a turn, a script row, a consult row and a ping reports their sum once, with the two shares; a row naming an unknown thread is on no row; a turn through another provider is left out of `threadsCostUsd`; an empty totals table gives `proxy: null`", "Double counting, and a wrong \"Not tied\" line"],
+    ["2", "`ProxyLogReader` test, extended: after a pass the sums equal each fixture row priced by `piCostUsd`, pi's rows included; a second pass, and a restart, add nothing", "The total counted twice on resume"],
+    ["2", "`SpendTable.test.ts`: `behindSince` is null just after a pass reached the end of the log, and set once that is over two minutes old or has never happened", "A stalled reader shown as current, or a quiet spell shown as a stall"],
+    ["2", "`consultBackfill` test on a small fork-file fixture: the asker and the cost are read; a file newer than the start is skipped; a file with a row is skipped", "A half-written fork read as final, which would block the real row"],
+  ]}
+/>
+
+**Stage 1 on real data,** by the dev-verify recipe in `docs/dev-site-testing.md`. The first `vp run dev` in the worktree seeds its database from a read-only slice of the live one; raise `--projects` and `--threads-per-project` in `vp run migrate-dev-db` until a week of workstreams is in.
+
+1. Open Usage, Cost, 7 days. The table lists workstreams costliest first, each with a thread count and last activity. Its top five match a direct query on the dev database grouping the ledger by `root_thread_id` for the same start. _Check: workstreams listed._
+2. Open the costliest workstream. Its threads show roles, sum to its figure with the remainder line, and a click opens the thread. _Check: workstreams opening._
+3. Switch to Goal. Open the top goal: its workstream rows and remainder sum to its figure. The grand total of the Goal view equals the Workstream view's. _Check: goals summing._
+4. Switch to Last 5 hours. The table re-ranks. Run one real turn on the cheapest model in one thread, and see that thread's row appear within 30 seconds of its first answer, while the turn is still running. _Check: last 5 hours._
+5. Sort by each column. Reload: the Workstream / Goal / Thread choice is kept, the 5-hour switch is not.
+6. Must-nots. `git diff main --stat` shows no upstream file. The Limits tab, chart, headline and model breakdown render as on `main`. In the network panel the page's first paint does not wait on `loom.topSpend`, and its answer is under 4 KB.
+7. In the preview harness, the fixture shows the shares, the last two lines, and the "Proxy log read to" state.
+8. `vp check`, `vp run typecheck`, `vp run check:changed`.
+
+**Stage 2 on real data,** on a dev instance on this machine, which has the proxy's log.
+
+1. Before the first start, copy the live `userdata/workstream-consults/` files for 26 Nov to 2 Dec into the dev home. Seed with `--root afafa3b4-72e6-4c42-aa84-a6b4263544b2`, the workstream the brief calls "Lease Audit Work Consolidation". Copy in, never link.
+2. After the start pass, the dev database holds 234 `consult` rows for that week summing to **$341.50** (if all 234 files are still within the 30 days kept). The thread `…workstream-spawn:1a5d1415-…`, a researcher, has **$93.20** of them.
+3. After the reader's first walk, the five-minute sums from 26 Nov 00:00 UTC to 3 Dec 00:00 UTC come to about **$4,480**, the brief's $4,484 on this plan's own repricing.
+4. On the 30-day period, that workstream's row carries "of which consults it asked for", and the consulted threads' rows are as they were in stage 1. _Check: a consult shows on the asker's row, half of it._
+5. From one seeded thread, consult the shortest other thread. This is a real model call of well under a dollar. Within 30 seconds of the answer the asker's row has grown by the cost the consult card showed, and the consulted thread's row has not moved. _Check: a consult shows on the asker's row._
+6. From `evals/`, with `T3CODE_THREAD_ID` set to a seeded thread's id, run one sample of an eval: `pnpm loom-handback --out runs/usage-check --case coder-holds-prototype --samples 1`. Within about a minute that thread's row, and its workstream's, have grown by the run's draw, with "of which scripts it ran". _Check: an eval run shows on its row._
+7. The table ends with "Not tied to a thread" and "Through the proxy, all accounts". On the 7-day period the total equals a direct sum of the proxy's log for the same start, repriced with `piCostUsd`, to within a few dollars. Rows, remainder and "Not tied" add up to it. _Check: the table adds up._
+8. Run one cheap real turn and wait about five minutes for pi's first ping. Find a `cache_warm` row whose cost and token counts equal the `usage` entry in that thread's conversation file. This is the only check of the ping's mapping, so it is not skipped. The thread's next turn in the ledger costs no more than its own messages.
+9. Stage 1's steps 1 to 6 again, then `vp check`, `vp run typecheck`, `vp run check:changed`.
+
+The machine with no proxy is not run again here. Its answer is `proxy: null`, which is the state stage 1 shipped and was checked in, and the `SpendTable` test pins it.
+
+**What could still go wrong.**
+
+- **The script-usage build changes again before it ships.** It is finished and reviewed, so this is unlikely. Stage 2 is written against what is on `main` when it starts. The decisions here (kinds, ids, sums, the resume rule) hold whatever the details end up as.
+- **The proxy's log changes shape at a proxy upgrade.** The reader stops, as built. It no longer reaches the end of the log, so within two minutes the last line turns into "Proxy log read to" with the time, which is the signal.
+- **pi renames or reshapes its ping entry.** Pings stop being recorded and nothing errors. No test of ours can catch that, since a test would be fed our own copy of the entry. The guard at build time is step 8 above, against a real ping. In use the symptom is "Not tied to a thread" rising by about $85 a week.
+- **The opening line of a consult is reworded.** Only the start pass reads it, and only for consults that ended before the server last started. A file it cannot read is recorded on no thread, so it is not read again.
+- **A consult asked from a linked machine** is drawn on this machine's accounts and names a thread held elsewhere. It lands in "Not tied to a thread" here and is on no row there. With one linked machine in use that is small, and it is left.

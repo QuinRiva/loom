@@ -1,7 +1,7 @@
 // Loom's WebSocket RPCs, spliced into `WsRpcGroup` by ONE marked line in `rpc.ts`; handlers are in
 // `apps/server/src/loom/wsMethods.ts`, scopes in a marked block of `auth/RpcAuthorization.ts`.
 // Covers the drafter methods (`loom.handoffDraft` / `loom.retroDraft`, typed in `server.ts`), the
-// goal methods, and two spend reads served by `LoomUsageLedger`.
+// goal methods, and the spend reads served by `LoomUsageLedger` and `LoomSpendTable`.
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 
@@ -189,22 +189,71 @@ export const LoomThreadSpendResult = Schema.Struct({
 });
 export type LoomThreadSpendResult = typeof LoomThreadSpendResult.Type;
 
-/** `loom.topSpend`: the `limit` costliest threads since `since`, most expensive first. */
+/** How the Cost tab's spend table cuts threads into rows. */
+export const LoomSpendGroupBy = Schema.Literals(["workstream", "goal", "thread"]);
+export type LoomSpendGroupBy = typeof LoomSpendGroupBy.Type;
+
+/**
+ * `loom.topSpend`: spend since a start, grouped into rows, costliest first. The server floors the
+ * start to five minutes; `lastHours` is worked out there so a rolling period keeps one query key.
+ * `goalId` (null = threads with no goal) and `workstreamId` (a root thread) narrow to what is under
+ * an opened row; `groupBy` cuts what is left.
+ */
 export const LoomTopSpendInput = Schema.Struct({
+  period: Schema.Union([
+    Schema.Struct({ since: IsoDateTime }),
+    Schema.Struct({ lastHours: PositiveInt }),
+  ]),
+  groupBy: LoomSpendGroupBy,
+  goalId: Schema.optionalKey(Schema.NullOr(GoalId)),
+  workstreamId: Schema.optionalKey(ThreadId),
   limit: PositiveInt.check(Schema.isLessThanOrEqualTo(100)),
-  since: IsoDateTime,
 });
 export type LoomTopSpendInput = typeof LoomTopSpendInput.Type;
 
-/** `title` is null only for a thread with no projection row. */
-export const LoomTopSpendRow = Schema.Struct({
-  threadId: ThreadId,
+/**
+ * One row of the spend table. `kind` is the request's `groupBy`, except that a workstream whose only
+ * thread with spend is its root comes back as that thread's row. `id` is the root thread, goal (null
+ * = "No goal") or thread; `role` is set on thread rows only. `threadCount` counts threads with spend
+ * in the period. `scriptCostUsd` and `consultCostUsd` are parts of `costUsd`.
+ */
+export const LoomSpendRow = Schema.Struct({
+  kind: LoomSpendGroupBy,
+  id: Schema.NullOr(Schema.String),
   title: Schema.NullOr(Schema.String),
-  ...LoomThreadSpend.fields,
+  role: Schema.NullOr(Schema.String),
+  threadCount: NonNegativeInt,
+  lastActivityAt: IsoDateTime,
+  costUsd: Schema.Number,
+  scriptCostUsd: Schema.Number,
+  consultCostUsd: Schema.Number,
 });
-export type LoomTopSpendRow = typeof LoomTopSpendRow.Type;
+export type LoomSpendRow = typeof LoomSpendRow.Type;
 
-export const LoomTopSpendResult = Schema.Struct({ threads: Schema.Array(LoomTopSpendRow) });
+/**
+ * The proxy log's figures for the period, at pi's prices: everything it served (`costUsd`), the part
+ * of the held threads' spend it served, calls with no tag, and calls pi has no price for.
+ * `behindSince` is null while the proxy-log reader is current, else how far it has read.
+ */
+export const LoomSpendProxyTotal = Schema.Struct({
+  costUsd: Schema.Number,
+  threadsCostUsd: Schema.Number,
+  untaggedCostUsd: Schema.Number,
+  unpricedCalls: NonNegativeInt,
+  behindSince: Schema.NullOr(IsoDateTime),
+});
+export type LoomSpendProxyTotal = typeof LoomSpendProxyTotal.Type;
+
+/**
+ * `since` is the start the server used; `rest` sums the rows past `limit`. `proxy` is null on a
+ * machine with no proxy log and on a filtered request.
+ */
+export const LoomTopSpendResult = Schema.Struct({
+  since: IsoDateTime,
+  rows: Schema.Array(LoomSpendRow),
+  rest: Schema.Struct({ count: NonNegativeInt, costUsd: Schema.Number }),
+  proxy: Schema.NullOr(LoomSpendProxyTotal),
+});
 export type LoomTopSpendResult = typeof LoomTopSpendResult.Type;
 
 /**

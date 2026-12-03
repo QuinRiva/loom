@@ -1,12 +1,19 @@
 /**
- * loom: per-thread spend from the usage ledger (`loom.threadSpend`) and the Cost tab's top-spenders
- * window (`loom.topSpend`). Cost is never a shell field: each surface asks for one thread and the
+ * loom: per-thread spend from the usage ledger (`loom.threadSpend`) and the Cost tab's spend table
+ * (`loom.topSpend`). Cost is never a shell field: each surface asks for one thread and the
  * shared batched store coalesces every mounted ask into one RPC per environment, revalidated on its
  * TTL. The workstream total sums the same lookups.
  */
 import { useAtomValue } from "@effect/atom-react";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, LoomThreadSpend, LoomTopSpendRow, ThreadId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  LoomSpendProxyTotal,
+  LoomSpendRow,
+  LoomThreadSpend,
+  LoomTopSpendInput,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -63,43 +70,85 @@ export function useTotalSpend(
   return threadIds.reduce((sum, threadId) => sum + costOf(threadId), 0);
 }
 
-export interface EnvironmentTopSpendRow extends LoomTopSpendRow {
+export interface EnvironmentSpendRow extends LoomSpendRow {
   readonly environmentId: EnvironmentId;
 }
 
-export interface TopSpendView {
-  readonly threads: ReadonlyArray<EnvironmentTopSpendRow>;
+/** One level of the spend table: the top level, or what is under an opened row. */
+export interface SpendLevel {
+  readonly rows: ReadonlyArray<EnvironmentSpendRow>;
+  readonly rest: { readonly count: number; readonly costUsd: number };
+  readonly proxy: LoomSpendProxyTotal | null;
   readonly isPending: boolean;
   readonly failed: boolean;
 }
 
-/** Rows shown; each environment is asked for the same number. */
-export const TOP_THREAD_COUNT = 10;
+/** Rows shown at each level until the remainder line is clicked. */
+export const TOP_ROW_COUNT = 10;
 
-/** Every environment's top spenders since `since`, merged and re-ranked. */
-const topSpendAtom = Atom.family((since: string) =>
-  Atom.make((get): TopSpendView => {
-    const rows: EnvironmentTopSpendRow[] = [];
+function sumProxies(proxies: ReadonlyArray<LoomSpendProxyTotal>): LoomSpendProxyTotal | null {
+  if (proxies.length === 0) return null;
+  const behind = proxies.flatMap((proxy) =>
+    proxy.behindSince === null ? [] : [proxy.behindSince],
+  );
+  return {
+    costUsd: proxies.reduce((sum, proxy) => sum + proxy.costUsd, 0),
+    threadsCostUsd: proxies.reduce((sum, proxy) => sum + proxy.threadsCostUsd, 0),
+    untaggedCostUsd: proxies.reduce((sum, proxy) => sum + proxy.untaggedCostUsd, 0),
+    unpricedCalls: proxies.reduce((sum, proxy) => sum + proxy.unpricedCalls, 0),
+    behindSince: behind.toSorted((left, right) => Date.parse(left) - Date.parse(right))[0] ?? null,
+  };
+}
+
+/**
+ * Each listed environment's answer (every environment when the key lists none), merged: the
+ * costliest `limit` rows, the rest summed, proxy figures added.
+ */
+const spendLevelAtom = Atom.family((key: string) =>
+  Atom.make((get): SpendLevel => {
+    const { input, environmentIds } = JSON.parse(key) as {
+      input: LoomTopSpendInput;
+      environmentIds: ReadonlyArray<EnvironmentId> | null;
+    };
+    const rows: EnvironmentSpendRow[] = [];
+    const proxies: LoomSpendProxyTotal[] = [];
+    let restCount = 0;
+    let restCost = 0;
     let isPending = false;
     let failed = false;
     for (const [environmentId] of get(environmentPresentations.presentationsAtom)) {
-      const result = get(
-        loomCommands.topSpend({ environmentId, input: { limit: TOP_THREAD_COUNT, since } }),
-      );
+      if (environmentIds !== null && !environmentIds.includes(environmentId)) continue;
+      const result = get(loomCommands.topSpend({ environmentId, input }));
       if (result.waiting) isPending = true;
       if (result._tag === "Failure") failed = true;
-      for (const row of Option.getOrNull(AsyncResult.value(result))?.threads ?? []) {
-        rows.push({ ...row, environmentId });
-      }
+      const answer = Option.getOrNull(AsyncResult.value(result));
+      if (answer === null) continue;
+      rows.push(...answer.rows.map((row) => ({ ...row, environmentId })));
+      restCount += answer.rest.count;
+      restCost += answer.rest.costUsd;
+      if (answer.proxy !== null) proxies.push(answer.proxy);
     }
+    const ranked = rows.toSorted((left, right) => right.costUsd - left.costUsd);
+    const overflow = ranked.slice(input.limit);
     return {
-      threads: rows.toSorted((left, right) => right.costUsd - left.costUsd),
+      rows: ranked.slice(0, input.limit),
+      rest: {
+        count: restCount + overflow.length,
+        costUsd: restCost + overflow.reduce((sum, row) => sum + row.costUsd, 0),
+      },
+      proxy: sumProxies(proxies),
       isPending,
       failed,
     };
-  }).pipe(Atom.withLabel(`loom-top-spend:${since}`)),
+  }).pipe(Atom.withLabel(`loom-spend-level:${key}`)),
 );
 
-export function useTopSpend(since: string): TopSpendView {
-  return useAtomValue(topSpendAtom(since));
+/** `environmentIds` null asks every environment. */
+export function useSpendLevel(
+  input: LoomTopSpendInput,
+  environmentIds: ReadonlyArray<EnvironmentId> | null,
+): SpendLevel {
+  return useAtomValue(
+    spendLevelAtom(JSON.stringify({ input, environmentIds: environmentIds?.toSorted() ?? null })),
+  );
 }
