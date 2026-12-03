@@ -127,7 +127,9 @@ go_back() {
 	[ -n "$PORT" ] || stop "the installer's state ($STATE/port) is missing, so the port to check is unknown."
 	local engine
 	engine=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("engineUnit", "loom-deploy"))' "$STORE/deploy.json")
-	[ "$(systemctl --user is-active "$engine" || true)" != active ] || stop "a loom-deploy deploy or back is running. Wait for 'loom-deploy status --wait' to end, then run this again."
+	[ "$(systemctl --user is-active "$engine" || true)" != active ] \
+		&& ! grep -q '"status": *"pending"' "$LOOM_HOME/runtime/service-state.json" 2>/dev/null \
+		|| stop "a loom-deploy deploy is running or being watched. Wait for 'loom-deploy status --wait' to end, then run this again."
 	say "This goes back to the old install at $OLD ($(short "$OLD")) and puts Loom's database and"
 	say "settings.json back to the copy taken at the move, $(cat "$SAVED/copied")."
 	say "Everything written in Loom since then is lost: threads, messages, projects, settings, pairings."
@@ -268,7 +270,7 @@ EOF
 [ -e "$STORE/repo.git/HEAD" ] || git clone --quiet --bare "$REPO" "$STORE/repo.git"
 git -C "$STORE/repo.git" fetch --quiet --prune origin '+refs/heads/*:refs/heads/*'
 git -C "$STORE/repo.git" merge-base --is-ancestor "$old_sha" "$script_sha" 2>/dev/null \
-	|| stop "${old_sha:0:7}, which Loom here runs, is not part of cockpit's ${script_sha:0:7}, so Loom's database here may be newer than the release can read. Nothing in Loom changed; $STORE holds only the build settings and a copy of the repository. Paste this into a cockpit thread."
+	|| stop "${old_sha:0:7}, which Loom here runs, is not part of cockpit's ${script_sha:0:7}, so Loom's database here may be newer than the release can read. Nothing in Loom changed. Paste this into a cockpit thread."
 build_start=$SECONDS
 PATH="$NODE_BIN:$PATH" bash "$SELF/../first-install.sh" "$STORE" "$script_sha" \
 	|| stop "the build failed (above). Nothing in Loom changed. Paste this into a cockpit thread."
