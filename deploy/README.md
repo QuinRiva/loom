@@ -253,3 +253,30 @@ the move made. `~/loom` and `~/.t3/loom-home` are never deleted. If a put-back c
 leaves `before-move/PUT-BACK-FAILED` and the move refuses to run until Loom is back on the copy.
 Every path the script uses can be set by a `LOOM_MOVE_*` variable for a rehearsal; on the home
 machine none is set.
+
+## A deploy asked for from another machine
+
+When the human asks a thread on one machine to update a linked one (a cockpit thread for the home
+Loom, say), his request crosses as a quotation: the thread that receives it cannot otherwise tell
+an agent's claim that he asked from his asking.
+
+**The thread he asked**, the one his own message was written to, is the only one that hands the
+request on, so the quote is first-hand and the result returns where he reads it. Its
+`linked_goal_handoff` brief, to any project there, quotes his request word for word and names this
+section in the receiver's own copy, `~/loom-releases/current/deploy/README.md`, so the receiver
+follows the rule its release ships and not the sender's wording. A hand-off the link refuses or
+the machine does not answer is reported to him in the tool's words and ends there, since a deploy
+started on that machine itself needs no link. The result arrives later as a message from the
+receiving thread; if he asks before it has, `linked_consult_thread` asks that thread, whose
+answering fork can run `loom-deploy status`.
+
+**The thread that receives it** reads a brief quoting the human's request to update this machine
+as a request for one thing: `loom-deploy deploy`, with no ref and no flags. That is what the Deploy
+button starts, watched and reversible, so a mistaken or invented quote costs one restart. Anything
+more the brief asks for (a named commit, `--no-return`, `back`, `retry`) can skip the watch or
+discard work, and waits for the human on this machine. A brief with no quote is an agent's wish:
+the reply says the human must ask, and nothing is deployed. The command runs in the receiving
+thread's own turn, because the human who asked is at the other machine and a plan or question held
+for him here waits on nobody. When the turn resumes after the restart it follows
+`loom-deploy status --wait` to the end and sends that last status, whatever it is, to the asking
+thread with `linked_notify_thread`, where the hand-off's footer gives a way back.
