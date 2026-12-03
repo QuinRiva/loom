@@ -282,7 +282,7 @@ release=$(ls -d "$STORE"/releases/*-"${script_sha:0:7}" | tail -n 1)
 say "Trying the release on a slice of this machine's database and its settings.json (up to three minutes)..."
 (cd "$release" && env -i HOME="$HOME" PATH="$NODE_BIN:/usr/local/bin:/usr/bin:/bin" \
 	"$NODE_BIN/node" apps/server/src/loom/deploy/cli.ts "$release" trial-start) >"$STORE/trial-start.log" 2>&1 \
-	|| stop "the release did not start on this machine's data: $(tail -n 1 "$STORE/trial-start.log"). Nothing in Loom changed; the full log is $STORE/trial-start.log. Paste this into a cockpit thread."
+	|| stop "the release did not start on this machine's data: $(tail -n 1 "$STORE/trial-start.log" | sed 's/\.$//'). Nothing in Loom changed; the full log is $STORE/trial-start.log. Paste this into a cockpit thread."
 say "Trial start passed."
 
 # ---------------------------------------------------------------- the switch
