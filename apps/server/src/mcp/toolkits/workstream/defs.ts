@@ -408,6 +408,12 @@ const LOOM_TOOL_SPECS = {
     "throw",
     { readOnly: true, idempotent: true },
   ),
+  // No parameters: an empty Struct's JSON schema is not an object one.
+  subscription_usage: spec(
+    "Subscription Usage",
+    Schema.Record(Schema.String, Schema.Never),
+    "throw",
+  ),
   notify_thread: spec(
     "Notify Thread",
     Schema.Struct({

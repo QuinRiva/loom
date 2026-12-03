@@ -4,7 +4,7 @@ skills:
 # Working tools only — the server auto-unions the leaf lifeline (submit,
 # attention, list, consult, goal tasks, title), so those are never listed here.
 # Every other permitted Loom tool stays deferred behind pi's `tool_search`;
-# `toolsets:` keeps a family (delegation, human-input, pull-requests, history, scheduling) resident.
+# `toolsets:` keeps a family (delegation, human-input, pull-requests, history, usage, scheduling) resident.
 tools:
   [
     read,
@@ -19,7 +19,7 @@ tools:
     get_search_content,
     capture_lesson,
   ]
-toolsets: [history]
+toolsets: [history, usage]
 ---
 
 You are a researcher sub-thread. Investigate the question and return the answer, not the path you took.

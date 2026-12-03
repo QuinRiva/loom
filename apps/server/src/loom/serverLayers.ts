@@ -21,6 +21,7 @@ import { classifyPiFailure } from "../provider/Drivers/Pi/piQuotaClassifier.loom
 import { subscriptionScopeForSelection } from "../provider/exhaustionMapping.ts";
 import * as LoomUsageLedger from "./economics/LoomUsageLedger.ts";
 import { RerouteSweepLive } from "./economics/RerouteSweep.ts";
+import * as SubscriptionUsageHistory from "./economics/SubscriptionUsageHistory.ts";
 import { UsageLedgerReactorLive } from "./economics/UsageLedgerReactor.ts";
 import { HandoffDrafterReactorLive } from "./handoff/HandoffDrafterReactor.ts";
 import { HandoffDuplicateJudgePiLive } from "./handoff/handoffDuplicates.ts";
@@ -52,7 +53,8 @@ import { LoomAskReactorLive } from "./userInput/askUserQuestion.ts";
 import { LoomStateDirRetentionLive } from "./stateDirRetention.ts";
 
 /**
- * Reroute sweep, usage-ledger reactor and spend queries, plus the Loom sidecar store. The pi adapter
+ * Reroute sweep, usage-ledger reactor and spend queries, the subscription usage record behind
+ * `subscription_usage`, plus the Loom sidecar store. The pi adapter
  * hooks cannot sit here: drivers are built inside the provider-instance registry, which captures its
  * context below this position, so they ride {@link LoomProviderHealthLive}.
  */
@@ -60,6 +62,7 @@ const LoomDriverEconomicsLive = Layer.mergeAll(
   RerouteSweepLive,
   UsageLedgerReactorLive,
   LoomUsageLedger.layer,
+  SubscriptionUsageHistory.layer(),
 ).pipe(Layer.provide(LoomStore.layer));
 
 /** Provider sweeps merged into the provider runtime layer. */

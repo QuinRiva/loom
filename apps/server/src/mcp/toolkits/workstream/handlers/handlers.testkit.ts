@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer";
 import * as ServerConfig from "../../../../config.ts";
 import * as GitWorkflowService from "../../../../git/GitWorkflowService.ts";
 import { HandoffDuplicateJudge } from "../../../../loom/handoff/handoffDuplicates.ts";
+import { SubscriptionUsageHistory } from "../../../../loom/economics/SubscriptionUsageHistory.ts";
 import { EmergentGoals } from "../../../../loom/orchestration/EmergentGoalReactor.ts";
 import * as LoomGoalBroadcast from "../../../../loom/projection/LoomGoalBroadcast.ts";
 import { LoomOrchestratorTestLayer } from "../../../../loom/testkit/loomOrchestratorLayer.ts";
@@ -73,6 +74,7 @@ export const makeHandlerTestLayer = <E, R, LE = never, LR = never>(
     Layer.succeed(EmergentGoals, { derive: () => Effect.void }),
     // Lexical-only: no embedder in tests.
     ThreadSearchLoom.layer,
+    Layer.mock(SubscriptionUsageHistory)({}),
     // The real registry of consults linked machines ask here, over the stubbed fork.
     LoomLinkConsults.layer.pipe(Layer.provideMerge(stubs)),
     links,

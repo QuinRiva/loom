@@ -34,6 +34,7 @@ import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "../../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
+import { SubscriptionUsageHistory } from "../../../loom/economics/SubscriptionUsageHistory.ts";
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as PeerLinkRequests from "../../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../../peer/PeerLinks.ts";
@@ -167,6 +168,7 @@ export const loomToolkitServiceStubs = (
     Layer.mock(LoomLinkConsults)({}),
     Layer.mock(HandoffDuplicateJudge)({}),
     Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+    Layer.mock(SubscriptionUsageHistory)({}),
     Layer.succeed(SqlClient.SqlClient, {} as never),
   );
 
