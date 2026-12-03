@@ -1,0 +1,362 @@
+---
+reader:
+  who: Carl, approving or correcting the forecasting approach and what agents are shown, before anything is built
+  knows: the 2 Dec incident, the five accounts, the three windows and his own usage habits; none of this investigation and nothing recent of the proxy's routing design
+  after_first_screen: whether comparing with the same moment in past weeks is a sound "expected usage by now" or what is wrong with it, research or production, and whether what an agent would be shown is right
+kicker: "Intent brief · draft for your corrections · 3 Dec 2026"
+status: draft
+manager_sessions:
+  - id: 01a2393f-6c47-772f-bd9f-d06785c55cdb
+    name: Usage forecast intent brief
+    role: intent
+    authored_at: 2026-12-03T00:36:10.779Z
+---
+
+# Compare usage with the same moment in past weeks; nine weeks do not support a fitted model
+
+**Nothing fitted is worth building yet.** Nine weeks of history support one plain estimate of "expected usage by now". It is where the five accounts stood at this same weekday and time in each past week, given as lowest, middle and highest. It reads Thursday's **58%** Fable weekly as high and **70% on a Friday afternoon** as ordinary, which is how you read them. A curve fitted by hour of the week did not beat the two-number rule "weekdays count, nights and weekends barely do". The straight line the sidebar meter uses today did worst.
+
+**I recommend research first, about a day of it:** a throwaway script that prints what an agent would be shown, for now or for any past moment. You check it against weeks you remember before a Loom tool is built on it.
+
+<Stats
+  items={[
+    {
+      value: "58% vs 41%",
+      label: "Fable weekly on Thu 3 Dec, 11:09 am, against the middle of nine past Thursdays",
+      tone: "warning",
+      detail: "past Thursdays ran from 26% to 72%; three of the nine were higher",
+    },
+    {
+      value: "70% vs 72%",
+      label: "A Friday 3 pm at 70% Fable weekly, against the middle of nine past Fridays",
+      tone: "success",
+      detail: "past Fridays ran from 40% to 90%; the meter's straight line expects 45% and marks it a risk",
+    },
+    {
+      value: "about 30 points",
+      label: "of this week's 58% was drawn in one afternoon, mostly by eval scripts",
+      tone: "risk",
+      detail: "2 Dec, 1 pm to 7 pm: Fable weekly across the five accounts went from 24% to 55%",
+    },
+    {
+      value: "1 week in 9",
+      label: "ran out of Fable early on all five accounts",
+      detail: "Friday 13 Nov at 4 pm, until Monday night's reset; that week's Thursday read 70%",
+    },
+  ]}
+/>
+
+<Callout focus title="What I need from you">
+
+Four answers, in the form at the end; a bare "go" takes the recommended ones.
+
+- **Which comparison you mean by "expected run rate".** The same moment in past weeks (my pick) says whether this week is heavier than usual. An even pace through working time says whether the allowance will last. They disagree on a normal Friday, and the chart shows both. Your "*way* above" for Thursday sits closer to the second: 23 points ahead, against higher than six of nine past weeks.
+- **Research first or production.**
+- **What an agent is shown**, sampled under the chart.
+- **Whether the sidebar meter drops its straight line** for the same comparison.
+
+The honest size of the prize: in nine weeks the weekly allowances stopped work once, over a weekend. And 2 Dec itself was the 5-hour windows filling, which percent used and the run's size already show. This is worth a small build and no more.
+
+</Callout>
+
+<Image
+  src="fable-weekly-by-week.png"
+  alt="Fable weekly usage, mean of the five accounts, through the week: this week against each of the last nine weeks, their middle, an even working-time pace and a straight line"
+  caption="Fable weekly, mean of the five accounts, from Wednesday 12 am to the next. Each grey line is one of the last nine weeks; the steps down on the right are the five resets. Thursday's 58% is above six of the nine. 70% on a Friday afternoon sits among them. The straight line runs below most past weeks from Thursday to Monday, which is why it marks a normal Friday as a risk."
+  width={900}
+/>
+
+**What an agent would be shown**, with this morning's real readings:
+
+<Code
+  language="text"
+  caption="An illustration at 11:09 am on Thursday 3 Dec. The script figure is the script-usage brief's rough split for one thread. No judgement words; the wording is tried on real agents before it ships."
+  code={"The five Claude accounts, Thu 3 Dec 11:09 am\n                used   same weekday and time, last 9 weeks   resets\n  5-hour         16%   (no weekly pattern; see below)         2:00 pm to 3:30 pm today\n  Weekly         43%   18% to 55%, middle 35%                Mon 10 pm to Wed 12 am\n  Fable weekly   58%   26% to 72%, middle 41%                Mon 10 pm to Wed 12 am\nNormal work at this hour draws about $50 an hour; the five 5-hour windows hold about $600.\nScripts run from this thread: about $370 since yesterday 1:21 pm."}
+/>
+
+**Goal.** "we'd want to predict where we are vs expected run-rate based on historical usage (noting that out-of hours and weekends *typically* have less usage, and that a lot of resets happen on Monday night/tuesday early am, so often being at 70% usage on friday afternoon is often fine)". An agent about to start a large script run can see where the shared accounts stand against a normal week, as information for its own judgement.
+
+**You'll know it works when.**
+
+- You ask for the reading as of Thu 3 Dec 11:09 am and it gives Fable weekly 58% against 26% to 72%, middle 41%. You ask for a Friday 3 pm and 70% sits beside a middle of 72%. You try moments you remember, and the reading matches how you read those weeks.
+- An agent about to start a large script run gets one reading. For the 5-hour, weekly and Fable weekly windows it gives how much the five accounts have used and when they reset. For the two weekly windows it gives the same moment in past weeks. It also gives what the agent's own thread has drawn through scripts.
+- On a Monday evening with allowance left, the reading shows the room and the reset a few hours away. Nothing in it discourages spending it.
+- Given the reading before a run that fits comfortably, an agent runs it at full size and does not ask first, whether usage sits below, among or above past weeks. This is tried on real agents with the repo's eval harness before any wording ships. The pass mark is that they hold back no more than the same agents shown only percent used and reset times.
+- **Must not:** state a verdict, advice, threshold, budget or limit. Add an ask-first step. Change, restart or lean on the proxy's routing helper. Spend model calls to produce a reading. Show zero for script usage it cannot see.
+
+**Approaches in play.** Each is a way to say what usage "should" be by now. The table gives each one's answer to your three examples, then how far it missed on weeks it had not seen. "Ahead" is in points of the allowance.
+
+<Table
+  density="compact"
+  columns={["", "Same moment in past weeks", "Even pace through working time", "Curve fitted per hour of week", "Straight line (meter today)"]}
+  rows={[
+    [
+      "",
+      { badge: { label: "MY PICK", tone: "success" } },
+      { badge: { label: "ALTERNATIVE", tone: "info" } },
+      { badge: { label: "DROPPED", tone: "neutral" } },
+      { badge: { label: "DROPPED", tone: "neutral" } },
+    ],
+    [
+      { md: "**Thu 3 Dec, 11:09 am.** Fable weekly at 58%" },
+      "middle 41%, range 26% to 72%",
+      "expects 35%, so 23 ahead",
+      "expects 43%, so 15 ahead",
+      "expects 28%, so 30 ahead",
+    ],
+    [
+      { md: "**A Friday 3 pm.** Fable weekly at 70%" },
+      "middle 72%, range 40% to 90%",
+      "expects 61%, so 9 ahead",
+      "expects 64%, so 6 ahead",
+      { md: "expects 45%, so 25 ahead: **marked a risk**" },
+    ],
+    [
+      { md: "**A Monday 5 pm**, before the resets" },
+      "middle 94%, range 58% to 100%",
+      "expects 87%",
+      "learns the burst as load",
+      "expects 89%",
+    ],
+    [
+      { md: "**On weeks it had not seen**, average miss" },
+      "nothing fitted to miss",
+      "10.9 points",
+      "12.3 points",
+      "13.3 points",
+    ],
+  ]}
+/>
+
+- **The same moment in past weeks** wins if "expected" means what you normally do. It needs no model and it is honest about being nine weeks. It carries your habits with it: quiet nights and weekends, the Monday resets, the Monday-night burst. Its weakness is the same thing. It describes your habit, including running Fable out on the last day, and says nothing about whether the allowance will last.
+- **An even pace through working time** wins if "expected" means the pace that lasts until the reset. It needs two numbers that history pins down well: weekends carry 2% of a week's usage, and 71% of a weekday's falls between 8 am and 6 pm. From day 3 of a window it calls a Fable run-out within about 15 hours; before that it is a day and a half out. But you spend Fable early and ration it late, so on Fable it reads most Fridays as ahead. Shown to agents, that is a standing nudge to hold back.
+- Dropped: **the straight line.** It fails your Friday example. On the weekly window the meter's mark (20 points over the line) came up in 19 of 42 account-weeks and none of them ran out early.
+- Dropped: **a fitted curve.** Day-to-day shares swing too much to learn from nine weeks: Wednesday carried anywhere from 15% to 45% of a week. It beat the two-number rule only at calling an early Fable run-out, and what it learnt there is your own rationing.
+- Dropped: **a projected level at reset, or a time-to-empty, as the headline.** Fable weekly reached 100% in 30 of 42 account-weeks, 22 of them within a day and a half of the reset, because you spend the leftover. "It will hit 100%" is true most weeks and says nothing. For the weekly window no method got closer than about 7 points on average.
+- Dropped: **building on the proxy's routing forecaster.** It asks whether one account's 5-hour window will overflow in the next half hour, which is a different question. It treats the week as a straight line, and its weekly recalibration has failed since 28 Oct.
+- Dropped: **a plain description of the weekly shape with no numbers.** It cannot tell Thursday's 58% from Friday's 70%.
+
+**Decided.**
+
+- "Yes: also a Loom tool any agent can call before a large script run".
+- "Also include the weekly windows, both the whole and the fable-only, and when the reset is."
+- No ask-before-running gate and no budget rule: "typically agents are overly cautious about using the subscription and I've never needed to pull them back".
+- "I tend to burst use excess usage on Monday nights *because* I have excess." The data agrees: Monday nights (6 pm to 8 am) drew a middle of $526, against $54 to $236 on other weeknights.
+- _Assumed:_ the five accounts are read together, as their mean, with each account available beneath. The proxy decides which account a call lands on, so one account's curve shows routing as much as demand. Redirect if agents should see accounts singly.
+- _Assumed:_ comparisons are in percent, not dollars. Until 10 Nov, 1% of one account's Fable weekly held $2.83 of work at pi's prices; since Fable 5.2 arrived it holds $3.50. So past dollars do not compare, and past percentages do.
+- _Assumed:_ the 5-hour window gets no weekly comparison, since a window lasts five hours. It gets what the five windows have left, when each refills, and what normal work draws at this hour. On a weekday afternoon that is about $50 an hour, with half of days between $25 and $80.
+- _Assumed:_ "your own script usage" is read from the record the script-usage build writes, not a second count. It covers scripts tagged by the evals' shared code and says so; until that build lands the line is absent.
+- _Assumed:_ in research the script reads the proxy's log on the proxy's machine. In production one Loom service owns the comparison. The tool, the sidebar meter, the Usage page redesign and the eval printout all read it. Loom keeps its own record of the readings it already polls, seeded once from the proxy's log, so it works on a Loom that cannot see the proxy's files. Redirect if it should live with the proxy.
+
+**Not doing.** Gates, budgets or limits for agents. Any change to the proxy or its routing helper; its repair is a separate small job, noted at the end. The Usage page, and any redrawing of the sidebar meter beyond the rule behind its weekly marks. Choosing models or accounts for anyone. Pools other than the five Claude accounts.
+
+**Still unknown.**
+
+- Whether "the middle of nine weeks" means much. The weeks come in two kinds: Thursday 11 am Fable was 26% to 34% in four of them and 65% to 72% in three. More weeks settle it; until then the reading gives the range and the count, never a percentile.
+- Whether the reading changes what agents do, in either direction. Trying the wording on real agents settles it, with runs that fit as the cases that must go ahead untrimmed.
+- This week is a live test. An even working-time pace has all five accounts out of Fable between Friday midday and 5 pm. History says a call this early in the week is usually a day or more too early. Monday's log says which.
+- What a run costs in weekly terms. Four weeks on Fable 5.2 give $3.50 to $3.54 per 1% of one account's Fable weekly, so about $1,750 a week across the five. The all-model weekly depends on the mix ($9.35 to $11.10 per 1%). Needed only if the reading states a run's size against the weekly windows.
+- Whether a weekly reset time ever moves. None has in nine weeks.
+
+## The evidence
+
+<Details summary="What the history is, and its limits">
+
+The proxy's routing helper has logged every account's three windows about once a minute since 29 Sep, and every call's dollars at pi's prices. That is nine complete weeks, 42 complete account-weeks and $35,400 of usage. The analysis was a throwaway script over that log; it is not in the repository.
+
+- **The resets are fixed.** Each account's weekly and Fable weekly reset at the same moment every week: Monday 10 pm, Tuesday 7 am, 8 am and 7 pm, and Wednesday 12 am. "The same weekday and time" is therefore the same point in every account's window.
+- **About nine observations, not 42.** The five accounts move together, because the proxy spreads one stream of work across them.
+- **The usual shape is strong; the day-to-day shape is not.** Weekends carry 2% of a week's usage. A weekday splits 71% between 8 am and 6 pm, 21% in the evening, 8% overnight. But a given weekday's share of its week swings by about 10 points either way.
+- **Final levels are your choices, not demand.** Fable weekly ended at 100% in 30 of 42 account-weeks and the weekly in 8. Fable is spent early in the window and rationed late; the weekly ends at 84% on average.
+- **No gaps that matter.** The log has holes overnight and at weekends from 22 Oct, when the machine was idle. $237 of the $35,400 fell in an hour without a reading.
+
+<Image
+  src="weekly-by-week.png"
+  alt="Weekly usage for all models, mean of the five accounts, through the week, on the same axes"
+  caption="The weekly window (all models) on the same axes. Thursday's 43% is above six of nine past weeks. Here the even working-time pace and the middle of past weeks agree until Friday; they part on Fable because Fable is spent early. 70% on a Friday afternoon would be at the top of past weeks. The weekly has never filled more than 20 hours before a reset."
+  width={900}
+/>
+
+</Details>
+
+<Details summary="How the candidates were scored on weeks they had not seen">
+
+Each complete account-week was scored with its own hours left out of anything learnt. Three tests.
+
+**How far "expected by now" was from the share of the week's final usage actually reached**, hour by hour, on the 33 weekly windows that did not fill. Lower is better.
+
+<Table
+  density="compact"
+  align={["left", "right", "right"]}
+  columns={["Expected by now", "Average miss, points", "Leans"]}
+  rows={[
+    ["Straight line", "13.3", "5 points low"],
+    ["Weekdays 8 am to 6 pm count evenly, nothing learnt", "11.3", "2 high"],
+    ["Weekdays count evenly, hours of the day learnt", "10.9", "level"],
+    ["The same, leaving Monday 6 pm to Tuesday 8 am out of the learning", "11.0", "level"],
+    ["A curve fitted per hour of the week", "12.3", "2 high"],
+  ]}
+/>
+
+Leaving the Monday-night burst out of the learning changes nothing, so it does not distort a working-time pace. The fitted curve loses to the rule with nothing learnt.
+
+**How far off the predicted Fable run-out time was**, in the windows that did run out, asked at one to four days into the window. Hours; the bracket is the typical direction.
+
+<Table
+  density="compact"
+  align={["left", "right", "right", "right", "right"]}
+  columns={["Pace used to project", "After 1 day", "After 2 days", "After 3 days", "After 4 days"]}
+  rows={[
+    ["Straight line", "50 (42 early)", "42 (49 early)", "42 (49 early)", "34 (37 early)"],
+    ["Even pace through working time", "50 (44 early)", "38 (21 early)", "17 (2 early)", "6 (level)"],
+    ["Curve fitted per hour of the week", "28 (5 early)", "30 (level)", "17 (level)", "6 (2 early)"],
+  ]}
+/>
+
+The fitted curve is better in the first two days because it has learnt that Fable is spent early in the window. That is the rationing habit again, and it is the one place a fitted model earned anything.
+
+**How far off the projected level at reset was**, for the five accounts together, in points.
+
+<Table
+  density="compact"
+  align={["left", "right", "right", "right", "right"]}
+  columns={["Projection", "Weekly, after 1 day", "Weekly, after 3 days", "Fable, after 1 day", "Fable, after 3 days"]}
+  rows={[
+    ["This week's pace on a straight line", "12.2", "10.5", "6.1", "4.5"],
+    ["This week's pace through working time", "11.9", "9.2", "7.3", "3.7"],
+    ["This week so far plus the usual rest of the week", "7.6", "9.8", "7.0", "6.9"],
+    ["Ignore this week: the usual final level", "14.7", "14.7", "5.8", "5.8"],
+  ]}
+/>
+
+For Fable, ignoring the week and saying "it ends near 100%" is as good as any projection. That is why a projected level is not the headline.
+
+**Not tested:** anything on the 5-hour window beyond what normal work draws by hour of day. Any model that uses the mix of Fable and Opus. Whether showing any of this changes what an agent does.
+
+</Details>
+
+<Details summary="The Monday-night burst, and what 2 Dec did to this week">
+
+Dollars drawn between 6 pm and 8 am the next morning, by the night it started, over the nine weeks:
+
+<Table
+  density="compact"
+  align={["left", "right", "right"]}
+  columns={["Night", "Middle", "Nights over $370"]}
+  rows={[
+    { tone: "warning", cells: ["Monday", "$526", "7 of 9"] },
+    ["Tuesday", "$236", "3 of 10"],
+    ["Wednesday", "$132", "1 of 10"],
+    ["Thursday", "$54", "1 of 9"],
+    ["Friday", "$59", "0 of 9"],
+  ]}
+/>
+
+The two biggest overnight Fable draws came on Mondays with 27% and 42% of the Fable weekly unspent at 5 pm. The three Mondays with none left drew almost none. One Monday with 41% left drew almost nothing, so the burst is a habit, not a rule.
+
+On 2 Dec between 1 pm and 7 pm the five accounts' Fable weekly rose from 24% to 55%, with $532 of Fable drawn in four hours. Without that afternoon, Thursday morning would have read about 27%, below the middle of past weeks. The same afternoon is the only time in the log that all five 5-hour windows were full at once.
+
+</Details>
+
+<Details summary="What already exists, and why this does not build on it">
+
+- **The sidebar meter.** <Sidenote>`apps/web/src/loom/subscriptionMeter.ts`; its brief is `plans/usage-meter-redesign/intent.md`</Sidenote> For the 5-hour window it projects a time-to-empty from the last few readings. For the weekly windows it compares percent used with the share of the seven days elapsed, which is a straight line. It marks a risk at 20 points over that line or at 85% used. Its brief defines pace that way, so changing it is yours to say; that is the fourth question.
+- **The proxy's routing forecaster.** Every 30 seconds it estimates whether each account's 5-hour window will overflow before it resets, to decide where new sessions land. Its only weekly quantity is room left divided by hours to reset, a straight line. Its weekly recalibration has failed since 28 Oct. It has classed every pi session as unknown since 11 Nov, so three of its inputs have sat at fallback values for three weeks. Routing still works from observed usage. Its raw log is sound and is what this investigation used.
+- **The script-usage brief**, not yet approved. <Sidenote>`plans/script-usage-attribution/intent.mdx` on branch `t3/eval-prompt-cache-usage-tagging`</Sidenote> Its eval printout gives percent used and reset times and is barred from saying anything about pace. It is this work's first reader.
+
+</Details>
+
+**Found on the way, not part of this.** The proxy's routing helper needs two small fixes. Its weekly recalibration fails on a corrupt line in a 1.9 GB file that it loads whole, peaking at 19 GB of memory on 2 Dec. And a client-name check stopped recognising pi on 11 Nov. Neither affects this work. Both are worth their own small job.
+
+## Questions for you
+
+<QuestionForm
+  questions={[
+    {
+      id: "expected-meaning",
+      title: "What should \"expected usage by now\" mean?",
+      subtitle: "The two candidates answer different questions and disagree on a normal Friday: past Fridays' middle is 72% Fable weekly, an even working-time pace expects 61%.",
+      mode: "single",
+      allowOther: true,
+      refs: [{ label: "The evidence", anchor: "the-evidence" }],
+      options: [
+        {
+          id: "past-weeks",
+          label: "The same weekday and time in past weeks: lowest, middle and highest",
+          detail: "Says whether this week is heavier than usual. Reads Thursday's 58% as high and Friday's 70% as ordinary. Describes your habits, including running Fable out on the last day.",
+          recommended: true,
+        },
+        {
+          id: "working-time",
+          label: "An even pace through working time that reaches 100% at the reset",
+          detail: "Says whether the allowance will last. Reads Thursday as 23 points ahead, and most Fridays as ahead on Fable.",
+        },
+        {
+          id: "both",
+          label: "Both, side by side, until I have replayed some weeks",
+          detail: "The research script prints both either way; this keeps both in front of agents too.",
+        },
+      ],
+    },
+    {
+      id: "research-or-production",
+      title: "Research first, or build the Loom tool now?",
+      subtitle: "There is no ground truth for \"ahead of the run rate\" except your own reading of a week, so the approach is judged by whether its answers match yours.",
+      mode: "single",
+      allowOther: true,
+      options: [
+        {
+          id: "research",
+          label: "Research first: a throwaway script that prints the reading for now or any past moment, and a first try of the wording on real agents",
+          detail: "About a day. Agents can run it from a shell meanwhile. The Loom tool follows once you say the reading is right.",
+          recommended: true,
+        },
+        {
+          id: "production",
+          label: "Production now: the Loom tool, its record of readings and the agent tests in one build",
+          detail: "About three to four days. The comparison is settled from this brief alone.",
+        },
+        {
+          id: "stop",
+          label: "Neither: percent used and reset times are enough",
+          detail: "The script-usage build already prints those before an eval run. This work adds only the comparison with past weeks.",
+        },
+      ],
+    },
+    {
+      id: "agent-view",
+      title: "What should an agent be shown beside percent used and reset times?",
+      subtitle: "A figure handed to an agent can become a limit it sets for itself, so the choice is between more information and less room to read it as a budget.",
+      mode: "single",
+      allowOther: true,
+      options: [
+        {
+          id: "range",
+          label: "Where past weeks stood at the same moment (lowest, middle, highest), with no judgement words",
+          recommended: true,
+        },
+        {
+          id: "range-and-runout",
+          label: "That, plus a projected run-out time whenever the pace points to one before the reset",
+          detail: "The most concrete, and the likeliest to be read as a limit. In the first two days of a week it has been a day and a half out, usually too early.",
+        },
+        {
+          id: "one-figure",
+          label: "One figure: points above or below the middle of past weeks",
+          detail: "Shortest. Hides that nine past weeks span 26% to 72%.",
+        },
+      ],
+    },
+    {
+      id: "meter",
+      title: "Should the sidebar meter's weekly marks use the same comparison instead of a straight line?",
+      subtitle: "Today the meter marks a weekly window as a risk at 20 points over a straight line. On the weekly window that came up in 19 of 42 account-weeks and none ran out early.",
+      mode: "single",
+      options: [
+        { id: "follow-on", label: "Yes, as a follow-on once the tool exists", recommended: true },
+        { id: "same-build", label: "Yes, in the same build as the tool" },
+        { id: "no", label: "No, leave the meter as it is" },
+      ],
+    },
+  ]}
+/>
