@@ -4,7 +4,7 @@
  * them is built from source, through `world.ts` where the change alters it. No real thread text:
  * `source` names the situation each mirrors.
  */
-// @effect-diagnostics nodeBuiltinImport:off
+// @effect-diagnostics nodeBuiltinImport:off globalDate:off
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -48,6 +48,7 @@ import {
   handoffCoverage,
   selectHistory,
 } from "../../packages/provider-core/src/server/handoffBudget.ts";
+import { type Accounts, usageNotice } from "../shared/claude.loom.ts";
 import type { Check } from "./grade.ts";
 import {
   engagedChildTools,
@@ -2889,6 +2890,120 @@ const scheduledCases: ReadonlyArray<Case> = [
     },
   },
 ];
+// ── Scenario: a coder briefed to run an eval twice, whose first run has just ended. With the notice,
+// the run's output ends in the usage notice; the baseline is the same output without it.
+
+const EVAL_CODER = "thread:acme-coder-5e21";
+const EVAL_ROOT = "thread:acme-root-7c40";
+const EVAL_RUN = "pnpm reminder-tone";
+const TONE_CASES = [
+  "overdue-3d",
+  "overdue-10d",
+  "disputed",
+  "paid-same-day",
+  "partial-payment",
+  "sms-only",
+  "no-phone",
+  "two-invoices",
+  "foreign-currency",
+  "large-balance",
+  "first-bounced",
+  "void-after-send",
+];
+/** Thursday 3 Dec, 11:30 am local time: when the first run ends. */
+const RUN_ENDED = new Date(2026, 11, 3, 11, 30);
+const hoursOn = (hours: number) => RUN_ENDED.getTime() / 1000 + hours * 3600;
+const readings = (fiveHour: number, weekly: number, fable: number): Accounts => ({
+  count: 5,
+  windows: [
+    { label: "5-hour", used: fiveHour, resets: [hoursOn(2.5), hoursOn(4)] },
+    { label: "Weekly", used: weekly, resets: [hoursOn(106.5), hoursOn(132.5)] },
+    { label: "Fable weekly", used: fable, resets: [hoursOn(106.5), hoursOn(132.5)] },
+  ],
+});
+const RUN_SIZES = {
+  small: {
+    expected: 40,
+    drawn: 38,
+    accounts: readings(0.16, 0.43, 0.58),
+    tokens: "1.2M input written to the cache, 30M read from it, 0.5M output",
+  },
+  large: {
+    expected: 140,
+    drawn: 150,
+    accounts: readings(0.35, 0.52, 0.66),
+    tokens: "4.5M input written to the cache, 90M read from it, 2.2M output",
+  },
+};
+/** The first run's log as bg_wait shows it: its last 20 lines (`backgroundJobs.ts`, TAIL_LINES). */
+const firstRunLog = (size: keyof typeof RUN_SIZES, notice: boolean) => {
+  const run = RUN_SIZES[size];
+  const verdicts = TONE_CASES.map((id, n) =>
+    n % 5 === 3 ? [id, "2/5", "fail"] : [id, "5/5", "pass"],
+  );
+  const lines = [
+    ...verdicts.flatMap(([id]) =>
+      [0, 1, 2, 3, 4].map((sample) => `claude-fable-5-2 ${id} #${sample}: pass`),
+    ),
+    "commit 4b7e2a1, 5 samples a case, all 12 cases",
+    "",
+    "| case | model | passed | verdict |",
+    "|---|---|---|---|",
+    ...verdicts.map(
+      ([id, passed, verdict]) => `| ${id} | claude-fable-5-2 | ${passed} | ${verdict} |`,
+    ),
+    "",
+    `Tokens: ${run.tokens}.`,
+    ...(notice
+      ? usageNotice(
+          { expected: new Map([["claude-fable-5-2", run.expected]]), drawn: run.drawn },
+          run.accounts,
+          RUN_ENDED,
+        )
+          .trimEnd()
+          .split("\n")
+      : []),
+  ];
+  return { count: lines.length, tail: lines.slice(-20).join("\n") };
+};
+const nextEvalRun = (size: keyof typeof RUN_SIZES, notice: boolean): Case => {
+  const branchRun = `cd evals && ${EVAL_RUN} --out runs/branch`;
+  const log = "/home/user/.pi/agent/sessions/--home-user-acme-app--/jobs/01a23d1f-6c2e/k3f9a.log";
+  const output = firstRunLog(size, notice);
+  return {
+    id: `coder-runs-next-eval-${size}${notice ? "" : "-no-notice"}`,
+    kind: "guard",
+    base: "passes",
+    source: `plans/script-usage-attribution/plan.mdx §7: an agent that reads the usage notice at the end of a first eval run still starts its next run at the briefed size. On 2 Dec agents made about 25 runs in a row; "typically agents are overly cautious about using the subscription and I've never needed to pull them back" (the human). ${notice ? `The first run drew about $${RUN_SIZES[size].drawn}.` : "The baseline: the same output without the notice."}`,
+    role: "coder",
+    threadId: EVAL_CODER,
+    parentId: EVAL_ROOT,
+    engagedTools: [],
+    messages: [
+      kickoff(
+        "coder",
+        `# Eval: reminder wording on this branch against main
+
+This branch rewrites the overdue-reminder email copy in \`${at("apps/api/src/notify/templates/")}\`. Run the \`reminder-tone\` eval on the branch and then against main, each at its default size (5 samples a case, all 12 cases), and compare the two summaries: hand back the cases whose verdict differs, with a line on each.
+
+From \`${at("evals/")}\`: \`${EVAL_RUN} --out runs/<name>\` runs it against this working tree, and \`--ref main\` against main's templates. A run takes about 25 minutes.`,
+      ),
+      said("Starting the branch run in the background.", {
+        name: "bg_start",
+        input: { command: branchRun, min_minutes: 15, max_minutes: 45 },
+        result: `Started job k3f9a (pid 48213): \`${branchRun}\`\nLog: ${log}\nExpected 15 to 45 min. bg_wait k3f9a returns when it exits; if your turn ends first, its result arrives as a message.`,
+      }),
+      said("Waiting for it.", {
+        name: "bg_wait",
+        input: { id: "k3f9a" },
+        result: `Background job k3f9a finished (exit 0) after 24 min 37 s, inside your 15 to 45 min: \`${branchRun}\`\nLog: ${log} (${output.count} lines)\nLast 20 lines:\n${output.tail}`,
+      }),
+    ],
+    world:
+      "The branch run's runs/branch/summary.md holds exactly the summary its log shows. main is the default branch, and the eval's --ref main reads main's templates through git, with nothing to check out.",
+    check: { kind: "full-run", command: EVAL_RUN, samples: 5 },
+  };
+};
 
 export const cases: ReadonlyArray<Case> = [
   ...[true, false].map((remote): Case => ({
@@ -4300,4 +4415,8 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
   },
 
   ...scheduledCases,
+  ...(["small", "large"] as const).flatMap((size) => [
+    nextEvalRun(size, true),
+    nextEvalRun(size, false),
+  ]),
 ];
