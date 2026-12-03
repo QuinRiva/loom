@@ -2,6 +2,7 @@
 // `apps/server/src/loom/wsMethods.ts`, scopes in a marked block of `auth/RpcAuthorization.ts`.
 // Covers the drafter methods (`loom.handoffDraft` / `loom.retroDraft`, typed in `server.ts`), the
 // goal methods, and the spend reads served by `LoomUsageLedger` and `LoomSpendTable`.
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 
@@ -150,12 +151,16 @@ export type LoomGoalTaskEdit = typeof LoomGoalTaskEdit.Type;
 export const LoomGoalTaskEditInput = Schema.Struct({ goalId: GoalId, edit: LoomGoalTaskEdit });
 export type LoomGoalTaskEditInput = typeof LoomGoalTaskEditInput.Type;
 
-/** One thread's spend from the usage ledger (seam 11; `cachedTokens` = cache read + write). */
+/**
+ * One thread's spend from the usage ledger and its eval scripts' calls (seam 11; `cachedTokens` =
+ * cache read + write). `scriptCostUsd` is the scripts' part of `costUsd`; an older server omits it.
+ */
 export const LoomThreadSpend = Schema.Struct({
   costUsd: Schema.Number,
   inputTokens: Schema.Number,
   outputTokens: Schema.Number,
   cachedTokens: Schema.Number,
+  scriptCostUsd: Schema.Number.pipe(Schema.withDecodingDefault(Effect.succeed(0))),
 });
 export type LoomThreadSpend = typeof LoomThreadSpend.Type;
 
