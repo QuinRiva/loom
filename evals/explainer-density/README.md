@@ -13,9 +13,9 @@ pnpm explainer-density --out runs/<name> --skills-ref <base> --skills-ref <chang
 
 - Model: `claude-fable-5-1`, the default in Carl's pi settings, at effort `high` with adaptive thinking, as pi sends it. Override with `--model` and `--effort`.
 - Route: loom's local CLIProxyAPI pool (`localhost:8317`, key in `~/cli-proxy/.apikey`) when that key exists, which is how pi reaches Claude on the cockpit machine; otherwise the `vibeproxy` provider in `~/.codex/config.toml`. Either way a run costs proxy quota, not a key.
-- Flags: `--samples <n>` per arm (default 5), `--concurrency <n>` (default 5). Each sample starts the system prompt with a fresh session line, so no cache serves an earlier sample.
+- Flags: `--samples <n>` per arm (default 5), `--concurrency <n>` (default 5).
 - Output: `samples/<arm>-<case>-<n>.mdx` (the section each sample wrote), `results.ndjson` (one graded row per sample) and `summary.md` (one row per arm).
-- Cost: about 20k input tokens a sample. A four-arm run of five samples is about 400k input and 120k output tokens; `summary.md` records the actual figure.
+- Cost: the shared Claude subscription pool's five-hour quota, the same quota Carl's sessions draw on. Each arm and case has a prompt of about 20k tokens: a one-token request writes it to the prompt cache first, and that pair's samples, sent after it, read it at a tenth of the price or less. A four-arm run of five samples (20 samples on the one case) draws about 80k input tokens written to the cache, 400k read from it and 40k to 60k output, about $3 to $4 at pi's prices, most of it output; before the cache was shared it wrote all 400k, about $7 to $8. `summary.md` records the actual split.
 
 ## The grader
 

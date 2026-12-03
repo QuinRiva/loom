@@ -2,7 +2,6 @@
 // An eval script, not server code: it shells out to git and reads files directly.
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeChildProcess from "node:child_process";
-import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -73,7 +72,7 @@ const decodeResponse = Schema.decodeUnknownSync(
       content: Schema.Array(
         Schema.Struct({ type: Schema.String, text: Schema.optional(Schema.String) }),
       ),
-      // The proxy marks the system prompt for caching, so input arrives split three ways.
+      // Input arrives split three ways: uncached, written to the cache, read from it.
       usage: Schema.Struct({
         input_tokens: Schema.Number,
         cache_creation_input_tokens: Schema.optional(Schema.Number),
@@ -85,8 +84,13 @@ const decodeResponse = Schema.decodeUnknownSync(
 );
 const encodeRow = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
-// The parameters pi sends this model at Carl's default thinking level.
-const post = Effect.fn("explainerDensity.post")(function* (system: string, prompt: string) {
+// The parameters pi sends this model at Carl's default thinking level. The request marks its own
+// cache breakpoint: without one the proxy adds a one-hour breakpoint, which costs more to write.
+const post = Effect.fn("explainerDensity.post")(function* (
+  system: string,
+  prompt: string,
+  maxTokens = 32000,
+) {
   const client = (yield* HttpClient.HttpClient).pipe(
     HttpClient.retryTransient({
       retryOn: "errors-and-responses",
@@ -98,9 +102,10 @@ const post = Effect.fn("explainerDensity.post")(function* (system: string, promp
     HttpClientRequest.setHeaders({ ...proxy.headers, "anthropic-version": "2023-06-01" }),
     HttpClientRequest.bodyJson({
       model: values.model,
-      max_tokens: 32000,
+      max_tokens: maxTokens,
       thinking: { type: "adaptive" },
       output_config: { effort: values.effort },
+      cache_control: { type: "ephemeral" },
       system,
       messages: [{ role: "user", content: prompt }],
     }),
@@ -121,9 +126,7 @@ const runSample = Effect.fn("explainerDensity.sample")(function* (
   entry: (typeof cases)[number],
   n: number,
 ) {
-  // A fresh first line keeps any prompt or response cache from serving an earlier sample.
-  const nonce = NodeCrypto.randomUUID();
-  const response = yield* post(`Session ${nonce}.\n\n${arm.system}`, entry.prompt);
+  const response = yield* post(arm.system, entry.prompt);
   const mdx = unfence(
     response.content
       .filter((part) => part.type === "text")
@@ -139,10 +142,8 @@ const runSample = Effect.fn("explainerDensity.sample")(function* (
     sample: n,
     file,
     ...grade(mdx),
-    input:
-      response.usage.input_tokens +
-      (response.usage.cache_creation_input_tokens ?? 0) +
-      (response.usage.cache_read_input_tokens ?? 0),
+    input: response.usage.input_tokens + (response.usage.cache_creation_input_tokens ?? 0),
+    cached: response.usage.cache_read_input_tokens ?? 0,
     output: response.usage.output_tokens,
   };
 });
@@ -164,13 +165,27 @@ const summary = await Effect.runPromise(
   Effect.gen(function* () {
     NodeFS.mkdirSync(NodePath.join(outDirectory, "samples"), { recursive: true });
     const samples = Number(values.samples);
+    // Samples sent together would each write the prompt to the cache. A one-token request writes it
+    // first, once per arm and case, and that pair's samples wait for it, then read the prompt.
+    const pairs = yield* Effect.forEach(
+      arms.flatMap((arm) => cases.map((entry) => ({ arm, entry }))),
+      ({ arm, entry }) =>
+        Effect.map(
+          Effect.cached(
+            post(arm.system, entry.prompt, 1).pipe(
+              Effect.map((warm) => warm.usage.cache_creation_input_tokens ?? 0),
+              Effect.catchCause(() => Effect.succeed(0)),
+            ),
+          ),
+          (warm) => ({ arm, entry, warm }),
+        ),
+    );
     const rows = yield* Effect.forEach(
-      arms.flatMap((arm) =>
-        cases.flatMap((entry) => Array.from({ length: samples }, (_, n) => ({ arm, entry, n }))),
-      ),
-      ({ arm, entry, n }) => sample(arm, entry, n),
+      pairs.flatMap((pair) => Array.from({ length: samples }, (_, n) => ({ ...pair, n }))),
+      ({ arm, entry, warm, n }) => Effect.andThen(warm, sample(arm, entry, n)),
       { concurrency: Number(values.concurrency) },
     );
+    const primed = (yield* Effect.forEach(pairs, (pair) => pair.warm)).reduce((a, b) => a + b, 0);
     NodeFS.writeFileSync(
       NodePath.join(outDirectory, "results.ndjson"),
       rows.map((row) => encodeRow(row)).join("\n") + "\n",
@@ -196,10 +211,11 @@ const summary = await Effect.runPromise(
     }
     const all = rows.filter(graded);
     const input = all.reduce((sum, row) => sum + row.input, 0);
+    const cached = all.reduce((sum, row) => sum + row.cached, 0);
     const output = all.reduce((sum, row) => sum + row.output, 0);
     lines.push(
       "",
-      `Counts are sums over each arm's outputs. Tokens: ${input} input, ${output} output (thinking included), ${input + output} total.`,
+      `Counts are sums over each arm's outputs. Tokens: ${input + primed} input uncached or written to the cache (${primed} of it by the one-token requests that write each prompt first), ${cached} input read from the cache, ${output} output (thinking included).`,
     );
     const report = lines.join("\n") + "\n";
     NodeFS.writeFileSync(NodePath.join(outDirectory, "summary.md"), report);
