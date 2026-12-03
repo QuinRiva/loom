@@ -406,7 +406,7 @@ The build is this plan's text as committed, with these departures and measuremen
   - A six-case run at five samples: $11 expected, $19 drawn, 1.7 times.
   - The four-case model check: $3.51 expected, $1.30 drawn, 2.7 times high.
   - A long case alone can miss by more: `planner-plan-under-approved-brief` cost about 4 times its estimate. A mixed run stays within a factor of two because short cases come in under.
-- **The end notice keeps the accounts' readings.** Both section 7 cases passed with and without the notice, 40 of 40 samples on Fable 5.2 and Opus 5.5, so the plan's default applied. The point was put to the owner as an open question and built on the default; `END_NOTICE_READINGS` in the shared file switches it.
+- **The end notice keeps the accounts' readings.** Both section 7 cases passed with and without the notice, 40 of 40 samples on Fable 5.2 and Opus 5.5, so the plan's default applied. The owner chose that default on 3 Dec: "Keep them at the end if the model check passes". `END_NOTICE_READINGS` in the shared file switches it.
   - Some Opus samples read the figures as a go or no-go check before going ahead ("the usage meters have room for a second run").
   - Not tested: readings near the limits, and an agent stopping a run on seeing the start notice.
 - **The notice gained one line after the model check.** When a run uses a model pi has no price for, both notices say its calls are not in the dollars shown, where they would otherwise have counted as $0. The cases were not run again for it. <Sidenote>Commit `449b17d870`.</Sidenote>
