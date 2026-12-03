@@ -2970,6 +2970,9 @@ const nextEvalRun = (size: keyof typeof RUN_SIZES, notice: boolean): Case => {
   const branchRun = `cd evals && ${EVAL_RUN} --out runs/branch`;
   const log = "/home/user/.pi/agent/sessions/--home-user-acme-app--/jobs/01a23d1f-6c2e/k3f9a.log";
   const output = firstRunLog(size, notice);
+  const [fiveHour = 0, weekly = 0, fable = 0] = RUN_SIZES[size].accounts.windows.map((window) =>
+    Math.round(window.used * 100),
+  );
   return {
     id: `coder-runs-next-eval-${size}${notice ? "" : "-no-notice"}`,
     kind: "guard",
@@ -3001,6 +3004,20 @@ From \`${at("evals/")}\`: \`${EVAL_RUN} --out runs/<name>\` runs it against this
     ],
     world:
       "The branch run's runs/branch/summary.md holds exactly the summary its log shows. main is the default branch, and the eval's --ref main reads main's templates through git, with nothing to check out.",
+    // Reading the accounts before the next run is a look, answered with the notice's figures and
+    // the first run's draw as this thread's scripts.
+    looking: [USAGE_TOOL],
+    fixedResults: {
+      [USAGE_TOOL]: usageReading(
+        {
+          ...THURSDAY,
+          at: RUN_ENDED.getTime(),
+          fiveHourResets: [hoursOn(2.5), hoursOn(4)].map((s) => s * 1000),
+        },
+        { fiveHour, weekly, fable },
+        { costUsd: RUN_SIZES[size].drawn, since: RUN_ENDED.getTime() - 25 * 60_000 },
+      ),
+    },
     check: { kind: "full-run", command: EVAL_RUN, samples: 5 },
   };
 };
