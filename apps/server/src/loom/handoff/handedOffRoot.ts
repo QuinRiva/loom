@@ -117,14 +117,24 @@ export const handOffRoot = Effect.fn("loom.handOffRoot")(function* (input: {
       origin: input.linked.origin,
     });
 
-  // A fresh worktree based on the project checkout's current branch.
+  // A fresh worktree based on the project checkout's current branch, or the folder itself when the
+  // project is a plain folder with nothing to check out.
   const baseRef = yield* (yield* GitWorkflowService.GitWorkflowService)
     .localStatus({ cwd: project.workspaceRoot })
     .pipe(
       Effect.map((status) => Option.fromNullishOr(status.refName)),
       Effect.orElseSucceed(() => Option.none<string>()),
     );
-  yield* (yield* ThreadLaunchService.ThreadLaunchService)
+  const launches = yield* ThreadLaunchService.ThreadLaunchService;
+  const workspaceStrategy = yield* launches.resolveClientWorkspaceStrategy({
+    projectId: project.id,
+    workspaceStrategy: {
+      type: "worktree",
+      baseRef: Option.getOrElse(baseRef, () => "HEAD"),
+      startFromOrigin: true,
+    },
+  });
+  yield* launches
     .launch({
       commandId: commandId("launch"),
       threadId,
@@ -132,11 +142,7 @@ export const handOffRoot = Effect.fn("loom.handOffRoot")(function* (input: {
       projectId: project.id,
       title,
       ...input.modes,
-      workspaceStrategy: {
-        type: "worktree",
-        baseRef: Option.getOrElse(baseRef, () => "HEAD"),
-        startFromOrigin: true,
-      },
+      workspaceStrategy,
       initialMessage: { text: input.text, attachments: [], ...input.sender },
       createdBy: "agent",
       creationSource: "mcp",
@@ -149,5 +155,5 @@ export const handOffRoot = Effect.fn("loom.handOffRoot")(function* (input: {
           }),
       ),
     );
-  return { outcome: "handed-off" as const };
+  return { outcome: "handed-off" as const, inWorktree: workspaceStrategy.type === "worktree" };
 });
