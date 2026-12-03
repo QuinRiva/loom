@@ -38,6 +38,9 @@ import { callAs, makeHandlerTestLayer } from "./handlers.testkit.ts";
 
 const projectId = ProjectId.make("project:loom-test");
 
+/** The project is a plain folder with nothing to check out. */
+let plainFolder = false;
+
 /** What each stubbed launch saw: its input and whether the thread already carried a goal. */
 const launches: Array<{
   readonly input: ThreadLaunchService.ThreadLaunchInput;
@@ -76,7 +79,8 @@ const LaunchStub = Layer.effect(
         }).pipe(Effect.orDie),
       checkWorktreeBase: () => Effect.die("unused"),
       isNonGitProject: () => Effect.die("unused"),
-      resolveClientWorkspaceStrategy: () => Effect.die("unused"),
+      resolveClientWorkspaceStrategy: (input) =>
+        Effect.succeed(plainFolder ? { type: "root" } : input.workspaceStrategy),
       retryPreparation: () => Effect.die("unused"),
       prepareRun: () => Effect.die("unused"),
     });
@@ -188,6 +192,24 @@ it.layer(TestLayer)("staged roots, handoff and title", (it) => {
         (yield* store.getWorkstream(caller))!.handoffDestinations.map((entry) => entry.threadId),
         [threadId],
       );
+    }),
+  );
+
+  it.effect("goal_handoff into a plain folder starts its root in the folder", () =>
+    Effect.gen(function* () {
+      const { root: caller } = yield* goalRoot("handoff-plain");
+      plainFolder = true;
+      const result = yield* callAs(caller, "goal_handoff", {
+        title: "Plain folder helper",
+        description: "Refit the helper.",
+        brief: "Refit the routing helper.",
+      }).pipe(Effect.ensuring(Effect.sync(() => (plainFolder = false))));
+      assert.isFalse(result.isError, result.text);
+      assert.include(
+        result.text,
+        "is starting on your brief in the project folder, which is not a Git repository.",
+      );
+      assert.deepEqual(launches.at(-1)!.input.workspaceStrategy, { type: "root" });
     }),
   );
 

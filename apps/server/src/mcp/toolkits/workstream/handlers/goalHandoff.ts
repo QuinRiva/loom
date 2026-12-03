@@ -155,5 +155,5 @@ export const goalHandoff = Effect.fn("LoomToolkit.goalHandoff")(function* (
     return yield* fail(renderHandoffDuplicates(handedOff.duplicates));
   yield* recordHandoff(caller, workstream, key, { goalId, threadId });
 
-  return `Handed off new goal ${goalId} (${title}) in project '${project.title}': its root session ${threadId} is starting on your brief in a fresh worktree.`;
+  return `Handed off new goal ${goalId} (${title}) in project '${project.title}': its root session ${threadId} is starting on your brief ${handedOff.inWorktree ? "in a fresh worktree" : "in the project folder, which is not a Git repository"}.`;
 });

@@ -128,7 +128,7 @@ const launchingStubs = (launches: Array<ThreadLaunchService.ThreadLaunchInput>) 
           isNonGitProject: () => Effect.die("unused"),
           retryPreparation: () => Effect.die("unused"),
           prepareRun: () => Effect.die("unused"),
-          resolveClientWorkspaceStrategy: () => Effect.die("unused"),
+          resolveClientWorkspaceStrategy: (input) => Effect.succeed(input.workspaceStrategy),
         }),
       ),
     ),
