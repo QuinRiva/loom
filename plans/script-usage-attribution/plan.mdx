@@ -401,7 +401,7 @@ The build is this plan's text as committed, with these departures and measuremen
 
 - **The evals' shared code is in `evals/shared/claude.loom.ts`, not `evals/shared/proxy.ts`.** `proxy.ts` is an upstream file, and a sizeable Loom addition there would be dropped at the next upstream pull.
 - **Rows without an execution id take their id from the log's row number.** Only 158,000 of the log's 354,000 rows carry an execution id, and none before November, so those rows are stored as `proxy:row-<rowid>`.
-- **The expected draw is estimated from prompt size, not from a fixed output per sample.** For `loom-handback` the reads and output per sample grow with the prompt, fitted to about 3,500 earlier attempts. <Sidenote>Commit `4395df1154`.</Sidenote>
+- **The expected draw is estimated from prompt size, not from a fixed output per sample.** For `loom-handback` the reads and output per sample grow with the prompt, fitted to about 3,500 earlier attempts. <Sidenote>Commit `ddc24209ff`.</Sidenote>
   - One-sample runs: $0.31 expected against $0.29 drawn, and $0.36 against $0.38.
   - A six-case run at five samples: $11 expected, $19 drawn, 1.7 times.
   - The four-case model check: $3.51 expected, $1.30 drawn, 2.7 times high.
@@ -409,9 +409,8 @@ The build is this plan's text as committed, with these departures and measuremen
 - **The end notice keeps the accounts' readings.** Both section 7 cases passed with and without the notice, 40 of 40 samples on Fable 5.2 and Opus 5.5, so the plan's default applied. The owner chose that default on 3 Dec: "Keep them at the end if the model check passes". `END_NOTICE_READINGS` in the shared file switches it.
   - Some Opus samples read the figures as a go or no-go check before going ahead ("the usage meters have room for a second run").
   - Not tested: readings near the limits, and an agent stopping a run on seeing the start notice.
-- **The notice gained one line after the model check.** When a run uses a model pi has no price for, both notices say its calls are not in the dollars shown, where they would otherwise have counted as $0. The cases were not run again for it. <Sidenote>Commit `449b17d870`.</Sidenote>
+- **The notice gained one line after the model check.** When a run uses a model pi has no price for, both notices say its calls are not in the dollars shown, where they would otherwise have counted as $0. The cases were not run again for it. <Sidenote>Commit `a2e1a9994b`.</Sidenote>
 - **An idle look is not always one bounded query.** The reader stores only calls that are not pi's, so after a restart it re-reads the log from the last stored call. After a quiet week that is about 100,000 rows in passes of a few milliseconds, and nothing is stored twice.
-- **The `loom-handback` README no longer gives a dollar figure for a full run.** The suite is now 73 case and model pairs and no full run has been measured at that size; the run prints its own expected and actual draw.
 - **Five test calls from planning are stored under a thread id that matches no thread.** They used an earlier tag format. Together they cost $0.009 and show nowhere.
 - **Seen on a dev instance reading the live proxy log.**
   - The backfill finished within three minutes of boot. Calls from caller `node` between 3 Nov and 2 Dec came to $2,727.51, and 2 Dec alone to $807.25, against this plan's $2,730 and $807.
@@ -419,4 +418,10 @@ The build is this plan's text as committed, with these departures and measuremen
   - The thread's spend block read $0.75 with "of which scripts it ran" $0.29 after the one-sample run, then climbed through $2.13, $5.78 and $8.13 to $19.52 during the six-case run. The workstream total rose by exactly that run's $19.23.
   - A plain `curl` call and a run with no thread id were each stored with no thread, and no call from pi's own client was stored.
   - During the 45-minute pass, 1,595 untagged eval calls worth $39 arrived from a checkout without this branch, and were stored with no thread.
-- **Two things the Usage page goal changes after this merges**, by its own approved plan (`plans/usage-page-redesign/plan.mdx` on branch `t3/usage-page-gap-analysis`). Its grouped query replaces `topSpend` as the Usage page's list and carries these rows itself. It also moves the reader's resume point to a table of proxy totals, when the reader starts totalling every call in the log.
+- **Rebased onto `main` after the usage reading (#646) and the Usage page table (#647) merged.**
+  - The table is migration 1074; the usage reading took 1073.
+  - The Usage page's grouped query (`SpendTable.ts`) carries a thread's off-turn rows, so a thread, workstream or goal row counts its scripts once and shows "of which scripts it ran"; it fills the consult share the same way for that goal's second stage. `topSpend` in `LoomUsageLedger.ts`, unused once the grouped query replaced it, is deleted.
+  - The usage reading names what the thread's scripts drew, when above zero, from this table.
+  - The four section 7 cases moved onto `main`'s `full-run` check. `main` gave the coder `subscription_usage`, and a baseline agent that read it before its second run was graded as stopping; the cases now answer it as a look, with the notice's figures. They then passed 40 of 40 again. The `loom-handback` README keeps `main`'s measured full-run cost.
+  - On a dev instance reading the live proxy log, this thread's spend block read $4.59 with $2.27 of scripts, the same on its Usage page row; its workstream and goal rows read $91.89 with $23.84 of scripts, and the ledger plus those scripts came to the same.
+- **The Usage page goal's second stage moves the reader's resume point** to a table of proxy totals, when the reader starts totalling every call in the log (`plans/usage-page-redesign/plan.mdx` section 6).
