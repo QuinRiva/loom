@@ -103,6 +103,8 @@ The dry run does not prove the real push. The first cockpit deploy after `publis
 
 The words for the Settings row are built in `deployWords` in `packages/client-runtime/src/state/loom/deploy.ts`, and they hard-code "main" three times. The server's `available` event is the first thing a client receives from a server that can deploy itself. It gains two optional fields: `ref`, the store's `defaultRef`, and `ahead`, true when the running release has commits the branch lacks. `countPrsBehind` in `LoomDeploy.ts` already fetches the branch every five minutes. It adds one `git rev-list --count` in the other direction.
 
+The server sends `available` again only when the count changes. That comparison must include `ahead`, or a change at zero PRs behind never reaches the row.
+
 This is the whole of Carl's answer on staying in step, "Sloth shows it is behind, and you press Deploy". Nothing on sloth starts a deploy by itself.
 
 <Table
@@ -116,7 +118,9 @@ This is the whole of Carl's answer on staying in step, "Sloth shows it is behind
   ]}
 />
 
-**Why "ahead" is in.** The brief decides that `back` on cockpit moves the branch back. Without this field, a sloth that had already taken the backed-out release counts zero PRs behind and reads "up to date". That is false at the one moment the two machines differ. Cockpit shows the same wording only when it runs a commit that is not on main, where today's "up to date with main" is equally false. In every other state cockpit's words are unchanged, and the existing tests in `deploy.test.ts` pin them.
+**"Ahead" replaces only "up to date".** With one or more PRs behind, the row gives the count as it does today, whatever `ahead` says. So the only words that change on cockpit are a false "up to date with main".
+
+**Why "ahead" is in.** The brief decides that `back` on cockpit moves the branch back. Without this field, a sloth that had already taken the backed-out release counts zero PRs behind and reads "up to date". That is false at the one moment the two machines differ. Cockpit shows the same wording only when it runs a commit that is not on main and is no PRs behind it. Every cockpit deploy so far has been from main. In every other state cockpit's words are unchanged, and the existing tests in `deploy.test.ts` pin them.
 
 **What Carl does when sloth is ahead** is his call. It is written in the operating notes and not automated. `loom-deploy back` on sloth returns to its previous release and that release's database. Deploy builds cockpit's older commit, and the trial start refuses it if it cannot run on sloth's newer data.
 
@@ -150,9 +154,9 @@ This is the brief's first open item. Every check runs before the build except th
     ["This is the installer's machine", "`~/.local/state/loom-home-install/` holds the installer's finished steps, Node's folder and the port; `node` and `pnpm` run from that folder; `git`, `systemd-run` and `setpriv` are found (all three ship with Ubuntu, so nothing is installed); not root; not inside a Loom thread", "Any fails. Run from a Loom thread, the move would restart the Loom the thread runs in. On cockpit this check alone stops the script"],
     ["Node and pnpm match the release", "`engines.node` and `packageManager` in the fetched `package.json` against `node --version` and `pnpm --version`", "They differ: a Node or pnpm upgrade is a by-hand step first, as the brief says. Both are unchanged between sloth's commit and main today"],
     ["The commit sloth runs", "`git -C ~/loom rev-parse HEAD` and `git status` for tracked files. The script prints whether it is `b9d92b0`, the commit the installer pinned, or a later by-hand update", "Tracked files are modified, or (checked after the mirror is fetched, before the build) the commit is not an ancestor of cockpit's, because sloth's data would then be newer than the release"],
-    ["The service file is untouched", "The installed `loom-home.service` against the installer's template with this machine's Node folder and port filled in, comments ignored; no drop-in files; the service is enabled", "Any line differs. The script prints the lines so nothing added by hand is silently dropped"],
+    ["The service file is untouched", "The installed `loom-home.service` against the installer's template with this machine's Node folder and port filled in, comments ignored; no drop-in files; the service is enabled. The template's 20 lines are embedded in the move script, because pi-home is private and its checkout on sloth may have moved on", "Any line differs. The script prints the lines so nothing added by hand is silently dropped"],
     ["Loom is healthy now", "The service is active and answers on its port", "It is not: a failed move must have a working state to return to"],
-    ["Nothing is in the way", "`~/loom-releases` is absent or was made by an earlier run of this script; Loom's home has no launcher state; no `loom-deploy` command exists", "Any is present. On cockpit this check stops the script as well"],
+    ["Nothing is in the way", "`~/loom-releases` is absent or was made by an earlier run of this script; Loom's home has no launcher state; no `loom-deploy` command exists; pi's skills folder holds no `.loom-managed.json`, the file a store leaves when it has linked skills there", "Any is present. On cockpit this check stops the script as well. The last part means the script can never relink a skills folder another store already manages, whatever was or was not overridden"],
     ["Disk", "Free space against three times the size of `~/loom`, plus twice the database, plus 2 GB for the mirror", "There is less. Both figures are printed either way"],
     [{ "md": "Build time", "tone": "info" }, "Measured by doing the build, with Loom running throughout, and printed", "Never; it is a measurement. The brief's unknown is answered in the script's report"],
     [{ "md": "The release starts on sloth's data", "tone": "info" }, "After the build: the release's own `trial-start`, the same check every deploy runs, on a slice of sloth's database and its real settings file", "The trial fails. Loom has not been stopped"]
@@ -172,14 +176,18 @@ The installed service file and the `loom` and `loom-pi` commands are copied to `
 The new release's own `loom-deploy adopt` writes the launcher's state and points `current` at the release. The service file is written from the template, systemd reloads, the service starts. The script waits up to two minutes for Loom to answer.
 </Step>
 <Step at="4" tone="risk" title="If it does not answer: put back" badge="automatic">
-Stop the service, restore the old service file and the database copy, remove the launcher state, start the old install and wait for it to answer. The script prints the last lines of the journal and exits non-zero. The built release stays in the store, so a second run after a fix does not rebuild.
+Stop the service and confirm nothing accepts connections on the port. Restore the old service file, then the database, then `settings.json`. Remove the launcher state, start the old install and wait for it to answer.
+
+The database is restored as the engine's own `restoreCopy` in `cli.ts` does it. Each saved file is copied back over the live one, and **a live `-wal` or `-shm` that the copy does not have is deleted**. By this point the new release has usually migrated the database and written to it. If it was killed and not shut down cleanly, its `-wal` is still there. Left beside the restored file, SQLite would replay the new release's pages onto the old database.
+
+The script prints the last lines of the journal and exits non-zero. The built release stays in the store, so a second run after a fix does not rebuild.
 </Step>
 <Step at="5" tone="success" title="If it answers: finish" badge="downtime ends">
 Run the release's `after-accept`, which records it in the store and links Loom's own skills into pi's skills folder. Rewrite `loom` and `loom-pi` to run from `current`, and add a `loom-deploy` command that puts Node on the search path first. Print `loom-deploy status` and a report: the commit moved from and to, the build time, disk used and free, where the copy is, and the one command that goes back. The report is also saved beside the installer's state for pasting back.
 </Step>
 </Steps>
 
-The way back later is `bash ~/loom-releases/current/deploy/home/move-to-loom-deploy.sh back`. It does step 4 on purpose, after saying that everything written since the move is lost. The old install at `~/loom` is never modified or deleted, and the move script stays in the repository until Carl says the old install can go.
+The way back later is `bash ~/loom-releases/current/deploy/home/move-to-loom-deploy.sh back`. It runs the same put-back function as step 4, on purpose, and puts the old `loom` and `loom-pi` commands back as well. It first says that everything written since the move is lost. The old install at `~/loom` is never modified or deleted, and the move script stays in the repository until Carl says the old install can go.
 
 ### 4.3 What the script writes for sloth
 
@@ -205,7 +213,7 @@ The template carries placeholders for the store and the home folder, not `%h` pa
 
 The home, port and Node folder are read from the machine, not fixed in the script. Every key the brief's table leaves out is absent: no `mobile`, no `bridge`, no `refreshCheckouts`, no `reapBeforeStart`, no `backupDir`. The script ends by asserting the file has no `mobile` key. `piSkillsDir` is set, as the brief assumes. It adds the listing of Loom's five shared skills to every thread on sloth, about 3 KB, and removing the key undoes it at the next deploy.
 
-**Parameters.** Every path and name the move script uses has sloth's value as its default and an environment variable that overrides it. They are the old install, Loom's home, the unit name, the store, the installer's state folder, the folder for commands and the repository address. One more holds a JSON object merged into the settings the script writes. On sloth none is set. The rehearsal sets all of them.
+**Parameters.** Every path and name the move script uses has sloth's value as its default and an environment variable that overrides it. They are the old install, Loom's home, the unit name, the store, the installer's state folder, the folder for commands, pi's skills folder and the repository address. Two more exist for the rehearsal. One is the port the script probes after the switch, which defaults to the service's own. The other is a JSON object merged into the settings the script writes. On sloth none is set. The rehearsal sets every path and name to a scratch one.
 
 ## 5. Piece D: a deploy asked for from another machine
 
@@ -223,7 +231,7 @@ Carl chose "On sloth, and a cockpit thread may also pass the request to a sloth 
 - It deploys when the brief quotes the human asking for this machine to be updated. A request with no quote is an agent's wish: it does not deploy, and replies that the human must ask.
 - It runs exactly `loom-deploy deploy`, with no commit named and no flags, whatever else the brief asks for. A named commit, `--no-return`, `back` and `retry` wait for the human on that machine.
 - It runs the command itself, with no plan, no child thread and no `--wait`. Loom restarts under its turn. When the turn resumes it follows `loom-deploy status --wait` to the end and sends the last status to the asking thread with `linked_notify_thread`.
-- The asking thread tells Carl how it ended. If it has heard nothing a quarter of an hour after the hand-off, it asks the sloth thread with `linked_consult_thread`, which needs no link back from sloth.
+- The asking thread tells Carl how it ended when that message arrives, which wakes it. Nothing wakes it otherwise. If Carl asks how it went and nothing has arrived, it asks the sloth thread with `linked_consult_thread`, which needs no link back from sloth.
 </Callout>
 
 **Why this is enough.** A message from a cockpit agent saying "Carl asked" is an agent's claim. Every Loom thread already carries the general rule for that: a brief from another agent is a proposal, and the human decisions it quotes are kept.
@@ -233,7 +241,7 @@ The rule above narrows what such a quote can start to one thing: the same watche
 **Where it lives.** One section of `deploy/README.md`, about 200 words. Every release carries that file, so each machine reads the copy that matches the Loom it runs: `~/loom-releases/current/deploy/README.md` on both.
 
 - On cockpit, a thread in the Loom project already holds the pointer. The project's `AGENTS.md` sends it to `deploy/README.md` before any deploy, and `loom-deploy` with no arguments ends "See deploy/README.md".
-- On sloth, nothing is always loaded. The hand-off tells the receiving thread to read the section in its own release before acting. The rule it follows then comes from its own machine's files, not from the sender's wording.
+- On sloth, nothing is always loaded until the pi-home goal in section 6 adds its one line to the House project's `AGENTS.md`. The rule does not depend on that line: the hand-off tells the receiving thread to read the section in its own release before acting. The rule it follows then comes from its own machine's files, not from the sender's wording.
 
 <Columns>
 <Column label="Chosen: a section of the deploy notes">
@@ -276,11 +284,12 @@ No agent can reach sloth, so the proof is in two parts. A rehearsal on cockpit e
 
 ### 7.1 The rehearsal on cockpit
 
-It runs in a scratch folder under this worktree's gitignored `.t3/`, as the deploy redesign's rehearsal did. Three builds take roughly a quarter of an hour and 12 GB.
+It runs in a scratch folder under this worktree's gitignored `.t3/`, as the deploy redesign's rehearsal did. Its builds take roughly half an hour and 15 GB in all.
 
-- **Its own everything:** a store, a Loom home, a unit name and port, and an engine unit name, which the deploy notes require of a scratch store. A local bare repository stands in for GitHub.
-- **What it never touches:** it does not read or write `~/loom-releases`, does not touch `loom-cockpit`, and pushes only to that local repository. Run with no overrides on cockpit, the move script stops at two of its checks.
-- **Teardown:** the coder stops both scratch units by name, then removes the unit file and the folder, in the same thread.
+- **Its own everything:** a store, a Loom home, a unit name and port, a folder for commands and a pi skills folder. Its settings name a trial port other than cockpit's 13998 and an engine unit of its own, which the deploy notes require of a scratch store. A local bare repository stands in for GitHub.
+- **What it never touches:** it does not read or write `~/loom-releases` or `~/.pi/agent/skills`, does not touch `loom-cockpit`, and pushes only to that local repository. Run with no overrides on cockpit, the move script stops at two of its checks.
+- **Why the skills folder is named:** a release that goes live links Loom's skills into the folder its settings name, through its own store's `current`. Pointed at cockpit's real folder, the rehearsal would repoint every cockpit agent's Loom skills into a scratch store that teardown then deletes. The "Nothing is in the way" check in section 4.1 stops that even if the override is forgotten.
+- **Teardown:** the coder stops both scratch units by name, then removes the unit file and the folder, in the same thread. The last act is to confirm that every link in `~/.pi/agent/skills` named by its `.loom-managed.json` still resolves under `/home/Carl/loom-releases/current`.
 - **One thing to confirm at its first start:** the server's startup line names the scratch home as its home. A release folder inside a worktree must not fall under the rule that gives worktree checkouts their own home.
 
 <Table
@@ -294,7 +303,8 @@ It runs in a scratch folder under this worktree's gitignored `.t3/`, as the depl
     ["With `publishRef` set in the scratch store: after that deploy goes live the published branch in the local repository is its commit; after `loom-deploy back` it is the previous commit, the database is the copy from before the switch, and the row reads \"ahead of\"", "Cockpit publishes the commit it runs; `back` moves the branch; `back` returns the database"],
     ["Deploy a commit whose build fails, then one whose settings file the release cannot read. Both are called off with the reason and the server's process id is unchanged", "A release that fails to build or cannot start on your data never stops Loom"],
     ["`loom-deploy deploy <sha>` of an older commit builds exactly that commit", "Typing a commit still builds exactly that commit"],
-    ["Stand the old arrangement up again and run the move with the new service file made unable to start. The script restores the old service file and the database copy, and the old install answers", "If Loom is not answering after two minutes, the script puts it back"],
+    ["Stand the old arrangement up again and run the move with the script probing a port nothing listens on. The new release starts, migrates the database and serves; add a project through it while the script waits. The wait fails and the script puts everything back. The old install answers, the project and thread from before the move are there, the one added during the wait is gone, no `-wal` from the new release is left, and `PRAGMA integrity_check` passes", "If Loom is not answering after two minutes, the script puts it back, database included"],
+    ["The same again, but part-way through the wait every process of the new service is killed with `KILL` and the unit stopped before it restarts. Confirm a `-wal` is on disk before the wait ends. Same checks after the put-back", "The put-back is safe after a release that died and did not shut down"],
     ["Run `move-to-loom-deploy.sh back` after a good move. The old install answers on the copied database", "Going back later is one written command plus the database copy"]
   ]}
 />
