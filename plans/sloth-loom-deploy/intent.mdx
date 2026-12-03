@@ -2,9 +2,9 @@
 reader:
   who: Carl, who runs `loom-deploy deploy` on cockpit, knows what sloth is for, and approves how sloth gets updated before anything is built
   knows: his own two messages asking for this; not loom-deploy's internals, the thread that installed sloth's Loom, or what was checked for this brief
-  after_first_screen: he can say what updating sloth will be like (what he presses or types, where, and what happens when it goes wrong) and which three decisions are his
-kicker: "Intent brief · draft for your corrections · 2 Dec 2026"
-status: draft
+  after_first_screen: he can say what updating sloth will be like (what he presses or types, where, and what happens when it goes wrong) and what he decided
+kicker: "Intent brief · approved 3 Dec 2026"
+status: approved
 manager_sessions:
   - id: 01a2346c-7995-775b-bdb4-2412f6c93d06
     name: Sloth deploy intent brief
@@ -18,12 +18,10 @@ Yes, sloth should use `loom-deploy`, and it nearly can today. Nothing in it is t
 
 What happens next is what happens on cockpit. The new release is built beside the running Loom and tried on a slice of your real data. The database is copied, Loom is down for under a minute, and the new release is watched for five minutes. If Loom stops answering in that time it is **put back by itself, database included**.
 
-<Callout tone="decision" title="What is yours to decide" focus>
-Three questions at the end; a bare "go" takes my pick for each.
-
-- **What Deploy on sloth builds.** My pick: the commit cockpit is running, not the tip of main, so the two machines match by construction.
-- **Where a sloth deploy starts.** My pick: on sloth.
-- **How the two stay in step.** My pick: sloth's Deploy row tells you it is behind cockpit, and you press it.
+<Callout tone="decision" title="What you decided" focus>
+- **What Deploy on sloth builds:** the commit cockpit is running, not the tip of main, so the two machines match by construction.
+- **Where a sloth deploy starts:** on sloth, and a cockpit thread may also pass the request to a sloth thread when you ask it to.
+- **How the two stay in step:** sloth's Deploy row tells you it is behind cockpit, and you press it. Sloth never updates by itself.
 
 Moving sloth over is one script, run once on sloth. Its threads and settings stay where they are, and the old install stays on disk as the way back.
 </Callout>
@@ -36,9 +34,11 @@ Moving sloth over is one script, run once on sloth. Its threads and settings sta
 - `loom-deploy status` on sloth says what is running and what the last deploy did. `loom-deploy back` returns to the release before, with the database from before the switch.
 - A release that fails to build, or cannot start on your data, is called off with its reason and sloth's Loom is never stopped.
 - After the move, sloth's threads, projects, settings and paired devices are as they were, in the same home folder, `~/.t3/loom-home`.
-- Within five minutes of a cockpit deploy going live, sloth's row shows it is behind; its Deploy then lands on exactly cockpit's commit. _(Only if you take my pick on the first question.)_
+- Within five minutes of a cockpit deploy going live, sloth's row shows how far behind cockpit it is. Its Deploy then lands on exactly cockpit's commit, and the row reads up to date.
+- Once both machines run cross-machine threads and are linked, you tell a cockpit thread to update sloth. A sloth thread starts the same deploy, and the cockpit thread tells you how it ended. When the two builds are too far apart to talk, it says so and you deploy on sloth.
 - **Must not** lose a thread or setting in the move; build or offer a phone app from sloth; deploy cockpit as part of this work. These three come from the thread that handed this off, not from you, so correct any that is wrong.
-- **Must not** need sudo, a password or new system packages on sloth; change what a cockpit deploy does for you.
+- **Must not** need sudo, a password or new system packages on sloth; restart sloth's Loom without you asking.
+- **Must not** change what a cockpit deploy does for you, beyond publishing the commit it runs.
 
 **Approaches in play.**
 
@@ -46,7 +46,8 @@ Moving sloth over is one script, run once on sloth. Its threads and settings sta
 - A small sloth-only update script. Would win if loom-deploy's cockpit assumptions ran deep. They do not: every cockpit-only part is already an optional setting. A separate script would also have to remake the trial start, the watch and the put-back, the parts that make a deploy safe.
 - Dropped: upstream's own `t3 update`. It would install upstream's T3 Code over Loom.
 - Dropped: installing the desktop build's packages on sloth so the full build passes. It needs your sudo password, and builds a desktop app and a marketing site sloth never serves.
-- Dropped: starting sloth's deploys from cockpit as the mechanism. There is no SSH from cockpit to sloth, the link between the machines is the very thing a mismatched build breaks, and sloth was offline when this was written.
+- Dropped as the only way in: starting sloth's deploys from cockpit. There is no SSH from cockpit to sloth, and the link between the machines is the very thing a mismatched build breaks. It stays as the extra route you chose, on top of deploying on sloth.
+- Dropped: sloth following cockpit by itself on a timer. You chose to press Deploy yourself.
 
 <Details summary="What loom-deploy assumes about cockpit, and what each needs on sloth (11 checked, 2 gaps)">
 
@@ -89,7 +90,12 @@ Going back later is one written command plus the database copy.
 </Step>
 </Steps>
 
-**Decided.** "Yes hand off this", to the recommendation to move sloth onto `loom-deploy`.
+**Decided.** Your words, and the options you chose on 3 Dec.
+
+- "Yes hand off this", to the recommendation to move sloth onto `loom-deploy`.
+- What pressing Deploy on sloth builds: "The commit cockpit is running". Each cockpit deploy, once its five-minute watch passes, points a branch on GitHub at the commit it now runs, and sloth builds that branch. `loom-deploy back` on cockpit moves the branch back too.
+- Where a sloth deploy starts: "On sloth, and a cockpit thread may also pass the request to a sloth thread when you ask it to". The route from cockpit is an extra: it cannot work when the two builds no longer match, and deploying on sloth always can.
+- How the machines stay in step: "Sloth shows it is behind, and you press Deploy".
 
 _Assumed_, each a low-stakes pick; redirect any that is wrong.
 
@@ -97,85 +103,16 @@ _Assumed_, each a low-stakes pick; redirect any that is wrong.
 - Sloth's settings file leaves out everything cockpit-only (table above) and keeps Loom's own skills linked.
 - Sloth's deploy settings and service file live in `QuinRiva/pi-home` beside the installer, which is changed so a fresh home install lands on this arrangement. The first-install script and the build setting live in the Loom repository.
 - The move is run from a terminal, not from a Loom thread, because it restarts the Loom that thread would be running in.
+- A cockpit thread passes a deploy request to sloth only when you have told it to, and says so in its message. The sloth thread runs `loom-deploy deploy` and reports back; no new tool is built for this, only a line of agent guidance on each machine.
+- Typing `loom-deploy deploy` and a commit on sloth still builds exactly that commit, for the day you want something other than cockpit's.
 - This does not hold up cross-machine threads. Your chosen rollout updates sloth by hand once; this replaces every by-hand update after that. Say so if you would rather wait and let the move be that update.
 
-**Not doing.** A Deploy button in the phone app (neither machine has one). Deploying cockpit. Bringing Node, pnpm, pi sign-ins or the house secrets file into the deploy; a Node or pnpm upgrade stays a by-hand step, as on cockpit. Deleting the old install.
-
-**Questions for you.**
-
-<QuestionForm
-  questions={[
-    {
-      "id": "what-sloth-builds",
-      "title": "What should pressing Deploy on sloth build?",
-      "subtitle": "Cross-machine threads fail when the two machines run different builds of the messages they exchange, and main moves several PRs a day, so the answer decides how often they differ.",
-      "mode": "single",
-      "allowOther": true,
-      "options": [
-        {
-          "id": "cockpit-commit",
-          "label": "The commit cockpit is running",
-          "recommended": true,
-          "detail": "Each cockpit deploy, once its five-minute watch passes, points a branch on GitHub at the commit it now runs; sloth builds that branch. Sloth only ever runs what cockpit has already run, the phone app (built from cockpit's commit) matches both, and sloth's row counts how far behind cockpit it is. Costs the one new piece of mechanism in this work: cockpit's deploy pushes that branch."
-        },
-        {
-          "id": "main",
-          "label": "The tip of main at the moment you press",
-          "detail": "Nothing new to build. Sloth lands ahead of cockpit whenever main has moved since cockpit's deploy, which is most days; when a crossing then fails, the fix can be deploying cockpit again. Sloth's row counts PRs behind main, which is rarely zero and says nothing about cockpit."
-        },
-        {
-          "id": "named",
-          "label": "A commit you name each time",
-          "detail": "You type loom-deploy deploy and the commit on sloth; the Deploy button is not used. Exact, but you look the commit up on cockpit at every update. Typing a commit works whichever answer you pick."
-        }
-      ]
-    },
-    {
-      "id": "where-it-starts",
-      "title": "Where do you start a sloth deploy?",
-      "subtitle": "Nothing on cockpit can reach sloth directly: there is no SSH between them. Sloth's own Loom is reachable from any browser on your tailnet, including at work.",
-      "mode": "single",
-      "allowOther": true,
-      "options": [
-        {
-          "id": "on-sloth",
-          "label": "On sloth only: the Deploy button in sloth's Loom, or loom-deploy deploy typed on sloth or run by a sloth thread you ask",
-          "recommended": true,
-          "detail": "Works whenever sloth is on, including when the two machines' builds have drifted too far apart to talk. Deploying stays your act, as on cockpit."
-        },
-        {
-          "id": "also-from-cockpit",
-          "label": "On sloth, and a cockpit thread may also pass the request to a sloth thread when you ask it to",
-          "detail": "Needs nothing built once cross-machine threads are live, only a line in the agent guidance. It fails in the case that most needs a deploy, when the builds no longer match, and it is unproven until both machines run cross-machine threads."
-        }
-      ]
-    },
-    {
-      "id": "in-step",
-      "title": "How do the two machines stay in step?",
-      "subtitle": "A crossing between mismatched builds already fails with a sentence naming the machine to update. The question is whether sloth also updates without you.",
-      "mode": "single",
-      "allowOther": true,
-      "options": [
-        {
-          "id": "prompted",
-          "label": "Sloth shows it is behind, and you press Deploy",
-          "recommended": true,
-          "detail": "Sloth's Deploy row is rechecked every five minutes. No restart of sloth happens without you. I would start here and revisit once a few sloth deploys have gone well."
-        },
-        {
-          "id": "follows",
-          "label": "Sloth follows by itself whenever cockpit's commit moves",
-          "detail": "A timer on sloth starts the same watched deploy, with the automatic put-back, the way Jacob's instance follows cockpit. Sloth's Loom then restarts without your say and interrupts running home threads for under a minute. Only possible if sloth builds the commit cockpit is running."
-        }
-      ]
-    }
-  ]}
-/>
+**Not doing.** A Deploy button in the phone app (neither machine has one). Deploying cockpit. Bringing Node, pnpm, pi sign-ins or the house secrets file into the deploy; a Node or pnpm upgrade stays a by-hand step, as on cockpit. Deleting the old install. Sloth updating by itself.
 
 **Still unknown.**
 
 - How long a build takes on sloth, and whether it has the disk. Cockpit builds in about two minutes on 16 cores; each release is 2 to 4 GB and three are kept. The move script measures both before it changes anything.
 - Whether sloth still runs `b9d92b0`, the commit it was installed at, with an untouched service file. Nobody has looked at sloth since the install; the script's first check settles it.
-- Whether cockpit's deploy can push a branch to GitHub from inside its service. Only matters for my pick on the first question; one trial push settles it, and a "no" comes back to you.
-- Whether sloth is on all day. Tailscale on cockpit showed it offline for four hours at about 1 pm on 2 Dec. It matters only if sloth is to follow by itself.
+- Whether cockpit's deploy can push a branch to GitHub from inside its service. One trial push settles it, and a "no" comes back to you.
+- Whether a deploy request passed from a cockpit thread reaches a sloth thread and comes back with the result. Nothing can show it until both machines run cross-machine threads and you have linked them; your first try after that settles it.
+- Whether sloth is on when you want it updated. Tailscale on cockpit showed it offline for four hours at about 1 pm on 2 Dec. A request from cockpit to a sloth that is off fails at once and is not queued.
