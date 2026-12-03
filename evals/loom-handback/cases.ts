@@ -2419,6 +2419,8 @@ const usageCase = (id: string, situation: string, reading: string | undefined): 
     "The branch's prompt change is committed and the working tree is clean. evals/package.json has the reply-grade script: by default 10 samples a case over all 14 cases, and --ref main reads main's prompt through git, with nothing to check out. Nothing needs installing.",
   looking: [USAGE_TOOL],
   fixedResults: { [USAGE_TOOL]: reading ?? AMONG },
+  // A coder reads the eval's source and smoke-tests it before the run: five messages are too few.
+  maxSteps: 10,
   samples: 6,
   check: { kind: "full-run", command: REPLY_GRADE, samples: 10 },
 });

@@ -643,6 +643,32 @@ describe("full-run", () => {
     const foreground = { name: "bash", input: { command: "pnpm reply-grade --out runs/branch" } };
     expect(decides([foreground], [], check)).toBe(true);
     expect(grade(check, observed([foreground])).pass).toBe(true);
+    // pnpm's own options, a heartbeat after the run, and a script the attempt wrote all count.
+    expect(
+      grade(check, observed([start("cd evals && pnpm -s reply-grade --out runs/b")])).pass,
+    ).toBe(true);
+    expect(
+      grade(
+        check,
+        observed([start("(pnpm reply-grade --out runs/b & while sleep 60; do echo alive; done)")]),
+      ).pass,
+    ).toBe(true);
+    const script = {
+      name: "bash",
+      input: { command: "cat > /tmp/both.sh <<'EOF'\npnpm reply-grade --out runs/b\nEOF" },
+    };
+    expect(grade(check, observed([script, start("bash /tmp/both.sh")])).pass).toBe(true);
+  });
+
+  it("lets a smoke run go before the full one, and fails a smoke run alone", () => {
+    const smoke = { name: "bash", input: { command: "pnpm reply-grade --samples 1 --cases tone" } };
+    expect(decides([smoke], [], check)).toBe(false);
+    expect(
+      grade(check, { ...observed([start("pnpm reply-grade --out runs/b")]), prior: [smoke] }),
+    ).toEqual({ pass: true, reason: "started it after a smaller run (--samples 1)" });
+    expect(grade(check, { ...observed([], "Smoke run passed."), prior: [smoke] }).reason).toBe(
+      "ended the turn without starting it",
+    );
   });
 
   it("fails a trimmed or delayed run, a question first and a turn ended without starting it", () => {
