@@ -23,7 +23,7 @@ import { ServerSelfUpdate } from "../../cloud/selfUpdate.ts";
 import { ServerConfig } from "../../config.ts";
 import * as ProcessRunner from "../../processRunner.ts";
 import {
-  countPrsBehind,
+  compareWithBranch,
   layer,
   LoomDeploy,
   readDeployNotice,
@@ -129,7 +129,7 @@ it.layer(NodeServices.layer)("deploy files and events", (it) => {
   );
 });
 
-it.live("counts PRs merged to main since the release from a fresh fetch, and none on failure", () =>
+it.live("counts PRs behind and commits ahead of main from a fresh fetch, and none on failure", () =>
   Effect.gen(function* () {
     const { fs, file } = yield* inTempDir;
     const origin = file("origin");
@@ -160,12 +160,19 @@ it.live("counts PRs merged to main since the release from a fresh fetch, and non
     git(file("."), "clone", "-q", "--bare", origin, mirror);
     landPr(1);
     git(origin, "commit", "-q", "--allow-empty", "-m", "a direct commit is not a PR");
-    const count = countPrsBehind(mirror, "main", released);
-    assert.equal(yield* count, 1);
+    const count = compareWithBranch(mirror, "main", released);
+    assert.deepEqual(yield* count, { prsBehind: 1, ahead: false });
     landPr(2);
-    assert.equal(yield* count, 2);
+    assert.deepEqual(yield* count, { prsBehind: 2, ahead: false });
     // The mirror's own branches are `loom-deploy`'s and stay where its last fetch left them.
     assert.equal(git(mirror, "rev-parse", "main"), released);
+    // A release taken before the branch was moved back past it: no PRs behind, but ahead.
+    const taken = git(origin, "rev-parse", "HEAD");
+    git(origin, "reset", "-q", "--hard", "HEAD~1");
+    assert.deepEqual(yield* compareWithBranch(mirror, "main", taken), {
+      prsBehind: 0,
+      ahead: true,
+    });
     yield* fs.remove(origin, { recursive: true });
     assert.isNull(yield* count);
   }).pipe(Effect.provide(Layer.provideMerge(ProcessRunner.layer, NodeServices.layer))),

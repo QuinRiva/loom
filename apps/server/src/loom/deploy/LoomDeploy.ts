@@ -133,11 +133,17 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // Outside refs/heads, so this fetch never holds a lock `loom-deploy`'s fetch of refs/heads/* needs.
 const BEHIND_REF = "refs/loom-deploy/behind";
 
+interface BranchPosition {
+  readonly prsBehind: number;
+  readonly ahead: boolean;
+}
+
 /**
- * The PRs merged to `branch` since `sha`, counted in the store's mirror after fetching that branch
- * alone; null when the fetch or the count fails, so a stale mirror never shows as a count.
+ * The PRs merged to `branch` since `sha`, and whether `sha` has commits `branch` lacks, read in the
+ * store's mirror after fetching that branch alone; null when the fetch or a count fails, so a stale
+ * mirror never shows as a count.
  */
-export const countPrsBehind = Effect.fn("LoomDeploy.countPrsBehind")(function* (
+export const compareWithBranch = Effect.fn("LoomDeploy.compareWithBranch")(function* (
   mirror: string,
   branch: string,
   sha: string,
@@ -162,7 +168,13 @@ export const countPrsBehind = Effect.fn("LoomDeploy.countPrsBehind")(function* (
   ]);
   if (fetched === null) return null;
   const log = yield* git(["log", "--first-parent", "--format=%s", `${sha}..${BEHIND_REF}`]);
-  return log === null ? null : log.split("\n").filter((subject) => PR_MERGE.test(subject)).length;
+  const ahead = yield* git(["rev-list", "--count", `${BEHIND_REF}..${sha}`]);
+  return log === null || ahead === null
+    ? null
+    : {
+        prsBehind: log.split("\n").filter((subject) => PR_MERGE.test(subject)).length,
+        ahead: Number(ahead.trim()) > 0,
+      };
 });
 
 const make = Effect.gen(function* () {
@@ -273,30 +285,32 @@ const make = Effect.gen(function* () {
     id: path.basename(LOOM_REPO_ROOT),
     sha: releaseSha(deployable.root, LOOM_REPO_ROOT),
   };
-  const prsBehind = yield* Ref.make<number | null>(null);
-  const available = (prs: number | null): LoomDeployEvent | null => {
+  const compared = yield* Ref.make<BranchPosition | null>(null);
+  const available = (position: BranchPosition | null): LoomDeployEvent | null => {
     if (deployable === undefined || release === undefined) return null;
     const stopAt = estimateStopAt(readHistory(deployable.root), "1970-01-01T00:00:00Z");
     return {
       type: "available",
       release,
       stopAfterSeconds: Date.parse(stopAt) / 1000,
-      ...(prs === null ? {} : { prsBehind: prs }),
+      ref: deployable.defaultRef,
+      ...position,
     };
   };
   // Every five minutes, not per subscriber: a few minutes stale is fine, frozen at the last deploy is not.
   if (deployable !== undefined && release !== undefined) {
-    yield* countPrsBehind(
+    yield* compareWithBranch(
       storePaths(deployable.root).mirror,
       deployable.defaultRef,
       release.sha,
     ).pipe(
       Effect.provideService(ProcessRunner.ProcessRunner, runner),
-      Effect.flatMap((prs) =>
-        Ref.getAndSet(prsBehind, prs).pipe(
+      Effect.flatMap((position) =>
+        Ref.getAndSet(compared, position).pipe(
           Effect.flatMap((held) => {
-            const event = available(prs);
-            return held === prs || event === null ? Effect.void : PubSub.publish(pubsub, event);
+            const event = available(position);
+            const same = held?.prsBehind === position?.prsBehind && held?.ahead === position?.ahead;
+            return same || event === null ? Effect.void : PubSub.publish(pubsub, event);
           }),
         ),
       ),
@@ -309,7 +323,7 @@ const make = Effect.gen(function* () {
     Effect.gen(function* () {
       const subscription = yield* PubSub.subscribe(pubsub);
       const head: Array<LoomDeployEvent> = [];
-      const first = available(yield* Ref.get(prsBehind));
+      const first = available(yield* Ref.get(compared));
       if (first !== null) head.push(first);
       if (notice !== null) head.push({ type: "notice", notice });
       const status =
