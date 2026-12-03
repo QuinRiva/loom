@@ -35,6 +35,7 @@ import {
   SCHEDULING,
   TOOLSETS,
   UPSTREAM_WITHHELD_TOOLS,
+  USAGE,
   withheldFrom,
 } from "./families.ts";
 
@@ -42,11 +43,12 @@ const namesOf = (toolkit: { readonly tools: Record<string, unknown> }) =>
   Object.keys(toolkit.tools).map(agentToolName);
 
 describe("Loom tool families", () => {
-  it("LEAF_CORE, DELEGATION, HISTORY, DOCUMENT_QUERY and LINKED partition the 28 MCP tools with no overlap", () => {
+  it("LEAF_CORE, DELEGATION, HISTORY, USAGE, DOCUMENT_QUERY and LINKED partition the 29 MCP tools with no overlap", () => {
     const families: ReadonlyArray<string> = [
       ...LEAF_CORE,
       ...DELEGATION,
       ...HISTORY,
+      ...USAGE,
       ...DOCUMENT_QUERY,
       ...LINKED,
     ];
@@ -54,7 +56,7 @@ describe("Loom tool families", () => {
     expect(families.toSorted()).toEqual(
       LOOM_TOOL_DEFS.map((def) => agentToolName(def.name)).toSorted(),
     );
-    expect(LOOM_TOOL_DEFS).toHaveLength(28);
+    expect(LOOM_TOOL_DEFS).toHaveLength(29);
     expect(HISTORY).toEqual(["mcp__t3-code__thread_search"]);
   });
 

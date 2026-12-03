@@ -96,6 +96,13 @@ export const LOOM_TOOL_PROSE = {
       "find the past thread where something was discussed or decided, by meaning or exact identifier, archived included; hits carry the matched thread's report path.",
     promptGuidelines: "",
   },
+  subscription_usage: {
+    description:
+      "Read where the Claude subscription accounts that every agent thread on this server shares stand: how much of each usage window (5-hour, weekly, per-model weekly) they have used, when each window resets, and where the weekly figures stood at the same weekday and time in recent weeks. Scripts and evals you run draw on these same accounts, so read it before starting a run that makes many model calls.",
+    promptSnippet:
+      "read where the shared Claude subscription accounts stand: usage, resets, and the same moment in recent weeks.",
+    promptGuidelines: "",
+  },
   notify_thread: {
     description:
       "Push a markdown message into any other live thread, across trees, worktrees and projects: it steers a busy recipient or starts an idle one, never aborts a turn, and earns no reply. Use it to tell a thread something it is waiting to hear. For an answer, mcp__t3-code__consult_thread; to direct your own child, mcp__t3-code__workstream_prompt. A sender-to-target pair is capped at a few messages an hour, which a back-and-forth exchange hits.",

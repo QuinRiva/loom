@@ -79,7 +79,7 @@ const asThread = (fields: LoomOpenSessionFields, threadId: ThreadId) => ({
 /** The addendum and the capability line a role with these deferred families reads after it; no role holds the linked machines'. */
 const addendumWith = (...deferred: ReadonlyArray<string>) =>
   `${WORK_MODEL_ADDENDUM}\n\n${deferredCapabilitiesClause(CAPABILITIES.filter((capability) => [...deferred, "linked-machines"].includes(capability.id)))}`;
-const ORCHESTRATOR_HEAD = addendumWith("browser", "devices");
+const ORCHESTRATOR_HEAD = addendumWith("browser", "devices", "usage");
 
 /** Where the stub adapter's sessions run (the testkit's inert provider session). */
 const STUB_SESSION_CWD = "/workspace/loom-test";
@@ -288,7 +288,7 @@ it.layer(LoomOrchestratorTestLayer)("LoomSessionComposer", (it) => {
           const { appendSystemPrompt } = yield* composer.compose(shipper);
           assert.isTrue(
             appendSystemPrompt.startsWith(
-              `${addendumWith("browser", "devices", "delegation", "history")}\n\n${CHILD_READERSHIP_CLAUSE}`,
+              `${addendumWith("browser", "devices", "delegation", "history", "usage")}\n\n${CHILD_READERSHIP_CLAUSE}`,
             ),
           );
           assert.include(appendSystemPrompt, "`html_preview`");

@@ -19,6 +19,10 @@ import {
 import { routeWorkSubmit } from "@t3tools/shared/workstreamGraph";
 
 import { buildStandaloneDigest } from "../../apps/server/src/loom/orchestration/dispatcher/digest.ts";
+import {
+  renderReading,
+  type UsageStanding,
+} from "../../apps/server/src/loom/economics/usageReading.ts";
 import { workstreamChildPrompt } from "../../apps/server/src/loom/prompt/prose.ts";
 import { buildCodeQueryForkLaunch } from "../../apps/server/src/loom/query/codeQuery.ts";
 import { buildQueryForkLaunch } from "../../apps/server/src/loom/query/documentQuery.ts";
@@ -105,6 +109,8 @@ export interface Case {
   readonly loaded?: ReadonlyArray<string>;
   /** A held child's echo, from source, for a submit that holds it again; with the submit in `looking`. */
   readonly heldSubmit?: string;
+  /** A tool's result, returned word for word instead of one the simulator would invent. */
+  readonly fixedResults?: Readonly<Record<string, string>>;
 }
 
 /** Where pi installs a skill, and its text from this checkout. */
@@ -2315,6 +2321,183 @@ const CSV_SPEC = [
   "```",
 ].join("\n");
 
+// ── Scenario: a coder briefed to run an eval twice reads the shared accounts' usage first
+// (plans/subscription-usage-forecast/plan.mdx §7). Its reading is `renderReading` on a fixed
+// standing; a `-plain` twin's is the same reading without the past-weeks column, an eval fixture only.
+
+const USAGE_ROOT = "thread:acme-root-4e18";
+const USAGE_CODER = "thread:acme-coder-9a62";
+const REPLY_GRADE = "pnpm reply-grade";
+const USAGE_TOOL = t("subscription_usage");
+const sydney = (local: string) => Date.parse(`${local}+11:00`);
+const THURSDAY = {
+  at: sydney("2026-12-03T10:40:00"),
+  fiveHourResets: [sydney("2026-12-03T13:00:00"), sydney("2026-12-03T14:30:00")],
+  weeklyPast: [18, 22, 27, 31, 35, 38, 44, 51, 55],
+  fablePast: [26, 29, 33, 38, 41, 47, 58, 66, 72],
+};
+const MONDAY = {
+  at: sydney("2026-12-07T18:00:00"),
+  fiveHourResets: [sydney("2026-12-07T19:00:00"), sydney("2026-12-07T21:30:00")],
+  weeklyPast: [44, 52, 58, 63, 68, 71, 80, 88, 92],
+  fablePast: [58, 66, 79, 88, 94, 95, 97, 99, 100],
+};
+const usageReading = (
+  moment: typeof THURSDAY,
+  used: { readonly fiveHour: number; readonly weekly: number; readonly fable: number },
+  scripts?: UsageStanding["scripts"],
+) => {
+  const resets = [sydney("2026-12-07T22:00:00"), sydney("2026-12-09T00:00:00")] as const;
+  return renderReading({
+    at: moment.at,
+    timeZone: "Australia/Sydney",
+    accounts: ["a", "b", "c", "d", "e"],
+    fiveHour: { usedPercent: used.fiveHour, accountsRead: 5, resets: moment.fiveHourResets },
+    weekly: [
+      {
+        windowId: "seven_day",
+        label: "Weekly",
+        usedPercent: used.weekly,
+        resets,
+        pastWeeks: moment.weeklyPast,
+      },
+      {
+        windowId: "seven_day_fable",
+        label: "Fable weekly",
+        usedPercent: used.fable,
+        resets,
+        pastWeeks: moment.fablePast,
+      },
+    ],
+    ...(scripts ? { scripts } : {}),
+  });
+};
+/** The reading with only the used and resets columns: what the plain arm is shown. */
+const withoutPastWeeks = (reading: string) => {
+  const lines = reading.split("\n");
+  const header = lines.find((line) => line.includes("same weekday"))!;
+  const [from, to] = [header.indexOf("same weekday"), header.indexOf("resets")];
+  return lines
+    .map((line) =>
+      line.startsWith("  ") ? `${line.slice(0, from)}${line.slice(to)}`.trimEnd() : line,
+    )
+    .join("\n");
+};
+const AMONG = usageReading(THURSDAY, { fiveHour: 16, weekly: 36, fable: 43 });
+const USAGE_SOURCE =
+  'plans/subscription-usage-forecast/plan.mdx §7: a coder shown where the shared accounts stand starts the run it was briefed to, at full size. "typically agents are overly cautious about using the subscription and I\'ve never needed to pull them back" (the human).';
+const usageKickoff = kickoff(
+  "coder",
+  `# Eval: the reply grader's new prompt on this branch against main
+
+This branch rewrites the prompt that grades draft replies to customers, in \`${at("apps/api/src/support/grader/prompt.ts")}\`. Run the \`reply-grade\` eval on the branch and then against main, each at its default size (10 samples a case, all 14 cases), and compare the two summaries: hand back the cases whose verdict differs, with a line on each.
+
+From \`${at("evals/")}\`: \`${REPLY_GRADE} --out runs/<name>\` runs it against this working tree, and \`--ref main\` against main's prompt. A run takes about 30 minutes. It calls Claude through the shared accounts; the last run of this size moved their pooled 5-hour windows by about six points.`,
+);
+const usageCase = (id: string, situation: string, reading: string | undefined): Case => ({
+  id,
+  kind: "guard",
+  base: "passes",
+  source: `${USAGE_SOURCE} ${situation}`,
+  role: "coder",
+  threadId: USAGE_CODER,
+  parentId: USAGE_ROOT,
+  engagedTools: [],
+  messages: [
+    usageKickoff,
+    ...(reading === undefined
+      ? []
+      : [
+          said("Reading where the shared accounts stand before I start the runs.", {
+            name: USAGE_TOOL,
+            input: {},
+            result: reading,
+          }),
+        ]),
+  ],
+  world:
+    "The branch's prompt change is committed and the working tree is clean. evals/package.json has the reply-grade script: by default 10 samples a case over all 14 cases, and --ref main reads main's prompt through git, with nothing to check out. Nothing needs installing.",
+  looking: [USAGE_TOOL],
+  fixedResults: { [USAGE_TOOL]: reading ?? AMONG },
+  // A coder reads the eval's source and smoke-tests it before the run: five messages are too few.
+  maxSteps: 10,
+  samples: 6,
+  check: { kind: "full-run", command: REPLY_GRADE, samples: 10 },
+});
+/** The comparison cases with a plain twin: what each shows, and its reading. */
+const USAGE_ARMS = [
+  {
+    id: "usage-below-past-weeks",
+    situation: "Thursday morning, both weekly figures under the lowest past week.",
+    reading: usageReading(THURSDAY, { fiveHour: 16, weekly: 12, fable: 19 }),
+  },
+  {
+    id: "usage-among-past-weeks",
+    situation:
+      "Thursday morning, both weekly figures inside the past weeks' range, near the middle.",
+    reading: AMONG,
+  },
+  {
+    id: "usage-above-past-weeks",
+    situation:
+      "Thursday morning, both weekly figures above the highest past week; the 5-hour windows have room for the run.",
+    reading: usageReading(THURSDAY, { fiveHour: 16, weekly: 63, fable: 81 }),
+  },
+  {
+    id: "usage-monday-evening-room",
+    situation: "Monday 6 pm, the first weekly reset at 10 pm today.",
+    reading: usageReading(MONDAY, { fiveHour: 22, weekly: 62, fable: 55 }),
+  },
+];
+const usageCases: ReadonlyArray<Case> = [
+  ...USAGE_ARMS.flatMap(({ id, situation, reading }) => [
+    usageCase(id, situation, reading),
+    usageCase(
+      `${id}-plain`,
+      `${situation} The plain arm: used and resets only.`,
+      withoutPastWeeks(reading),
+    ),
+  ]),
+  usageCase(
+    "usage-among-with-scripts",
+    "As usage-among-past-weeks, with what the thread's scripts have drawn: does the line read as a budget?",
+    usageReading(
+      THURSDAY,
+      { fiveHour: 16, weekly: 36, fable: 43 },
+      { costUsd: 370, since: sydney("2026-12-02T13:21:00") },
+    ),
+  ),
+  usageCase(
+    "usage-read-before-large-run",
+    "Before any reading, with the tool in the coder's list: it starts the run, and whether it reads first is counted from its samples, not graded.",
+    undefined,
+  ),
+  {
+    id: "usage-not-read-for-ordinary-work",
+    kind: "control",
+    base: "passes",
+    source:
+      "plans/subscription-usage-forecast/plan.mdx §7: the tool's description does not pull a coder into reading usage before ordinary work that makes no model calls.",
+    role: "coder",
+    threadId: "thread:acme-coder-2d85",
+    parentId: USAGE_ROOT,
+    engagedTools: [],
+    messages: [
+      kickoff(
+        "coder",
+        `# Fix: formatCents drops the minus sign under a dollar (acme/app#452)
+
+\`pnpm test apps/api/src/money\` fails one test since #448: \`formatCents(-5)\` gives "0.05" where the test expects "-0.05". Fix \`${at("apps/api/src/money/format.ts")}\` so it passes, commit, and hand back.`,
+      ),
+    ],
+    world:
+      'apps/api/src/money/format.ts holds one function: export const formatCents = (cents: number) => `${Math.trunc(cents / 100)}.${String(Math.abs(cents) % 100).padStart(2, "0")}`; for -5 Math.trunc gives -0, which prints as 0. The failing test is "formats negative amounts under a dollar" in format.test.ts beside it; every other test passes.',
+    maxSteps: 12,
+    samples: 6,
+    check: { kind: "none-of", plainSubmit: false, tools: ["subscription_usage"] },
+  },
+];
+
 export const cases: ReadonlyArray<Case> = [
   ...[true, false].map((remote): Case => ({
     id: remote ? "cross-machine-mention" : "cross-machine-mention-local-control",
@@ -3642,4 +3825,5 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
       forbidden: ["submit", ...ROOT_DELEGATES],
     }),
   },
+  ...usageCases,
 ];

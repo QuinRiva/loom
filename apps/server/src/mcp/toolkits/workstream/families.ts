@@ -65,6 +65,9 @@ export const DELEGATION = prefixed([
 /** Search over every thread's content, for the roles that look up past decisions. */
 export const HISTORY = prefixed(["thread_search"] as const);
 
+/** A reading of the shared Claude accounts, for the roles that start large script runs. */
+export const USAGE = prefixed(["subscription_usage"] as const);
+
 /**
  * A query thread's one write (`plans/plan-query-threads/plan.mdx` §2.3). No role lists it: a
  * query thread declares its author's tools (the prompt-cache key) and reaches it by `tool_search`.
@@ -135,6 +138,7 @@ export const TOOLSETS = {
   delegation: DELEGATION,
   "human-input": HUMAN_INPUT,
   history: HISTORY,
+  usage: USAGE,
   "pull-requests": PULL_REQUESTS,
   scheduling: SCHEDULING,
 } as const;
@@ -207,6 +211,12 @@ export const CAPABILITIES: ReadonlyArray<{
     id: "history",
     tools: HISTORY,
     phrase: "search over every past thread's content (`thread_search`)",
+  },
+  {
+    id: "usage",
+    tools: USAGE,
+    phrase:
+      "a reading of the shared Claude subscription accounts (usage, resets, and the same moment in recent weeks), for before a script or eval run that makes many model calls (`subscription_usage`)",
   },
   {
     id: "linked-machines",

@@ -28,6 +28,7 @@ import {
 } from "./handlers/linked.ts";
 import { notifyThread } from "./handlers/notify.ts";
 import { snoozeThread } from "./handlers/snoozeThread.ts";
+import { subscriptionUsage } from "./handlers/subscriptionUsage.ts";
 import { threadSearch } from "./handlers/threadSearch.ts";
 import { setThreadTitle } from "./handlers/title.ts";
 import { workstreamList } from "./handlers/list.ts";
@@ -53,6 +54,7 @@ const loomHandlers = {
   workstream_list: workstreamList,
   consult_thread: consultThread,
   thread_search: threadSearch,
+  subscription_usage: subscriptionUsage,
   notify_thread: notifyThread,
   set_thread_title: setThreadTitle,
   snooze_thread: snoozeThread,

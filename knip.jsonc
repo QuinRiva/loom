@@ -65,6 +65,8 @@
         // loom: plays the phone app against a server's APK stream, run by hand.
         "scripts/verify-mobile-app.ts",
         "src/provider/testFixtures/*.mjs",
+        // loom: the subscription_usage reading as of a past moment, run by hand against the proxy's log.
+        "scripts/usage-reading-as-of.ts",
         // loom: the thread-search ranker eval, run by hand.
         "src/dev/threadSearchEval.loom.ts",
         // loom: the release runner and loom-deploy, run from source by deploy/runtime/t3 and deploy/loom-deploy.
