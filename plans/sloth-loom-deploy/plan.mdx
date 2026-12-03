@@ -3,8 +3,8 @@ reader:
   who: the reviewer gate checking this plan against the approved brief beside it, then the coders who build each piece with no other context and the orchestrator who briefs them
   knows: the brief (plans/sloth-loom-deploy/intent.mdx); not loom-deploy's code, how sloth was installed, or what was tested for this plan
   after_first_screen: the work is four small pieces in the Loom repository and a rehearsal on cockpit, then one script Carl runs on sloth; sloth's files live in the Loom repository rather than pi-home; cockpit can push the branch sloth follows; nothing reopens the brief
-kicker: "Implementation plan · draft 3 Dec 2026"
-status: draft
+kicker: "Implementation plan · built 3 Dec 2026"
+status: done
 intent: plans/sloth-loom-deploy/intent.mdx
 manager_sessions:
   - id: 01a23960-442b-74e2-bff1-0ec7fdc34116
@@ -379,3 +379,16 @@ The row, a Deploy after cockpit's next deploy, `status` and `back`, and later th
 />
 
 </Details>
+
+## As built
+
+Built as planned in pieces A to E, with these departures, each from the coder's or reviewer's report:
+
+- **The trial start no longer always demands the foreign-home guard's log line.** The rehearsal found that the guard only logs when the copied database records a thread run in a worktree. Sloth's House threads run in the project folder, so every trial start on sloth, the move's and each later deploy's, would have failed after two minutes. The trial now asks for the line only when the slice records a worktree path (`recordsWorktreePath` in `apps/server/src/loom/deploy/cli.ts`). Cockpit's live database records one, so cockpit's check is unchanged. This is an engine change the plan did not foresee.
+- **`back` removes the store's skill links and its `.loom-managed.json`.** That was the plan review's optional point: without it, a second move after a successful move and `back` would be refused by the leftover marker. The refusal of a skills folder already holding the marker stays, so cockpit's folder still stops the script.
+- **The move script refuses to run inside a Loom thread** (`LOOM_THREAD_ID` or `T3CODE_THREAD_ID` set), enforcing the plan's "run from a terminal" because it restarts the Loom that thread runs in.
+- **The move script has rehearsal-only overrides** (`LOOM_MOVE_SETTINGS`, `LOOM_MOVE_PROBE_PORT`, `LOOM_MOVE_UNIT`) so piece E could run it against scratch units and ports. Carl's run uses none of them.
+- **`first-install.sh` takes an optional ref**, and the move script fetches the mirror for its ancestry check before the first install rather than between fetch and build, which the first install does in one step.
+- **The `published` line in `loom-deploy status` reads GitHub directly** (`git ls-remote` against `repoUrl`), not the store's mirror, so it works before a mirror exists; any git failure shows as "unknown".
+- **The cross-machine section of `deploy/README.md` does not name the House project** (its title on sloth could not be confirmed), gives the reason the command runs in the receiving thread's own turn rather than forbidding a plan or child thread, and says what a consult can do. The verbs table now says a bare `deploy` builds `defaultRef`, not `main`.
+
