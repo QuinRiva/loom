@@ -34,6 +34,10 @@ export interface DeployConfig {
   readonly refreshCheckouts: ReadonlyArray<string>;
   readonly piSkillsDir: string | null;
   readonly reapBeforeStart: string | null;
+  /** The release's build command and its arguments, run with no shell after the install. */
+  readonly build: ReadonlyArray<string>;
+  /** A branch on `repoUrl` pointed at the running commit after each accept and `back`. */
+  readonly publishRef: string | null;
   /** The phone app's APK build (plans/mobile-self-hosted-updates §4); null builds nothing. */
   readonly mobile: {
     readonly dir: string;
@@ -66,6 +70,14 @@ export function readConfig(root: string): DeployConfig {
   const mobile = raw.mobile as Record<string, unknown> | undefined;
   const mobileText = (key: string) =>
     typeof mobile?.[key] === "string" && mobile[key] !== "" ? (mobile[key] as string) : null;
+  const build = raw.build ?? ["pnpm", "build"];
+  if (
+    !Array.isArray(build) ||
+    build.length === 0 ||
+    !build.every((part) => typeof part === "string" && part !== "")
+  ) {
+    throw new Error(`${file}: "build" must be a list of non-empty strings.`);
+  }
   const home = text("home");
   return {
     root,
@@ -93,6 +105,8 @@ export function readConfig(root: string): DeployConfig {
       : [],
     piSkillsDir: optional("piSkillsDir"),
     reapBeforeStart: optional("reapBeforeStart"),
+    build,
+    publishRef: optional("publishRef"),
     mobile:
       mobileText("dir") && mobileText("androidHome") && mobileText("javaHome")
         ? {
@@ -182,11 +196,18 @@ export function realpathOr(path: string): string {
 export const isoAt = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 export const nowIso = () => isoAt(Date.now());
 
-export function run(command: string, args: ReadonlyArray<string>, cwd?: string) {
+export function run(
+  command: string,
+  args: ReadonlyArray<string>,
+  cwd?: string,
+  options: { readonly timeoutMs?: number; readonly env?: NodeJS.ProcessEnv } = {},
+) {
   const result = NodeChildProcess.spawnSync(command, args, {
     cwd,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
+    timeout: options.timeoutMs,
+    env: options.env,
   });
   return { code: result.status ?? 1, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
@@ -583,6 +604,49 @@ export function installPiSkills(config: DeployConfig, log: (line: string) => voi
   } catch (error) {
     log(`pi-skill: install failed (ignored): ${String(error)}`);
   }
+}
+
+// A run with no terminal must fail rather than wait for a password nobody types.
+const noPrompt = () => ({ ...process.env, GIT_TERMINAL_PROMPT: "0" });
+
+/**
+ * Force `publishRef` on the mirror's origin to `sha`: a pointer, not history, so `back` moves it
+ * backwards. Time-limited, and never throws: a deploy must not fail for it.
+ */
+export function publish(
+  config: Pick<DeployConfig, "root" | "publishRef">,
+  sha: string,
+  log: (line: string) => void,
+): void {
+  if (config.publishRef === null) return;
+  const pushed = run(
+    "git",
+    [
+      "-C",
+      storePaths(config.root).mirror,
+      "push",
+      "--force",
+      "--quiet",
+      "origin",
+      `${sha}:refs/heads/${config.publishRef}`,
+    ],
+    undefined,
+    { timeoutMs: 60_000, env: noPrompt() },
+  );
+  log(
+    pushed.code === 0
+      ? `publish: ${config.publishRef} at ${sha.slice(0, 7)}`
+      : `publish: could not push ${config.publishRef}: ${pushed.stderr.trim() || "timed out"}`,
+  );
+}
+
+/** The commit `branch` names on `repoUrl`: null when it has none, undefined when no answer. */
+export function readPublished(repoUrl: string, branch: string): string | null | undefined {
+  const listed = run("git", ["ls-remote", repoUrl, `refs/heads/${branch}`], undefined, {
+    timeoutMs: 10_000,
+    env: noPrompt(),
+  });
+  return listed.code === 0 ? (listed.stdout.split(/\s/)[0] ?? "") || null : undefined;
 }
 
 /** Fast-forward each configured checkout to `sha` when it is on the default ref and clean. */

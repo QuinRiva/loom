@@ -129,17 +129,21 @@ export function deployWords(state: LoomDeployState, clock: (iso: string) => stri
   const { available, status, notice } = state;
   const sinceOf = (releaseId: string) =>
     notice !== null && notice.release.id === releaseId ? ` since ${clock(notice.at)}` : "";
+  // An older server sends no `ref`, and it only ever built main.
+  const ref = available?.ref ?? "main";
   const prs = available?.prsBehind;
   const behind =
     prs === undefined
       ? ""
-      : prs === 0
-        ? ", up to date with main"
-        : `, ${prs} PR${prs === 1 ? "" : "s"} behind main`;
+      : prs > 0
+        ? `, ${prs} PR${prs === 1 ? "" : "s"} behind ${ref}`
+        : available?.ahead === true
+          ? `, ahead of ${ref}`
+          : `, up to date with ${ref}`;
   const idle =
     available === null
       ? ""
-      : `Running ${short(available.release.sha)}${sinceOf(available.release.id)}${behind}. Builds main and restarts Loom in ${roughDuration(available.stopAfterSeconds)}.`;
+      : `Running ${short(available.release.sha)}${sinceOf(available.release.id)}${behind}. Builds ${ref} and restarts Loom in ${roughDuration(available.stopAfterSeconds)}.`;
   const downAt = status?.stopAt == null ? "in a few minutes" : `at around ${clock(status.stopAt)}`;
   const watchProblem =
     status?.phase === "watching" && status.reason !== null

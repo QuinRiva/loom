@@ -12,6 +12,7 @@ import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 import * as NodeUtil from "node:util";
 
 import {
@@ -41,10 +42,12 @@ import {
   nowIso,
   planRetention,
   pruneKeptCopies,
+  publish,
   readConfig,
   readHistory,
   readJson,
   readManifest,
+  readPublished,
   readRecord,
   readStatus,
   realpathOr,
@@ -487,8 +490,10 @@ async function engine(config: DeployConfig, releaseDir: string, args: ReadonlyAr
       return callOff(`The install failed (pnpm install exited ${installed}).`, true);
     installedAt = nowIso();
     report({ stopAt: estimateStopAt(history, startedAt, installedAt) });
-    const compiled = await step("pnpm", ["build"], dir);
-    if (compiled !== 0) return callOff(`The build failed (pnpm build exited ${compiled}).`, true);
+    const [buildCommand, ...buildArgs] = config.build;
+    const compiled = await step(buildCommand!, buildArgs, dir);
+    if (compiled !== 0)
+      return callOff(`The build failed (${config.build.join(" ")} exited ${compiled}).`, true);
     if (!NodeFS.existsSync(releasePaths(dir).bin))
       return callOff("The build left no server bundle.", true);
     recordBuilt();
@@ -589,6 +594,25 @@ export const SETTINGS_WARNING = "failed to parse settings.json, using defaults";
 export const FOREIGN_HOME_LINE =
   "foreign-home guard: this database was copied from another T3 home";
 
+/** The guard engages only on a database that records a worktree path (detectForeignDatabaseAtBoot). */
+function recordsWorktreePath(database: string): boolean {
+  const db = new NodeSqlite.DatabaseSync(database, { readOnly: true });
+  try {
+    return (
+      db
+        .prepare(
+          `SELECT 1 FROM projection_threads WHERE worktree_path IS NOT NULL
+           UNION ALL
+           SELECT 1 FROM orchestration_v2_projection_threads
+           WHERE json_extract(payload_json, '$.worktreePath') IS NOT NULL LIMIT 1`,
+        )
+        .get() !== undefined
+    );
+  } finally {
+    db.close();
+  }
+}
+
 async function trialStart(config: DeployConfig, releaseDir: string): Promise<number> {
   const id = NodePath.basename(releaseDir);
   const scratch = NodePath.join(storePaths(config.root).trial, id);
@@ -625,6 +649,9 @@ async function trialStart(config: DeployConfig, releaseDir: string): Promise<num
       if (NodeFS.existsSync(source))
         NodeFS.copyFileSync(source, NodePath.join(scratch, "userdata", name));
     }
+    // A home whose threads never ran in a worktree (the home machine's) gives the guard nothing to
+    // refuse, so the trial does not wait for its line.
+    const guarded = recordsWorktreePath(NodePath.join(scratch, "userdata", "statev2.sqlite"));
     const logFile = NodePath.join(scratch, "server.log");
     const out = NodeFS.openSync(logFile, "w");
     const server = NodeChildProcess.spawn(
@@ -648,7 +675,7 @@ async function trialStart(config: DeployConfig, releaseDir: string): Promise<num
       let up = false;
       for (let waited = 0; waited < 120 && !ended(); waited++) {
         up ||= await answers(config.trialPort);
-        if (up && logText().includes(FOREIGN_HOME_LINE)) break;
+        if (up && (!guarded || logText().includes(FOREIGN_HOME_LINE))) break;
         await sleep(1_000);
       }
       // Settings load in the same start-up sequence as the guard; give it a moment to finish.
@@ -662,7 +689,7 @@ async function trialStart(config: DeployConfig, releaseDir: string): Promise<num
         return finish(
           "The new release did not answer within 120 s of starting on a slice of real data.",
         );
-      if (!text.includes(FOREIGN_HOME_LINE)) {
+      if (guarded && !text.includes(FOREIGN_HOME_LINE)) {
         return finish("The trial server did not engage the foreign-home guard on copied data.");
       }
       return finish(null);
@@ -724,6 +751,12 @@ async function statusVerb(config: DeployConfig, args: ReadonlyArray<string>) {
     const update = state.update;
     say(
       `launcher     ${update.status} ${update.fromVersion} -> ${update.targetVersion}${"reason" in update && update.reason ? ` (${update.reason})` : ""}`,
+    );
+  }
+  if (config.publishRef !== null) {
+    const published = readPublished(config.repoUrl, config.publishRef);
+    say(
+      `published    ${config.publishRef} ${published === undefined ? "unknown (no answer from the remote)" : published === null ? "not on the remote" : `at ${published.slice(0, 7)}`}`,
     );
   }
   say(`last deploy  ${status ? describe(status) : "none recorded"}`);
@@ -842,6 +875,7 @@ export async function back(config: DeployConfig, service: ServiceControl = syste
   if (config.bridge !== null) systemctl("restart", "--no-block", config.bridge.unit);
   reconcileMobile(config, previous, say);
   say(`Back on ${fromRelease}.`);
+  publish(config, releaseSha(config.root, previous), say);
   return 0;
 }
 
@@ -994,6 +1028,7 @@ function afterAccept(config: DeployConfig, releaseDir: string) {
   }
   installPiSkills(config, log);
   refreshCheckouts(config, sha, log);
+  publish(config, sha, log);
   return 0;
 }
 

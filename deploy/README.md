@@ -43,6 +43,17 @@ fast-forward, the pi skills folder and the agent slice to stop before each serve
 `engineUnit` names the engine's unit; it defaults to `loom-deploy` and a scratch store must set
 its own.
 
+Two optional keys change what a deploy builds and tells others. `build` is the build command as a
+list, run with no shell after `pnpm install`; it defaults to `["pnpm", "build"]`, and a machine
+that needs only the server and web client sets
+`["pnpm", "exec", "vp", "run", "--filter", "t3", "build"]`. `publishRef` names a branch on
+`repoUrl` that follows the commit this machine runs: once a release's watch passes, and again at
+the end of `back`, the mirror force-pushes the running commit to it, with a 60 second limit. A
+failed push is logged (`publish: could not push <branch>`) and never fails the deploy; `status`
+then shows a `published    <branch> at <sha7>` line that differs from the `running` line, or
+`unknown` when the remote does not answer in 10 seconds. Another machine follows it by setting its
+`defaultRef` to that branch. Without the key nothing is pushed.
+
 The optional `mobile` key turns on the phone app's APK build
 ([`docs/operations/loom-android-apk.md`](../docs/operations/loom-android-apk.md)):
 
@@ -65,7 +76,7 @@ the build. `<home>/runtime/versions/<version>` is a link to that release's `depl
 
 | Verb                                                                                                          | What it does                                                                                                                                                                                                                                                                                      |
 | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `loom-deploy deploy [ref] [--no-return] [--release <id>] [--wait] [--origin cli\|slack\|loom] [--who <name>]` | Starts a deploy of `ref` (default `main`) and returns once it has started. `--wait` follows it to the end. `--release` deploys a release already in the store without rebuilding it.                                                                                                              |
+| `loom-deploy deploy [ref] [--no-return] [--release <id>] [--wait] [--origin cli\|slack\|loom] [--who <name>]` | Starts a deploy of `ref` (default `defaultRef`, which is `main` unless set) and returns once it has started. `--wait` follows it to the end. `--release` deploys a release already in the store without rebuilding it.                                                                            |
 | `loom-deploy status [--wait] [--json]`                                                                        | What is running, what the last deploy did and why, the phone app's APK and build, and the kept copies. Writes nothing.                                                                                                                                                                            |
 | `loom-deploy back [--wait]`                                                                                   | Returns to the release before the running one, with the database copy taken when the running one was switched to. Everything written in Loom since that switch is lost; it prints the time first. It runs in the engine's unit and returns once that has started; `--wait` follows it to the end. |
 | `loom-deploy retry`                                                                                           | Runs a held release again after a fix.                                                                                                                                                                                                                                                            |
@@ -191,3 +202,81 @@ a deploy is `switching` or `watching`: wait for `loom-deploy status --wait` to e
    must list nothing (a job there runs the moment the worker starts), then
    `systemctl --user start loom-deployd`.
 6. `rm ~/.local/bin/loom-deploy ~/loom-releases/deploy.json`, so `loom-deploy` refuses every verb.
+
+## A first install
+
+`loom-deploy` cannot start itself: its engine runs from a release already in a store, and `adopt`
+takes over a release already built. `deploy/first-install.sh <store> [ref]` builds that first
+release. Given a store folder holding a `deploy.json`, it clones the mirror, checks out `ref`
+(default `defaultRef`) as `releases/<stamp>-<sha7>/`, stamps the version `100.<UTC date>.1`, and
+runs `pnpm install` and the configured `build` with only `HOME` and the configured search path, as
+the engine does. It prints the release folder, the build time and the release's size; the build's
+output goes to `<store>/first-install.log`. Run again, it reuses a release already built for that
+commit, or finishes one a failed run left. It stops and starts nothing: the release's own
+`loom-deploy adopt`, with the service stopped, is the next step.
+
+## The home Loom
+
+Carl's home machine runs Loom as the user service `loom-home`, home `~/.t3/loom-home`, installed
+by `install/install-loom-home.sh` in `QuinRiva/pi-home` from a clone at `~/loom`. Its service file
+under the launcher is `deploy/home/loom-home.service`, a template the move script fills in. Its
+`deploy.json` sets `defaultRef` to `cockpit-live`, the branch cockpit publishes, `build` to the
+server and web client only, and `piSkillsDir`; it has no `mobile`, `bridge`, `refreshCheckouts`,
+`reapBeforeStart` or `backupDir`. `loom-deploy`, `loom` and `loom-pi` in `~/.local/bin` are
+wrappers that put the installer's Node on the search path and run from `current`.
+
+The move onto loom-deploy is `deploy/home/move-to-loom-deploy.sh`, run once in a terminal on that
+machine, never from a Loom thread, after cockpit has published `cockpit-live`:
+
+```bash
+git clone --depth 1 --branch cockpit-live https://github.com/QuinRiva/loom.git ~/loom-move
+bash ~/loom-move/deploy/home/move-to-loom-deploy.sh
+```
+
+- **Checks first.** It lists every check that fails and stops with nothing changed: the script is
+  at cockpit's published commit, the installer finished, Node and pnpm match the release, `~/loom`
+  has no tracked file changed, the service file is the installer's, Loom answers now, nothing of
+  loom-deploy's is already there, and the disk has room. After fetching the mirror it stops if
+  `~/loom`'s commit is not part of cockpit's.
+- **Builds and tries** the release with `first-install.sh` and its own `trial-start`, with Loom up.
+- **Switches.** It saves the service file, `loom` and `loom-pi`, stops Loom, copies the database
+  and `settings.json` to `~/loom-releases/before-move/`, runs `adopt`, installs the new service file
+  and starts it. If Loom does not answer within two minutes, or a step fails, it puts the old
+  service file, database (removing any `-wal` or `-shm` the copy lacks), `settings.json` and
+  commands back and starts the old install.
+- **Finishes** with `after-accept`, the three commands, and a report saved to
+  `~/.local/state/loom-home-install/move-report.txt`.
+
+The way back is `bash ~/loom-releases/current/deploy/home/move-to-loom-deploy.sh back`: the same
+put-back, after it says what is lost and asks for `back` to be typed, plus removing the skill links
+the move made. `~/loom` and `~/.t3/loom-home` are never deleted. If a put-back cannot finish, it
+leaves `before-move/PUT-BACK-FAILED` and the move refuses to run until Loom is back on the copy.
+Every path the script uses can be set by a `LOOM_MOVE_*` variable for a rehearsal; on the home
+machine none is set.
+
+## A deploy asked for from another machine
+
+When the human asks a thread on one machine to update a linked one (a cockpit thread for the home
+Loom, say), his request crosses as a quotation: the thread that receives it cannot otherwise tell
+an agent's claim that he asked from his asking.
+
+**The thread he asked**, the one his own message was written to, is the only one that hands the
+request on, so the quote is first-hand and the result returns where he reads it. Its
+`linked_goal_handoff` brief, to any project there, quotes his request word for word and names this
+section in the receiver's own copy, `~/loom-releases/current/deploy/README.md`, so the receiver
+follows the rule its release ships and not the sender's wording. A hand-off the link refuses or
+the machine does not answer is reported to him in the tool's words and ends there, since a deploy
+started on that machine itself needs no link. The result arrives later as a message from the
+receiving thread; if he asks before it has, `linked_consult_thread` asks that thread, whose
+answering fork can run `loom-deploy status`.
+
+**The thread that receives it** reads a brief quoting the human's request to update this machine
+as a request for one thing: `loom-deploy deploy`, with no ref and no flags. That is what the Deploy
+button starts, watched and reversible, so a mistaken or invented quote costs one restart. Anything
+more the brief asks for (a named commit, `--no-return`, `back`, `retry`) can skip the watch or
+discard work, and waits for the human on this machine. A brief with no quote is an agent's wish:
+the reply says the human must ask, and nothing is deployed. The command runs in the receiving
+thread's own turn, because the human who asked is at the other machine and a plan or question held
+for him here waits on nobody. When the turn resumes after the restart it follows
+`loom-deploy status --wait` to the end and sends that last status, whatever it is, to the asking
+thread with `linked_notify_thread`, where the hand-off's footer gives a way back.

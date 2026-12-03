@@ -1,0 +1,119 @@
+---
+reader:
+  who: Carl, who runs `loom-deploy deploy` on cockpit, knows what sloth is for, and approves how sloth gets updated before anything is built
+  knows: his own two messages asking for this; not loom-deploy's internals, the thread that installed sloth's Loom, or what was checked for this brief
+  after_first_screen: he can say what updating sloth will be like (what he presses or types, where, and what happens when it goes wrong) and what he decided
+kicker: "Intent brief · approved 3 Dec 2026"
+status: approved
+plan: plans/sloth-loom-deploy/plan.mdx
+manager_sessions:
+  - id: 01a2346c-7995-775b-bdb4-2412f6c93d06
+    name: Sloth deploy intent brief
+    role: intent
+    authored_at: 2026-12-02T01:58:43.149Z
+---
+
+# Sloth updates the way cockpit does: press Deploy, it is watched, and it goes back by itself if it fails
+
+Yes, sloth should use `loom-deploy`, and it nearly can today. Nothing in it is tied to cockpit, your work Loom, except one settings file and the service file. Two small things are missing: a way to set itself up on a machine for the first time, and a build sloth can run. With those added, updating sloth is **pressing Deploy in sloth's own Loom**, or typing `loom-deploy deploy` on sloth.
+
+What happens next is what happens on cockpit. The new release is built beside the running Loom and tried on a slice of your real data. The database is copied, Loom is down for under a minute, and the new release is watched for five minutes. If Loom stops answering in that time it is **put back by itself, database included**.
+
+<Callout tone="decision" title="What you decided" focus>
+- **What Deploy on sloth builds:** the commit cockpit is running, not the tip of main, so the two machines match by construction.
+- **Where a sloth deploy starts:** on sloth, and a cockpit thread may also pass the request to a sloth thread when you ask it to.
+- **How the two stay in step:** sloth's Deploy row tells you it is behind cockpit, and you press it. Sloth never updates by itself.
+
+Moving sloth over is one script, run once on sloth. Its threads and settings stay where they are, and the old install stays on disk as the way back.
+</Callout>
+
+**Goal.** "how do I go about deploying updates on sloth, we have a deployment mechanism here, should sloth use that same system?" Today an update on sloth is a fetch, build and restart by hand, with no database copy and no way back. Its installer has no update step at all. Cross-machine threads only work when both machines run matching builds, so sloth will be updated about as often as cockpit, which was deployed eight times between 17 Nov and 1 Dec.
+
+**You'll know it works when.**
+
+- Sloth's Loom, at the address you use now, shows a Deploy row in Settings: the commit it runs and how many PRs it is behind. Pressing it shows the warning with a rough time, Loom goes down for under a minute, comes back "being watched", then "live".
+- `loom-deploy status` on sloth says what is running and what the last deploy did. `loom-deploy back` returns to the release before, with the database from before the switch.
+- A release that fails to build, or cannot start on your data, is called off with its reason and sloth's Loom is never stopped.
+- After the move, sloth's threads, projects, settings and paired devices are as they were, in the same home folder, `~/.t3/loom-home`.
+- Within five minutes of a cockpit deploy going live, sloth's row shows how far behind cockpit it is. Its Deploy then lands on exactly cockpit's commit, and the row reads up to date.
+- Once both machines run cross-machine threads and are linked, you tell a cockpit thread to update sloth. A sloth thread starts the same deploy, and the cockpit thread tells you how it ended. When the two builds are too far apart to talk, it says so and you deploy on sloth.
+- **Must not** lose a thread or setting in the move; build or offer a phone app from sloth; deploy cockpit as part of this work. These three come from the thread that handed this off, not from you, so correct any that is wrong.
+- **Must not** need sudo, a password or new system packages on sloth; restart sloth's Loom without you asking.
+- **Must not** change what a cockpit deploy does for you, beyond publishing the commit it runs.
+
+**Approaches in play.**
+
+- **Sloth on `loom-deploy` as it is, plus the two missing pieces.** _Your pick, and mine._ What was checked is in the table below.
+- A small sloth-only update script. Would win if loom-deploy's cockpit assumptions ran deep. They do not: every cockpit-only part is already an optional setting. A separate script would also have to remake the trial start, the watch and the put-back, the parts that make a deploy safe.
+- Dropped: upstream's own `t3 update`. It would install upstream's T3 Code over Loom.
+- Dropped: installing the desktop build's packages on sloth so the full build passes. It needs your sudo password, and builds a desktop app and a marketing site sloth never serves.
+- Dropped as the only way in: starting sloth's deploys from cockpit. There is no SSH from cockpit to sloth, and the link between the machines is the very thing a mismatched build breaks. It stays as the extra route you chose, on top of deploying on sloth.
+- Dropped: sloth following cockpit by itself on a timer. You chose to press Deploy yourself.
+
+<Details summary="What loom-deploy assumes about cockpit, and what each needs on sloth (11 checked, 2 gaps)">
+
+<Table
+  density="compact"
+  columns={["What loom-deploy uses on cockpit", "On sloth", "What it takes"]}
+  rows={[
+    { "tone": "warning", "cells": ["**A first install.** `loom-deploy adopt` takes over a release that is already built, in a folder of releases that already exists", "Neither exists. The install thread's \"no first-install path\" was half right: nobody had looked at `adopt`", { "badge": { "label": "gap", "tone": "warning" }, "md": "One script: makes the folder, builds the first release, then `adopt`" }] },
+    { "tone": "warning", "cells": ["**The build.** Always `pnpm build`, which builds every app including the desktop one", "The desktop build fails without `pkg-config` and libsecret's headers; sudo needs your password", { "badge": { "label": "gap", "tone": "warning" }, "md": "One new optional setting naming what to build; cockpit unchanged" }] },
+    ["Slack bridge service and its health address", "No bridge", "Left out; the watch then checks Loom only"],
+    ["Phone app build", "Must not have it", "Left out: \"Without the key nothing is built and the phone is offered nothing\" (`deploy/README.md`)"],
+    ["Checkouts to fast-forward after a deploy", "None", "Left empty"],
+    ["Loom's own skills linked into pi's skills folder", "Sloth's agents have only the house skills", "Set, so sloth's agents get the skills Loom's roles name"],
+    ["Stopping leftover agent processes before each start", "No such group on sloth", "Left out"],
+    ["Database copies on a separate fast disk", "One disk", "Left out; copies sit inside sloth's home folder"],
+    ["Service name `loom-cockpit`", "`loom-home`", "A setting; sloth keeps its name"],
+    ["`T3CODE_LAN=false`, because Tailscale holds cockpit's port", "`true`, and nothing else holds the port", "It is in the service file, not in loom-deploy; sloth keeps `true`"],
+    ["`node` found on the search path", "Sloth's Node is on no search path", "The `loom-deploy` command on sloth is a two-line wrapper, as its `loom` command is now"]
+  ]}
+/>
+
+The repository is public, so sloth fetches releases with no credential.
+
+</Details>
+
+**The move, as you will see it.**
+
+<Steps>
+<Step at="1" title="You run one script in a terminal on sloth" aside="or Hermes does, on your say-so">
+It first checks sloth is as expected (the commit it runs, the service file, free disk) and stops if not.
+</Step>
+<Step at="2" title="It builds the new release beside the old install" aside="Loom keeps running">
+Minutes, not seconds; how many on sloth is not known yet.
+</Step>
+<Step at="3" tone="warning" title="It stops Loom, copies the database, swaps the service file and starts Loom" badge="under a minute down">
+If Loom is not answering after two minutes, the script puts the old service file and the database copy back and starts the old install.
+</Step>
+<Step at="4" title="The old install stays on disk" aside="until you say delete it">
+Going back later is one written command plus the database copy.
+</Step>
+</Steps>
+
+**Decided.** Your words, and the options you chose on 3 Dec.
+
+- "Yes hand off this", to the recommendation to move sloth onto `loom-deploy`.
+- What pressing Deploy on sloth builds: "The commit cockpit is running". Each cockpit deploy, once its five-minute watch passes, points a branch on GitHub at the commit it now runs, and sloth builds that branch. `loom-deploy back` on cockpit moves the branch back too.
+- Where a sloth deploy starts: "On sloth, and a cockpit thread may also pass the request to a sloth thread when you ask it to". The route from cockpit is an extra: it cannot work when the two builds no longer match, and deploying on sloth always can.
+- How the machines stay in step: "Sloth shows it is behind, and you press Deploy".
+
+_Assumed_, each a low-stakes pick; redirect any that is wrong.
+
+- Sloth builds only the server and the web client. Picked over installing the desktop build's packages, for the reasons under Approaches.
+- Sloth's settings file leaves out everything cockpit-only (table above) and keeps Loom's own skills linked.
+- Sloth's service file, the first-install script, the move script and the build setting all live in the Loom repository. The move script writes sloth's deploy settings from values read off the machine. Picked at planning over keeping the service file and settings in `QuinRiva/pi-home`, for three reasons. The service file has to match the release it starts. The move then needs one public repository and no credential. Cockpit's are kept the same way. pi-home's installer is changed afterwards, as its own small piece of work, so a fresh home install lands on this arrangement.
+- The move is run from a terminal, not from a Loom thread, because it restarts the Loom that thread would be running in.
+- A cockpit thread passes a deploy request to sloth only when you have told it to, and says so in its message. The sloth thread runs `loom-deploy deploy` and reports back; no new tool is built for this, only a line of agent guidance on each machine.
+- Typing `loom-deploy deploy` and a commit on sloth still builds exactly that commit, for the day you want something other than cockpit's.
+- This does not hold up cross-machine threads. Your chosen rollout updates sloth by hand once; this replaces every by-hand update after that. Say so if you would rather wait and let the move be that update.
+
+**Not doing.** A Deploy button in the phone app (neither machine has one). Deploying cockpit. Bringing Node, pnpm, pi sign-ins or the house secrets file into the deploy; a Node or pnpm upgrade stays a by-hand step, as on cockpit. Deleting the old install. Sloth updating by itself.
+
+**Still unknown.**
+
+- How long a build takes on sloth, and whether it has the disk. Cockpit builds in about two minutes on 16 cores; each release is 2 to 4 GB and three are kept. The move script measures both before it changes anything.
+- Whether sloth still runs `b9d92b0`, the commit it was installed at, with an untouched service file. Nobody has looked at sloth since the install; the script's first check settles it.
+- Whether cockpit's deploy can push a branch to GitHub from inside its service. A dry-run push from the service's environment was accepted on 3 Dec. The first cockpit deploy after the change settles it for real, and a "no" comes back to you.
+- Whether a deploy request passed from a cockpit thread reaches a sloth thread and comes back with the result. Nothing can show it until both machines run cross-machine threads and you have linked them; your first try after that settles it.
+- Whether sloth is on when you want it updated. Tailscale on cockpit showed it offline for four hours at about 1 pm on 2 Dec. A request from cockpit to a sloth that is off fails at once and is not queued.

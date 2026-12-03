@@ -88,6 +88,21 @@ describe("deployWords", () => {
     expect(behind(0)).toContain("Running d8e999a, up to date with main.");
   });
 
+  it("names the branch it follows, and says ahead only when no PRs behind", () => {
+    const on = (prsBehind: number, ahead: boolean) =>
+      words(null, {
+        available: { ...running.available!, ref: "cockpit-live", prsBehind, ahead },
+      }).row?.text;
+    expect(on(14, false)).toBe(
+      "Running d8e999a, 14 PRs behind cockpit-live. Builds cockpit-live and restarts Loom in about 2½ minutes.",
+    );
+    expect(on(0, false)).toContain("Running d8e999a, up to date with cockpit-live.");
+    expect(on(0, true)).toBe(
+      "Running d8e999a, ahead of cockpit-live. Builds cockpit-live and restarts Loom in about 2½ minutes.",
+    );
+    expect(on(2, true)).toContain("Running d8e999a, 2 PRs behind cockpit-live.");
+  });
+
   it("shows no row on a server that cannot deploy itself", () => {
     expect(words(null, { available: null }).row).toBeNull();
   });
