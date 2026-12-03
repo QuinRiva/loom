@@ -1,0 +1,32 @@
+[Unit]
+# The home Loom under upstream's launcher (deploy/README.md, "The home Loom"). A template: the move
+# script fills @STORE@, @LOOM_HOME@, @NODE_BIN@ and @PORT@ and installs it as loom-home.service.
+Description=Loom (home)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h
+Environment=T3CODE_HOME=@LOOM_HOME@
+Environment=T3CODE_PORT=@PORT@
+# Listen on the local network and tailnet addresses, not only this machine. Connections from
+# public addresses are dropped, and a device still needs a pairing link.
+Environment=T3CODE_LAN=true
+Environment=T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD=false
+# current/deploy first, so agent shells find loom-deploy; Node next, because the launcher, the
+# runner and the bundled pi all start through a bare `node`.
+Environment=PATH=@STORE@/current/deploy:@NODE_BIN@:%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin
+# Credentials for house threads (Home Assistant, Firecrawl). Optional: the leading "-" lets the service start without it.
+EnvironmentFile=-%h/.config/house/env
+ExecStart=@STORE@/current/deploy/runtime/t3 __service-launcher
+# Any version Loom has not staged fails at download, before anything stops.
+Environment=T3CODE_RELEASE_BASE_URL=http://127.0.0.1:9/loom-publishes-nothing
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+KillMode=mixed
+
+[Install]
+WantedBy=default.target

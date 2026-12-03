@@ -202,3 +202,54 @@ a deploy is `switching` or `watching`: wait for `loom-deploy status --wait` to e
    must list nothing (a job there runs the moment the worker starts), then
    `systemctl --user start loom-deployd`.
 6. `rm ~/.local/bin/loom-deploy ~/loom-releases/deploy.json`, so `loom-deploy` refuses every verb.
+
+## A first install
+
+`loom-deploy` cannot start itself: its engine runs from a release already in a store, and `adopt`
+takes over a release already built. `deploy/first-install.sh <store> [ref]` builds that first
+release. Given a store folder holding a `deploy.json`, it clones the mirror, checks out `ref`
+(default `defaultRef`) as `releases/<stamp>-<sha7>/`, stamps the version `100.<UTC date>.1`, and
+runs `pnpm install` and the configured `build` with only `HOME` and the configured search path, as
+the engine does. It prints the release folder, the build time and the release's size; the build's
+output goes to `<store>/first-install.log`. Run again, it reuses a release already built for that
+commit, or finishes one a failed run left. It stops and starts nothing: the release's own
+`loom-deploy adopt`, with the service stopped, is the next step.
+
+## The home Loom
+
+Carl's home machine runs Loom as the user service `loom-home`, home `~/.t3/loom-home`, installed
+by `install/install-loom-home.sh` in `QuinRiva/pi-home` from a clone at `~/loom`. Its service file
+under the launcher is `deploy/home/loom-home.service`, a template the move script fills in. Its
+`deploy.json` sets `defaultRef` to `cockpit-live`, the branch cockpit publishes, `build` to the
+server and web client only, and `piSkillsDir`; it has no `mobile`, `bridge`, `refreshCheckouts`,
+`reapBeforeStart` or `backupDir`. `loom-deploy`, `loom` and `loom-pi` in `~/.local/bin` are
+wrappers that put the installer's Node on the search path and run from `current`.
+
+The move onto loom-deploy is `deploy/home/move-to-loom-deploy.sh`, run once in a terminal on that
+machine, never from a Loom thread, after cockpit has published `cockpit-live`:
+
+```bash
+git clone --depth 1 --branch cockpit-live https://github.com/QuinRiva/loom.git ~/loom-move
+bash ~/loom-move/deploy/home/move-to-loom-deploy.sh
+```
+
+- **Checks first.** It lists every check that fails and stops with nothing changed: the script is
+  at cockpit's published commit, the installer finished, Node and pnpm match the release, `~/loom`
+  has no tracked file changed, the service file is the installer's, Loom answers now, nothing of
+  loom-deploy's is already there, and the disk has room. After fetching the mirror it stops if
+  `~/loom`'s commit is not part of cockpit's.
+- **Builds and tries** the release with `first-install.sh` and its own `trial-start`, with Loom up.
+- **Switches.** It saves the service file, `loom` and `loom-pi`, stops Loom, copies the database
+  and `settings.json` to `~/loom-releases/before-move/`, runs `adopt`, installs the new service file
+  and starts it. If Loom does not answer within two minutes, or a step fails, it puts the old
+  service file, database (removing any `-wal` or `-shm` the copy lacks), `settings.json` and
+  commands back and starts the old install.
+- **Finishes** with `after-accept`, the three commands, and a report saved to
+  `~/.local/state/loom-home-install/move-report.txt`.
+
+The way back is `bash ~/loom-releases/current/deploy/home/move-to-loom-deploy.sh back`: the same
+put-back, after it says what is lost and asks for `back` to be typed, plus removing the skill links
+the move made. `~/loom` and `~/.t3/loom-home` are never deleted. If a put-back cannot finish, it
+leaves `before-move/PUT-BACK-FAILED` and the move refuses to run until Loom is back on the copy.
+Every path the script uses can be set by a `LOOM_MOVE_*` variable for a rehearsal; on the home
+machine none is set.
