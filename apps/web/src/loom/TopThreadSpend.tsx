@@ -5,8 +5,8 @@
  * absent from the cold shell, and the route opens them by id.
  */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, UsageSummaryInput } from "@t3tools/contracts";
-import { formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
+import type { EnvironmentId, ThreadId, UsageSummaryInput } from "@t3tools/contracts";
+import { formatUsd } from "@t3tools/shared/usageFormat";
 import { useNavigate } from "@tanstack/react-router";
 
 import { buildThreadRouteParams } from "../threadRoutes";
@@ -40,23 +40,19 @@ export function TopThreadSpend({
       <h2 className="text-sm font-medium text-foreground">Top threads by cost</h2>
       <table className="w-full table-fixed text-sm">
         <colgroup>
-          <col className="w-2/5" />
-          <col className="w-1/5" />
-          <col className="w-1/5" />
+          <col className="w-4/5" />
           <col className="w-1/5" />
         </colgroup>
         <thead>
           <tr className="border-b border-border text-left text-xs text-muted-foreground">
             <th className="py-2 font-normal">Thread</th>
             <th className="py-2 text-right font-normal">Cost</th>
-            <th className="py-2 text-right font-normal">Input · output</th>
-            <th className="py-2 text-right font-normal">Cached</th>
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={4} className="py-6 text-center text-muted-foreground">
+              <td colSpan={2} className="py-6 text-center text-muted-foreground">
                 {failed
                   ? "The usage ledger could not be read."
                   : isPending
@@ -67,7 +63,7 @@ export function TopThreadSpend({
           ) : (
             rows.map((row) => (
               <tr
-                key={`${row.environmentId}:${row.threadId}`}
+                key={`${row.environmentId}:${row.id}`}
                 className="border-b border-border/50 transition-colors hover:bg-muted/50"
               >
                 <td className="min-w-0 py-2 text-foreground">
@@ -78,22 +74,16 @@ export function TopThreadSpend({
                       void navigate({
                         to: "/$environmentId/$threadId",
                         params: buildThreadRouteParams(
-                          scopeThreadRef(row.environmentId, row.threadId),
+                          scopeThreadRef(row.environmentId, row.id as ThreadId),
                         ),
                       })
                     }
                   >
-                    {row.title ?? row.threadId}
+                    {row.title ?? row.id}
                   </button>
                 </td>
                 <td className="py-2 text-right text-foreground tabular-nums">
                   {formatUsd(row.costUsd)}
-                </td>
-                <td className="py-2 text-right text-muted-foreground tabular-nums">
-                  {formatTokens(row.inputTokens)} · {formatTokens(row.outputTokens)}
-                </td>
-                <td className="py-2 text-right text-muted-foreground tabular-nums">
-                  {formatTokens(row.cachedTokens)}
                 </td>
               </tr>
             ))

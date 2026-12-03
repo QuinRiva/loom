@@ -6,7 +6,7 @@
  */
 import { useAtomValue } from "@effect/atom-react";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, LoomThreadSpend, LoomTopSpendRow, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, LoomSpendRow, LoomThreadSpend, ThreadId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
@@ -63,7 +63,7 @@ export function useTotalSpend(
   return threadIds.reduce((sum, threadId) => sum + costOf(threadId), 0);
 }
 
-export interface EnvironmentTopSpendRow extends LoomTopSpendRow {
+export interface EnvironmentTopSpendRow extends LoomSpendRow {
   readonly environmentId: EnvironmentId;
 }
 
@@ -84,11 +84,14 @@ const topSpendAtom = Atom.family((since: string) =>
     let failed = false;
     for (const [environmentId] of get(environmentPresentations.presentationsAtom)) {
       const result = get(
-        loomCommands.topSpend({ environmentId, input: { limit: TOP_THREAD_COUNT, since } }),
+        loomCommands.topSpend({
+          environmentId,
+          input: { period: { since }, groupBy: "thread", limit: TOP_THREAD_COUNT },
+        }),
       );
       if (result.waiting) isPending = true;
       if (result._tag === "Failure") failed = true;
-      for (const row of Option.getOrNull(AsyncResult.value(result))?.threads ?? []) {
+      for (const row of Option.getOrNull(AsyncResult.value(result))?.rows ?? []) {
         rows.push({ ...row, environmentId });
       }
     }

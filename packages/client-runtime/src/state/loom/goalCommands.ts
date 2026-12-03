@@ -75,8 +75,10 @@ export function createLoomCommandAtoms<R, E>(
     topSpend: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: `environment-data:${LOOM_WS_METHODS.topSpend}`,
       tag: LOOM_WS_METHODS.topSpend,
-      staleTimeMs: 60_000,
+      // The usage table is read as work runs: a minute from a call to its row, half of it here.
+      staleTimeMs: 30_000,
       idleTtlMs: 5 * 60_000,
+      refreshIntervalMs: 30_000,
     }),
     deploy: createEnvironmentSubscriptionAtomFamily(runtime, {
       label: "environment-data:loom:deploy",

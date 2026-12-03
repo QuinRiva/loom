@@ -54,6 +54,7 @@ import { lookupDocumentQueryAuthor } from "./query/documentAuthor.ts";
 import { askCodeQuery } from "./query/codeQuery.ts";
 import { askDocumentQuery, promoteDocumentQuery } from "./query/documentQuery.ts";
 import { LoomUsageLedger } from "./economics/LoomUsageLedger.ts";
+import { makeLoomSpendTable } from "./economics/SpendTable.ts";
 import { buildHandoffDraftTurnStart, launchDraftFork } from "./handoff/handoffDraft.ts";
 import { launchRetro, RETRO_RUNS_DIR } from "./handoff/retroDraft.ts";
 import { goalShellItem, LoomGoalBroadcast } from "./projection/LoomGoalBroadcast.ts";
@@ -142,6 +143,7 @@ export const makeLoomWsHandlers = Effect.gen(function* () {
   const broadcast = yield* LoomGoalBroadcast;
   const random = yield* SecureRandom.SecureRandom;
   const usageLedger = yield* LoomUsageLedger;
+  const spendTable = yield* makeLoomSpendTable;
   const consult = yield* LoomThreadConsult;
   const usageLimitSources = yield* UsageLimitSources;
   const reviewSnapshots = yield* ReviewSnapshotService;
@@ -275,8 +277,7 @@ export const makeLoomWsHandlers = Effect.gen(function* () {
       usageLedger
         .threadSpend(input.threadIds)
         .pipe(Effect.map((spend) => ({ spend: Object.fromEntries(spend) }))),
-    [LOOM_WS_METHODS.topSpend]: (input: LoomTopSpendInput) =>
-      usageLedger.topSpend(input.limit, input.since).pipe(Effect.map((threads) => ({ threads }))),
+    [LOOM_WS_METHODS.topSpend]: (input: LoomTopSpendInput) => spendTable.topSpend(input),
     // The node timeline's event history (outcomes with their reports, flags, routes).
     [LOOM_WS_METHODS.threadHistory]: (input: LoomThreadHistoryInput) =>
       loomStore.history(input.threadId).pipe(
