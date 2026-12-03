@@ -3,8 +3,8 @@ reader:
   who: Carl, who designed the original Usage page and uses today's one daily, choosing which parts come back, what is added and how far the redesign goes, before anything is planned
   knows: Loom threads and workstreams, the five Claude accounts behind the local proxy, the 2 Dec incident and his September rulings in outline; not component or file names, what Loom records per thread, or what the proxy's log holds
   after_first_screen: what the original had that is gone, which parts are recommended for restoring and which not, what would be added that neither page had, and roughly what the recommended set costs
-kicker: "Intent brief · draft for your corrections · 3 Dec 2026"
-status: draft
+kicker: "Intent brief · approved by Carl · 3 Dec 2026"
+status: approved
 manager_sessions:
   - id: 01a2393f-8161-7513-86dd-d4682b35cc4c
     name: "Usage page gaps: intent brief"
@@ -16,7 +16,7 @@ manager_sessions:
 
 **Most of your original page is still here in another form. The part that is really gone is spend rolled up by workstream.** I recommend restoring it in the "Top threads by cost" table and adding four things neither page had. What a thread's scripts drew appears on that thread. So does what its consults of other threads cost. A last line for the little that no thread caused makes the table add up to what the proxy served. A last-5-hours view shows who is filling the 5-hour windows now.
 
-That is four to five days of agent work inside Loom's own table, so upstream pulls cost nothing extra. I would not bring back the old page as a page, or the burn chart you ruled out in September.
+That is four to five days of agent work inside Loom's own table, so upstream pulls cost nothing extra. The old page does not come back as a page. The burn chart stays out for now, to be reconsidered once there is a good prediction model.
 
 <Stats
   items={[
@@ -24,7 +24,7 @@ That is four to five days of agent work inside Loom's own table, so upstream pul
       value: "3 of 7",
       label: "Parts of your original lost in whole or part",
       tone: "warning",
-      detail: "3 more are covered as well or better today; the burn chart you ruled out on 25 Sep",
+      detail: "3 more are covered as well or better today; the burn chart stays out for now",
     },
     {
       value: "21% vs 70%",
@@ -46,9 +46,9 @@ That is four to five days of agent work inside Loom's own table, so upstream pul
   ]}
 />
 
-<Callout focus title="What you are approving">
+<Callout focus title="Approved on 3 Dec">
 
-The five pieces in §2 and the verdicts in §3 on what stays out. Each card has an accept / reject toggle, and **anything you leave untouched takes the verdict on its card**. A bare "go" accepts everything, including the recommended answers to the four questions at the end. Those are how far to go, the burn chart ruling, "% left" on the Limits tab, and whether the page should later show the forecast. Nothing is planned or built until you approve.
+You accepted the five pieces in §2 and the leave-outs in §3 as recommended, and chose the recommended answer to each question. One note of yours changes a verdict: the burn chart is out "for now", and "We can consider re-implement this once we have a good prediction model." You left the gauge-cards card unmarked, so it takes its verdict; its toggle is still there if the Limits tab is not doing the job. Your answers are in §5 under Decided. Planning starts from this brief.
 
 </Callout>
 
@@ -78,7 +78,7 @@ The original had seven parts. This is each one, what it was for, and where it st
       "The burn chart",
       "Spend building up through the window, by model, with a straight line projecting it to the reset",
       "Bars of cost per hour or per day. No running total and no projection.",
-      { badge: { label: "ruled out 25 Sep", tone: "neutral" }, md: "stays out" },
+      { badge: { label: "out for now", tone: "neutral" }, md: "revisit with the forecast" },
     ],
     [
       "The by-model table",
@@ -195,8 +195,6 @@ What Loom records per thread today, for the 7 days to 3 Dec, ranked both ways:
 
 **Cost.** About a day and a half. Loom already records the workstream and goal of every thread, so nothing new is collected.
 
-<ReviewChoice itemId="piece-workstream" label="Restore spend by workstream, with a goal view" placeholder="What to change, if not as described…" />
-
 </Card>
 
 <Card
@@ -216,8 +214,6 @@ This is the part you asked to have folded in: "We should do that, and integrate 
 />
 
 **Cost.** About half a day, once that build has landed. It is still waiting on your "go", and how it stores script usage is not yet settled, so §4 lists what this page needs from it.
-
-<ReviewChoice itemId="piece-scripts" label="Show each thread's script usage in the table" placeholder="What to change, if not as described…" />
 
 </Card>
 
@@ -248,8 +244,6 @@ When one thread consults another, Loom runs a copy of the consulted thread to an
 **Why a consult costs this much** is a separate question and not this page's. Each one re-reads the consulted thread's whole conversation, about $1.50 a time on average. The page would make that visible. It would not change it.
 
 **Cost.** About half a day for the page. At the moment of a consult Loom already holds its cost and who asked, and throws both away, so recording it is small.
-
-<ReviewChoice itemId="piece-consults" label="Count a thread's consults on the thread that asked" placeholder="What to change, if not as described…" />
 
 </Card>
 
@@ -288,8 +282,6 @@ A researcher traced last week's difference call by call on 3 Dec. Almost all of 
 
 **Cost.** About a day. It needs the proxy's token counts per call, which the script-usage build as briefed does not keep for the agents' own calls.
 
-<ReviewChoice itemId="piece-adds-up" label="Add 'Not tied to a thread' and a proxy total" placeholder="What to change, if not as described…" />
-
 </Card>
 
 <Card
@@ -304,11 +296,9 @@ This stands in for the 5-hour / Weekly switch. It is not tied to an account's ac
 
 **The case for it.** On 2 Dec the first account hit 100% in the 2 pm hour. With scripts counted, this view would have had the two eval threads at the top with nothing else near them. The shortest period today is 24 hours, which mixes in the previous evening's work.
 
-**Why only half.** I would not add a "since the weekly reset" view. The five accounts' weeks start up to 36 hours apart, so it has the same problem of no single window. And "where did a week's worth go" is what the 7-day period already answers. Say on the toggle if you want it anyway; it is a similar half day.
+**Why only half.** I would not add a "since the weekly reset" view. The five accounts' weeks start up to 36 hours apart, so it has the same problem of no single window. And "where did a week's worth go" is what the 7-day period already answers. It would be a similar half day if it is wanted later.
 
 **Cost.** About half a day, as a control on Loom's own table. It does not become a fifth entry in upstream's period switch.
-
-<ReviewChoice itemId="piece-five-hours" label="Add a last-5-hours view of the table" placeholder="What to change, if not as described…" />
 
 </Card>
 
@@ -324,8 +314,6 @@ Two more are cheap once the above exists. I have left both out of the recommende
 
 It would show which workstreams are using up the Fable weekly, which neither page could. Fable was 41% of last week's dollars through the proxy. It earns its place only if seeing it would make you move a running workstream to Opus. If the Fable decision is only ever made when an orchestrator starts, the sidebar meter already covers it.
 
-<ReviewChoice itemId="extra-fable" label="Leave out the Fable-only filter" placeholder="Reject to have it added…" />
-
 </Card>
 
 <Card
@@ -338,8 +326,6 @@ It would show which workstreams are using up the Fable weekly, which neither pag
 
 The proxy's log names the account behind every call. Last week: carl3 $1,017, carl4 $956, jacob $862, carl $848, caaarl $801. It confirms the proxy spreads work to within about a quarter, and the Limits tab already shows what that spread does to each account. I cannot name a decision it would change.
 
-<ReviewChoice itemId="extra-accounts" label="Leave out spend per account" placeholder="Reject to have it added…" />
-
 </Card>
 
 ## 3. What stays out, and why
@@ -348,11 +334,11 @@ The proxy's log names the account behind every call. Last week: carl3 $1,017, ca
   id="out-burn"
   heading="The burn chart"
   tone="neutral"
-  badge="RULED OUT 25 SEP"
-  meta={["rebuild was sized at 450 to 650 lines", "question 2 reopens it"]}
+  badge="OUT FOR NOW"
+  meta={["rebuild was sized at 450 to 650 lines", "revisit once the forecast exists"]}
 >
 
-Your September brief for the sidebar meter records "no burn chart", after the evaluation that week recommended against rebuilding it. I am putting that to you as your ruling, not as a fresh question.
+Your September brief for the sidebar meter records "no burn chart", after the evaluation that week recommended against rebuilding it. On 3 Dec you kept it out, and left the door open: "Keep it out for now." "We can consider re-implement this once we have a good prediction model."
 
 <Image
   src="assets/original-burn-chart.jpg"
@@ -367,7 +353,7 @@ The reasons still hold, and two are stronger now:
 - Its projection was a straight line from the window's start. You have since asked for the opposite: "predict where we are vs expected run-rate based on historical usage". That is the forecast, which is now its own piece of work.
 - The sidebar meter already marks where each window empties at the current rate.
 
-<ReviewChoice itemId="out-burn" label="Keep the burn chart out" placeholder="Reject to reopen the ruling…" />
+So a chart that comes back would draw the forecast's expected run rate, not a straight line. That is a question for after the forecast exists, and is not part of this build.
 
 </Card>
 
@@ -391,7 +377,7 @@ The Limits tab draws one bar per window (5-hour, weekly, Fable weekly) with a se
 Two things to check against what you see daily, since I read this from the code and did not open the page:
 
 - In September you called the Limits tab "useless as currently designed". It has been rebuilt since, with the five accounts pooled per window. If it is still not useful, say so here. That would be a larger piece than anything in this brief.
-- It reads "% left" where your original, and the sidebar meter, read "% used". Question 3 is whether to flip it.
+- It reads "% left" where your original, and the sidebar meter, read "% used". You chose to leave it as upstream draws it.
 
 <ReviewChoice itemId="out-gauges" label="Leave gauge cards out; Limits covers them" placeholder="What the Limits tab still fails to show…" />
 
@@ -414,8 +400,6 @@ Two things to check against what you see daily, since I read this from the code 
 
 Today's breakdown lists each model with cost, share and tokens. Clicking one opens its cost and tokens split into input, cache read, cache write and output, with its cache hit rate and trend. The one thing lost is seeing all four token types for every model side by side in one table. That is not worth a second, Loom-built table beside upstream's.
 
-<ReviewChoice itemId="out-models" label="Leave the by-model table out" placeholder="Reject to have the four columns back…" />
-
 </Card>
 
 <Card
@@ -423,12 +407,10 @@ Today's breakdown lists each model with cost, share and tokens. Clicking one ope
   heading="The original as a page of its own"
   tone="neutral"
   badge="NOT RECOMMENDED"
-  meta={["about two weeks", "re-merged at every upstream pull", "question 1 offers it"]}
+  meta={["about two weeks", "re-merged at every upstream pull"]}
 >
 
 A Loom-built page in place of upstream's Cost tab would bring back the window switch, the chart and the tables exactly. It would also throw away the parts of upstream's page you said you like, and every weekly upstream pull would have to reconcile the two. In September you said "I don't need the old dashboard back". Your 3 Dec note asks for the gaps "within the current framework", which I read the same way.
-
-<ReviewChoice itemId="out-page" label="Do not rebuild the original as its own page" placeholder="Reject if you do want the page back…" />
 
 </Card>
 
@@ -441,11 +423,11 @@ A Loom-built page in place of upstream's Cost tab would bring back the window sw
 - The proxy's token counts for every call, the agents' own included, so the total can be priced at pi's prices.
 - A different rule for which calls to skip. As briefed it skips every call from the agents' own client, because Loom already records them. That would drop about $480 a week of consults, pings and agent-run pi. The safe rule is to skip a call only when it belongs to a Loom thread's own conversation.
 
-**From the forecast.** It has no brief yet; a planner is drafting one. Nothing in this build waits on it. If you answer yes to question 4, the page would later need three things from it:
+**From the forecast.** It has no brief yet; a planner is drafting one. Nothing in this build waits on it. You want the page to show the forecast later, as its own small step. For that the page would need three things from it:
 
 - One figure per window (5-hour, weekly, Fable weekly) for where the five accounts stand against the expected run rate.
 - That figure readable by the web page, not only by agents.
-- Its history kept, so the page can show how the week has gone and not only where it is now.
+- Its history kept, so the page can show how the week has gone and not only where it is now. A burn chart, if it comes back, would be drawn from this.
 
 ## 5. The brief
 
@@ -463,16 +445,22 @@ A Loom-built page in place of upstream's Cost tab would bring back the window sw
 
 **Approaches in play.**
 
-- **Rework Loom's own table on the Cost tab.** _Recommended._ Wins if the page's job is to say where the usage went, and the Limits tab and sidebar meter keep the job of saying how much is left.
-- Scripts and consults only: keep today's list of single threads and add the two shares and the "Not tied to a thread" line. Wins if grouping by workstream matters less to you than the 21% against 70% suggests. About two days.
-- A Loom-built page in place of upstream's Cost tab. Wins if you want the page scoped to subscription windows and the burn chart back. About two weeks, plus a re-merge at every upstream pull.
+- **Rework Loom's own table on the Cost tab.** _Your pick._ Wins if the page's job is to say where the usage went, and the Limits tab and sidebar meter keep the job of saying how much is left.
+- Not chosen: scripts and consults only. Keep today's list of single threads and add the two shares and the "Not tied to a thread" line. Wins if grouping by workstream matters less to you than the 21% against 70% suggests. About two days.
+- Not chosen: a Loom-built page in place of upstream's Cost tab. Wins if you want the page scoped to subscription windows and the burn chart back. About two weeks, plus a re-merge at every upstream pull.
 - Dropped: a fourth tab beside Cost, Tokens and Limits. It needs changes to upstream's tab switch and shortcuts for no gain over the table's current place.
 
 **Decided.**
 
 - "the redesign of the usage page is a separate piece of work. We should do that, and integrate this concept".
-- From your September brief for the sidebar meter: no burn chart; pace is shown as a mark, never in words; "% used" is the convention.
-- _Assumed:_ "within the current framework" means building on upstream's page, not replacing it. Question 1 lets you say otherwise.
+- How far: "Rework the table: by workstream, scripts and consults counted, adds up to the proxy, last 5 hours", your answer on 3 Dec. Upstream's page stays and Loom's table under the chart is reworked.
+- Accepted on 3 Dec, each as described in §2: spend by workstream with a goal view, and each thread's script usage. Also a thread's consults counted on the thread that asked, "Not tied to a thread" with a proxy total, and a last-5-hours view.
+- Accepted as left out on 3 Dec: a Fable-only filter, spend per account, the by-model table, and the original as a page of its own.
+- The burn chart: "Keep it out for now." "We can consider re-implement this once we have a good prediction model."
+- The Limits tab: "Leave the Limits tab as upstream draws it". It keeps "% left" while the sidebar meter keeps "% used".
+- The forecast: "Yes, later and as its own small step; this build only tells the forecast work what the page would need".
+- From your September brief for the sidebar meter: pace is shown as a mark, never in words.
+- _Assumed:_ gauge cards stay out. You left that card unmarked, which takes its verdict. Say if the Limits tab is still not useful.
 - _Assumed:_ web and desktop, which share the page. Mobile's Usage screen has no thread table today and stays as it is. Redirect if you want it there.
 - _Assumed:_ the table stays on the Cost tab only, in dollars at pi's prices, as thread spend is today. Figures taken from the proxy's log are priced the same way.
 - _Assumed:_ keep-warm pings count in a thread's own figure with no line of their own. They are about 3% of it. Redirect if you want them shown.
@@ -480,121 +468,16 @@ A Loom-built page in place of upstream's Cost tab would bring back the window sw
 - _Assumed:_ the headline figure at the top of the Cost tab stays upstream's. It is upstream's own estimate from conversation files at its own prices, so it will not equal the table's total, and the table's last line says what its total is.
 - _Assumed:_ on a machine with no proxy, the table shows threads only, without the last two lines.
 
-**Not doing.** The burn chart. Gauge cards. A Loom by-model table. Any pace or projection worked out by the page. Changes to the sidebar meter. Alerts when a thread's spend jumps. Making consults cheaper. The two recording faults, which are being fixed now as defects. Mobile.
+**Not doing.** The burn chart, for now. Gauge cards. A Loom by-model table. Any pace or projection worked out by the page. Changes to the sidebar meter. Alerts when a thread's spend jumps. Making consults cheaper. The two recording faults, which are being fixed now as defects. Mobile.
 
 **Still unknown.**
 
 - Whether past weeks get their consults and pings filled in. The records to do it exist back to 29 Sep. Without it, a 30-day view counts them only from the day this ships.
 - How far upstream's headline sits from the proxy's total. Measured at plan time; it decides how the table's total is worded.
 - Whether the script-usage build is approved, and with the four requirements in §4. The scripts' share and the "adds up" line wait on it. Grouping by workstream, consults and the last-5-hours view do not, and can be built first.
-- Whether the forecast will produce something a page can read. Question 4 only matters if it does.
+- Whether the forecast will produce something a page can read. Showing it, and any burn chart drawn from it, waits on that.
 
-## Questions for you
-
-<QuestionForm
-  questions={[
-    {
-      id: "how-far",
-      title: "How far should the redesign go?",
-      subtitle:
-        "The recommended set reworks only Loom's own table under the chart on the Cost tab; everything upstream draws stays as it is.",
-      refs: [
-        { label: "2. What I would restore and add", anchor: "2-what-i-would-restore-and-add" },
-        { label: "3. What stays out, and why", anchor: "3-what-stays-out-and-why" },
-      ],
-      mode: "single",
-      allowOther: true,
-      options: [
-        {
-          id: "table",
-          label: "Rework the table: by workstream, scripts and consults counted, adds up to the proxy, last 5 hours",
-          recommended: true,
-          detail: "Four to five days. No new changes to upstream's files.",
-        },
-        {
-          id: "scripts-only",
-          label: "Scripts and consults only: keep today's list of single threads, add the two shares and a 'Not tied to a thread' line",
-          detail: "About two days, after the script-usage build lands.",
-        },
-        {
-          id: "own-page",
-          label: "Replace upstream's Cost tab with a Loom page built like the original",
-          detail: "About two weeks, and every weekly upstream pull has to reconcile the two pages.",
-        },
-      ],
-    },
-    {
-      id: "burn-chart",
-      title: "The burn chart: does your September ruling stand?",
-      subtitle:
-        "Your brief for the sidebar meter recorded 'no burn chart'. The original's chart showed spend building up through the window with a straight-line projection to the reset.",
-      refs: [{ label: "3. What stays out, and why", anchor: "3-what-stays-out-and-why" }],
-      mode: "single",
-      options: [
-        {
-          id: "stands",
-          label: "Yes, no burn chart; pace and projection come from the forecast when it exists",
-          recommended: true,
-        },
-        {
-          id: "reopen",
-          label: "Reopen it: I want spend building up through the window back on the page",
-          detail: "It would be planned as a fifth piece, sized in September at 450 to 650 lines.",
-        },
-      ],
-    },
-    {
-      id: "percent-left",
-      title: "The Limits tab says '% left'; your September ruling was '% used'. Flip it?",
-      subtitle:
-        "The original page and today's sidebar meter both read '% used'. Upstream draws the Limits bars as what remains, so flipping means redrawing them on web and mobile and re-merging that at every upstream pull.",
-      mode: "single",
-      options: [
-        {
-          id: "leave",
-          label: "Leave the Limits tab as upstream draws it",
-          recommended: true,
-          detail: "The two surfaces keep opposite conventions. You read limits mostly from the sidebar meter.",
-        },
-        {
-          id: "flip",
-          label: "Flip the Limits tab to '% used'",
-          detail: "About a day, plus a standing merge cost on one of upstream's busier files.",
-        },
-      ],
-    },
-    {
-      id: "forecast",
-      title: "When the forecast exists, should the Usage page show it to you?",
-      subtitle:
-        "The forecast is separate work that predicts where usage stands against its expected run rate. So far you have only asked for it to be given to agents.",
-      refs: [
-        {
-          label: "4. What this needs from the two other pieces of work",
-          anchor: "4-what-this-needs-from-the-two-other-pieces-of-work",
-        },
-      ],
-      mode: "single",
-      allowOther: true,
-      options: [
-        {
-          id: "later",
-          label: "Yes, later and as its own small step; this build only tells the forecast work what the page would need",
-          recommended: true,
-        },
-        {
-          id: "agents-only",
-          label: "No, the forecast is for agents; the sidebar meter is enough for me",
-        },
-        {
-          id: "hold",
-          label: "Yes, and hold this redesign until the forecast can be part of it",
-          detail: "The forecast has no brief yet, so this delays the table by weeks.",
-        },
-      ],
-    },
-  ]}
-/>
+**Questions for you.** None open. You answered all four on 3 Dec, and they are recorded under Decided.
 
 <Details summary="How the figures were measured">
 
