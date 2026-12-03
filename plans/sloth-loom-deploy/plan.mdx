@@ -1,0 +1,371 @@
+---
+reader:
+  who: the reviewer gate checking this plan against the approved brief beside it, then the coders who build each piece with no other context and the orchestrator who briefs them
+  knows: the brief (plans/sloth-loom-deploy/intent.mdx); not loom-deploy's code, how sloth was installed, or what was tested for this plan
+  after_first_screen: the work is four small pieces in the Loom repository and a rehearsal on cockpit, then one script Carl runs on sloth; sloth's files live in the Loom repository rather than pi-home; cockpit can push the branch sloth follows; nothing reopens the brief
+kicker: "Implementation plan · draft 3 Dec 2026"
+status: draft
+intent: plans/sloth-loom-deploy/intent.mdx
+manager_sessions:
+  - id: 01a23960-442b-74e2-bff1-0ec7fdc34116
+    name: Sloth deploy implementation plan
+    role: plan
+    authored_at: 2026-12-03T01:11:55.536Z
+---
+
+# Sloth moves onto loom-deploy in four small pieces and a rehearsal, then one script Carl runs
+
+Build this as **four pieces in the Loom repository, then a rehearsal on cockpit**, and hand Carl one script to run on sloth, his home Loom. `loom-deploy`, the release system cockpit (his work Loom) already uses, keeps its design. It gains **two optional settings**: what to build, and a branch to point at the commit the machine runs. The Deploy row names the branch it follows instead of the fixed word "main". Two shell scripts do a machine's first install and sloth's one-time move.
+
+The plan makes two bets. The first is that cockpit's deploy can push a branch to GitHub from inside its service. A dry run from that environment was accepted today, and the first real push is Carl's next cockpit deploy. The second is that sloth is as its installer left it. Nobody can look, so the move script checks before it changes anything and stops if not.
+
+<Stats
+  items={[
+    { "value": "4 + 1", "label": "Pieces to build, plus a rehearsal", "tone": "info", "detail": "Two can run side by side; each is one coder and one review" },
+    { "value": "about 400", "label": "Lines, half of them shell", "tone": "neutral", "detail": "Around 110 of TypeScript, 200 of shell, the rest operating notes and tests" },
+    { "value": "0", "label": "Decisions reopened for Carl", "tone": "success", "detail": "One assumed line of the brief is revised (section 6)" },
+    { "value": "2", "label": "Steps only Carl can take", "tone": "warning", "detail": "One setting and a deploy on cockpit; then the script on sloth" }
+  ]}
+/>
+
+<Callout tone="decision" title="What it means" focus>
+- **In scope:** everything the brief's checks need, in this repository. Sloth's service file and deploy settings live here too, **not in `QuinRiva/pi-home` as the brief assumed** (section 6). The change to pi-home's installer becomes its own small goal in that project and holds nothing up.
+- **Not in scope:** deploying cockpit, anything on a timer, a new agent tool, the phone app, a Node or pnpm upgrade.
+- **Done means:** the rehearsal in section 7 passes on cockpit, the change is merged, and the hand-back names Carl's two steps. The brief's checks are then his to try on sloth.
+- **No open questions.** Each item the brief left open is settled in the section that owns it.
+</Callout>
+
+## 1. The pieces, their order, and what runs side by side
+
+Each piece is sized for one coder and one reviewer. The first goes alone because two later pieces build on its settings. The row and the scripts touch different files and run side by side. The guidance waits for the scripts only because both edit `deploy/README.md`, and all of this happens in one shared worktree.
+
+<Table
+  density="compact"
+  columns={["Piece", "What it delivers", "Files it owns", "Starts after"]}
+  rows={[
+    ["**A. Two deploy settings**", "`build`: the command the engine runs instead of `pnpm build`. `publishRef`: a branch the deploy points at the running commit after its watch passes, and again after `loom-deploy back`", "`apps/server/src/loom/deploy/store.ts`, `cli.ts`, `store.test.ts`; the settings paragraph of `deploy/README.md`", "nothing"],
+    ["**B. The row names its branch**", "Sloth's row reads \"3 PRs behind cockpit-live\" and \"Builds cockpit-live\"; cockpit's still reads \"main\". The row says \"ahead of\" when the machine runs commits the branch lacks", "`packages/contracts/src/rpc.loom.ts`, `apps/server/src/loom/deploy/LoomDeploy.ts` and its test, `packages/client-runtime/src/state/loom/deploy.ts` and its test", "A (to rehearse), no shared files"],
+    ["**C. First install and the move**", "`deploy/first-install.sh` builds a store and its first release on any machine. `deploy/home/` holds sloth's service file and the one-time move script, with its checks, its put-back and its way back", "`deploy/first-install.sh`, `deploy/home/*`, a first-install section in `deploy/README.md`", "A"],
+    ["**D. Guidance for a deploy asked for from another machine**", "One section of `deploy/README.md`: when a thread passes a deploy request to a linked machine, and what the thread that receives it does", "that section only", "C (same file)"],
+    ["**E. The rehearsal**", "A scratch copy of sloth's arrangement on cockpit: the old-style install, the move, a deploy, `back`, a failed build, a failed start. No feature code", "nothing in the tree; evidence goes in its report and the PR", "A, B, C"],
+    [{ "md": "**Ship**", "tone": "neutral" }, "One PR through `pnpm ship`. Deploying cockpit is not part of it", "", "E"]
+  ]}
+/>
+
+The order is A, then B and C together, then D, then E, then ship. After that come Carl's two steps (section 7.3) and the pi-home goal (section 6).
+
+**How this maps onto the task tree.** The tree has three build tasks and the cut-over task.
+
+- "Optional deploy setting naming what to build" and the publishing half of "Cockpit's deploy publishes the commit it runs" become piece A, because both edit the same two files.
+- The other half of that task, sloth's row, is piece B.
+- "Cut-over script and instructions" is piece C, and "Agent guidance on both machines" is piece D.
+- The rehearsal and the pi-home goal are new.
+
+## 2. Piece A: what to build, and a branch that follows the running commit
+
+Two keys are added to `deploy.json`, the one machine-specific file in a store. Both are optional and both default to today's behaviour, so cockpit's deploy does not change until Carl sets one.
+
+<Table
+  density="compact"
+  columns={["Key", "Shape and default", "What reads it"]}
+  rows={[
+    ["`build`", "A list of strings, the command and its arguments. Default `[\"pnpm\", \"build\"]`. Run with no shell", "The engine in `cli.ts`, in place of the fixed `step(\"pnpm\", [\"build\"], dir)`. The called-off reason quotes the command, so cockpit's still reads \"pnpm build exited 1\""],
+    ["`publishRef`", "A branch name, or absent. Absent publishes nothing", "A new `publish` function in `store.ts`, called at the end of `afterAccept` (a release's watch has passed) and at the end of `back` (with the commit returned to)"]
+  ]}
+/>
+
+Sloth sets `build` to the command its installer already uses, `pnpm exec vp run --filter t3 build`. The server's build task depends on the web client's, so this builds both and skips the desktop app and the marketing site.
+
+Cockpit sets `publishRef` to `cockpit-live`, a branch on GitHub that always points at the commit cockpit is running. Sloth sets `defaultRef`, a key that already exists and names what a bare `loom-deploy deploy` builds, to that same branch. That is all Carl's answer to what sloth's Deploy builds, "The commit cockpit is running", takes. The engine, the Deploy button and the count of PRs behind all read `defaultRef` today.
+
+### How cockpit pushes the branch, and what a failure looks like
+
+`publish` runs one command in the store's mirror, the bare clone releases are checked out from: `git push --force origin <sha>:refs/heads/<publishRef>`, with a 60 second limit. It logs one line and never fails a deploy. The push is forced because the branch is a pointer, not history: `back` moves it to an older commit.
+
+It runs where the other after-deploy chores run. `afterAccept` is started by the release runner only once the five-minute watch has passed and the launcher has accepted the release. A release that is put back during its watch was never published, so there is nothing to undo. `back` publishes the commit it returned to as its last step, which is how "`loom-deploy back` on cockpit moves the branch back too" is met.
+
+<Callout tone="success" title="Tested today, read-only: cockpit can push this branch">
+A `git push --dry-run` of a new `cockpit-live` branch to `https://github.com/QuinRiva/loom.git` was accepted twice on 3 Dec. A dry run sends nothing and created nothing.
+
+- **From the service's environment:** only the `loom-cockpit` service's `HOME` and search path. This is where `afterAccept` runs.
+- **From a transient user unit:** the environment `back` runs in.
+- **The credential** comes from git's `store` helper, a file in Carl's home folder, so no token has to be in the service's environment.
+- **Nothing on GitHub objects:** the repository's two rulesets cover the default branch only, no workflow runs on a push to another branch, and no branch of that name exists.
+</Callout>
+
+The dry run does not prove the real push. The first cockpit deploy after `publishRef` is set does, and **a refusal there goes back to Carl, as the brief says.**
+
+**Seeing a failed push.** `loom-deploy status` gains one line when the key is set: `published    cockpit-live at ac68ac2`. It is read from GitHub with a 10 second limit and shown as unknown when GitHub does not answer. A push that fails later (a revoked token, a new ruleset) shows there as a commit that differs from the `running` line above it. The journal has `[after-accept] publish: could not push cockpit-live`. Sloth's row then stays on the old count, which is stale, not wrong, and clears at the next push that lands.
+
+**Tests.** One, in `store.test.ts`, runs `publish` against a temporary bare repository. It points the branch at a commit, moves it backwards, and returns without throwing when the remote is unreachable. A silent failure here is the one way the two machines drift without anyone seeing. The `build` key gets no test of its own because the rehearsal proves it.
+
+## 3. Piece B: the row names the branch it follows
+
+The words for the Settings row are built in `deployWords` in `packages/client-runtime/src/state/loom/deploy.ts`, and they hard-code "main" three times. The server's `available` event is the first thing a client receives from a server that can deploy itself. It gains two optional fields: `ref`, the store's `defaultRef`, and `ahead`, true when the running release has commits the branch lacks. `countPrsBehind` in `LoomDeploy.ts` already fetches the branch every five minutes. It adds one `git rev-list --count` in the other direction.
+
+This is the whole of Carl's answer on staying in step, "Sloth shows it is behind, and you press Deploy". Nothing on sloth starts a deploy by itself.
+
+<Table
+  density="compact"
+  columns={["Machine and state", "The row reads"]}
+  rows={[
+    ["Cockpit, as today", "Running ac68ac2 since 9:44 am, 3 PRs behind main. Builds main and restarts Loom in about 2½ minutes."],
+    ["Sloth, behind cockpit", "Running b9d92b0, 14 PRs behind cockpit-live. Builds cockpit-live and restarts Loom in about 2½ minutes."],
+    ["Sloth, on cockpit's commit", "Running ac68ac2 since 7:10 pm, up to date with cockpit-live. Builds cockpit-live and restarts Loom in about 4 minutes."],
+    [{ "md": "Sloth, after cockpit went back a release that sloth had already taken", "tone": "warning" }, "Running 434ab92, ahead of cockpit-live. Builds cockpit-live and restarts Loom in about 4 minutes."]
+  ]}
+/>
+
+**Why "ahead" is in.** The brief decides that `back` on cockpit moves the branch back. Without this field, a sloth that had already taken the backed-out release counts zero PRs behind and reads "up to date". That is false at the one moment the two machines differ. Cockpit shows the same wording only when it runs a commit that is not on main, where today's "up to date with main" is equally false. In every other state cockpit's words are unchanged, and the existing tests in `deploy.test.ts` pin them.
+
+**What Carl does when sloth is ahead** is his call. It is written in the operating notes and not automated. `loom-deploy back` on sloth returns to its previous release and that release's database. Deploy builds cockpit's older commit, and the trial start refuses it if it cannot run on sloth's newer data.
+
+**Surfaces.** The row in Settings (web, and the desktop shell that wraps it) uses these words. The command palette's "Deploy Loom" action and the toasts do not mention a branch. The phone app has no row. An older client ignores the new fields.
+
+## 4. Piece C: a first install, and sloth's one-time move
+
+`loom-deploy` cannot start itself on a machine: its engine runs from a release that is already in a store, and `adopt` takes over a release that is already built. Three files close that gap.
+
+<Table
+  density="compact"
+  columns={["File", "Job", "Changes a running Loom?"]}
+  rows={[
+    ["`deploy/first-install.sh <store>`", "Given a store folder that holds a `deploy.json`: clones the mirror, resolves `defaultRef`, checks the release out, stamps its version (`100.<UTC date>.1`), installs and runs the configured `build` under the configured search path, and prints the release folder, the time taken and its size. Run again, it reuses a release already built for that commit", { "badge": { "label": "no", "tone": "success" } }],
+    ["`deploy/home/loom-home.service`", "Sloth's service file under the launcher, as a template with placeholders for the store, the home folder, Node's folder and the port", { "badge": { "label": "no", "tone": "success" } }],
+    ["`deploy/home/move-to-loom-deploy.sh`", "The one script Carl runs: checks, writes sloth's `deploy.json`, calls the first install, tries the release on a slice of sloth's data, switches, and puts everything back if Loom does not answer. `back` as its argument is the way back to the old install later", { "badge": { "label": "yes, once", "tone": "warning" } }]
+  ]}
+/>
+
+The first install is separate from the move because pi-home's installer will call it for a fresh machine (section 6), where there is nothing to move. The engine's own checkout-and-build code is not reused. It is wound into status reporting and needs a launcher state that does not exist yet, and the shell version is about 50 lines.
+
+### 4.1 What the script checks before it changes anything
+
+This is the brief's first open item. Every check runs before the build except the two marked, and a failed check stops the script with the reason and the fix. Nothing is stopped, written into Loom's home folder or swapped until all of them pass.
+
+<Table
+  density="compact"
+  columns={["Check", "How", "It stops when"]}
+  rows={[
+    ["Cockpit has published", "`git ls-remote` for `cockpit-live` on GitHub, compared with the commit the script itself was fetched at", "The branch is missing (cockpit has not deployed with `publishRef` yet), or cockpit has deployed again since the script was fetched"],
+    ["This is the installer's machine", "`~/.local/state/loom-home-install/` holds the installer's finished steps, Node's folder and the port; `node` and `pnpm` run from that folder; `git`, `systemd-run` and `setpriv` are found (all three ship with Ubuntu, so nothing is installed); not root; not inside a Loom thread", "Any fails. Run from a Loom thread, the move would restart the Loom the thread runs in. On cockpit this check alone stops the script"],
+    ["Node and pnpm match the release", "`engines.node` and `packageManager` in the fetched `package.json` against `node --version` and `pnpm --version`", "They differ: a Node or pnpm upgrade is a by-hand step first, as the brief says. Both are unchanged between sloth's commit and main today"],
+    ["The commit sloth runs", "`git -C ~/loom rev-parse HEAD` and `git status` for tracked files. The script prints whether it is `b9d92b0`, the commit the installer pinned, or a later by-hand update", "Tracked files are modified, or (checked after the mirror is fetched, before the build) the commit is not an ancestor of cockpit's, because sloth's data would then be newer than the release"],
+    ["The service file is untouched", "The installed `loom-home.service` against the installer's template with this machine's Node folder and port filled in, comments ignored; no drop-in files; the service is enabled", "Any line differs. The script prints the lines so nothing added by hand is silently dropped"],
+    ["Loom is healthy now", "The service is active and answers on its port", "It is not: a failed move must have a working state to return to"],
+    ["Nothing is in the way", "`~/loom-releases` is absent or was made by an earlier run of this script; Loom's home has no launcher state; no `loom-deploy` command exists", "Any is present. On cockpit this check stops the script as well"],
+    ["Disk", "Free space against three times the size of `~/loom`, plus twice the database, plus 2 GB for the mirror", "There is less. Both figures are printed either way"],
+    [{ "md": "Build time", "tone": "info" }, "Measured by doing the build, with Loom running throughout, and printed", "Never; it is a measurement. The brief's unknown is answered in the script's report"],
+    [{ "md": "The release starts on sloth's data", "tone": "info" }, "After the build: the release's own `trial-start`, the same check every deploy runs, on a slice of sloth's database and its real settings file", "The trial fails. Loom has not been stopped"]
+  ]}
+/>
+
+### 4.2 The switch, and what puts it back
+
+<Steps>
+<Step at="1" title="Save the way back" aside="Loom still running">
+The installed service file and the `loom` and `loom-pi` commands are copied to `~/loom-releases/before-move/`.
+</Step>
+<Step at="2" tone="warning" title="Stop Loom and copy the database" badge="downtime starts">
+`systemctl --user stop loom-home`, confirm nothing accepts connections on the port, then copy `statev2.sqlite`, its `-wal` and `-shm` files and `settings.json` into `before-move/`. With the server stopped a plain copy is whole.
+</Step>
+<Step at="3" tone="warning" title="Adopt, swap the service file, start">
+The new release's own `loom-deploy adopt` writes the launcher's state and points `current` at the release. The service file is written from the template, systemd reloads, the service starts. The script waits up to two minutes for Loom to answer.
+</Step>
+<Step at="4" tone="risk" title="If it does not answer: put back" badge="automatic">
+Stop the service, restore the old service file and the database copy, remove the launcher state, start the old install and wait for it to answer. The script prints the last lines of the journal and exits non-zero. The built release stays in the store, so a second run after a fix does not rebuild.
+</Step>
+<Step at="5" tone="success" title="If it answers: finish" badge="downtime ends">
+Run the release's `after-accept`, which records it in the store and links Loom's own skills into pi's skills folder. Rewrite `loom` and `loom-pi` to run from `current`, and add a `loom-deploy` command that puts Node on the search path first. Print `loom-deploy status` and a report: the commit moved from and to, the build time, disk used and free, where the copy is, and the one command that goes back. The report is also saved beside the installer's state for pasting back.
+</Step>
+</Steps>
+
+The way back later is `bash ~/loom-releases/current/deploy/home/move-to-loom-deploy.sh back`. It does step 4 on purpose, after saying that everything written since the move is lost. The old install at `~/loom` is never modified or deleted, and the move script stays in the repository until Carl says the old install can go.
+
+### 4.3 What the script writes for sloth
+
+<FieldDiff
+  title="loom-home.service: the lines that change"
+  beforeLabel="As the installer wrote it"
+  afterLabel="Under the launcher"
+  fields={[
+    { "name": "ExecStart", "before": "<Node's folder>/node %h/loom/apps/server/dist/bin.mjs serve", "after": "<store>/current/deploy/runtime/t3 __service-launcher" },
+    { "name": "PATH", "before": "<Node's folder>:%h/.local/bin:/usr/local/sbin:…", "after": "<store>/current/deploy:<Node's folder>:%h/.local/bin:/usr/local/sbin:…", "note": "Agent shells find loom-deploy. Node stays on the path: the launcher's shell file and the bundled pi both start through it" },
+    { "name": "T3CODE_RELEASE_BASE_URL", "before": "not set", "after": "http://127.0.0.1:9/loom-publishes-nothing", "note": "As on cockpit: an update to a version Loom has not staged fails before anything stops" },
+    { "name": "T3CODE_HOME, T3CODE_PORT, T3CODE_LAN=true, the house credentials file, restart and kill settings", "before": "as installed", "after": "as installed", "kept": true }
+  ]}
+/>
+
+The template carries placeholders for the store and the home folder, not `%h` paths. The rehearsal on cockpit fills them with scratch folders, so it cannot resolve to cockpit's real store.
+
+<Json
+  title="~/loom-releases/deploy.json on sloth, as the move script writes it"
+  collapsedDepth={2}
+  json={"{\n  \"home\": \"/home/quinriva/.t3/loom-home\",\n  \"unit\": \"loom-home\",\n  \"port\": 13900,\n  \"repoUrl\": \"https://github.com/QuinRiva/loom.git\",\n  \"defaultRef\": \"cockpit-live\",\n  \"path\": \"/home/quinriva/.local/share/loom-home/node-v26.13.1-linux-x64/bin:/usr/local/bin:/usr/bin:/bin\",\n  \"build\": [\"pnpm\", \"exec\", \"vp\", \"run\", \"--filter\", \"t3\", \"build\"],\n  \"piSkillsDir\": \"/home/quinriva/.pi/agent/skills\"\n}"}
+/>
+
+The home, port and Node folder are read from the machine, not fixed in the script. Every key the brief's table leaves out is absent: no `mobile`, no `bridge`, no `refreshCheckouts`, no `reapBeforeStart`, no `backupDir`. The script ends by asserting the file has no `mobile` key. `piSkillsDir` is set, as the brief assumes. It adds the listing of Loom's five shared skills to every thread on sloth, about 3 KB, and removing the key undoes it at the next deploy.
+
+**Parameters.** Every path and name the move script uses has sloth's value as its default and an environment variable that overrides it. They are the old install, Loom's home, the unit name, the store, the installer's state folder, the folder for commands and the repository address. One more holds a JSON object merged into the settings the script writes. On sloth none is set. The rehearsal sets all of them.
+
+## 5. Piece D: a deploy asked for from another machine
+
+Carl chose "On sloth, and a cockpit thread may also pass the request to a sloth thread when you ask it to". Cross-machine threads are already on main: a thread can start a new thread on a linked machine with `linked_goal_handoff` and message one with `linked_notify_thread`. No tool is added. What is settled here is the rule, and where each machine's agents read it.
+
+<Callout tone="decision" title="The rule">
+**The thread that asks**
+
+- It passes a deploy request to another machine only when the human's own message in that thread asked for that machine to be updated. A parent's brief saying he wants it is not enough.
+- The hand-off carries his request **quoted word for word** and names a project that exists on the other machine, which on sloth is `House`. It points the receiving thread at the deploy notes in its own release.
+- If the link refuses or the machine does not answer, it says so and stops, and Carl deploys on that machine. There is no second route and nothing is queued.
+
+**The thread that is asked**
+
+- It deploys when the brief quotes the human asking for this machine to be updated. A request with no quote is an agent's wish: it does not deploy, and replies that the human must ask.
+- It runs exactly `loom-deploy deploy`, with no commit named and no flags, whatever else the brief asks for. A named commit, `--no-return`, `back` and `retry` wait for the human on that machine.
+- It runs the command itself, with no plan, no child thread and no `--wait`. Loom restarts under its turn. When the turn resumes it follows `loom-deploy status --wait` to the end and sends the last status to the asking thread with `linked_notify_thread`.
+- The asking thread tells Carl how it ended. If it has heard nothing a quarter of an hour after the hand-off, it asks the sloth thread with `linked_consult_thread`, which needs no link back from sloth.
+</Callout>
+
+**Why this is enough.** A message from a cockpit agent saying "Carl asked" is an agent's claim. Every Loom thread already carries the general rule for that: a brief from another agent is a proposal, and the human decisions it quotes are kept.
+
+The rule above narrows what such a quote can start to one thing: the same watched and reversible deploy of cockpit's commit that the Deploy button starts. A wrong or invented claim costs under a minute of downtime and can be undone with `loom-deploy back`. It cannot pick a commit, skip the watch or throw away work. This is discipline, not a security boundary, because a full-access link already lets a cockpit thread start any thread on sloth.
+
+**Where it lives.** One section of `deploy/README.md`, about 200 words. Every release carries that file, so each machine reads the copy that matches the Loom it runs: `~/loom-releases/current/deploy/README.md` on both.
+
+- On cockpit, a thread in the Loom project already holds the pointer. The project's `AGENTS.md` sends it to `deploy/README.md` before any deploy, and `loom-deploy` with no arguments ends "See deploy/README.md".
+- On sloth, nothing is always loaded. The hand-off tells the receiving thread to read the section in its own release before acting. The rule it follows then comes from its own machine's files, not from the sender's wording.
+
+<Columns>
+<Column label="Chosen: a section of the deploy notes">
+Costs no context in any thread. Ships with the release, so the two machines' copies match whenever their builds do. A thread outside cockpit's Loom project has no pointer to it. That is acceptable, because the Loom project is where Carl deploys from.
+</Column>
+<Column label="Rejected: a shared Loom skill listed in every thread">
+It would reach every thread on both machines, but its listing adds about 500 bytes to every turn on both. The root orchestrator's fixed context sits exactly at its limit (61,892 bytes), and raising that limit is Carl's decision. The gate would have to hold for him, over a request he may make once a month.
+</Column>
+</Columns>
+
+The coder loads the `llm-instruction-change` skill before writing the section, since agents are its readers. The brief's check for this route cannot run until both machines run matching builds and Carl has linked them. His first try settles it, as the brief says.
+
+## 6. Where sloth's own files live: the Loom repository
+
+The brief assumed sloth's deploy settings and service file would live in `QuinRiva/pi-home`, beside the installer. They go in the Loom repository instead. This revises an Assumed line of the brief, not one of Carl's decisions, and the brief is edited to match in the same commit as this plan.
+
+<Columns>
+<Column label="Chosen: deploy/home/ in the Loom repository">
+- The service file names things that belong to the release (the launcher's start line, the path into `current/deploy`), so it changes when Loom changes, not when the house does. Cockpit's service file is already kept here for that reason.
+- The move needs one public repository and no credential. From pi-home the script would read a private checkout on sloth that may be behind or have local edits.
+- `deploy.json` is written by the script from values read off the machine, as cockpit's was. It is tracked nowhere on either machine.
+- Every piece can be built and rehearsed in this worktree.
+</Column>
+<Column label="Rejected: QuinRiva/pi-home, as the brief assumed">
+- Two repositories would have to change in step for one move, and the half in pi-home cannot be built by any thread in this workstream.
+- The service file would drift from the release it has to match.
+- Its one advantage, that everything about the home install sits in one place, is kept by the follow-on goal below.
+</Column>
+</Columns>
+
+**What is left for pi-home, as its own goal in that project.** It is self-contained and can start once this work has merged. Nothing in the move or in Carl's checks waits for it, because it only matters when sloth is rebuilt from nothing.
+
+- `install/install-loom-home.sh`: the steps that clone and build `~/loom` and write the service file are replaced. The new steps write a `deploy.json`, call `deploy/first-install.sh`, run `adopt`, and install the service file from the release just built. Its commands that read `~/loom` (`status`, `finish`, `measure`) read `~/loom-releases/current`.
+- `install/loom-home.service` is deleted, and `install/for-carl.md` is updated: what the script does, and `~/loom-releases` in the removal list.
+- One line in pi-home's `AGENTS.md` naming `loom-deploy` and the deploy notes as how this machine's Loom is updated, and only when Carl asks.
+
+## 7. Verification
+
+No agent can reach sloth, so the proof is in two parts. A rehearsal on cockpit exercises every line of the scripts and both settings. Carl's own run proves the things only sloth can.
+
+### 7.1 The rehearsal on cockpit
+
+It runs in a scratch folder under this worktree's gitignored `.t3/`, as the deploy redesign's rehearsal did. Three builds take roughly a quarter of an hour and 12 GB.
+
+- **Its own everything:** a store, a Loom home, a unit name and port, and an engine unit name, which the deploy notes require of a scratch store. A local bare repository stands in for GitHub.
+- **What it never touches:** it does not read or write `~/loom-releases`, does not touch `loom-cockpit`, and pushes only to that local repository. Run with no overrides on cockpit, the move script stops at two of its checks.
+- **Teardown:** the coder stops both scratch units by name, then removes the unit file and the folder, in the same thread.
+- **One thing to confirm at its first start:** the server's startup line names the scratch home as its home. A release folder inside a worktree must not fall under the rule that gives worktree checkouts their own home.
+
+<Table
+  density="compact"
+  columns={["Step", "Brief line it proves"]}
+  rows={[
+    ["Stand up the old arrangement exactly as pi-home's installer does: a clone at `b9d92b0` built with `pnpm exec vp run --filter t3 build`, the installer's service file, an empty home. Add a project, pair a browser, and run one thread on the cheapest model", "The starting point matches sloth's"],
+    ["Run the move script against it. Each check is first made to fail once (a modified tracked file, an added line in the service file, a disk figure set too high) and the script stops with the reason and Loom's process unchanged", "It first checks sloth is as expected and stops if not"],
+    ["Let the move run. The project, the thread, `settings.json` and the paired browser's session are as they were, in the same home folder. `loom-deploy status` names the release. `deploy.json` has no `mobile` key, and `loom-deploy apk` refuses", "Threads, projects, settings and paired devices as they were; no phone app from sloth"],
+    ["Open the scratch Loom's Settings. The row shows the commit and \"up to date with cockpit-live\". Add one merge commit to that branch in the local repository; within five minutes the row reads \"1 PR behind cockpit-live\". Press Deploy: the warning with a time, down, \"being watched\", \"live\" (the watch is set to 30 s here), and the row reads up to date on exactly that commit", "The Deploy row; sloth shows it is behind; Deploy lands on cockpit's commit"],
+    ["With `publishRef` set in the scratch store: after that deploy goes live the published branch in the local repository is its commit; after `loom-deploy back` it is the previous commit, the database is the copy from before the switch, and the row reads \"ahead of\"", "Cockpit publishes the commit it runs; `back` moves the branch; `back` returns the database"],
+    ["Deploy a commit whose build fails, then one whose settings file the release cannot read. Both are called off with the reason and the server's process id is unchanged", "A release that fails to build or cannot start on your data never stops Loom"],
+    ["`loom-deploy deploy <sha>` of an older commit builds exactly that commit", "Typing a commit still builds exactly that commit"],
+    ["Stand the old arrangement up again and run the move with the new service file made unable to start. The script restores the old service file and the database copy, and the old install answers", "If Loom is not answering after two minutes, the script puts it back"],
+    ["Run `move-to-loom-deploy.sh back` after a good move. The old install answers on the copied database", "Going back later is one written command plus the database copy"]
+  ]}
+/>
+
+The unit tests named in sections 2 and 3, `vp check`, `vp run typecheck` and `vp run check:changed` run before the PR. The rehearsal's fourth step is the live pass the row change needs.
+
+### 7.2 What only Carl's run on sloth proves
+
+<Table
+  density="compact"
+  columns={["Unknown", "What settles it", "If it goes wrong"]}
+  rows={[
+    ["Whether sloth still runs `b9d92b0` with an untouched service file", "The script's checks, in its first seconds", "It stops and prints what it found; nothing has changed. The report comes back to a cockpit thread"],
+    ["Build time and disk on sloth", "The script's report. The installer's dry run took about three and a half minutes and 5.7 GB in a container on Carl's work machine", "A build that fails or runs out of room ends before the switch"],
+    ["That the new release runs on sloth's real data", "The trial start, then the two-minute wait after the switch", "The trial refuses before the stop; a failed start is put back by the script"],
+    ["That sloth's phone and desk browser still reach it over the local network and Tailscale", "Carl opens Loom at the address he uses now. The service file keeps `T3CODE_LAN=true`", "The script's own check is on loopback, so this one is Carl's eyes; the way back is one command"],
+    ["That sloth can fetch from GitHub with no credential and count how far behind it is", "The first install's clone, then the row within five minutes", "The clone failing ends the script before anything changes"],
+    ["The real push of `cockpit-live` from cockpit's service", "Carl's next cockpit deploy; `loom-deploy status` shows the published commit", "Goes back to Carl, as the brief says"],
+    ["The request passed from a cockpit thread", "Carl's first try once both machines run matching builds and are linked", "The cockpit thread says the link failed and Carl deploys on sloth"]
+  ]}
+/>
+
+### 7.3 Carl's two steps, in order
+
+<Steps>
+<Step at="1" title="On cockpit: one setting, then a deploy when he chooses" aside="his act, not this workstream's">
+Add `"publishRef": "cockpit-live"` to `~/loom-releases/deploy.json`. The running release ignores a key it does not know, so this is safe at any time. His next cockpit deploy publishes the branch once its watch passes, and `loom-deploy status` shows it. That deploy also brings cockpit the cross-machine threads it does not run yet.
+</Step>
+<Step at="2" title="On sloth: fetch the script at cockpit's commit and run it" aside="or Hermes does, on his say-so">
+In a terminal, not a Loom thread: `git clone --depth 1 --branch cockpit-live https://github.com/QuinRiva/loom.git ~/loom-move`, then `bash ~/loom-move/deploy/home/move-to-loom-deploy.sh`. The script, the first install and the release it builds are all the one commit cockpit runs. He pastes the report back.
+</Step>
+<Step at="3" title="Try the brief's checks">
+The row, a Deploy after cockpit's next deploy, `status` and `back`, and later the request passed from a cockpit thread.
+</Step>
+</Steps>
+
+## 8. Risks
+
+<Table
+  density="compact"
+  columns={["Risk", "How likely", "What contains it"]}
+  rows={[
+    ["Sloth was changed by hand since the install: a later commit, an edited service file", "Unknown. Hermes ran the install and its report never came back", "The checks in section 4.1. A by-hand update to a later commit on main passes; anything else stops the script"],
+    ["A later GitHub ruleset that forbids forced pushes on every branch would block the push `back` makes", "Low; today's rulesets name the default branch only", "The failure is logged and shown by `status`; the branch name would be added to the ruleset's exclusions"],
+    ["The first deploy on sloth shows a time estimate of about 2½ minutes whatever the build takes", "Certain, once", "The estimate is the median of past deploys and there are none yet; it corrects itself after the first"],
+    ["Carl runs the move before cockpit has published", "Possible", "The fetch of the script fails, because the branch does not exist yet; nothing on sloth has changed"],
+    ["The move script runs as written only once and is then dead code", "Certain", "It is also the way back, so it stays until Carl says the old install can go; both are removed together"]
+  ]}
+/>
+
+**Earlier plans.** `plans/loom-deploy-redesign/plan.mdx` built `loom-deploy`. This plan adds to it and replaces none of its decisions. `adopt` gains a second use, `deploy.json` gains two optional keys, and the row's fixed word "main" becomes the configured branch. No earlier plan or document covers sloth.
+
+<Details summary="Change map">
+
+<FileTree
+  title="Files by piece"
+  entries={[
+    { "path": "apps/server/src/loom/deploy/store.ts", "change": "modified", "note": "A: `build` and `publishRef` in `DeployConfig` and `readConfig`; `publish`" },
+    { "path": "apps/server/src/loom/deploy/cli.ts", "change": "modified", "note": "A: the engine runs `config.build`; `afterAccept` and `back` call `publish`; `status` prints the published commit" },
+    { "path": "apps/server/src/loom/deploy/store.test.ts", "change": "modified", "note": "A: `publish` against a temporary bare repository" },
+    { "path": "packages/contracts/src/rpc.loom.ts", "change": "modified", "note": "B: optional `ref` and `ahead` on the `available` event" },
+    { "path": "apps/server/src/loom/deploy/LoomDeploy.ts", "change": "modified", "note": "B: `countPrsBehind` also reports ahead; `available` carries `ref`" },
+    { "path": "apps/server/src/loom/deploy/LoomDeploy.test.ts", "change": "modified", "note": "B: the count test covers ahead" },
+    { "path": "packages/client-runtime/src/state/loom/deploy.ts", "change": "modified", "note": "B: `deployWords` uses the event's branch" },
+    { "path": "packages/client-runtime/src/state/loom/deploy.test.ts", "change": "modified", "note": "B: a branch other than main, and ahead" },
+    { "path": "deploy/first-install.sh", "change": "added", "note": "C" },
+    { "path": "deploy/home/loom-home.service", "change": "added", "note": "C" },
+    { "path": "deploy/home/move-to-loom-deploy.sh", "change": "added", "note": "C" },
+    { "path": "deploy/README.md", "change": "modified", "note": "A: the two keys and the status line. C: a first install, and sloth. D: a deploy asked for from another machine" },
+    { "path": "plans/sloth-loom-deploy/intent.mdx", "change": "modified", "note": "With this plan: the Assumed line on where sloth's files live, the push unknown, and the link to this plan" }
+  ]}
+/>
+
+</Details>

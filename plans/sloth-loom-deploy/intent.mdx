@@ -5,6 +5,7 @@ reader:
   after_first_screen: he can say what updating sloth will be like (what he presses or types, where, and what happens when it goes wrong) and what he decided
 kicker: "Intent brief · approved 3 Dec 2026"
 status: approved
+plan: plans/sloth-loom-deploy/plan.mdx
 manager_sessions:
   - id: 01a2346c-7995-775b-bdb4-2412f6c93d06
     name: Sloth deploy intent brief
@@ -101,7 +102,7 @@ _Assumed_, each a low-stakes pick; redirect any that is wrong.
 
 - Sloth builds only the server and the web client. Picked over installing the desktop build's packages, for the reasons under Approaches.
 - Sloth's settings file leaves out everything cockpit-only (table above) and keeps Loom's own skills linked.
-- Sloth's deploy settings and service file live in `QuinRiva/pi-home` beside the installer, which is changed so a fresh home install lands on this arrangement. The first-install script and the build setting live in the Loom repository.
+- Sloth's service file, the first-install script, the move script and the build setting all live in the Loom repository. The move script writes sloth's deploy settings from values read off the machine. Picked at planning over keeping the service file and settings in `QuinRiva/pi-home`, for three reasons. The service file has to match the release it starts. The move then needs one public repository and no credential. Cockpit's are kept the same way. pi-home's installer is changed afterwards, as its own small piece of work, so a fresh home install lands on this arrangement.
 - The move is run from a terminal, not from a Loom thread, because it restarts the Loom that thread would be running in.
 - A cockpit thread passes a deploy request to sloth only when you have told it to, and says so in its message. The sloth thread runs `loom-deploy deploy` and reports back; no new tool is built for this, only a line of agent guidance on each machine.
 - Typing `loom-deploy deploy` and a commit on sloth still builds exactly that commit, for the day you want something other than cockpit's.
@@ -113,6 +114,6 @@ _Assumed_, each a low-stakes pick; redirect any that is wrong.
 
 - How long a build takes on sloth, and whether it has the disk. Cockpit builds in about two minutes on 16 cores; each release is 2 to 4 GB and three are kept. The move script measures both before it changes anything.
 - Whether sloth still runs `b9d92b0`, the commit it was installed at, with an untouched service file. Nobody has looked at sloth since the install; the script's first check settles it.
-- Whether cockpit's deploy can push a branch to GitHub from inside its service. One trial push settles it, and a "no" comes back to you.
+- Whether cockpit's deploy can push a branch to GitHub from inside its service. A dry-run push from the service's environment was accepted on 3 Dec. The first cockpit deploy after the change settles it for real, and a "no" comes back to you.
 - Whether a deploy request passed from a cockpit thread reaches a sloth thread and comes back with the result. Nothing can show it until both machines run cross-machine threads and you have linked them; your first try after that settles it.
 - Whether sloth is on when you want it updated. Tailscale on cockpit showed it offline for four hours at about 1 pm on 2 Dec. A request from cockpit to a sloth that is off fails at once and is not queued.
