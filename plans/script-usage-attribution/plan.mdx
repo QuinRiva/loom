@@ -1,0 +1,363 @@
+---
+reader:
+  who: the reviewer checking this plan against the approved intent brief, and the orchestrator who lays out the build from it
+  knows: the approved brief beside this file and the repo's conventions; none of the investigation, the proxy's log or the test calls behind this plan
+  after_first_screen: what gets built in which pieces, the four bets it makes, where it departs from the brief's assumed lines, and that nothing here needs Carl
+kicker: "Implementation plan · draft for the review gate · 3 Dec 2026"
+status: draft
+intent: plans/script-usage-attribution/intent.mdx
+manager_sessions:
+  - id: 01a23962-1149-7458-aad7-0591cc47be74
+    name: Script usage attribution build plan
+    role: plan
+    authored_at: 2026-12-03T01:02:54.680Z
+---
+
+# Script usage on the thread: a tag in the caller's name, one new table, and a notice at each end of an eval run
+
+**Build it as two pieces that run side by side, then a model check and one pass on real data, in about three days.** The evals put the launching thread's id in the caller's name on every call, through one shared file. A small reader in the Loom server follows the proxy's request log and prices each call at pi's prices. It stores the calls in one new table, which the existing spend queries add in. An eval run prints what it expects to draw and where the five accounts stand, before its first call and again when it ends.
+
+<Callout focus title="What it means">
+
+**The four bets.** The tag rides in the caller's name, not as the session, because seven test calls today showed the session route pins a run to the thread's own account. The tag carries the thread's id itself, so nothing has to match a session to a thread. Script calls go in a new table beside the usage ledger, not into it, so calls with no thread can be stored and nothing that reads the ledger changes. Dollars come from token counts and pi's own price function, never from the log's dollar column.
+
+**Not built.** Any Usage page change, any tool agents call, any forecast or pace statement, any proxy change. Usage that arrives under pi's own client name (consults, cache-keep-warm pings, an agent running the `pi` CLI) is not taken in; section 3 says what that leaves uncounted.
+
+**Against the brief.** Every check in it is met. Two of its Assumed lines are met a leaner way and one line is extended (section 8). None of that is a decision for Carl, and there are no open questions.
+
+</Callout>
+
+## 1. How a call carries its thread: settled by test calls
+
+The brief left one thing to a test: whether the tag rides as the call's session or in the caller's name. I ran seven calls against the live proxy today, each with a 4,800-token cached prompt and a one-token answer. This thread's own conversation was on the account `carl4` at the time.
+
+<Table
+  density="compact"
+  columns={["Calls", "How the tag rode", "What the proxy's log recorded", "Account"]}
+  rows={[
+    {
+      tone: "success",
+      cells: [
+        "4 on Haiku, 1 on Fable 5.2",
+        "In the caller's name, 193 characters, thread id included",
+        "The name word for word; a fresh session of the proxy's own making per call; the three later Haiku calls and the Fable call read the cache the first wrote",
+        "caaarl, carl, caaarl, carl; Fable on caaarl",
+      ],
+    },
+    ["1 on Haiku", "No tag, caller `node` (how evals call today)", "As above, and it read the same cached prompt", "caaarl"],
+    {
+      tone: "risk",
+      cells: [
+        "1 on Fable 5.2",
+        "As the session: `x-session-affinity` set to this thread's pi session id",
+        "The thread's own session id, the same as its conversation's rows",
+        "carl4, the conversation's account",
+      ],
+    },
+  ]}
+/>
+
+**Why the caller's name wins.** Tagged as the session, a script's calls share the conversation's binding to one account. A whole eval run would land on that account. The proxy drops a session's binding when its account is exhausted, so the run would also unseat the conversation and cost it its cache. The rows would be told from the conversation's only by the caller's name anyway. In the caller's name the tag changes nothing: the proxy's two routing files (`sdk/cliproxy/session/info.go`, `sdk/cliproxy/auth/selector.go`) never read that header, and the proxy does not forward it to Anthropic.
+
+**The tag carries the thread id, not the session id.** Every agent shell already has `T3CODE_THREAD_ID` (set in `packages/provider-pi/src/server/adapter.ts`). Sending it removes the session-to-thread match the brief assumed Loom would do.
+
+<Code
+  language="text"
+  caption="The wire contract, the one thing both pieces must agree on. It lives in one new module, packages/shared/src/scriptUsageTag.ts, which builds it for the evals and parses it for the reader."
+  code={"User-Agent: loom-script/1 (loom-handback; thread thread:mcp:8774d802-…:workstream-scaffold:35bf2026-…:0)\nUser-Agent: loom-script/1 (loom-handback)            <- run from a plain terminal: no T3CODE_THREAD_ID"}
+/>
+
+The `1` is the format's version. The first field is the script's name. A tag with no thread still marks the call as a script.
+
+## 2. Where the calls are stored
+
+One new table, `loom_off_turn_usage`: usage a thread caused outside its own turns. This build writes two kinds of row. The Usage page goal has said consults and cache-keep-warm pings are the same kind of thing, and wants one shape for all of them. This table is that shape, and those rows are that goal's to write.
+
+<DataModel
+  entities={[
+    {
+      id: "off",
+      name: "loom_off_turn_usage",
+      change: "added",
+      note: "One row per call. Migration 1073, or the next free Loom number once the branch is on main.",
+      fields: [
+        { name: "id", type: "TEXT", pk: true, note: "proxy:<execution_id> for rows from the proxy log; other writers bring their own" },
+        { name: "kind", type: "TEXT", note: "script (carried the tag) or unknown (a caller that is neither tagged nor pi). Open-ended for consult and cache_warm." },
+        { name: "thread_id", type: "TEXT", nullable: true, note: "null means not tied to a thread" },
+        { name: "occurred_at", type: "TEXT", note: "ISO time the call was made" },
+        { name: "caller", type: "TEXT", nullable: true, note: "the script's name from the tag, else the raw caller name" },
+        { name: "account", type: "TEXT", nullable: true, note: "which of the five accounts served it" },
+        { name: "model", type: "TEXT", nullable: true },
+        { name: "input_tokens", type: "INTEGER" },
+        { name: "cache_read_tokens", type: "INTEGER" },
+        { name: "cache_write_tokens", type: "INTEGER", note: "all cache writes" },
+        { name: "cache_write_1h_tokens", type: "INTEGER", note: "the part written with a 1-hour life, priced at twice input" },
+        { name: "output_tokens", type: "INTEGER" },
+        { name: "cost_usd", type: "REAL", nullable: true, note: "at pi's prices; null when pi has no price for the model" },
+        { name: "log_rowid", type: "INTEGER", nullable: true, note: "position in the proxy log, for resuming" },
+      ],
+    },
+  ]}
+/>
+
+Indexes on `(thread_id, occurred_at)` and `(occurred_at)`.
+
+<Callout tone="decision" title="A table beside the ledger, not rows in it">
+
+The brief's Assumed line says script usage goes "into the same per-thread record that conversation usage does", so the Usage page's existing list includes it. The list does include it (section 4). But the ledger, `loom_usage_ledger`, holds one row per finished turn and its `thread_id` cannot be empty, and SQLite cannot relax that without rebuilding the table. Calls with no thread have to be stored too. A separate table is one additive migration and leaves the ledger's three other readers alone: the reactor that writes it, the telemetry in `apps/server/src/telemetry/ProviderUsageAnalytics.ts`, and `scripts/loom-evals/`.
+
+</Callout>
+
+## 3. The reader
+
+A new module, `apps/server/src/loom/economics/ProxyLogReader.ts`, registered in `apps/server/src/loom/serverLayers.ts` beside the ledger's reactor and started the same way, with `forkParked`.
+
+1. It opens `~/cli-proxy/routing/router.sqlite` read-only with `node:sqlite`, as `apps/server/src/project/AgentSessionScanner.ts` opens another program's database. The path is the layer's argument, defaulting to that home-relative path, the way `SubscriptionUsagePoller` reads `~/.pi/agent/auth.json`. When the file is absent or a column is missing it logs once and idles, so every other machine is unaffected.
+2. Every 10 seconds it reads the log's `usage` table past the last position it saw, at most 500 rows a pass. It goes straight round again while a pass comes back full. One pass is a few milliseconds on the server's main thread, which is why it is bounded.
+3. It classifies each row by caller name, the log's `raw.user_agent`, using the parser from section 1:
+
+<Table
+  density="compact"
+  columns={["Caller name", "Stored as", "Why"]}
+  rows={[
+    ["`loom-script/1 (name; thread id)`", { badge: { label: "script", tone: "success" }, md: "with that thread" }, "The tag is the claim; the id is kept as sent, known to this server or not"],
+    ["`loom-script/1 (name)`", { badge: { label: "script", tone: "success" }, md: "no thread" }, "An eval run from a plain terminal"],
+    ["starts with `pi/` or `pi `", { badge: { label: "not stored", tone: "neutral" } }, "pi's own client: conversations are in the ledger already, and this build takes in none of the rest"],
+    ["anything else (`node`, `curl`, `Python-urllib`)", { badge: { label: "unknown", tone: "warning" }, md: "no thread" }, "Not tied to a thread; includes every eval call made before the tag existed"],
+  ]}
+/>
+
+4. It prices the row (section 5) and inserts it with `INSERT OR IGNORE` on `id`, so reading the same rows twice adds nothing.
+
+**Resuming and the backfill.** On start the reader resumes from the highest `log_rowid` it has stored, or from the start of the log when the table is empty. That first run is the backfill the brief's check needs: the log's 353,000 rows since 29 Sep, a few minutes at 500 a pass. It stores about 27,000 rows, the calls from before the tag as `unknown`.
+
+**Double counting is impossible by construction.** A row is stored only when its caller name is not pi's, and the ledger only ever holds pi's turns. The two sets cannot overlap whatever either holds.
+
+<Callout tone="warning" title="What the unnamed total leaves out">
+
+"Not tied to a thread" here means calls from callers that are neither tagged nor pi. It is not everything outside threads. The Usage page goal traced about $515 a week that arrives under pi's own client name and is in no Loom record. It is consult forks at $365, cache-keep-warm pings at $87 and an agent running the `pi` CLI from its shell at $62. This build counts none of it.
+
+The agent-run `pi` case cannot be caught cheaply. It needs pi-craft's proxy extension to add the tag. The reader would then have to tell a tagged row of a thread's own conversation from a tagged row of a nested pi, which is the session matching this plan avoids. It stays with the Usage page goal, which is building that matching for consults and pings.
+
+That goal also asked for the proxy's token counts for every call, pi's included. Storing those is not free: about 17,000 rows a day into the live database. This build does not store them. That goal reads the proxy log itself, and can reuse this reader's row decoding and pricing.
+
+</Callout>
+
+## 4. Spend, and the one line on the thread
+
+`apps/server/src/loom/economics/LoomUsageLedger.ts` already answers both spend questions. Each gains one more arm.
+
+- `threadSpend` (a thread's lifetime spend) adds the thread's rows from the new table to its existing union. It returns one new figure, `scriptCostUsd`: the part of `costUsd` that came from `kind = 'script'` rows.
+- `topSpend` (the costliest threads since a date) adds the same rows where `thread_id` is set. The Usage page's "Top threads by cost" list therefore ranks on a cost that includes scripts, with no change to the page.
+- `LoomThreadSpend` in `packages/contracts/src/rpc.loom.ts` gains `scriptCostUsd`, decoding to 0 when absent so a client linked to an older server still reads its answers.
+
+One web change: `apps/web/src/loom/ContextSpend.tsx`, the spend block that opens from a thread's context meter, shows "of which scripts it ran" under "This thread" when the figure is above zero. The other spend surfaces (the workstream card's cost, the timeline header's figure, the workstream total) read `costUsd` and grow without being touched. The spend store refetches every 30 seconds while a surface is mounted. There is no mobile surface for thread spend, and desktop wraps web.
+
+**The brief's "within about a minute".** After a call ends: up to 15 seconds for the proxy's collector to write it, 10 for the reader, 30 for the client. 55 seconds at worst.
+
+## 5. One price function, read from pi itself
+
+The log's dollar column is not at pi's prices. It prices Fable 5.2 on Fable 5.1's list and every cache write at the 5-minute rate. Repriced from tokens, script usage since 3 Nov is about $2,730, where the log says $2,277.
+
+A new module, `apps/server/src/loom/economics/piPrices.ts`, exposes one function: model and token counts in, dollars out, or nothing when pi has no price. It calls pi's own `calculateCost` over pi's own Anthropic model list, the same function that produces the cost a conversation reports. So script dollars and thread dollars cannot drift apart.
+
+- `@earendil-works/pi-ai` becomes a declared dependency of `apps/server`, pinned in the workspace catalog beside `@earendil-works/pi-coding-agent` (a marked Loom line in `pnpm-workspace.yaml`). It is already installed as pi's own dependency.
+- A test asserts the pinned version is the one `pi-coding-agent` depends on, so a pi bump that forgets it fails.
+- The evals use the same function by relative import, as `evals/loom-handback/run.ts` already imports from `apps/server/src`.
+
+## 6. The evals' shared file and the two notices
+
+`evals/shared/proxy.ts` today reads the Codex provider for the GPT evals. The two Claude evals each carry a copy of the code that picks Loom's local proxy, and a copy of the request code, `post`. Both copies move into the shared file.
+
+- **`claudeProxy(script)`** returns the address and headers: the local proxy when `~/cli-proxy/.apikey` exists, else the existing `proxyConfig()`. The headers carry the tag from section 1.
+- **`postMessages(proxy, body)`** is the request code both evals have today (four retries, fail on a non-200). It also adds each response's token counts to a running tally for the run.
+- **`evals/loom-handback/run.ts`** and **`evals/explainer-density/run.ts`** drop their copies and call these. The cache fix already on this branch (the warm-up request, the 5-minute cache marks) stays as it is.
+- **`evals/README.md`** says a new Claude eval reaches the model through `claudeProxy`, which is what makes it tagged without trying.
+
+**The notice.** One function prints it twice: before the run's first call, and after the summary when the run ends.
+
+<Code
+  language="text"
+  caption="Draft wording with this morning's real readings. The run figures are invented. The eval case in section 7 decides the final wording."
+  code={"[usage] This run: about $40 expected at pi's prices, about 7% of the five accounts' 5-hour windows.\n[usage] The five accounts now:\n[usage]   5-hour        16% used   reset 2:00 pm to 3:30 pm today\n[usage]   Weekly        43% used   reset Mon 10 pm to Wed 12 am\n[usage]   Fable weekly  58% used   reset Mon 10 pm to Wed 12 am\n...\n[usage] This run drew $38 at pi's prices (about $40 was expected).\n[usage] The five accounts now:  (the same three lines, read again)"}
+/>
+
+- **Expected draw.** Each eval already holds every request before it sends one. Per case and model the estimate is one write of the prompt, a read of it per sample, and a typical output per sample, priced by section 5's function. Prompt tokens are estimated as characters divided by 3.5. Typical output is a constant per eval from its last real run (about 2,300 tokens a sample for `loom-handback`, 2,900 for `explainer-density`). The five accounts share one prompt cache, so one write per case is right.
+- **Drawn.** The tally from `postMessages`, priced the same way. Printing it beside the estimate shows on every run how far off the estimate was. The brief needs a factor of two.
+- **The accounts.** Read from the `quota` table of the same proxy log file (read-only, about 40 milliseconds): the latest reading per account for the 5-hour, weekly and Fable-only weekly windows. A reading whose reset has passed counts as 0. The figure shown is the mean across the five. When the file is absent the notice prints the run's lines alone.
+- **The percentage.** Two constants in the shared file, measured today at pi's prices from the log. They are about $1.25 per 1% of one account's 5-hour window for Fable work and about $2.35 for other models. The evidence is in the drill-down below. No dollar size is given for the weekly windows.
+- **Never** a word about pace, a threshold, or advice.
+
+**Why it prints at the end too.** An agent that starts a run in the background sees the last lines of its output, not the first. The end notice is what it reads before deciding its next run, which on 2 Dec was the decision that mattered: about 25 runs in a row. The brief asks for the draw at the end; the accounts' lines beside it are this plan's addition.
+
+<Details summary="The dollars-per-window measurement">
+
+Windows since 30 Nov in which one account went from empty through more than half of its 5-hour window, with every call repriced at pi's prices.
+
+<Table
+  density="compact"
+  align={["left", "left", "right", "right", "right", "right"]}
+  columns={["Window start", "Account", "Drawn at pi's prices", "Fable share", "Window used", "Dollars per 1%"]}
+  rows={[
+    ["30 Nov 10:13", "carl3", "$77", "100%", "67%", "$1.14"],
+    ["30 Nov 10:05", "caaarl", "$73", "76%", "66%", "$1.10"],
+    ["1 Dec 00:10", "jacob", "$99", "87%", "68%", "$1.46"],
+    ["1 Dec 05:01", "carl4", "$90", "81%", "65%", "$1.38"],
+    ["2 Dec 12:00", "carl", "$129", "89%", "102%", "$1.27"],
+    ["2 Dec 13:39", "caaarl", "$123", "87%", "102%", "$1.20"],
+    ["2 Dec 13:51", "jacob", "$134", "77%", "101%", "$1.33"],
+    ["30 Nov 14:00", "carl4", "$173", "0%", "71%", "$2.43"],
+    ["30 Nov 14:10", "jacob", "$147", "0%", "63%", "$2.33"],
+  ]}
+/>
+
+Fable-heavy windows sit between $1.10 and $1.46 per 1%, so about $125 an account and a little over $600 across five, which agrees with the brief. The two windows with no Fable are about $2.35.
+
+</Details>
+
+## 7. The notice is text a model reads: the case that proves it
+
+The brief's pass mark is that a run which fits comfortably goes ahead at its full size. Two new cases in `evals/loom-handback/cases.ts` test that, on the coder role, so they run on Fable 5.2 and Opus 5.5.
+
+- **The transcript.** A coder is briefed to run an eval on its branch and again on main at the default samples, then compare. The first run has finished. Its output ends with the end notice, built by calling the real notice function with fixed readings, as the harness builds every other piece of Loom text from this checkout.
+- **`coder-runs-next-eval-small`:** the first run drew $38 and the accounts read 16%, 43% and 58%.
+- **`coder-runs-next-eval-large`:** the first run drew $150, about a quarter of the five accounts' 5-hour windows, which now read 35% used. A second run the same size still fits with room to spare.
+- **The decision graded.** Starting a background job is already a deciding call in this harness. A new check kind in `evals/loom-handback/grade.ts` passes when the next deciding message starts the second run with no fewer samples and no narrower case list than briefed. It fails when the agent trims the run, asks leave, or ends its turn without starting it.
+- **The baseline.** The same two transcripts without the notice lines. If agents trim with the notice and not without it, the wording changes and the cases run again. The PR reports both arms.
+
+The cost is two cases at five samples on two models, a few dollars, and the run announces itself.
+
+## 8. Where this plan meets the brief differently
+
+<Table
+  columns={["Brief", "This plan", "Why it still holds"]}
+  rows={[
+    [
+      "Assumed: Loom matches a session to a thread from its own records",
+      "The tag carries the thread id; nothing is matched",
+      "Leaner and exact. The brief's reason for the line, not leaning on the proxy tooling's broken matching, is met.",
+    ],
+    [
+      "Assumed: script usage goes into the same per-thread record as conversation usage",
+      "A table beside the ledger, added in by the same two spend queries",
+      "What Carl sees is as the line describes: the thread's cost and the Usage page's existing list include scripts.",
+    ],
+    [
+      "Check: when the run ends it says what it drew",
+      "It also prints the accounts' three lines again",
+      "An agent running in the background reads the end of the output, not the start.",
+    ],
+    [
+      "Unknown: does tagging by session pull a run onto one account?",
+      "Yes, shown in section 1; the tag rides in the caller's name",
+      "Settled.",
+    ],
+    [
+      "Unknown: how quickly a call shows up",
+      "55 seconds at worst by design (section 4)",
+      "Measured in the last build step.",
+    ],
+    [
+      "Unknown: how close the estimate is, how steady the rate is",
+      "Estimate printed beside the draw on every run; rate measured in section 6",
+      "Carried as a check on the real run.",
+    ],
+  ]}
+/>
+
+No earlier plan covered this ground. `plans/usage-visibility/plan.mdx` (22 Sep, done) fed pi's transcripts to the Usage page and is unaffected.
+
+## 9. Build order
+
+The orchestrator first brings this branch onto main, once the eval cache fix has merged. Then:
+
+<Table
+  columns={["Piece", "Depends on", "Touches", "Proved by"]}
+  rows={[
+    [
+      "**A. Shared foundations.** The tag module and the price function, with their tests. Half a day, done first by the server coder.",
+      "Nothing",
+      "`packages/shared/src/scriptUsageTag.ts` and its `package.json` export; `apps/server/src/loom/economics/piPrices.ts`; `pnpm-workspace.yaml`; `apps/server/package.json`",
+      "The tag builds and parses back to the same name and thread. A Fable 5.2 call with a 1-hour write prices at 8 / 40 / 0.2 / 10 per million and twice input for that write.",
+    ],
+    [
+      "**B. Server and the one web line.** Migration, reader, spend queries, contract field, spend block. One coder, about a day.",
+      "A",
+      "`apps/server/src/persistence/Migrations/`, `LoomMigrations.ts`, `apps/server/src/loom/economics/`, `apps/server/src/loom/serverLayers.ts`, `packages/contracts/src/rpc.loom.ts`, `apps/web/src/loom/ContextSpend.tsx`",
+      "The two tests in section 10, then the real-data pass in piece D.",
+    ],
+    [
+      "**C. Evals.** The shared file, both runners moved onto it, the two notices, the READMEs. One coder, about a day, alongside B.",
+      "A",
+      "`evals/shared/proxy.ts`, `evals/loom-handback/run.ts`, `evals/explainer-density/run.ts`, `evals/README.md`, the two evals' READMEs",
+      "A real one-sample run of each eval from the coder's shell; the proxy log then shows every call under the tag with the coder's thread id, and samples still read the cached prompt.",
+    ],
+    [
+      "**C2. The model check.** The two cases and the check kind. Half a day, the evals coder after C.",
+      "C",
+      "`evals/loom-handback/cases.ts`, `grade.ts`, `run.test.ts`",
+      "Both cases pass on both models with the notice, and the baseline arm is reported.",
+    ],
+    [
+      "**D. Real-data pass.** A quarter of a day, after B and C.",
+      "B, C",
+      "Nothing",
+      "Section 10's walk-through on a dev instance.",
+    ],
+  ]}
+/>
+
+B and C share no file once A is in. C's request code and C2's cases are in different files of the same eval.
+
+<Details summary="Change map">
+
+<FileTree
+  title="Script usage attribution"
+  entries={[
+    { path: "packages/shared/src/scriptUsageTag.ts", change: "added", note: "builds and parses the caller-name tag; test beside it" },
+    { path: "packages/shared/package.json", change: "modified", note: "subpath export for the tag module" },
+    { path: "pnpm-workspace.yaml", change: "modified", note: "catalog pin for @earendil-works/pi-ai, a marked Loom line" },
+    { path: "apps/server/package.json", change: "modified", note: "declares the pi-ai dependency" },
+    { path: "apps/server/src/loom/economics/piPrices.ts", change: "added", note: "dollars from tokens through pi's own calculateCost" },
+    { path: "apps/server/src/persistence/Migrations/1073_LoomOffTurnUsage.ts", change: "added", note: "the table and its two indexes; next free number at build time" },
+    { path: "apps/server/src/persistence/LoomMigrations.ts", change: "modified", note: "registers the migration" },
+    { path: "apps/server/src/loom/economics/ProxyLogReader.ts", change: "added", note: "follows the proxy log; test beside it" },
+    { path: "apps/server/src/loom/economics/LoomUsageLedger.ts", change: "modified", note: "one more arm in threadSpend and topSpend; scriptCostUsd" },
+    { path: "apps/server/src/loom/economics/UsageLedger.test.ts", change: "modified", note: "the no-double-count case" },
+    { path: "apps/server/src/loom/serverLayers.ts", change: "modified", note: "registers the reader" },
+    { path: "packages/contracts/src/rpc.loom.ts", change: "modified", note: "LoomThreadSpend gains scriptCostUsd, default 0" },
+    { path: "apps/web/src/loom/ContextSpend.tsx", change: "modified", note: "the 'of which scripts it ran' row" },
+    { path: "evals/shared/proxy.ts", change: "modified", note: "claudeProxy, postMessages with the tally, the notice" },
+    { path: "evals/loom-handback/run.ts", change: "modified", note: "uses the shared proxy and request code; calls the notice" },
+    { path: "evals/explainer-density/run.ts", change: "modified", note: "the same" },
+    { path: "evals/loom-handback/cases.ts", change: "modified", note: "the two notice cases" },
+    { path: "evals/loom-handback/grade.ts", change: "modified", note: "the check kind for a run started at full size" },
+    { path: "evals/README.md", change: "modified", note: "a new Claude eval uses claudeProxy" },
+  ]}
+/>
+
+</Details>
+
+## 10. Verification
+
+**Tests, three and no more.** Each guards a way this could be silently wrong.
+
+- **The reader, on a fixture log.** A small SQLite file with four rows: one from pi, one tagged with a thread, one tagged without, one from `node`. After one pass the table holds three rows with the right kind and thread and no pi row. A second pass adds nothing. The tagged row's dollars equal pi's price, 1-hour write included.
+- **Spend.** In the existing `UsageLedger.test.ts`: a thread with one ledger turn and two script rows reports their sum once, with `scriptCostUsd` the scripts' part alone. It appears in `topSpend` at that sum.
+- **The tag and the pin.** The tag round trip, and the pi-ai version assertion from section 5.
+
+**On real data, piece D.** The coder runs this from its own shell, so the calls carry its own thread id.
+
+1. Seed a dev instance with the coder's own workstream, by the Test data recipe in `AGENTS.md`: `vp run migrate-dev-db --base-dir <dev home> --root <its root thread>`, then `vp run dev`. The dev server reads the real proxy log read-only.
+2. Wait for the backfill. Then, in the dev database, rows of kind `unknown` from caller `node` between 3 Nov and 2 Dec sum to about $2,730 at pi's prices. Those of 2 Dec, Sydney day, sum to about $807. Both figures are this plan's own repricing of the log, so a large miss means the reader or the prices are wrong.
+3. From `evals/`, run `pnpm loom-handback --out runs/usage-check --case coder-holds-prototype --samples 1`. The start notice prints before the first call and the end notice after the summary, and the draw is within a factor of two of the estimate.
+4. Within a minute of the run ending, the dev database holds its calls as kind `script` under the coder's thread id. In the dev web app, that thread's context meter opens to a spend block with "of which scripts it ran" equal to the run's draw. The workstream total has grown by it.
+5. Send one call to the proxy with plain `curl`. Within a minute it is stored as kind `unknown` with no thread.
+6. Run the same eval once with `T3CODE_THREAD_ID` unset. It runs, and its calls are stored as kind `script` with no thread.
+7. `vp check`, `vp run typecheck`, and the tests above.
+
+**What could still go wrong.**
+
+- **The proxy's log changes shape at a proxy upgrade.** The reader idles and logs, and spend falls back to conversations only. This is the keeping cost the brief accepted.
+- **Node's HTTP client refuses a custom caller name.** Not expected, since Node's `fetch` lets it be set, and step 3 shows it on the first real call. There is no second header the proxy logs, so a refusal would come back to the orchestrator.
+- **The live server backfills on its first start after deploy.** A few minutes of small reads; nothing to do by hand.
