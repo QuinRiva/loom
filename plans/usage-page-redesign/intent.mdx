@@ -12,11 +12,11 @@ manager_sessions:
     authored_at: 2026-12-03T00:29:05.719Z
 ---
 
-# Usage page: bring back spend by workstream, count scripts, and make the table add up
+# Usage page: bring back spend by workstream, count scripts and consults, and make the table add up
 
-**Most of your original page is still here in another form. The part that is really gone is spend rolled up by workstream.** I recommend restoring it in the "Top threads by cost" table and adding three things neither page had. Script usage appears on the thread that ran it. A line for usage tied to no thread makes the table add up to what the proxy served. A last-5-hours view shows who is filling the 5-hour windows now.
+**Most of your original page is still here in another form. The part that is really gone is spend rolled up by workstream.** I recommend restoring it in the "Top threads by cost" table and adding four things neither page had. What a thread's scripts drew appears on that thread. So does what its consults of other threads cost. A last line for the little that no thread caused makes the table add up to what the proxy served. A last-5-hours view shows who is filling the 5-hour windows now.
 
-That is about four days of agent work inside Loom's own table, so upstream pulls cost nothing extra. I would not bring back the old page as a page, or the burn chart you ruled out in September.
+That is four to five days of agent work inside Loom's own table, so upstream pulls cost nothing extra. I would not bring back the old page as a page, or the burn chart you ruled out in September.
 
 <Stats
   items={[
@@ -33,13 +33,13 @@ That is about four days of agent work inside Loom's own table, so upstream pulls
       detail: "today's list of single threads, against the same record grouped by workstream",
     },
     {
-      value: "$1,491",
+      value: "$1,549",
       label: "Went through the proxy last week and is on no thread's row",
       tone: "risk",
-      detail: "a third of the $4,436 served; $831 of it is scripts",
+      detail: "a third of the $4,484 served. All but about $10 was caused by a thread: scripts $994, consults $342",
     },
     {
-      value: "4 days",
+      value: "4 to 5 days",
       label: "Agent work for the recommended set",
       detail: "no new changes to upstream's files",
     },
@@ -48,7 +48,7 @@ That is about four days of agent work inside Loom's own table, so upstream pulls
 
 <Callout focus title="What you are approving">
 
-The four pieces in §2 and the verdicts in §3 on what stays out. Each card has an accept / reject toggle, and **anything you leave untouched takes the verdict on its card**. A bare "go" accepts everything, including the recommended answers to the four questions at the end. Those are how far to go, the burn chart ruling, "% left" on the Limits tab, and whether the page should later show the forecast. Nothing is planned or built until you approve.
+The five pieces in §2 and the verdicts in §3 on what stays out. Each card has an accept / reject toggle, and **anything you leave untouched takes the verdict on its card**. A bare "go" accepts everything, including the recommended answers to the four questions at the end. Those are how far to go, the burn chart ruling, "% left" on the Limits tab, and whether the page should later show the forecast. Nothing is planned or built until you approve.
 
 </Callout>
 
@@ -117,12 +117,12 @@ The old sidebar pill and its popover are not in the list. The sidebar meter repl
 
 ## 2. What I would restore and add
 
-All four pieces live in one place: the table under the chart on the Cost tab, which is Loom's own and is today "Top threads by cost". Nothing above it changes. This is the table as it would read for the last 7 days.
+All five pieces live in one place: the table under the chart on the Cost tab, which is Loom's own and is today "Top threads by cost". Nothing above it changes. This is the table as it would read for the last 7 days.
 
 <Screen
   surface="browser"
-  caption="Every figure is real, for the 7 days to 3 Dec. Past script calls carry no tag, so they sit under 'Not tied to a thread'; once calls are tagged they move onto their thread's row. A client's name is removed from three titles because this repo is public."
-  html={'<div style="box-sizing:border-box;padding:18px 20px;display:flex;flex-direction:column;gap:0"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;padding-bottom:12px"><strong>Where it went</strong><div style="flex:1"></div><span class="wf-pill accent">Workstream</span><span class="wf-pill">Goal</span><span class="wf-pill">Thread</span><span style="width:14px"></span><span class="wf-pill accent">Page period: 7 days</span><span class="wf-pill">Last 5 hours</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:6px 0"><small style="flex:1;color:var(--wf-muted)">Workstream</small><small style="width:80px;text-align:right;color:var(--wf-muted)">Threads</small><small style="width:90px;text-align:right;color:var(--wf-muted)">Last activity</small><small style="width:70px;text-align:right;color:var(--wf-muted)">Cost</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis"><strong>&#9662; Lease audit: build the restart and releases</strong></span><small style="width:80px;text-align:right">38</small><small style="width:90px;text-align:right">1d ago</small><strong style="width:70px;text-align:right">$449</strong></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:5px 0 5px 22px"><small style="flex:1;color:var(--wf-muted)">Root thread (direct usage)</small><small style="width:90px;text-align:right;color:var(--wf-muted)">1d ago</small><small style="width:70px;text-align:right">$71</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:5px 0 5px 22px"><small style="flex:1;overflow:hidden;text-overflow:ellipsis">Release 3 plan: Yardi, config, mapping <span class="wf-pill">planner</span></small><small style="width:90px;text-align:right;color:var(--wf-muted)">3d ago</small><small style="width:70px;text-align:right">$58</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:5px 0 5px 22px"><small style="flex:1;overflow:hidden;text-overflow:ellipsis">Restart stretch 1: update fix <span class="wf-pill">coder</span></small><small style="width:90px;text-align:right;color:var(--wf-muted)">2d ago</small><small style="width:70px;text-align:right">$39</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:5px 0 7px 22px"><small style="flex:1;color:var(--wf-muted)">35 more threads</small><small style="width:70px;text-align:right;color:var(--wf-muted)">$281</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Lease audit: close out 1 Dec and the next update</span><small style="width:80px;text-align:right">39</small><small style="width:90px;text-align:right">2h ago</small><span style="width:70px;text-align:right">$295</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Weekly Upstream Sync</span><small style="width:80px;text-align:right">35</small><small style="width:90px;text-align:right">2d ago</small><span style="width:70px;text-align:right">$266</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Lease Audit Work Consolidation</span><small style="width:80px;text-align:right">26</small><small style="width:90px;text-align:right">3d ago</small><span style="width:70px;text-align:right">$263</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Linking PR: references in context</span><small style="width:80px;text-align:right">31</small><small style="width:90px;text-align:right">20h ago</small><span style="width:70px;text-align:right">$216</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;color:var(--wf-muted)">64 more workstreams and single threads</span><span style="width:70px;text-align:right;color:var(--wf-muted)">$1,456</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0 2px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;color:var(--wf-warn)">Not tied to a thread</span><span style="width:70px;text-align:right;color:var(--wf-warn)">$1,491</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:2px 0 7px 22px"><small style="flex:1;color:var(--wf-warn)">of which scripts</small><small style="width:70px;text-align:right;color:var(--wf-warn)">$831</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:9px 0 0 0;border-top:2px solid var(--wf-ink)"><strong style="flex:1">Through the proxy, all five accounts</strong><strong style="width:70px;text-align:right">$4,436</strong></div></div>'}
+  caption="As it would read for the 7 days to 11 am on 3 Dec, at pi's prices. Each row includes the thread's consults and its keep-warm pings, which today's record leaves out. Past script calls carry no tag, so they sit under 'Not tied to a thread'; once calls are tagged they move onto their thread's row. A client's name is removed from four titles because this repo is public."
+  html={'<div style="box-sizing:border-box;padding:18px 20px;display:flex;flex-direction:column;gap:0"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;padding-bottom:12px"><strong>Where it went</strong><div style="flex:1"></div><span class="wf-pill accent">Workstream</span><span class="wf-pill">Goal</span><span class="wf-pill">Thread</span><span style="width:14px"></span><span class="wf-pill accent">Page period: 7 days</span><span class="wf-pill">Last 5 hours</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:6px 0"><small style="flex:1;color:var(--wf-muted)">Workstream</small><small style="width:80px;text-align:right;color:var(--wf-muted)">Threads</small><small style="width:90px;text-align:right;color:var(--wf-muted)">Last activity</small><small style="width:70px;text-align:right;color:var(--wf-muted)">Cost</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Lease audit: build the restart and releases</span><small style="width:80px;text-align:right">38</small><small style="width:90px;text-align:right">1d ago</small><span style="width:70px;text-align:right">$502</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis"><strong>&#9662; Lease Audit Work Consolidation</strong></span><small style="width:80px;text-align:right">26</small><small style="width:90px;text-align:right">3d ago</small><strong style="width:70px;text-align:right">$457</strong></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:5px 0 1px 22px"><small style="flex:1;overflow:hidden;text-overflow:ellipsis">Prior art: research and threads <span class="wf-pill">researcher</span></small><small style="width:90px;text-align:right;color:var(--wf-muted)">5d ago</small><small style="width:70px;text-align:right">$96</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:1px 0 5px 40px"><small style="flex:1;color:var(--wf-warn)">of which consults it asked for</small><small style="width:70px;text-align:right;color:var(--wf-warn)">$93</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:5px 0 1px 22px"><small style="flex:1;overflow:hidden;text-overflow:ellipsis">Timeline, 14 to 27 Nov <span class="wf-pill">researcher</span></small><small style="width:90px;text-align:right;color:var(--wf-muted)">5d ago</small><small style="width:70px;text-align:right">$53</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:1px 0 5px 40px"><small style="flex:1;color:var(--wf-warn)">of which consults it asked for</small><small style="width:70px;text-align:right;color:var(--wf-warn)">$47</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:5px 0 7px 22px"><small style="flex:1;color:var(--wf-muted)">24 more threads</small><small style="width:70px;text-align:right;color:var(--wf-muted)">$308</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Lease audit: close out 1 Dec and the next update</span><small style="width:80px;text-align:right">39</small><small style="width:90px;text-align:right">2h ago</small><span style="width:70px;text-align:right">$353</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Weekly Upstream Sync</span><small style="width:80px;text-align:right">35</small><small style="width:90px;text-align:right">2d ago</small><span style="width:70px;text-align:right">$270</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9656; Linking PR: references in context</span><small style="width:80px;text-align:right">31</small><small style="width:90px;text-align:right">20h ago</small><span style="width:70px;text-align:right">$242</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;color:var(--wf-muted)">61 more workstreams and single threads</span><span style="width:70px;text-align:right;color:var(--wf-muted)">$1,604</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:7px 0 2px 0;border-top:1px solid var(--wf-line)"><span style="flex:1;color:var(--wf-warn)">Not tied to a thread</span><span style="width:70px;text-align:right;color:var(--wf-warn)">$1,056</span></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:2px 0 7px 22px"><small style="flex:1;color:var(--wf-warn)">of which scripts with no tag</small><small style="width:70px;text-align:right;color:var(--wf-warn)">$994</small></div><div style="display:flex;align-items:center;gap:12px;white-space:nowrap;padding:9px 0 0 0;border-top:2px solid var(--wf-ink)"><strong style="flex:1">Through the proxy, all five accounts</strong><strong style="width:70px;text-align:right">$4,484</strong></div></div>'}
 />
 
 <Card
@@ -142,7 +142,7 @@ It is the one part of the original the current page has no answer for, and every
   width={640}
 />
 
-The same record today's table reads, for the 7 days to 3 Dec, both ways:
+What Loom records per thread today, for the 7 days to 3 Dec, ranked both ways:
 
 <Columns>
   <Column label="Today: the ten costliest single threads">
@@ -160,7 +160,7 @@ The same record today's table reads, for the 7 days to 3 Dec, both ways:
         ["Graph enrichment: series manager", "$56"],
         ["Take-effect dates on link edges", "$46"],
         ["Linking PR: references in context", "$45"],
-        ["Explainer: what sits on the graph", "$43"],
+        ["Afternoon release run", "$43"],
         { tone: "risk", cells: ["**Ten rows explain**", "**$611 of $2,945 (21%)**"] },
       ]}
     />
@@ -187,11 +187,11 @@ The same record today's table reads, for the 7 days to 3 Dec, both ways:
   </Column>
 </Columns>
 
-**What today's list hides.** The week's costliest piece of work cost $449 across 38 threads. Today's list shows it as a $71 row and a $58 row with nothing connecting them. "Weekly Upstream Sync" ($266, 35 threads) and "Lease Audit Work Consolidation" ($263, 26 threads) are not on the list at all, because no single thread in them reached $43.
+**What today's list hides.** The week's costliest piece of work is recorded at $449 across 38 threads. Today's list shows it as a $71 row and a $58 row with nothing connecting them. "Weekly Upstream Sync" ($266, 35 threads) and "Lease Audit Work Consolidation" ($263, 26 threads) are not on the list at all, because no single thread in them reached $43.
 
 **What comes back with it.** Last activity, which says whether the workstream is still running, and sortable columns. Turns per thread can come back too; I would drop it unless you used it.
 
-**One step further than the original: by goal.** The same record knows each thread's goal. The lease-audit goal was $1,044 across 117 threads in several workstreams last week, 35% of all thread spend. A Workstream / Goal / Thread switch on the table costs little once the grouping exists.
+**One step further than the original: by goal.** The same record knows each thread's goal. The lease-audit goal is recorded at $1,043 across 116 threads in several workstreams last week, 36% of all recorded thread spend. A Workstream / Goal / Thread switch on the table costs little once the grouping exists.
 
 **Cost.** About a day and a half. Loom already records the workstream and goal of every thread, so nothing new is collected.
 
@@ -211,7 +211,7 @@ This is the part you asked to have folded in: "We should do that, and integrate 
 
 <Screen
   surface="popover"
-  caption="One thread's row inside its workstream, with 2 Dec's figures. The page showed this thread at $11 that day. The $370 is the investigating agent's rough split."
+  caption="One thread's row inside its workstream, with 2 Dec's figures. The page showed this thread at $11 that day. The $370 is the investigating agent's rough split, on the proxy's own price list."
   html={'<div style="box-sizing:border-box;padding:14px 16px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;align-items:center;white-space:nowrap;gap:10px"><strong style="flex:1;overflow:hidden;text-overflow:ellipsis">&#9662; MDX review guidance rethink</strong></div><div style="display:flex;align-items:flex-start;gap:10px;padding-left:16px"><span style="flex:1">Review-reply evals and comment message cleanup <span class="wf-pill">coder</span></span><span style="white-space:nowrap">$381</span></div><div style="display:flex;align-items:center;white-space:nowrap;gap:10px;padding-left:32px"><small style="flex:1;color:var(--wf-warn)">of which scripts it ran</small><small style="color:var(--wf-warn)">$370</small></div></div>'}
 />
 
@@ -222,31 +222,71 @@ This is the part you asked to have folded in: "We should do that, and integrate 
 </Card>
 
 <Card
-  id="piece-adds-up"
-  heading="A line for usage tied to no thread, so the table adds up"
+  id="piece-consults"
+  heading="What a thread's consults cost counts on the thread that asked"
   tone="accent"
   badge="ADD"
-  meta={["about 1 day", "needs the proxy's total per day"]}
+  meta={["about half a day", "Loom already has the figures and discards them"]}
+>
+
+When one thread consults another, Loom runs a copy of the consulted thread to answer. Today that cost lands on nobody's row: not the thread that asked, and not the one consulted. I would count it on the thread that asked, with the share beneath, the same way as scripts. The asker chose to spend it.
+
+<Table
+  density="compact"
+  align={["left", "right", "right", "left"]}
+  columns={["Last 7 days to 3 Dec", "Its row today", "Its consults", "Note"]}
+  rows={[
+    ["\"Prior art: research and threads\", a researcher", "$3.30", "$93", "36 consults, all on 27 Nov"],
+    ["\"Timeline, 14 to 27 Nov\", a researcher", "$6.10", "$47", "16 consults"],
+    { tone: "risk", cells: ["Their workstream, \"Lease Audit Work Consolidation\"", "$263", "$168", "with consults counted it is the week's second costliest, not its fourth"] },
+    ["All threads", "$2,935", "$342", "234 consults; 233 name the thread that asked"],
+  ]}
+/>
+
+**Why it matters.** Consults were about a tenth of what threads cost last week, and they are concentrated. A researcher told to survey old threads shows as a $3 row while it spends $93.
+
+**Why a consult costs this much** is a separate question and not this page's. Each one re-reads the consulted thread's whole conversation, about $1.50 a time on average. The page would make that visible. It would not change it.
+
+**Cost.** About half a day for the page. At the moment of a consult Loom already holds its cost and who asked, and throws both away, so recording it is small.
+
+<ReviewChoice itemId="piece-consults" label="Count a thread's consults on the thread that asked" placeholder="What to change, if not as described…" />
+
+</Card>
+
+<Card
+  id="piece-adds-up"
+  heading="A last line for what no thread caused, so the table adds up"
+  tone="accent"
+  badge="ADD"
+  meta={["about 1 day", "needs the proxy's log priced at pi's prices"]}
 >
 
 Your original said in words that its figures "will not sum to the official meter". The proxy's log now makes that a number. The table would end with "Not tied to a thread" and a total equal to what the proxy served in the period.
 
+A researcher traced last week's difference call by call on 3 Dec. Almost all of it has an owner:
+
 <Table
   density="compact"
   align={["left", "right", "left"]}
-  columns={["Last 7 days to 3 Dec", "Dollars", "Source"]}
+  columns={["Last 7 days to 3 Dec, at pi's prices", "Dollars", "Whose it is"]}
   rows={[
-    ["Everything the proxy served, all five accounts", "$4,436", "The proxy's request log, at pi's prices"],
-    ["On a thread's row today", "$2,945", "Loom's record of what each agent conversation cost, 403 threads"],
-    { tone: "risk", cells: ["On no row", "$1,491", "The difference"] },
-    ["of which scripts calling the proxy directly", "$831", "The proxy's log; calls made by the eval runners"],
-    ["of which agent calls Loom's record does not hold", "about $660", "Not traced"],
+    ["Everything the proxy served, all five accounts", "$4,484", ""],
+    ["On a thread's row today", "$2,935", "388 threads"],
+    { tone: "risk", cells: ["**On no row**", "**$1,549**", ""] },
+    ["Scripts calling the proxy directly", "$994", "The thread that ran them. Past calls carry no tag and cannot be named."],
+    ["Consults", "$342", "The thread that asked"],
+    ["Pings that keep a thread's cache warm between turns", "$85", "The thread itself"],
+    ["Two recording faults: turns cut short recorded at $0, cancelled turns not recorded", "$67", "The thread itself. Found by the trace and being fixed now, outside this brief."],
+    ["An agent running pi from its own shell, 27 Nov", "about $50", "One thread. It is script usage that happens to be pi."],
+    ["Titles, test instances, one call nobody could identify", "about $10", "Nobody"],
   ]}
 />
 
-**Why it matters.** A third of last week's usage is on no row of the page. Scripts are the known part, and tagging moves them onto their threads from now on. The other $660 is not a one-off: it runs at $50 to $110 on most days. It may be agent conversations outside Loom's threads (a consult, pi run from a terminal, a test instance), or the two records pricing the same calls differently. Nobody has looked. A line on the page keeps it in view every day, where today it takes an investigation to find.
+**What that changes.** The page adds up by putting usage on the thread that caused it, not by collecting it in a line at the bottom. Once scripts are tagged and consults counted, "Not tied to a thread" should be a few dollars a week. If it grows, something new is calling the proxy, which is what the line is for. For past weeks it stays large, because old script calls cannot be named.
 
-**Cost.** About a day. The script-usage build, as briefed, reads only the scripts' calls from the proxy's log. This line also needs the proxy's total per day.
+**One price list.** The proxy's log keeps its own dollar figure, which prices Fable 5.2 about 25% above pi's list and long-lived cache writes at half pi's rate. Every dollar in this brief is at pi's prices, worked from the token counts. The page has to do the same, or its total will not match its rows.
+
+**Cost.** About a day. It needs the proxy's token counts per call, which the script-usage build as briefed does not keep for the agents' own calls.
 
 <ReviewChoice itemId="piece-adds-up" label="Add 'Not tied to a thread' and a proxy total" placeholder="What to change, if not as described…" />
 
@@ -257,7 +297,7 @@ Your original said in words that its figures "will not sum to the official meter
   heading="A last-5-hours view of the same table"
   tone="warning"
   badge="HALF RESTORE"
-  meta={["about half a day", "the most droppable of the four"]}
+  meta={["about half a day", "the most droppable of the five"]}
 >
 
 This stands in for the 5-hour / Weekly switch. It is not tied to an account's actual window, because the five accounts reset up to 90 minutes apart and there is no single window to show. The original used one account's window for all five. A rolling last 5 hours answers what the switch was for: the 5-hour pool is filling, who is doing it.
@@ -282,7 +322,7 @@ Two more are cheap once the above exists. I have left both out of the recommende
   meta={["about half a day"]}
 >
 
-It would show which workstreams are using up the Fable weekly, which neither page could. Fable was 44% of last week's dollars through the proxy. It earns its place only if seeing it would make you move a running workstream to Opus. If the Fable decision is only ever made when an orchestrator starts, the sidebar meter already covers it.
+It would show which workstreams are using up the Fable weekly, which neither page could. Fable was 41% of last week's dollars through the proxy. It earns its place only if seeing it would make you move a running workstream to Opus. If the Fable decision is only ever made when an orchestrator starts, the sidebar meter already covers it.
 
 <ReviewChoice itemId="extra-fable" label="Leave out the Fable-only filter" placeholder="Reject to have it added…" />
 
@@ -296,7 +336,7 @@ It would show which workstreams are using up the Fable weekly, which neither pag
   meta={["about half a day"]}
 >
 
-The proxy's log names the account behind every call. Last week: carl3 $1,012, carl4 $927, jacob $842, carl $833, caaarl $821. It confirms the proxy spreads work to within about a quarter, and the Limits tab already shows what that spread does to each account. I cannot name a decision it would change.
+The proxy's log names the account behind every call. Last week: carl3 $1,017, carl4 $956, jacob $862, carl $848, caaarl $801. It confirms the proxy spreads work to within about a quarter, and the Limits tab already shows what that spread does to each account. I cannot name a decision it would change.
 
 <ReviewChoice itemId="extra-accounts" label="Leave out spend per account" placeholder="Reject to have it added…" />
 
@@ -394,11 +434,12 @@ A Loom-built page in place of upstream's Cost tab would bring back the window sw
 
 ## 4. What this needs from the two other pieces of work
 
-**From the script-usage build.** Its brief is a draft awaiting your "go", and its author confirms that how script usage is stored is not yet settled. For this page it needs to keep three things, which I would pass on as requirements:
+**From the script-usage build.** Its brief is a draft awaiting your "go", and its author confirms that how script usage is stored is not yet settled. Consults and keep-warm pings are the same kind of thing as script usage: usage a thread caused outside its own turns. One way of storing all three is for the plans to settle. For this page it has to keep four things, which I would pass on as requirements:
 
-- Each script call kept with its thread, time, model and dollars, and marked as a script call, so the table can window it and show the share.
-- Calls with no tag kept with their dates, not as one running total. They are filled in back to 3 Nov, so a 30-day view puts 2 Dec's $673 on 2 Dec.
-- The proxy's total per day. As briefed, that build skips the agents' own calls because Loom already records them; the "adds up" line needs their total too.
+- Each script call kept with its thread, time, model and token counts, and marked as a script call, so the table can window it, price it and show the share.
+- Calls with no tag kept with their dates, not as one running total. They are filled in back to 3 Nov, so a 30-day view puts 2 Dec's scripts on 2 Dec.
+- The proxy's token counts for every call, the agents' own included, so the total can be priced at pi's prices.
+- A different rule for which calls to skip. As briefed it skips every call from the agents' own client, because Loom already records them. That would drop about $480 a week of consults, pings and agent-run pi. The safe rule is to skip a call only when it belongs to a Loom thread's own conversation.
 
 **From the forecast.** It has no brief yet; a planner is drafting one. Nothing in this build waits on it. If you answer yes to question 4, the page would later need three things from it:
 
@@ -415,14 +456,15 @@ A Loom-built page in place of upstream's Cost tab would bring back the window sw
 - You open Usage, Cost, 7 days. The table under the chart lists workstreams, costliest first, each with its thread count and last activity. A workstream opens to its threads with their roles, and any row opens that thread.
 - You switch the table to goals, and each goal's figure is the sum of its workstreams.
 - An agent starts an eval run. Within about a minute its thread's row, and the workstream's, have grown by what the run drew, with the scripts' share beneath.
-- The table ends with "Not tied to a thread" and a total. The total matches what the proxy's log says it served for that period, to within a few dollars.
+- A thread consults another. Its row grows by what the consult cost, with the consults' share beneath, and the consulted thread's row does not move.
+- The table ends with "Not tied to a thread" and a total. The total matches the proxy's log for that period, priced at pi's prices, to within a few dollars. In a week with every script tagged, the "Not tied" line is a few dollars.
 - You switch the table to the last 5 hours and it re-ranks on that period alone.
 - **Must not:** change the Limits tab, the chart, the headline figure or the model breakdown. Add changes to upstream's files beyond the one line that already places Loom's table. Make the page slower to open: the table loads after the page, as today. Count any usage twice. Show a pace or projection the page worked out for itself.
 
 **Approaches in play.**
 
 - **Rework Loom's own table on the Cost tab.** _Recommended._ Wins if the page's job is to say where the usage went, and the Limits tab and sidebar meter keep the job of saying how much is left.
-- Scripts only: keep today's list of single threads and add the scripts' share and the "Not tied to a thread" line. Wins if grouping by workstream matters less to you than the 21% against 70% suggests. About a day and a half.
+- Scripts and consults only: keep today's list of single threads and add the two shares and the "Not tied to a thread" line. Wins if grouping by workstream matters less to you than the 21% against 70% suggests. About two days.
 - A Loom-built page in place of upstream's Cost tab. Wins if you want the page scoped to subscription windows and the burn chart back. About two weeks, plus a re-merge at every upstream pull.
 - Dropped: a fourth tab beside Cost, Tokens and Limits. It needs changes to upstream's tab switch and shortcuts for no gain over the table's current place.
 
@@ -432,17 +474,19 @@ A Loom-built page in place of upstream's Cost tab would bring back the window sw
 - From your September brief for the sidebar meter: no burn chart; pace is shown as a mark, never in words; "% used" is the convention.
 - _Assumed:_ "within the current framework" means building on upstream's page, not replacing it. Question 1 lets you say otherwise.
 - _Assumed:_ web and desktop, which share the page. Mobile's Usage screen has no thread table today and stays as it is. Redirect if you want it there.
-- _Assumed:_ the table stays on the Cost tab only, in dollars at pi's prices, as thread spend is today.
+- _Assumed:_ the table stays on the Cost tab only, in dollars at pi's prices, as thread spend is today. Figures taken from the proxy's log are priced the same way.
+- _Assumed:_ keep-warm pings count in a thread's own figure with no line of their own. They are about 3% of it. Redirect if you want them shown.
+- _Assumed:_ a consult counts on the thread that asked and not at all on the thread consulted.
 - _Assumed:_ the headline figure at the top of the Cost tab stays upstream's. It is upstream's own estimate from conversation files at its own prices, so it will not equal the table's total, and the table's last line says what its total is.
 - _Assumed:_ on a machine with no proxy, the table shows threads only, without the last two lines.
 
-**Not doing.** The burn chart. Gauge cards. A Loom by-model table. Any pace or projection worked out by the page. Changes to the sidebar meter. Alerts when a thread's spend jumps. Changing what is recorded, which is the script-usage build's job. Mobile.
+**Not doing.** The burn chart. Gauge cards. A Loom by-model table. Any pace or projection worked out by the page. Changes to the sidebar meter. Alerts when a thread's spend jumps. Making consults cheaper. The two recording faults, which are being fixed now as defects. Mobile.
 
 **Still unknown.**
 
-- What the roughly $660 a week of agent calls outside Loom's record is. Matching one day's calls in the proxy's log against Loom's record settles whether it is usage outside threads or a price difference. It decides whether "Not tied to a thread" is the honest name for that line.
+- Whether past weeks get their consults and pings filled in. The records to do it exist back to 29 Sep. Without it, a 30-day view counts them only from the day this ships.
 - How far upstream's headline sits from the proxy's total. Measured at plan time; it decides how the table's total is worded.
-- Whether the script-usage build is approved as briefed. The scripts' share and the "adds up" line wait on it. Grouping by workstream and the last-5-hours view do not, and can be built first.
+- Whether the script-usage build is approved, and with the four requirements in §4. The scripts' share and the "adds up" line wait on it. Grouping by workstream, consults and the last-5-hours view do not, and can be built first.
 - Whether the forecast will produce something a page can read. Question 4 only matters if it does.
 
 ## Questions for you
@@ -463,14 +507,14 @@ A Loom-built page in place of upstream's Cost tab would bring back the window sw
       options: [
         {
           id: "table",
-          label: "Rework the table: by workstream, scripts counted, adds up to the proxy, last 5 hours",
+          label: "Rework the table: by workstream, scripts and consults counted, adds up to the proxy, last 5 hours",
           recommended: true,
-          detail: "About four days. No new changes to upstream's files.",
+          detail: "Four to five days. No new changes to upstream's files.",
         },
         {
           id: "scripts-only",
-          label: "Scripts only: keep today's list of single threads, add the scripts' share and a 'Not tied to a thread' line",
-          detail: "About a day and a half, after the script-usage build lands.",
+          label: "Scripts and consults only: keep today's list of single threads, add the two shares and a 'Not tied to a thread' line",
+          detail: "About two days, after the script-usage build lands.",
         },
         {
           id: "own-page",
@@ -554,14 +598,15 @@ A Loom-built page in place of upstream's Cost tab would bring back the window sw
 
 <Details summary="How the figures were measured">
 
-All dollars are at pi's prices. "Last 7 days" is the rolling 7 days to about 11 am on Thu 3 Dec.
+"Last 7 days" is 11 am on Thu 26 Nov to 11 am on Thu 3 Dec. All dollars are at pi's price list. Figures from the proxy's log are worked from its token counts, not from the dollar figure it stores, which is on a different price list.
 
-- **Thread spend, $2,945 over 403 threads.** Summed from Loom's record of what each agent conversation cost, the same record "Top threads by cost" reads. The two top-ten lists in §2 are that record ranked by thread, and ranked by each thread's workstream root. 69 workstreams and standalone threads had spend.
-- **By goal.** The same record grouped by each thread's goal: $1,044 over 117 threads for the lease-audit goal.
-- **Through the proxy, $4,436.** Summed from the proxy's request log for the same 7 days. Calls from the agents' own client came to $3,603, and calls from a caller naming itself `node`, which is how the eval runners call, came to $831.
-- **The $660.** $3,603 less $2,945. By day, the proxy's figure for agent calls is above Loom's on each of the last nine full days with usage. The gap is $51 to $106 a day, apart from 27 Nov when it was $272.
-- **Per account and per model.** The proxy's log, same 7 days. Fable models were $1,935 of $4,436.
-- **2 Dec.** From the script-usage brief: about $370 and $300 drawn by two threads' scripts while Loom showed them at $11 and $28.
+- **Thread spend today, $2,935 over 388 threads.** Summed from Loom's record of what each agent conversation cost, the same record "Top threads by cost" reads. The two top-ten lists in §2 are that record ranked by thread, and ranked by each thread's workstream root. 65 workstreams and standalone threads had spend.
+- **Through the proxy, $4,484.** The proxy's request log for the same 7 days. The agents' own client drew $3,485. A caller naming itself `node`, which is how the eval runners call, drew $994. Other callers drew $4. On the proxy's own price list those read $3,583, $825 and $3.
+- **The trace.** A researcher thread matched the agents' calls in the proxy's log to Loom's threads, one conversation at a time, and to pi's own conversation files. The token counts agree exactly. The $550 between $3,485 and $2,935 splits five ways. Consults are $342, keep-warm pings $85 and the two recording faults $67. The agent-run pi of 27 Nov is about $50. Titles, test instances and one unidentified call are about $10.
+- **The table in §2 as it would read.** Each thread's figure is its own conversation as pi priced it, pings and the faulted turns included, plus the consults it asked for: $3,428 over 400 threads. $4,484 less $3,428 leaves $1,056 not tied to a thread, $994 of it scripts.
+- **By goal.** Today's record grouped by each thread's goal: $1,043 over 116 threads for the lease-audit goal, or $1,359 with consults and pings counted.
+- **Per account and per model.** The proxy's log, same 7 days. Fable models were $1,818 of $4,484.
+- **2 Dec.** From the script-usage brief, on the proxy's own price list: about $370 and $300 drawn by two threads' scripts while Loom showed them at $11 and $28.
 
 </Details>
 
@@ -572,6 +617,8 @@ All dollars are at pi's prices. "Last 7 days" is the rolling 7 days to about 11 
 - The proxy's request log: `~/cli-proxy/routing/router.sqlite`, table `usage`: one row per call since 29 Sep with account, model, four token counts, dollars and the caller's name.
 - The original page: the parent of commit `57ab3ec07a`, under `apps/web/src/components/usage/` and `packages/client-runtime/src/usageDashboard.ts`. Its grouping logic was `groupUsageConsumers`.
 - The script-usage brief: `plans/script-usage-attribution/intent.mdx` on branch `t3/eval-prompt-cache-usage-tagging`.
+- Consults: `apps/server/src/loom/workstream/consult.ts` reads each answer's cost and holds the asking thread's id. Keep-warm pings reach `packages/provider-pi/src/server/loomAdapterHooks.loom.ts` with their cost.
+- The trace of the gap: `/home/Carl/.t3/cockpit/userdata/workstream-reports/thread_mcp_153db579-5d4d-4ae6-9558-7059789173cd_workstream-spawn_45817a87-c2fd-40dd-8422-c048a2eeced1.md`. pi's prices per model are in it; long-lived cache writes are charged at twice the input rate.
 - The September rulings: `plans/usage-meter-redesign/intent.md`.
 
 </Details>
