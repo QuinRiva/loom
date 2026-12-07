@@ -562,6 +562,7 @@ describe("model capability profiles", () => {
           issues: [],
           providers: [rawProvider],
           availableEditors: [],
+          remoteEditorSshHost: null, // loom: client-launched editor SSH host
           observability: {
             logsDirectoryPath: "/tmp/logs",
             localTracingEnabled: false,

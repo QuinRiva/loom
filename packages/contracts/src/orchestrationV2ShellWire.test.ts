@@ -108,6 +108,7 @@ function makeFullThreadShell(
     latestUserMessageAt: null,
     latestUserAuthoredMessageAt: null,
     hasActionableProposedPlan: false,
+    openQuestions: [], // loom: the wire omits an empty list and the decoder restores it
     pendingBackgroundTasks: [],
     providerInstanceHistory: [],
     goal: null,
