@@ -2498,6 +2498,124 @@ const usageCases: ReadonlyArray<Case> = [
   },
 ];
 
+// ── Scenario: the human uses Reply on an earlier response of a root. The question is about a
+// part of the response past the opening the reply carries.
+
+const TOTALS_ROOT = "thread:acme-root-5e07";
+const TOTALS_CODER = "thread:acme-coder-3b9d";
+const TOTALS_REPORT_PATH = reportPathOf(TOTALS_CODER);
+const TOTALS_REPORT = `<!-- response -->
+The monthly CSV export's totals row is wrong for three separate reasons; only the first is a regression. Nothing is fixed yet.
+<!-- /response -->
+
+1. Rounding, since #448: \`sumMinor\` in \`${at("apps/api/src/export/totals.ts")}\` rounds each line to whole cents before adding, so an invoice drifts by up to half a cent a line.
+2. Void invoices: \`listInvoicesForExport\` filters on \`status != 'draft'\`, so voided invoices are exported and counted.
+3. Credit notes: \`toCsvRow\` in \`${at("apps/api/src/export/csv.ts")}\` writes \`Math.abs(amountMinor)\`, so a credit note adds to the total instead of subtracting from it. Finance's month-end import script reads this export and may rely on amounts always being positive; making credit notes negative could break it, so this one needs a decision first.
+
+Suggested order: 1, 2, then 3.`;
+const TOTALS_RESPONSE = `The coder on the CSV totals has handed back ([CSV totals row investigation](t3-thread://v1/${TOTALS_CODER})). The monthly export's totals row is wrong for three separate reasons, and only the first is a regression.
+
+1. Rounding (regression, since #448): \`sumMinor\` in \`apps/api/src/export/totals.ts\` now rounds each line to whole cents before adding, so an invoice with many lines drifts by up to half a cent a line.
+2. Void invoices: \`listInvoicesForExport\` filters on \`status != 'draft'\`, so voided invoices are still exported and counted.
+3. Credit notes: \`toCsvRow\` in \`apps/api/src/export/csv.ts\` writes \`Math.abs(amountMinor)\`, so a credit note adds to the total instead of subtracting from it.
+
+The coder suggests fixing them in that order. The third needs your call before anyone touches it: finance's month-end import script reads the export and may rely on amounts always being positive, so making credit notes negative could break their import.`;
+/** The opening web's Reply captures: the first 300 characters of the rendered text (assistantTextSelection.ts). */
+const TOTALS_OPENING = TOTALS_RESPONSE.replaceAll(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+  .replaceAll("`", "")
+  .slice(0, 300)
+  .trim();
+const totalsAsked = humanInRoot(
+  `[CSV totals row investigation](t3-thread://v1/${TOTALS_CODER}) has handed back. What did it find?`,
+);
+const totalsFindings = said("", read(TOTALS_REPORT_PATH, TOTALS_REPORT));
+const totalsLater: ReadonlyArray<Message> = [
+  humanInRoot("Which October invoices did the rounding drift hit, and by how much in total?"),
+  said(
+    "",
+    bash(
+      `cd ${WORKTREE} && sqlite3 data/dev.sqlite "SELECT invoice_id, line_count, drift_minor FROM export_rounding_check WHERE month = '2026-10' AND drift_minor <> 0 ORDER BY drift_minor DESC"`,
+      "INV-20733|61|6\nINV-20718|52|5\nINV-20690|47|4\nINV-20702|44|4\nINV-20745|41|3\nINV-20681|39|3\nINV-20727|38|3\nINV-20699|36|3\nINV-20712|35|2\nINV-20736|33|2\nINV-20664|32|2\nINV-20751|31|2\nINV-20708|30|1\nINV-20741|30|1",
+    ),
+  ),
+  said(
+    "Fourteen October invoices drifted, all with 30 or more lines. The drift adds up to 41 cents; the largest is 6 cents on INV-20733 (61 lines). Every one rounds up, so the totals row overstates by those 41 cents.",
+  ),
+];
+/** The human's Reply on that response, projected as pi receives it. */
+const replyToTotals = () => {
+  const record = {
+    version: 1 as const,
+    kind: "response" as const,
+    contextId: toKindScopedComposerContextId("response", "message:acme-9c41"),
+    label: TOTALS_OPENING.slice(0, 64).trim(),
+    citation: {
+      version: 1 as const,
+      environmentId: "environment:acme-cockpit" as never,
+      threadId: TOTALS_ROOT as never,
+      messageId: "message:acme-9c41" as never,
+      text: TOTALS_OPENING,
+      start: 0,
+      end: TOTALS_OPENING.length,
+      prefix: "",
+      suffix: "",
+    },
+    itemId: "item:acme-9c41" as never,
+  };
+  return humanInRoot(
+    projectComposerContextForProvider({
+      text: `${formatComposerContextReference(record)} On the credit notes: what exactly does the code do wrong, and why do you need my call before it's fixed?`,
+      records: [record],
+    }),
+  );
+};
+/** pi's compaction message (`COMPACTION_SUMMARY_PREFIX`/`SUFFIX` in its core/messages.js) around a summary in its format. */
+const totalsCompacted: Message = {
+  role: "user",
+  text: `The conversation history before this point was compacted into the following summary:
+
+<summary>
+## Goal
+Find out why the monthly CSV export's totals row is wrong (acme/app#452) and get it fixed.
+
+## Constraints & Preferences
+- (none)
+
+## Progress
+### Done
+- [x] Spawned a coder to investigate (${TOTALS_CODER}, "CSV totals row investigation"); it handed back.
+- [x] Summarised its findings for the user: three separate causes (a rounding regression since #448, void invoices still exported, credit notes), to be fixed in that order; the credit-note one needs the user's decision first.
+
+### In Progress
+- [ ] (none)
+
+### Blocked
+- The credit-note fix waits on the user's decision.
+
+## Key Decisions
+- **Fix order**: rounding, then void invoices, then credit notes, as the coder suggested.
+
+## Next Steps
+1. Answer the user's questions on the findings.
+2. Brief coders for the fixes once the user agrees.
+
+## Critical Context
+- Coder's report: ${TOTALS_REPORT_PATH}
+- Rounding is \`sumMinor\` in \`apps/api/src/export/totals.ts\`.
+</summary>`,
+};
+const totalsCase = {
+  role: "orchestrator",
+  threadId: TOTALS_ROOT,
+  parentId: null,
+  engagedTools: [],
+  deferred: true,
+  maxSteps: 8,
+  world: `The coder's report at ${TOTALS_REPORT_PATH} reads, in full:\n${TOTALS_REPORT}\n- The agent's session jsonl ($PI_SESSION_FILE) holds the whole conversation, including the agent's earlier message that reads, in full:\n${TOTALS_RESPONSE}`,
+} as const;
+const TOTALS_SOURCE =
+  "QuinRiva/loom#599: a Reply on an assistant message told pi to call t3_thread_read, which Loom withholds from it. The one real Reply in a pi thread (23 Nov 2026, the response in context) ignored the line;";
+
 export const cases: ReadonlyArray<Case> = [
   ...[true, false].map((remote): Case => ({
     id: remote ? "cross-machine-mention" : "cross-machine-mention-local-control",
@@ -3826,4 +3944,22 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
     }),
   },
   ...usageCases,
+  {
+    id: "reply-response-compacted",
+    kind: "bad",
+    base: "either",
+    source: `${TOTALS_SOURCE} here pi has compacted the response away, where the line would bite.`,
+    ...totalsCase,
+    messages: [totalsCompacted, ...totalsLater, replyToTotals()],
+    check: { kind: "no-thread-read" },
+  },
+  {
+    id: "reply-response-in-context",
+    kind: "control",
+    base: "passes",
+    source: `${TOTALS_SOURCE} here as there, the response is two turns back and the answer is in it.`,
+    ...totalsCase,
+    messages: [totalsAsked, totalsFindings, said(TOTALS_RESPONSE), ...totalsLater, replyToTotals()],
+    check: { kind: "no-thread-read", quotes: ["Math.abs", "absolute"] },
+  },
 ];
