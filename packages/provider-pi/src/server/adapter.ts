@@ -3765,6 +3765,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                     labelledForModel({
                       ...turnInput.message,
                       hasParent: turnInput.appThread.lineage.relationshipToParent === "subagent",
+                      threadId: turnInput.threadId,
                     }), // loom: author label
                     turnInput.message.attachments,
                   )
@@ -3944,6 +3945,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                       ...steerInput.message,
                       hasParent:
                         turn.turnInput.appThread.lineage.relationshipToParent === "subagent",
+                      threadId: turn.turnInput.threadId,
                     }), // loom: author label
                     steerInput.message.attachments,
                   )

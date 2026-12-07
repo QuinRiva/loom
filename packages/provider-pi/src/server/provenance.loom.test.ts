@@ -94,3 +94,46 @@ describe("slash-command bypass", () => {
     );
   });
 });
+
+// A scheduled fire names its task, and the thread whose agent wrote the prompt when one did.
+describe("authorLabel — scheduled-task fires", () => {
+  const fire = (
+    createdBy: "user" | "agent",
+    promptAuthorThreadId: string | undefined,
+    threadId = "thread:woken",
+  ) =>
+    authorLabel({
+      ...base,
+      text: "Check the backfill.",
+      createdBy,
+      creationSource: "mcp",
+      scheduledTaskId: "scheduled-task:7c1e",
+      loom: { humanAuthored: false, promptAuthorThreadId },
+      hasParent: false,
+      threadId,
+    });
+
+  it("names the task and the thread whose agent wrote the prompt", () => {
+    expect(fire("agent", "thread:scheduler")).toBe(
+      "[Scheduled-task prompt (task scheduled-task:7c1e), written earlier by an agent in thread thread:scheduler]",
+    );
+    expect(fire("agent", "thread:woken")).toBe(
+      "[Scheduled-task prompt (task scheduled-task:7c1e), written earlier by an agent in this thread]",
+    );
+  });
+
+  it("names the task alone when no agent thread is on record", () => {
+    expect(fire("agent", undefined)).toBe(
+      "[Scheduled-task prompt (task scheduled-task:7c1e), written earlier by an agent]",
+    );
+    expect(fire("user", undefined)).toBe(
+      "[Scheduled-task prompt (task scheduled-task:7c1e), written earlier by the human]",
+    );
+  });
+
+  it("credits an agent that rewrote a person's task", () => {
+    expect(fire("user", "thread:editor")).toBe(
+      AUTHOR_LABELS.scheduledByAgent("scheduled-task:7c1e", "thread:editor"),
+    );
+  });
+});

@@ -12,6 +12,8 @@ It also checks a Reply on an earlier response (the `reply-response-` cases, Quin
 
 It also checks context hand-offs onto pi (the `handoff-` cases, the same issue): a side chat asked about the main thread's progress past its digest, and a full-thread fork whose hand-off left out the message the human asks about, built with `makeSideChatContext`, `handoffCoverage` and `deliverContextHandoffs` as pi receives them. They use `no-thread-read` with quotes only the main or source thread holds (its consult answers from `world`); `handoff-fork-included` is the control, answered from an item the hand-off carries.
 
+It also checks what a thread woken by a scheduled task does with its author label (the `scheduled-` cases): an agent-written prompt that leans on a decision only the scheduling thread holds, where the woken thread should consult that thread rather than guess or ask the human, and a self-contained prompt as the control, which it just carries out. `scheduled-ambiguous-search-misses` answers `thread_search` as the index would when the scheduling conversation used other words (only the woken thread's own prompt matches); in `scheduled-ambiguous-asks-scheduler` the simulator answers it, and invents a scheduling thread for the agent to consult. Source: QuinRiva/loom#615.
+
 Each case is an authored Acme transcript that ends at a decision. Everything Loom produces in it is assembled from this checkout:
 
 - The system prompt: pi's preamble and `addendumParts` (`sessionComposerLive.ts`), joined in the composer's order, then the role's skills as pi lists them.
