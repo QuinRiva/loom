@@ -497,6 +497,7 @@ export interface ChatComposerProps {
 
   compactThreadUnavailable: boolean;
   compactDisabled: boolean;
+  compactDisabledReason: string; // loom: why the meter's Compact button is disabled
   activeContextWindow: ContextWindowSnapshot | null; // loom: the composer context meter (runbook 41 §6.1)
   reserveContextWindowMeter: boolean; // loom: the composer context meter
 
@@ -663,6 +664,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     projectName,
     compactThreadUnavailable,
     compactDisabled,
+    compactDisabledReason, // loom:
     resolvedTheme,
     settings,
     keybindings,
@@ -4678,7 +4680,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     )} // loom:
                     compactDisabled={compactDisabled || noProviderAvailable || isSendBusy} // loom: the meter's Compact button
                     compactDisabledReason={
-                      noProviderAvailable ? gt`Compacting is unavailable right now` : null // loom:
+                      compactDisabled
+                        ? compactDisabledReason
+                        : gt`Compacting is unavailable right now` // loom:
                     }
                     onCompactContext={
                       canOperateThread && providerSupportsManualCompaction(selectedProviderEntry)
