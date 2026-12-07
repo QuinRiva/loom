@@ -1,7 +1,7 @@
-// loom: Loom extension part: `bg_start` runs a command in pi's process group (never outliving pi),
-// logged beside a JSON record; `bg_wait` returns at exit, timeout or a steer. An unwaited exit
-// wakes the thread (`loom-jobs` status line, then a `triggerTurn` message); on pi shutdown neither
-// fires and the next session reports the job lost. Submit is refused while a job runs.
+// loom: Loom extension part: `bg_start` runs a command in a process group of its own, which pi
+// stops when it goes down, logged beside a JSON record; `bg_wait` returns at exit, timeout or a
+// steer. An unwaited exit wakes the thread (`loom-jobs` status line, then a `triggerTurn` message);
+// on pi shutdown neither fires and the next session reports it lost. Submit is refused while a job runs.
 import { agentToolName } from "../../../../mcp/toolkits/workstream/families.ts";
 import { LOOM_TOOL_PROSE } from "../../../../mcp/toolkits/workstream/prose.ts";
 import type { LoomExtensionPart } from "../loomExtension.ts";
@@ -69,6 +69,8 @@ const STATUS_KEY = ${json(LOOM_JOBS_STATUS_KEY)};
 const MESSAGE_TYPE = "loom-bg-job";
 const TAIL_LINES = 20;
 const MAX_WAIT_S = 3600;
+// A job leads its own group (pid = pgid) except on Windows, where detached means a new console.
+const GROUPS = process.platform !== "win32";
 
 // id -> { id, pid, command, startedAt, minMinutes, maxMinutes, log, exit, reported, lostAt,
 //         dir, waiters, lastCheck, lost, woke }; the first ten fields are the on-disk record.
@@ -184,17 +186,19 @@ const refusal = (live) => {
       " into your " + bounds(job) + ", with " + lines(grew.lines, "new log line") + " in the last " + grew.ago;
   });
   return "Refused: " + clauses.join("; ") + ". A thread that has submitted cannot act on the job's result, and its wake would start a turn on a finished thread. Wait for it with bg_wait and carry its result in your report, or stop it (" +
-    code("kill " + live.map((job) => job.pid).join(" ")) + ") and say so, then submit again.";
+    code("kill " + (GROUPS ? "-- " : "") + live.map((job) => (GROUPS ? -job.pid : job.pid)).join(" ")) + ") and say so, then submit again.";
 };
 
 // pi is going down (Stop, idle release, restart, or a session switch): the open records stay open
-// so the next session start reports them lost, and no exit handler may wake.
+// so the next session start reports them lost, no exit handler may wake, and each job's group is
+// stopped (it is not pi's). Also runs at SIGTERM, ahead of pi's slower shutdown, and at exit.
 const abandon = () => {
   shuttingDown = true;
   for (const job of running()) {
     job.lost = true;
     job.lostAt = Date.now();
     try { writeRecord(job); } catch {}
+    try { process.kill(GROUPS ? -job.pid : job.pid, "SIGTERM"); } catch {}
   }
 };
 let onTerm;
@@ -202,7 +206,10 @@ let onTerm;
 pi.on("session_start", (_event, ext) => {
   shuttingDown = false;
   ui = ext?.ui ?? ui;
-  if (onTerm === undefined) process.on("SIGTERM", (onTerm = abandon));
+  if (onTerm === undefined) {
+    process.on("SIGTERM", (onTerm = abandon));
+    process.on("exit", onTerm);
+  }
   try {
     jobsDir = dirOf(ext.sessionManager);
     for (const file of fs.readdirSync(jobsDir)) {
@@ -224,10 +231,11 @@ pi.on("session_start", (_event, ext) => {
   report();
 });
 pi.on("session_shutdown", () => {
-  const live = running();
   abandon();
-  for (const job of live) try { process.kill(job.pid, "SIGTERM"); } catch {}
-  if (onTerm !== undefined) process.off("SIGTERM", onTerm);
+  if (onTerm !== undefined) {
+    process.off("SIGTERM", onTerm);
+    process.off("exit", onTerm);
+  }
   onTerm = undefined;
   report();
 });
@@ -272,7 +280,7 @@ pi.registerTool({
     const fd = fs.openSync(log, "a");
     let child;
     try {
-      child = cp.spawn("bash", ["-c", command], { cwd: ext?.cwd ?? process.cwd(), stdio: ["ignore", fd, fd] });
+      child = cp.spawn("bash", ["-c", command], { cwd: ext?.cwd ?? process.cwd(), stdio: ["ignore", fd, fd], detached: GROUPS });
     } finally {
       fs.closeSync(fd);
     }
