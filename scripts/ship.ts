@@ -572,7 +572,9 @@ export const catchUpWithMain = Effect.fn("catchUpWithMain")(function* (cwd?: str
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
   yield* Console.log(`  git ${operation} --abort`);
-  yield* git([operation, "--abort"], false);
+  const abortArgs = [operation, "--abort"];
+  const abort = yield* git(abortArgs, false);
+  if (abort.exitCode !== 0) return yield* exitError(abortArgs, abort.exitCode);
   return yield* new ShipCatchUpConflictError({ operation, conflictingFiles });
 });
 
