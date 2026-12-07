@@ -412,6 +412,54 @@ describe("rightPanelStore", () => {
     });
   });
 
+  // loom: Loom's last release saved version 17; version 18 must load that layout as it was.
+  it("loads a layout Loom saved at storage version 17", async () => {
+    const reportPath = "/home/Carl/.t3/cockpit/userdata/workstream-reports/abc.md";
+    const pr = {
+      projectId: "project-a",
+      repository: "pingdotgg/t3code",
+      number: 49038,
+      url: "https://github.com/pingdotgg/t3code/pull/49038",
+    };
+    const hosted = pullRequestSurface({ ...pr, host: "github.com" });
+    const { storage, name } = useRightPanelStore.persist.getOptions();
+    await storage!.setItem(name!, {
+      version: 17,
+      state: {
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "workstream",
+            surfaces: [
+              {
+                id: `file:${reportPath}`,
+                kind: "file",
+                relativePath: reportPath,
+                absolutePath: reportPath,
+                revealLine: null,
+              },
+              { id: "workstream", kind: "workstream" },
+              hosted,
+              { ...pr, id: pullRequestSurfaceId(pr), kind: "pull-request" },
+            ],
+          },
+        },
+        threadPanelVisibilityByThreadKey: {},
+        terminalObservationsByThreadKey: {},
+      },
+    });
+    await useRightPanelStore.persist.rehydrate();
+    const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(panel.isOpen).toBe(true);
+    expect(panel.activeSurfaceId).toBe("workstream");
+    expect(panel.surfaces.map((surface) => surface.id)).toEqual([
+      `file:${reportPath}`,
+      "workstream",
+      hosted.id,
+    ]);
+    expect(panel.surfaces[0]).toMatchObject({ kind: "file", absolutePath: reportPath });
+  });
+
   // loom: the old workstream "graph" tab becomes the workstream tab, which is now the graph.
   it("turns a persisted graph tab into the workstream tab, keeping it active", () => {
     const graph = { id: "graph", kind: "graph" };

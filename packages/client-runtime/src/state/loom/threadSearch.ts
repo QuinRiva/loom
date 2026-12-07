@@ -105,7 +105,10 @@ export const ThreadSearchFilterScopeFields = {
   subThreads: Schema.optionalKey(Schema.Boolean),
   archived: Schema.optionalKey(Schema.Boolean),
   rootThreadId: Schema.optionalKey(ThreadId),
-  /** The project chip: sent to every environment, it replaces the surface's `projectIdsByEnvironment` picks. */
+  /**
+   * The project chip: replaces the picks of every environment searched. An environment the
+   * surface's `projectIdsByEnvironment` leaves without picks is skipped first, so it finds nothing.
+   */
   projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
 };
 

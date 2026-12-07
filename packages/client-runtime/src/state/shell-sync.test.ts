@@ -609,6 +609,7 @@ describe("environment shell cold start", () => {
     compactShell: true,
     compactIds: true,
     acceptShellDeltas: true,
+    loom: true, // loom: goal items and snapshot goals (seam 15)
   };
 
   const makeColdStart = Effect.fn("test.makeColdStartShell")(function* (
