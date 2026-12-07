@@ -225,8 +225,13 @@ export function insertLoomTimelineRows(
         (row.kind !== "loom-promotion" ||
           (candidate.kind === "message" && candidate.message.role === "user")),
     );
-    const at = index !== -1 ? index : result.findIndex((candidate) => candidate.kind === "working");
-    result.splice(at === -1 ? result.length : at, 0, row);
+    const found =
+      index !== -1 ? index : result.findIndex((candidate) => candidate.kind === "working");
+    const at = found === -1 ? result.length : found;
+    // The work-log row above now ends at the receipt, so it no longer draws as continuing.
+    const above = result[at - 1];
+    if (above?.continuesWorkLog) result[at - 1] = { ...above, continuesWorkLog: false };
+    result.splice(at, 0, row);
   }
   return result;
 }
