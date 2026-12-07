@@ -526,7 +526,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
           return [null, state] as const;
         }
         const snapshot = withUsageLimits(state.snapshot, usageLimits);
-        // loom: held while a refresh awaits enrichment (#39361)
+        // loom: held while a refresh awaits enrichment
         return [
           state.published ? snapshot : null,
           { ...state, snapshot, usageLimitsFed: true },

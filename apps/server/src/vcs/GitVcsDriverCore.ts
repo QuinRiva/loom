@@ -4402,7 +4402,14 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
             ),
           ),
         ),
-        indexPath ? saveIndexRefresh(cwd, path.resolve(cwd, indexPath)) : Effect.void,
+        indexPath
+          ? refuseForeignHomeSideEffect("GitVcsDriver.saveIndexRefresh", cwd).pipe(
+              Effect.flatMap((refused) =>
+                // loom: the index swap writes into another home's checkout
+                refused ? Effect.void : saveIndexRefresh(cwd, path.resolve(cwd, indexPath)),
+              ),
+            )
+          : Effect.void,
       ],
       { concurrency: "unbounded" },
     );

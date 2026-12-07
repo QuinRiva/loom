@@ -206,6 +206,7 @@ export const make = Effect.gen(function* () {
 
   const copyCheckpointRefIfUnchanged: CheckpointStore["Service"]["copyCheckpointRefIfUnchanged"] =
     Effect.fn("CheckpointStore.copyCheckpointRefIfUnchanged")(function* (input) {
+      yield* refuseForeignHomeCwd("CheckpointStore.copyCheckpointRefIfUnchanged", input.cwd); // loom:
       const checkpoints = yield* resolveCheckpoints(input.cwd);
       return yield* checkpoints.copyCheckpointRefIfUnchanged(input);
     });

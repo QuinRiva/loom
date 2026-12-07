@@ -63,7 +63,9 @@ Consequences worth stating plainly:
 The checkpointer is not the culprit. `fatal: Unable to create '…/index.lock':
 File exists.` (exit 128) comes from a real-index writer: the agent's own git in
 the same worktree, or the commit-panel UI action, which deliberately stages
-everything but only when a user clicks it.
+everything but only when a user clicks it. A third holder is momentary: a git
+status read refreshes a private copy of the index and, if it changed, takes
+`index.lock` for the instant it renames the copy into place.
 
 Nothing commits _your staging_ automatically: checkpoint captures are
 `commit-tree` objects that no branch points at, so an unexplained commit on your
