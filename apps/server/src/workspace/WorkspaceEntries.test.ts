@@ -643,6 +643,10 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
   describe("locateFiles", () => {
     it.effect("binds a reference only to the one file whose path ends with it", () =>
       Effect.gen(function* () {
+        // fff's glob waits on the watcher's picker lock, so it must run off the JS thread.
+        vi.spyOn(FileFinder.prototype, "glob").mockImplementation(() => {
+          throw new Error("glob must not run on the JS thread");
+        });
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
         const path = yield* Path.Path;
         const cwd = yield* makeTempDir({ prefix: "t3code-workspace-locate-" });
