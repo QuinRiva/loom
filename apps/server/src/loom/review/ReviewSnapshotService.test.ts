@@ -1,5 +1,5 @@
 /**
- * Review snapshots on a real temp worktree (a nested repo and an ignored artefact folder) and
+ * Review snapshots on a real temp worktree (a nested repo and a declared, ignored artefact folder) and
  * the real orchestrator: a human message snapshots every source once, an agent or scheduled-task
  * message and a stale event none; the nested ref lands in the nested store; the cap drops the
  * oldest; archive and the quiet sweep (after the worktree is gone) delete every ref and row.
@@ -52,11 +52,16 @@ const reviewRefs = (cwd: string) =>
     .split("\n")
     .filter((ref) => ref !== "");
 
-/** worktree/ (repo) · worktree/workbench (nested, ignored) · worktree/.artifacts (ignored) */
+/** worktree/ (repo) · worktree/workbench (nested, ignored) · worktree/.artifacts (ignored, declared) */
 const makeWorktree = () => {
   const worktree = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-review-snapshot-"));
   git(worktree, "init", "-q", "-b", "main");
   NodeFS.writeFileSync(NodePath.join(worktree, ".gitignore"), "workbench/\n.artifacts/\n");
+  NodeFS.mkdirSync(NodePath.join(worktree, ".t3code"));
+  NodeFS.writeFileSync(
+    NodePath.join(worktree, ".t3code", "review.json"),
+    JSON.stringify({ sources: [{ path: ".artifacts", kind: "artifact_path" }] }),
+  );
   NodeFS.writeFileSync(NodePath.join(worktree, "app.ts"), "export const a = 1;\n");
   commitAll(worktree);
   const workbench = NodePath.join(worktree, "workbench");
@@ -233,6 +238,52 @@ it.layer(TestLayer)("Loom review snapshots", (it) => {
       }).pipe(
         Effect.flatMap(({ storedEvents }) => Effect.forEach(storedEvents, (s) => react(s.event))),
       );
+      assert.lengthOf(yield* snapshots.listForThread(threadId), 0);
+      assert.deepEqual(reviewRefs(worktree), []);
+      assert.deepEqual(reviewRefs(workbench), []);
+    }),
+  );
+
+  it.effect("an ignored folder is captured only while declared, and its old rows still read", () =>
+    Effect.gen(function* () {
+      const snapshots = yield* ReviewSnapshotService.ReviewSnapshotService;
+      const { worktree, workbench } = makeWorktree();
+      const threadId = yield* createThread(worktree);
+      yield* react(yield* send(threadId, "first"));
+
+      // Undeclared, as in a project without `.t3code/review.json`: never copied into git.
+      git(worktree, "rm", "-q", ".t3code/review.json");
+      commitAll(worktree);
+      const secret = NodePath.join(worktree, ".artifacts", "secrets.txt");
+      NodeFS.writeFileSync(secret, "token=do-not-commit\n");
+      yield* react(yield* send(threadId, "second"));
+      const live = yield* snapshots.captureLive(threadId);
+      assert.deepEqual(
+        (yield* snapshots.listForThread(threadId))
+          .filter((row) => row.messageId === `message:${threadId}:second`)
+          .map((row) => row.sourceId)
+          .toSorted(),
+        ["nested:workbench", "repo"],
+      );
+      assert.notInclude(
+        live.map((entry) => entry.source.id),
+        "artifacts:.artifacts",
+      );
+      assert.throws(() => git(worktree, "cat-file", "-e", git(worktree, "hash-object", secret)));
+
+      // The first message's artefact row no longer has a source, yet intervals and diffs still read.
+      const { intervals } = yield* snapshots.listIntervals(threadId);
+      assert.lengthOf(intervals, 2);
+      for (const interval of intervals)
+        yield* snapshots.diff({
+          threadId,
+          intervalId: interval.id,
+          sourceKinds: ["repo", "nested_repo", "artifact_path"],
+          ignoreWhitespace: false,
+        });
+
+      // Deletion (archive, the quiet sweep) still removes it with the rest.
+      yield* snapshots.deleteForThread(threadId);
       assert.lengthOf(yield* snapshots.listForThread(threadId), 0);
       assert.deepEqual(reviewRefs(worktree), []);
       assert.deepEqual(reviewRefs(workbench), []);
