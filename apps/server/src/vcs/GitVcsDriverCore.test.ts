@@ -5677,6 +5677,53 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
+    // loom: the batch honours the base keys upstream's per-folder read does, in its order.
+    it.effect("batch counts a stacked branch ahead of its recorded base", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTmpDir();
+        const { initialBranch } = yield* initRepoWithCommit(cwd);
+        yield* git(cwd, ["checkout", "-b", "stack/base"]);
+        yield* writeTextFile(cwd, "base.txt", "base\n");
+        yield* git(cwd, ["add", "base.txt"]);
+        yield* git(cwd, ["commit", "-m", "base commit"]);
+        yield* git(cwd, ["checkout", "-b", "stack/child"]);
+        yield* writeTextFile(cwd, "child.txt", "child\n");
+        yield* git(cwd, ["add", "child.txt"]);
+        yield* git(cwd, ["commit", "-m", "child commit"]);
+        const baseKeysByBranch = {
+          "child/ref": { "t3-merge-base-ref": "refs/heads/stack/base" },
+          "child/t3": { "t3-merge-base": "stack/base" },
+          "child/legacy": { "gh-merge-base": "stack/base" },
+          "child/ref-first": {
+            "t3-merge-base-ref": "refs/heads/stack/base",
+            "t3-merge-base": initialBranch,
+          },
+          "child/t3-first": { "t3-merge-base": "stack/base", "gh-merge-base": initialBranch },
+        };
+        for (const [branch, keys] of Object.entries(baseKeysByBranch)) {
+          yield* git(cwd, ["branch", branch]);
+          for (const [key, value] of Object.entries(keys)) {
+            yield* git(cwd, ["config", `branch.${branch}.${key}`, value]);
+          }
+        }
+
+        const rawCommonDir = yield* git(cwd, ["rev-parse", "--git-common-dir"]);
+        const statuses = yield* (yield* GitVcsDriver.GitVcsDriver).statusDetailsRemoteBatch(
+          {
+            repositoryCwd: cwd,
+            gitCommonDir: rawCommonDir.startsWith("/") ? rawCommonDir : `${cwd}/${rawCommonDir}`,
+            branches: ["stack/child", ...Object.keys(baseKeysByBranch)],
+          },
+          { refreshUpstream: false },
+        );
+
+        assert.deepEqual(
+          statuses.map((status) => [status.branch, status.aheadOfDefaultCount]),
+          [["stack/child", 2], ...Object.keys(baseKeysByBranch).map((branch) => [branch, 1])],
+        );
+      }),
+    );
+
     it.effect("batch refresh fetches the tracked upstream and sees remote movement", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
