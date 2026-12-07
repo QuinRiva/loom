@@ -21,7 +21,6 @@ import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outb
 import { sharedServerCommandFlags } from "./cli/config.ts";
 import { projectCommand } from "./cli/project.ts";
 import { feedbackCommand } from "./cli/feedback.ts";
-import { goalCommand } from "./cli/goal.ts"; // loom: t3 goal (DT-26)
 import { loomMigrateCommand } from "./cli/loomMigrate.loom.ts"; // loom: t3 loom-migrate
 import { threadCommand } from "./cli/thread.ts";
 import { workflowCommand } from "./cli/workflow.ts";
@@ -94,7 +93,6 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
       environmentCommand,
       browserCommand,
       projectCommand,
-      goalCommand, // loom: t3 goal (DT-26)
       loomMigrateCommand, // loom: t3 loom-migrate
       threadCommand,
       feedbackCommand,
