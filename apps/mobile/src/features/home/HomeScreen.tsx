@@ -1005,14 +1005,15 @@ export function HomeScreen(props: HomeScreenProps) {
   const v2ListEmpty =
     hasSearchQuery && threadSearch.isPending ? (
       <EmptyState
-        title={gt`Searching thread messages…`}
-        detail={gt`Looking for "${{ query: props.searchQuery }}" in messages.`}
+        // loom: Loom's search covers more than messages, as the iPad sidebar says
+        title={gt`Searching threads…`}
+        detail={gt`Looking for "${{ query: props.searchQuery }}" in threads.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : hasSearchQuery && threadSearch.failed ? (
       <EmptyState
         title={gt`Search failed`}
-        detail={gt`Couldn't search messages for "${{ query: props.searchQuery }}". Change the search to try again.`}
+        detail={gt`Couldn't search threads for "${{ query: props.searchQuery }}". Change the search to try again.`} // loom
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : hasSearchQuery ? (
