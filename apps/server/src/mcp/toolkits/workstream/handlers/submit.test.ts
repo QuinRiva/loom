@@ -238,8 +238,11 @@ it.layer(HandlerTestLayer)("workstream submit and set_outcome", (it) => {
         assert.isTrue(refused.isError);
         assert.equal(
           refused.text,
-          submitRefusedUntold([`- Reader (\`${reader}\`): done, report \`${readerReport}\``]),
+          submitRefusedUntold([
+            { title: "Reader", threadId: reader, outcome: "done", reportPath: readerReport },
+          ]),
         );
+        assert.include(refused.text, `- Reader (\`${reader}\`): done, report \`${readerReport}\``);
         assert.notInclude(refused.text, running);
         assert.isNull((yield* store.getWorkstream(parent))!.reportPath);
         // The refusal delivered the digest, so the dispatcher's ledger counts the reader as told.

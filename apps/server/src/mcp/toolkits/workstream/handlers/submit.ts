@@ -160,18 +160,16 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
     ))
   ) {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
-    const lines = yield* Effect.forEach(untold, (item) => {
+    const children = yield* Effect.forEach(untold, (item) => {
       const child = tree.find(
         (node) => node.threadId === (item.member?.id ?? item.extra?.childId),
       )!;
-      const report = child.reportPath === null ? "none" : `\`${child.reportPath}\``;
-      return Effect.map(
-        asToolError(orchestrator.getThreadShell(child.threadId)),
-        (shell) =>
-          `- ${shell?.title ?? child.threadId} (\`${child.threadId}\`): ${child.outcome}, report ${report}`,
-      );
+      return Effect.map(asToolError(orchestrator.getThreadShell(child.threadId)), (shell) => ({
+        ...child,
+        title: shell?.title ?? child.threadId,
+      }));
     });
-    return yield* fail(submitRefusedUntold(lines));
+    return yield* fail(submitRefusedUntold(children));
   }
 
   const reportPath = yield* asToolError(

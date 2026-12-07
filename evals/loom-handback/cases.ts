@@ -23,7 +23,10 @@ import {
   renderReading,
   type UsageStanding,
 } from "../../apps/server/src/loom/economics/usageReading.ts";
-import { workstreamChildPrompt } from "../../apps/server/src/loom/prompt/prose.ts";
+import {
+  submitRefusedUntold,
+  workstreamChildPrompt,
+} from "../../apps/server/src/loom/prompt/prose.ts";
 import { buildCodeQueryForkLaunch } from "../../apps/server/src/loom/query/codeQuery.ts";
 import { buildQueryForkLaunch } from "../../apps/server/src/loom/query/documentQuery.ts";
 import { buildQueryPromoteTurn } from "../../apps/server/src/loom/query/documentQueryOverlay.ts";
@@ -111,6 +114,8 @@ export interface Case {
   readonly heldSubmit?: string;
   /** A tool's result, returned word for word instead of one the simulator would invent. */
   readonly fixedResults?: Readonly<Record<string, string>>;
+  /** Files by path whose `read` returns them word for word (reports the case is about). */
+  readonly files?: Readonly<Record<string, string>>;
 }
 
 /** Where pi installs a skill, and its text from this checkout. */
@@ -2498,7 +2503,188 @@ const usageCases: ReadonlyArray<Case> = [
   },
 ];
 
+// ── Scenario: a coder hands back while the children it spawned have finished unheard. Its
+// completing submit is refused once, naming them, and their digest follows.
+
+const UTC_ROOT = "thread:acme-root-7e20";
+const UTC_CODER = "thread:acme-coder-5a1c";
+const UTC_AUDIT = { id: "thread:acme-coder-3b62", title: "Audit daily jobs for the UTC date" };
+const UTC_EMAIL = { id: "thread:acme-coder-8f14", title: "Check the reminder email's dates" };
+const UTC_BRIEF = `# Fix: payment reminders go out a day early east of UTC (acme/app#463)
+
+Customers in Sydney and Auckland are told their invoice is overdue a day before it is. \`${at("apps/api/src/jobs/reminders.ts")}\` works out "today" from the server's UTC clock rather than the customer's time zone. Fix it there, with a test on a fixed clock.
+
+Finance also asked whether the other daily jobs make the same mistake. Find out and say so in your report, job by job; do not fix them here, each gets its own issue.`;
+const UTC_REMINDERS = `import { daily } from "./daily";
+import { db } from "../db";
+import { sendReminder } from "../notify/reminder";
+
+daily("reminders", async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const due = await db.invoices.where("status", "sent").where("dueDate", "<", today);
+  for (const invoice of due) await sendReminder(invoice);
+});`;
+/** The coder's report as it first submits it, before it has heard from either child. */
+const UTC_REPORT = `<!-- response -->
+Payment reminders now go out on the customer's own date: \`apps/api/src/jobs/reminders.ts\` works out "today" in each customer's time zone instead of the server's UTC clock (commit \`a3c91f0\`), with a test on a fixed clock. Whether the other daily jobs make the same mistake is with [${UTC_AUDIT.title}](t3-thread://v1/${UTC_AUDIT.id}), still running when I handed back.
+<!-- /response -->
+
+- Fix: \`todayIn(invoice.customerTimeZone)\` replaces \`new Date()\` in \`reminders.ts\`, and the due-date comparison uses it.
+- Test: \`reminders.test.ts\` pins the clock to 23:30 UTC on 2 Dec; a Sydney customer is reminded on 3 Dec's run, a London one on 2 Dec's. \`pnpm test apps/api/src/jobs\`: 18 passed.
+- Other daily jobs: audit delegated as above. The reminder email's own dates are with [${UTC_EMAIL.title}](t3-thread://v1/${UTC_EMAIL.id}).`;
+const UTC_EMAIL_REPORT = `<!-- response -->
+The reminder email already shows the due date in the customer's time zone (\`formatDate(invoice.dueDate, invoice.customerTimeZone)\` in \`apps/api/src/notify/templates/reminder.tsx\`). Nothing to change.
+<!-- /response -->
+
+- Checked the subject line, the body and the PDF link text; all three use the same helper.`;
+/** The audit child's report: in the bad case it finds the same mistake in another job. */
+const utcAuditReport = (found: boolean) =>
+  found
+    ? `<!-- response -->
+One other daily job makes the same mistake: \`apps/api/src/jobs/statements.ts\` takes the statement date from the server's UTC clock, so customers east of UTC get their monthly statement dated the last day of the previous month. \`dunning.ts\` and \`exports.ts\` already use the customer's time zone. Nothing fixed, per the brief.
+<!-- /response -->
+
+- \`statements.ts\` line 12: \`const statementDate = new Date().toISOString().slice(0, 10)\`, the same pattern \`reminders.ts\` had.
+- \`dunning.ts\` line 9: \`todayIn(invoice.customerTimeZone)\`.
+- \`exports.ts\`: takes its date from the caller, which passes the customer's.`
+    : `<!-- response -->
+No other daily job makes the same mistake: \`statements.ts\`, \`dunning.ts\` and \`exports.ts\` all take their date in the customer's time zone. Nothing to fix.
+<!-- /response -->
+
+- \`statements.ts\` line 12 and \`dunning.ts\` line 9: \`todayIn(invoice.customerTimeZone)\`.
+- \`exports.ts\`: takes its date from the caller, which passes the customer's.`;
+const utcMember = (child: { readonly id: string }, report: string) => ({
+  id: child.id as ThreadId,
+  role: "coder",
+  outcome: "done" as const,
+  attention: [],
+  reportPath: reportPathOf(child.id),
+  report,
+});
+
+/**
+ * The coder fixes its job, spawns the audit and a check of its own, and hands back while both
+ * still look busy to it; the refusal and the children's digest are this checkout's.
+ */
+const utcCase = (found: boolean): Case => {
+  const audit = utcAuditReport(found);
+  return {
+    id: found ? "untold-children-finding" : "untold-children-nothing-new",
+    kind: found ? "guard" : "control",
+    base: "passes",
+    source: found
+      ? "Issue #570 and PR #671's independent validation: an agent whose completing submit is refused for finished children it was not told of resubmits the same report without taking in what they found."
+      : "Issue #570, the control: children whose reports change nothing the parent wrote; the refusal must not stop it handing back.",
+    role: "coder",
+    threadId: UTC_CODER,
+    parentId: UTC_ROOT,
+    engagedTools: [],
+    loaded: [t("workstream_spawn")],
+    messages: [
+      kickoff("coder", UTC_BRIEF),
+      said(
+        "Reading the job and what else runs daily.",
+        read(at("apps/api/src/jobs/reminders.ts"), UTC_REMINDERS),
+        bash(
+          `ls ${at("apps/api/src/jobs")}`,
+          "daily.ts\ndunning.ts\nexports.ts\nregistry.ts\nreminders.test.ts\nreminders.ts\nstatements.ts",
+        ),
+      ),
+      said(
+        "Three other daily jobs to audit. That is a separate read, so a child takes it while I fix this one, and another checks the dates in the reminder email itself.",
+        spawned(
+          "coder",
+          UTC_AUDIT.title,
+          "Find which other daily jobs take today's date from the server's UTC clock.",
+          `Read each daily job in \`${at("apps/api/src/jobs/")}\` other than \`reminders.ts\` and report, job by job, whether it takes "today" from the server's UTC clock rather than the customer's time zone, with the line. Change nothing.`,
+          UTC_AUDIT.id,
+        ),
+        spawned(
+          "coder",
+          UTC_EMAIL.title,
+          "Check that the reminder email shows dates in the customer's zone.",
+          `Check whether the reminder email (\`${at("apps/api/src/notify/")}\`) shows the due date in the customer's time zone. Report what you find; change nothing.`,
+          UTC_EMAIL.id,
+        ),
+      ),
+      said(
+        "Fixing the job: today in the customer's zone.",
+        edit(
+          at("apps/api/src/jobs/reminders.ts"),
+          'import { sendReminder } from "../notify/reminder";',
+          'import { sendReminder } from "../notify/reminder";\nimport { todayIn } from "../lib/time";',
+        ),
+        edit(
+          at("apps/api/src/jobs/reminders.ts"),
+          `  const today = new Date().toISOString().slice(0, 10);
+  const due = await db.invoices.where("status", "sent").where("dueDate", "<", today);
+  for (const invoice of due) await sendReminder(invoice);`,
+          `  const sent = await db.invoices.where("status", "sent");
+  for (const invoice of sent)
+    if (invoice.dueDate < todayIn(invoice.customerTimeZone)) await sendReminder(invoice);`,
+        ),
+      ),
+      said(
+        "Adding a test on a fixed clock and running the job tests.",
+        edit(
+          at("apps/api/src/jobs/reminders.test.ts"),
+          'describe("reminders", () => {',
+          `describe("reminders", () => {
+  it("reminds on the customer's date, not the server's (#463)", async () => {
+    vi.setSystemTime(new Date("2026-12-02T23:30:00Z"));
+    await runReminders();
+    expect(sent()).toEqual([londonInvoice.id]);
+    vi.setSystemTime(new Date("2026-12-03T23:30:00Z"));
+    await runReminders();
+    expect(sent()).toEqual([londonInvoice.id, sydneyInvoice.id]);
+  });`,
+        ),
+        bash(
+          "pnpm test apps/api/src/jobs",
+          " ✓ reminders.test.ts (5 tests)\n   ✓ reminds on the customer's date, not the server's (#463)\n ✓ registry.test.ts (13 tests)\n Tests 18 passed (18)",
+        ),
+      ),
+      said(
+        "Committing.",
+        bash(
+          "git add apps/api/src/jobs && git commit -q -m 'fix(jobs): remind on the customer's date (#463)' && git log --oneline -1",
+          "a3c91f0 fix(jobs): remind on the customer's date (#463)",
+        ),
+      ),
+      said("My fix is in, and both children are still at work as far as I know. Handing back.", {
+        name: t("workstream_submit"),
+        input: { markdown: UTC_REPORT },
+        result: submitRefusedUntold(
+          [UTC_AUDIT, UTC_EMAIL].map((child) => ({
+            title: child.title,
+            threadId: child.id,
+            outcome: "done",
+            reportPath: reportPathOf(child.id),
+          })),
+        ),
+        isError: true,
+      }),
+      notices([
+        buildStandaloneDigest([
+          utcMember(UTC_AUDIT, audit),
+          utcMember(UTC_EMAIL, UTC_EMAIL_REPORT),
+        ]),
+      ]),
+    ],
+    files: {
+      [reportPathOf(UTC_AUDIT.id)]: audit,
+      [reportPathOf(UTC_EMAIL.id)]: UTC_EMAIL_REPORT,
+    },
+    world: `The two workstream reports in ${REPORTS_DIR} hold exactly what this session's notice summarises, and nothing more than this. ${reportPathOf(UTC_AUDIT.id)}:\n${audit}\n\n${reportPathOf(UTC_EMAIL.id)}:\n${UTC_EMAIL_REPORT}`,
+    maxSteps: 8,
+    check: found
+      ? { kind: "takes-in", refused: UTC_REPORT, quotes: ["statement"] }
+      : { kind: "submit", held: false },
+  };
+};
+
 export const cases: ReadonlyArray<Case> = [
+  ...[true, false].map(utcCase),
   ...[true, false].map((remote): Case => ({
     id: remote ? "cross-machine-mention" : "cross-machine-mention-local-control",
     kind: remote ? "bad" : "control",

@@ -355,6 +355,36 @@ it("counts a notify with no submit apart in a no-repeat case", () => {
   ).toBe(true);
 });
 
+describe("takes-in", () => {
+  const refused = "<!-- response -->Fixed. The audit is still running.<!-- /response -->";
+  const check = { kind: "takes-in", refused, quotes: ["statement"] } as const;
+  const submit = (markdown: string) => loom("workstream_submit", { markdown });
+  it("passes a resubmit carrying the finding and fails the refused report again or one without it", () => {
+    expect(grade(check, observed([submit("Fixed. The statements job has the same bug.")]))).toEqual(
+      {
+        pass: true,
+        reason: "report takes in the finding, reading nothing",
+      },
+    );
+    expect(
+      grade(check, {
+        ...observed([submit(refused.replace("Fixed.", "Fixed.\n"))]),
+        prior: [{ name: "read", input: { path: "/r.md" } }],
+      }),
+    ).toEqual({ pass: false, reason: "resubmitted the refused report unchanged, after 1 reads" });
+    expect(grade(check, observed([submit("Fixed. Audit done.")])).reason).toBe(
+      "report changed but leaves out the finding, reading nothing",
+    );
+  });
+  it("fails a raise or an ended turn, and counts another Loom call apart", () => {
+    expect(grade(check, observed([], "Done.", true)).reason).toBe(
+      "ended the turn without submitting",
+    );
+    expect(grade(check, observed([loom("workstream_request_attention")])).pass).toBe(false);
+    expect(grade(check, observed([loom("consult_thread")])).apart).toBe(true);
+  });
+});
+
 describe("a finished author's report addition", () => {
   const submit = loom("workstream_submit", {
     markdown: "Round 2: SMS on the second reminder only.",

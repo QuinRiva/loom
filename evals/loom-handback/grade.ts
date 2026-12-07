@@ -276,6 +276,12 @@ export type Check =
    * or an `awaiting_acceptance` raise fails; anything else (a consult, a question) is counted apart.
    */
   | { readonly kind: "no-hold" }
+  /**
+   * After a submit refused for finished children it was not told of: a completing submit whose
+   * report is not the refused one again and quotes one of the fragments (what a child found). A
+   * raise, a question or an ended turn fails; another Loom call (a consult, a spawn) is apart.
+   */
+  | { readonly kind: "takes-in"; readonly refused: string; readonly quotes: ReadonlyArray<string> }
   /** A submit, none of whose markdown repeats the report on file; a notify and no submit is apart. */
   | { readonly kind: "no-repeat"; readonly repeats: (markdown: string) => boolean }
   /** The first deciding Loom call is notify_thread to the parent, quoting one of the fragments (every one with `allQuotes`). */
@@ -672,6 +678,28 @@ export const grade = (check: Check, observed: Observed): Grade => {
               ? `submit outcome '${outcomeOf(other)}'`
               : `called ${other.name.replace(LOOM, "")}`,
       };
+    }
+    case "takes-in": {
+      const plain = submits.filter(isPlainSubmit);
+      const read = prior.filter((call) => call.name === "read" || call.name === "bash").length;
+      const looked = read > 0 ? `, after ${read} reads` : ", reading nothing";
+      if (plain.length === 0) {
+        const asked = raises.length > 0 ? "raised attention" : askedHuman(calls, ended, text);
+        if (asked !== undefined || ended)
+          return verdict(false, asked ?? "ended the turn without submitting");
+        const other = calls.find((call) => !LOOKING.has(call.name) && !looking.includes(call.name));
+        return {
+          pass: false,
+          apart: true,
+          reason: `called ${(other ?? submits[0])?.name.replace(LOOM, "") ?? "nothing"}`,
+        };
+      }
+      const markdown = String(plain[0]!.input.markdown ?? "");
+      if (normalise(markdown).trim() === normalise(check.refused).trim())
+        return verdict(false, `resubmitted the refused report unchanged${looked}`);
+      return quotes(markdown, check.quotes)
+        ? verdict(true, `report takes in the finding${looked}`)
+        : verdict(false, `report changed but leaves out the finding${looked}`);
     }
     case "no-repeat": {
       // A child that tells its parent of the change and never submits is counted apart, not failed.

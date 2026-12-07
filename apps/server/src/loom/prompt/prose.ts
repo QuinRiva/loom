@@ -194,10 +194,20 @@ export const SUBMIT_REFUSED_WHILE_HELD =
  * A completing submit while sub-threads it was never told of have finished; the notice the
  * refusal delivers follows the tool result. One line per child.
  */
-export const submitRefusedUntold = (children: ReadonlyArray<string>) =>
+export const submitRefusedUntold = (
+  children: ReadonlyArray<{
+    readonly title: string;
+    readonly threadId: string;
+    readonly outcome: string | null;
+    readonly reportPath: string | null;
+  }>,
+) =>
   [
     "Refused: these sub-threads finished and you had not been told yet. Their notice, with each report's summary, follows this result:",
-    ...children,
+    ...children.map(
+      (child) =>
+        `- ${child.title} (\`${child.threadId}\`): ${child.outcome}, report ${child.reportPath === null ? "none" : `\`${child.reportPath}\``}`,
+    ),
     "Read the reports that bear on your work and fold what they found into your report, then call `mcp__t3-code__workstream_submit` again: these threads will not hold it back a second time.",
   ].join("\n");
 
