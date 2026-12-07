@@ -49,6 +49,26 @@ describe("readPiSessionContext", () => {
     }
   });
 
+  it("gives pi's hidden T3 tool aliases no schema item", async () => {
+    const alias = {
+      name: "mcp__t3_code__read",
+      description: "Same as mcp__t3-code__read.",
+      parameters: { type: "object", properties: {} },
+    };
+    const lines = NodeFS.readFileSync(fixture("identity.jsonl"), "utf8")
+      .split("\n")
+      .map((line) => line.replace('"toolsAdded":[', `"toolsAdded":[${JSON.stringify(alias)},`));
+    const path = NodePath.join(
+      NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "context-viz-")),
+      "s.jsonl",
+    );
+    NodeFS.writeFileSync(path, lines.join("\n"));
+    const session = await read(path);
+    const schemas = session.items.filter((item) => item.kind === "tool_schema");
+    expect(schemas.length).toBeGreaterThan(0);
+    expect(schemas.filter((item) => item.tool === alias.name)).toEqual([]);
+  });
+
   describe("a later system entry", () => {
     // The update lands in the gap before the call at 22863, which measures 600 tokens.
     const withUpdate = async (addendum: string) => {
