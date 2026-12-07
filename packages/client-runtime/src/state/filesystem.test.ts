@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { AuthFilesystemReadScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { AuthFilesystemReadScope, AuthOrchestrationReadScope, ThreadId } from "@t3tools/contracts";
 
 import {
   createBrowseNavigationCoordinator,
@@ -8,6 +8,7 @@ import {
   getFilesystemBrowseTabCompletion,
   resolveFilesystemReadAccess,
 } from "./filesystem.ts";
+import { blockedAssetUrlState } from "./assets.ts";
 
 const SPLIT_SCOPES_SERVER = { serverUpdateScope: "environment:maintain" } as const;
 
@@ -32,18 +33,47 @@ describe("filesystem read access", () => {
     },
   );
 
-  it.each([
-    { authenticated: true, scopes: [AuthOrchestrationReadScope], auth: SPLIT_SCOPES_SERVER },
-    { authenticated: false, scopes: [AuthFilesystemReadScope], auth: SPLIT_SCOPES_SERVER },
-  ] as const)("does not infer file access from an ungranted session", (session) => {
+  it("does not infer file access from an unauthenticated session", () => {
     expect(
       resolveFilesystemReadAccess({
         isCatalogReady: true,
         connection: { phase: "connected", error: null },
-        session,
+        session: {
+          authenticated: false,
+          scopes: [AuthFilesystemReadScope],
+          auth: SPLIT_SCOPES_SERVER,
+        },
         sessionError: null,
       }),
     ).toEqual({ canReadFiles: false, isPending: false, error: null });
+  });
+
+  // loom: the missing grant is named, with its remedy
+  it("names the missing Read files permission and how to get it", () => {
+    const access = resolveFilesystemReadAccess({
+      isCatalogReady: true,
+      connection: { phase: "connected", error: null },
+      session: {
+        authenticated: true,
+        scopes: [AuthOrchestrationReadScope],
+        auth: SPLIT_SCOPES_SERVER,
+      },
+      sessionError: null,
+    });
+    expect(access).toMatchObject({ canReadFiles: false, isPending: false, missingGrant: true });
+    expect(access.error).toContain("Read files permission");
+    expect(access.error).toContain("pair again");
+    expect(access.error).toContain("Settings → Sharing & access");
+    // Media keeps its own "pair again" wording, which keys on this reason.
+    expect(
+      blockedAssetUrlState(
+        { _tag: "workspace-file", threadId: ThreadId.make("thread-1"), path: "a.png" },
+        access,
+      ),
+    ).toEqual({
+      _tag: "Failure",
+      reason: "missing-file-access",
+    });
   });
 
   it("falls back to the orchestration grant on a server that predates filesystem:read", () => {

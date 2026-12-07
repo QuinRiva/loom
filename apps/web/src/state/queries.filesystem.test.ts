@@ -124,7 +124,7 @@ it("shows content-search denial before typing and never issues an unauthorized r
       canReadFiles: false,
       isCheckingAccess: false,
       matches: [],
-      error: "This connection cannot search host files.",
+      error: expect.stringContaining("Read files permission"), // loom: names the missing grant
       isPending: false,
     });
   }
@@ -147,7 +147,7 @@ it("keeps confirmed content access during revalidation and drops results when it
   expect(result).toMatchObject({
     canReadFiles: false,
     matches: [],
-    error: "This connection cannot search host files.",
+    error: expect.stringContaining("Read files permission"), // loom: names the missing grant
     isPending: false,
   });
   expect(state.contentRequests).not.toHaveBeenCalled();

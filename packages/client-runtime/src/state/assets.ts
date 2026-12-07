@@ -92,6 +92,7 @@ export function blockedAssetUrlState(
     readonly canReadFiles: boolean;
     readonly isPending: boolean;
     readonly error: string | null;
+    readonly missingGrant?: boolean; // loom: media keeps its own remedy wording
   },
 ): AssetUrlState | null {
   if (
@@ -105,7 +106,7 @@ export function blockedAssetUrlState(
     return null;
   }
   if (fileAccess.isPending) return { _tag: "Loading" };
-  return fileAccess.error === null
+  return fileAccess.error === null || fileAccess.missingGrant // loom: media keeps its own remedy wording
     ? { _tag: "Failure", reason: "missing-file-access" }
     : { _tag: "Failure" };
 }

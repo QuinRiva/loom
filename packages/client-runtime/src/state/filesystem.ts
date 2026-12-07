@@ -67,6 +67,19 @@ export function resolveFilesystemReadAccess(
           resolve(msg("This environment is not connected."))),
     };
   }
+  // loom: an authenticated session without the grant names the permission and the remedy.
+  if (input.session.authenticated && !sessionGrantsScope(input.session, AuthFilesystemReadScope)) {
+    return {
+      canReadFiles: false,
+      isPending: false,
+      error: resolve(
+        msg(
+          "This connection doesn't have the Read files permission. To get it, pair again with a link that includes Read files. Whoever runs this environment can create one in Settings → Sharing & access.",
+        ),
+      ),
+      missingGrant: true,
+    };
+  }
   return {
     canReadFiles: sessionGrantsScope(input.session, AuthFilesystemReadScope),
     isPending: false,
