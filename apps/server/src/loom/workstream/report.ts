@@ -3,7 +3,7 @@
  * event-sourced as `reportPath` so the parent reads it directly. The quiescence rail's synthesised
  * reports land beside them.
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { OrchestrationV2ProviderFailure, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -120,7 +120,8 @@ export const synthesisedReportFileName = (threadId: ThreadId, runId: string) =>
 
 /**
  * Writes the synthesised report for a thread that ended `runId` without submitting: header (`grace`
- * rendered by the caller), a human-started line when applicable, then its last assistant message.
+ * rendered by the caller), a human-started line when applicable, the provider failure the run ended
+ * on as its response block (so the parent's notice quotes it), then its last assistant message.
  * Returns the absolute path.
  */
 export const writeSynthesisedReport = (
@@ -129,11 +130,19 @@ export const writeSynthesisedReport = (
   lastAssistantText: string,
   grace: string,
   humanStarted: boolean,
+  failure: OrchestrationV2ProviderFailure | null,
 ) =>
   writeReportFile(
     threadId,
     synthesisedReportFileName(threadId, runId),
-    `${QUIESCENT_REPORT_HEADER.replace("<grace>", grace)}${humanStarted ? `\n${QUIESCENT_HUMAN_STARTED_LINE}` : ""}\n\n${lastAssistantText}`,
+    `${QUIESCENT_REPORT_HEADER.replace("<grace>", grace)}${humanStarted ? `\n${QUIESCENT_HUMAN_STARTED_LINE}` : ""}\n\n${
+      failure === null
+        ? ""
+        : `<!-- response -->\nThe last run ended on a provider error (\`${failure.class}\`), not a hand-back:\n\n${failure.message
+            .split("\n")
+            .map((line) => `> ${line}`)
+            .join("\n")}\n<!-- /response -->\n\n`
+    }${lastAssistantText}`,
   );
 
 /** Reads a report by its event-sourced absolute path; none when the file is missing or unreadable. */

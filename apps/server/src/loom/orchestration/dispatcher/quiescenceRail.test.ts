@@ -116,6 +116,39 @@ it.layer(TestLayer)("quiescence rail", (it) => {
     }),
   );
 
+  it.effect("a child quiet after a provider error: the report and the notice quote it", () =>
+    Effect.gen(function* () {
+      const [root, child] = ["quiet-root-429", "quiet-429"].map((id) => ThreadId.make(id));
+      yield* seedThread({ threadId: root! });
+      yield* spawnChild({ parentThreadId: root!, threadId: child!, graphKey: "x" });
+      yield* brief(child!);
+      yield* runPass; // kickoff
+      // Verbatim from a rate-limited child's run: pi's final error after its retries, classed by Loom.
+      const message =
+        '429 {"type":"error","error":{"type":"rate_limit_error","message":"All credentials for model claude-fable-5-2 are cooling down (last error: rate_limit_error: This request would exceed your account\'s rate limit. Please try again later.) (reset after 46s)"}}';
+      const run = (yield* completeOpenRuns(child!, undefined, {
+        class: "usage_limit",
+        message,
+        code: null,
+        retryable: false,
+      }))!;
+
+      yield* runPass; // quiescence
+      assert.equal((yield* receipt(quiescentSubmitCommandId(child!, run.id)))?.status, "accepted");
+      const report = NodeFS.readFileSync((yield* row(child!)).reportPath!, "utf8");
+      assert.include(
+        report,
+        `<!-- response -->\nThe last run ended on a provider error (\`usage_limit\`), not a hand-back:\n\n> ${message}\n<!-- /response -->\n\n_The last run produced no assistant message._`,
+      );
+
+      yield* runPass; // the yield rail sees the raise
+      const [card] = yield* yields(root!);
+      assert.include(card?.text ?? "", "went quiet");
+      assert.include(card?.text ?? "", "provider error (`usage_limit`)");
+      assert.include(card?.text ?? "", "are cooling down");
+    }),
+  );
+
   it.effect("a reopened child that submitted is not quiet: its report stands (DL-681)", () =>
     Effect.gen(function* () {
       const [root, child] = ["reopen-root", "reopen-x"].map((id) => ThreadId.make(id));
