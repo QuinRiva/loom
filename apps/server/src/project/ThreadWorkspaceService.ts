@@ -22,6 +22,7 @@ import {
   threadHasUnfinishedWork,
 } from "../orchestration-v2/Orchestrator.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
+import { LoomStoreV2 } from "../loom/projection/LoomStore.ts"; // loom: workstream roots stay put
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ManagedProjectFolders from "./ManagedProjectFolders.ts";
@@ -81,6 +82,7 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const path = yield* Path.Path;
   const fileSystem = yield* FileSystem.FileSystem;
+  const loomStore = yield* LoomStoreV2; // loom
   const realPath = (folder: string) =>
     fileSystem.realPath(folder).pipe(Effect.orElseSucceed(() => folder));
 
@@ -204,6 +206,17 @@ const make = Effect.gen(function* () {
       ) {
         return yield* new ThreadWorkspaceError({
           reason: "This thread cannot change workspace.",
+        });
+      }
+      // loom: a workstream root's sub-threads and goal would stay behind; a project-folder repair moves them all.
+      if (
+        target.type !== "project-directory" &&
+        (yield* loomStore
+          .listChildren(threadId, { includeArchived: true })
+          .pipe(Effect.mapError(fail("Could not read the thread's sub-threads.")))).length > 0
+      ) {
+        return yield* new ThreadWorkspaceError({
+          reason: "This thread has sub-threads, which cannot move with it.",
         });
       }
       const blocker = yield* threads

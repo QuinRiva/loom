@@ -67,6 +67,7 @@ import {
 import { ThreadSearchFilterChips } from "../threads/ThreadSearchFilterChips.loom";
 import { SubThreadSearchResultRow } from "../threads/SubThreadSearchResultRow.loom";
 import { withPaletteSubThreadRows } from "./commandPaletteSubThreads.loom";
+import { useHasLoomChildren } from "../workstream/workstreamView.loom"; // loom
 import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
 import { useCanMoveThreads } from "../../state/threadHandoff";
 import { useCanMoveThreadWorkspace } from "../threads/useThreadWorkspace";
@@ -346,7 +347,9 @@ export function CommandPalette(props: {
     serverConfigs.get(triageEnvironmentId)?.environment.capabilities.triage === true;
   const canShareWithGuest = useCanShareWithGuest(activeThreadRef?.environmentId ?? null);
   const canMoveThreads = useCanMoveThreads(activeThreadRef?.environmentId ?? null);
-  const canMoveWorkspace = useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null);
+  const workstreamRoot = useHasLoomChildren(activeThreadRef); // loom: a root's sub-threads cannot follow it
+  const canMoveWorkspace =
+    useCanMoveThreadWorkspace(activeThreadRef?.environmentId ?? null) && !workstreamRoot; // loom
   const contentMatchByKey = useMemo(
     () =>
       new Map(

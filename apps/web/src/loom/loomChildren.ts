@@ -5,9 +5,11 @@
  * shell list.
  */
 import { useAtomValue } from "@effect/atom-react";
+import { hasLoomChildren } from "@t3tools/client-runtime/state/loom/workstream";
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentThreadShells } from "../state/threads";
 
 const keyOf = (ref: ScopedThreadRef) => `${ref.environmentId}\u0000${ref.threadId}`;
@@ -17,9 +19,7 @@ const parse = (key: string) => key.split("\u0000") as [EnvironmentId, ThreadId];
 const hasLoomChildrenAtom = Atom.family((key: string) => {
   const [environmentId, threadId] = parse(key);
   return Atom.make((get) =>
-    get(environmentThreadShells.environmentThreadsAtom(environmentId)).some(
-      (shell) => shell.lineage.parentThreadId === threadId && shell.workstream !== undefined,
-    ),
+    hasLoomChildren(threadId, get(environmentThreadShells.environmentThreadsAtom(environmentId))),
   ).pipe(Atom.withLabel(`loom-has-children:${key}`));
 });
 
@@ -28,3 +28,7 @@ const FALSE_ATOM = Atom.make(false).pipe(Atom.withLabel("loom-has-children:none"
 export function useHasLoomChildren(threadRef: ScopedThreadRef | null): boolean {
   return useAtomValue(threadRef === null ? FALSE_ATOM : hasLoomChildrenAtom(keyOf(threadRef)));
 }
+
+/** For menus built on open: the server refuses to move a workstream root's workspace alone. */
+export const readHasLoomChildren = (threadRef: ScopedThreadRef): boolean =>
+  appAtomRegistry.get(hasLoomChildrenAtom(keyOf(threadRef)));

@@ -19,6 +19,7 @@ import { useProject, useProjects, useThreadShell } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useCanMoveThreadWorkspace, type useMissingWorkspace } from "./useThreadWorkspace";
+import { useHasLoomChildren } from "../workstream/workstreamView.loom"; // loom
 
 type WorkspaceTarget = {
   readonly environmentId: EnvironmentId;
@@ -36,6 +37,10 @@ export function MissingWorkspaceCard({
   const gt = useGT();
   const navigation = useNavigation();
   const permitted = useCanMoveThreadWorkspace(thread.environmentId);
+  const workstreamRoot = useHasLoomChildren({
+    environmentId: thread.environmentId,
+    threadId: thread.id,
+  }); // loom: its sub-threads only follow a project-folder repair
   const canMove =
     permitted &&
     thread.archivedAt === null &&
@@ -56,19 +61,23 @@ export function MissingWorkspaceCard({
       <Text className="font-mono text-xs text-warning-foreground">{workspace.path}</Text>
       {canMove ? (
         <View className="gap-2">
-          <Button
-            label={workspace.changeProject ? gt`Change project folder` : gt`Choose folder`}
-            onPress={() =>
-              navigation.dispatch(
-                StackActions.push("ThreadWorkspaceFolder", {
-                  environmentId: thread.environmentId,
-                  threadId: thread.id,
-                  mode: workspace.changeProject ? "project-directory" : "directory",
-                }),
-              )
-            }
-          />
-          <Button label={gt`Continue without project`} onPress={() => open("scratch")} />
+          {workspace.changeProject || !workstreamRoot ? ( // loom
+            <Button
+              label={workspace.changeProject ? gt`Change project folder` : gt`Choose folder`}
+              onPress={() =>
+                navigation.dispatch(
+                  StackActions.push("ThreadWorkspaceFolder", {
+                    environmentId: thread.environmentId,
+                    threadId: thread.id,
+                    mode: workspace.changeProject ? "project-directory" : "directory",
+                  }),
+                )
+              }
+            />
+          ) : null}
+          {workstreamRoot ? null : ( // loom
+            <Button label={gt`Continue without project`} onPress={() => open("scratch")} />
+          )}
         </View>
       ) : null}
       <Button
