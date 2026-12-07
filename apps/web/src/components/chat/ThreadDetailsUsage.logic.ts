@@ -11,6 +11,7 @@ import {
   collectProviderUsageLimits,
   displayLimitWindows,
   hubRoutes,
+  hubTarget, // loom: pi's hub-facing model id
   instanceHubs,
   sortUsageWindows,
   type LimitPoolWindow,
@@ -45,11 +46,14 @@ export function resolveThreadDetailsLimits(
     (fallbackOwn && fallbackWindows !== fallbackOwn.windows
       ? { ...fallbackOwn, windows: fallbackWindows! }
       : fallbackOwn);
-  if (!own) return null;
-  const hubs = instanceHubs(provider, sources);
-  if (limitsNotice(own) === null || hubs.length === 0) return { kind: "instance", limits: own };
-  // An instance sent to a hub reads no limits of its own; its hub pools the accounts it spends.
-  return hubPool(provider.driver, model, providers, hubs, now) ?? { kind: "instance", limits: own };
+  // loom: per model (pi), and pi reads no limits of its own, so its hub's pool is all there is.
+  const hubs = instanceHubs(provider, sources, model);
+  const pooled =
+    hubs.length > 0 && (!own || limitsNotice(own) !== null)
+      ? // An instance sent to a hub reads no limits of its own; its hub pools the accounts it spends.
+        hubPool(provider.driver, hubTarget(provider, model).model, providers, hubs, now)
+      : null;
+  return pooled ?? (own ? { kind: "instance", limits: own } : null);
 }
 
 export function resolveThreadHttpQuotas(

@@ -11,6 +11,9 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   type LimitAccount,
   collectProviderUsageLimits,
+  hasProviderUsageLimits,
+  hubTarget,
+  instanceHubs,
   sameUsageLimitCommandCoverage,
   withUsageLimitsCommands,
   collectHttpQuotaSources,
@@ -1197,6 +1200,76 @@ describe("/usage-limits", () => {
     ]);
     expect(mixed[2]).toBe(unrelated);
     expect(mixed[3]).toBe(disabled);
+  });
+});
+
+describe("pi through a hub", () => {
+  const limits = { checkedAt: "2026-09-03T11:00:00.000Z", windows: [window] };
+  const pi = provider({
+    instanceId: ProviderInstanceId.make("pi"),
+    driver: ProviderDriverKind.make("pi"),
+    auth: { status: "unknown" },
+    models: [
+      {
+        slug: "cliproxy/claude-opus-5-5",
+        name: "Opus",
+        subProvider: "cliproxy",
+        endpoint: "http://localhost:8317",
+        isCustom: false,
+        capabilities: null,
+      },
+      {
+        slug: "anthropic/claude-opus-5-5",
+        name: "Opus",
+        subProvider: "anthropic",
+        endpoint: "https://api.anthropic.com",
+        isCustom: false,
+        capabilities: null,
+      },
+    ],
+  });
+  const claude = ProviderDriverKind.make("claudeAgent");
+  const hub = {
+    id: UsageLimitSourceId.make("hub"),
+    kind: "cliproxy" as const,
+    label: "Accounts",
+    origin: "http://127.0.0.1:8317",
+    checkedAt: limits.checkedAt,
+    accounts: [
+      { id: "opus", driver: claude, models: ["claude-opus-5-5"], usageLimits: limits },
+      { id: "sonnet", driver: claude, models: ["claude-sonnet-5-5"], usageLimits: limits },
+    ],
+  };
+
+  it("routes a hub model to the accounts listing it unprefixed, with localhost as 127.0.0.1", () => {
+    expect(hubTarget(pi, "cliproxy/claude-opus-5-5")).toEqual({
+      endpoint: "http://localhost:8317",
+      model: "claude-opus-5-5",
+    });
+    expect(instanceHubs(pi, [hub], "cliproxy/claude-opus-5-5")).toEqual([hub]);
+    expect(
+      collectProviderUsageLimits(
+        pi.instanceId,
+        [pi],
+        [hub],
+        now,
+        "cliproxy/claude-opus-5-5",
+      )?.accounts.map((account) => account.id),
+    ).toEqual(["hub:opus"]);
+    expect(hasProviderUsageLimits(pi.driver, [pi], [hub])).toBe(true);
+    expect(withUsageLimitsCommands([pi], [hub])[0]?.slashCommands.map((c) => c.name)).toEqual([
+      "usage-limits",
+    ]);
+  });
+
+  it("never attributes a direct model to the hub", () => {
+    expect(instanceHubs(pi, [hub], "anthropic/claude-opus-5-5")).toEqual([]);
+    expect(
+      collectProviderUsageLimits(pi.instanceId, [pi], [hub], now, "anthropic/claude-opus-5-5"),
+    ).toBeNull();
+    expect(
+      instanceHubs(pi, [{ ...hub, origin: "http://localhost:9999" }], "cliproxy/claude-opus-5-5"),
+    ).toEqual([]);
   });
 });
 

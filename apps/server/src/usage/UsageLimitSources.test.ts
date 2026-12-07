@@ -704,6 +704,37 @@ it.effect("the reset fallback refreshes its hub, and a stalled hub cannot hold t
   }),
 );
 
+it.effect("the reset fallback reaches a pi hub model at a loopback alias of the hub", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(NOW);
+    const spentPool = {
+      ...hub([
+        { models: ["claude-opus-5-5"], windows: [spent("five_hour", 2)] },
+        { models: ["claude-sonnet-5-5"], windows: [] },
+      ]),
+      origin: "http://127.0.0.1:8317",
+    };
+    const pi = ProviderDriverKind.make("pi");
+    const resetAt = (endpoint: string, model: string) =>
+      UsageLimitSources.UsageLimitResetFallback.pipe(
+        Effect.flatMap((fallback) => fallback.resetAt(pi, endpoint, model)),
+        Effect.provide(
+          UsageLimitSources.layerResetFallback.pipe(
+            Layer.provide(
+              Layer.mock(UsageLimitSources.UsageLimitSources)({
+                current: Effect.succeed([spentPool]),
+                refresh: Effect.void,
+              }),
+            ),
+          ),
+        ),
+      );
+    // ProviderEventIngestor passes pi's model endpoint and unprefixed model (hubTarget).
+    expect(yield* resetAt("http://localhost:8317", "claude-opus-5-5")).toBe(at(2));
+    expect(yield* resetAt("https://api.anthropic.com", "claude-opus-5-5")).toBeNull();
+  }),
+);
+
 it.effect(
   "keeps checkedAt fresh for pooled multi-environment limits on unchanged polls while ignoring unrelated settings edits",
   () => {

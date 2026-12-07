@@ -38,6 +38,16 @@ export const PI_QUOTA_ERROR_TEXTS: ReadonlyArray<PiQuotaErrorText> = [
     retryAfterMs: 3_639_000,
   },
   {
+    label: "proxy pool cooling down with its reset (recorded)",
+    text: '429 {"type":"error","error":{"type":"rate_limit_error","message":"All credentials for model claude-fable-5-2 are cooling down (last error: rate_limit_error: This request would exceed your account\'s rate limit. Please try again later.) (reset after 48m46s)"}}',
+    retryAfterMs: (48 * 60 + 46) * 1_000,
+  },
+  {
+    label: "proxy pool cooling down with an hours-long reset (recorded)",
+    text: '429 {"type":"error","error":{"type":"rate_limit_error","message":"All credentials for model claude-fable-5-2 are cooling down (last error: rate_limit_error: This request would exceed your account\'s rate limit. Please try again later.) (reset after 1h19m46s)"}}',
+    retryAfterMs: (79 * 60 + 46) * 1_000,
+  },
+  {
     label: "ChatGPT subscription limit (composed)",
     text: "You have hit your ChatGPT usage limit (plus plan). Try again in ~158 min.",
     retryAfterMs: 158 * 60_000,
