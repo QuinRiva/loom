@@ -89,6 +89,7 @@ export class GitWorkflowService extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<VcsStatusRemoteResult | null>, GitManagerServiceError>;
     readonly invalidateLocalStatus: (cwd: string) => Effect.Effect<void, never>;
     readonly invalidateRemoteStatus: (cwd: string) => Effect.Effect<void, never>;
+    readonly refsGeneration: GitVcsDriver.GitVcsDriver["Service"]["refsGeneration"]; // loom
     readonly readStatusRefreshRefs: GitVcsDriver.GitVcsDriver["Service"]["readStatusRefreshRefs"];
     readonly readStatusPoll: GitVcsDriver.GitVcsDriver["Service"]["readStatusPoll"];
     readonly readRefSnapshot: GitVcsDriver.GitVcsDriver["Service"]["readRefSnapshot"];
@@ -470,6 +471,7 @@ export const make = Effect.gen(function* () {
     remoteStatuses: gitManager.remoteStatuses,
     invalidateLocalStatus: gitManager.invalidateLocalStatus,
     invalidateRemoteStatus: gitManager.invalidateRemoteStatus,
+    refsGeneration: git.refsGeneration, // loom
     readStatusRefreshRefs: git.readStatusRefreshRefs,
     readStatusPoll: git.readStatusPoll,
     readRefSnapshot: git.readRefSnapshot,
