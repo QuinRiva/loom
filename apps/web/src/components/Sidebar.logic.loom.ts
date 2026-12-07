@@ -31,7 +31,7 @@ const liveParents = (threads: readonly SidebarShell[]) =>
   );
 
 /** The live threads whose host row is live: a side thread anchored on one nests as a sub-row. */
-export const sidebarHostedThreadIds = (threads: readonly SidebarShell[]) =>
+const sidebarHostedThreadIds = (threads: readonly SidebarShell[]) =>
   hostedThreadIds(liveParents(threads));
 
 /** Threads that take a sidebar row: a side thread nests under its live host instead (isTopLevelRow). */
