@@ -7419,6 +7419,7 @@
   "4e2c7d3a46bfc1a4": "Could not authorize the environment request.",
   "a38602a0ece3f34d": "The environment rejected the renewed session authorization.",
   "83297c79d5753217": "This environment is not connected.",
+  "85c11cc7affad6f1": "This connection doesn't have the Read files permission. To get it, pair again with a link that includes Read files. Whoever runs this environment can create one in Settings → Sharing & access.",
   "e97081b544864b59": "Commit",
   "e7b903477a595cf7": "Push",
   "f6a09d428343a9b9": ["View ", ["shortLabel"]],

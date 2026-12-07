@@ -3148,6 +3148,7 @@
   "4e2c7d3a46bfc1a4": "No se pudo autorizar la solicitud al entorno.",
   "a38602a0ece3f34d": "El entorno rechazó la autorización de sesión renovada.",
   "83297c79d5753217": "Este entorno no está conectado.",
+  "85c11cc7affad6f1": "Esta conexión no tiene el permiso «Leer archivos». Para obtenerlo, vuelve a emparejar con un enlace que incluya «Leer archivos». Quien gestiona este entorno puede crear uno en Ajustes → Compartir y acceso.",
   "e97081b544864b59": "Hacer commit",
   "e7b903477a595cf7": "Hacer push",
   "f6a09d428343a9b9": ["Ver ", ["shortLabel"]],
