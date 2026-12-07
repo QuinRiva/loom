@@ -4027,12 +4027,9 @@ export const layerWsRpc = (
               (cause) =>
                 new ProjectReadAbsoluteFileError({
                   absolutePath: input.absolutePath,
-                  failure: cause.failure,
-                  ...(cause.resolvedPath !== undefined ? { resolvedPath: cause.resolvedPath } : {}),
-                  ...(cause.operation !== undefined ? { operation: cause.operation } : {}),
-                  ...(cause.operationPath !== undefined
-                    ? { operationPath: cause.operationPath }
-                    : {}),
+                  ...(cause._tag === "WorkspaceAbsoluteReadError"
+                    ? { failure: "path_not_absolute" }
+                    : projectFileFailureContext(cause)),
                   cause,
                 }),
             ),
