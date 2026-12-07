@@ -550,17 +550,48 @@ it("selects the first matching base ref on Enter after searching", async () => {
 
 // loom: the header's toolbar must never cover the pickers; it scrolls instead, and only when
 // the pickers leave it too little room. A phone viewport renders the larger touch sizes.
+const longBase = "origin/feature/a-really-quite-long-branch-name-here";
 it.each([
-  { width: 320, viewport: 320, mode: "sheet", scope: "branch", repositories: false },
-  { width: 320, viewport: 320, mode: "sheet", scope: "branch", repositories: true },
-  { width: 320, viewport: 320, mode: "sheet", scope: "unstaged", repositories: true },
-  { width: 414, viewport: 414, mode: "sheet", scope: "branch", repositories: true },
-  { width: 360, viewport: 1280, mode: "embedded", scope: "branch", repositories: true },
-  { width: 540, viewport: 1280, mode: "embedded", scope: "branch", repositories: false },
-  { width: 700, viewport: 1280, mode: "embedded", scope: "branch", repositories: false },
+  { width: 320, viewport: 320, mode: "sheet", scope: "branch", repositories: false, base: "main" },
+  { width: 320, viewport: 320, mode: "sheet", scope: "branch", repositories: true, base: "main" },
+  { width: 320, viewport: 320, mode: "sheet", scope: "unstaged", repositories: true, base: "main" },
+  { width: 414, viewport: 414, mode: "sheet", scope: "branch", repositories: true, base: "main" },
+  {
+    width: 360,
+    viewport: 1280,
+    mode: "embedded",
+    scope: "branch",
+    repositories: true,
+    base: "main",
+  },
+  {
+    width: 540,
+    viewport: 1280,
+    mode: "embedded",
+    scope: "branch",
+    repositories: false,
+    base: "main",
+  },
+  { width: 320, viewport: 320, mode: "sheet", scope: "branch", repositories: true, base: longBase },
+  {
+    width: 540,
+    viewport: 1280,
+    mode: "embedded",
+    scope: "branch",
+    repositories: false,
+    base: longBase,
+  },
+  {
+    width: 700,
+    viewport: 1280,
+    mode: "embedded",
+    scope: "branch",
+    repositories: false,
+    base: "main",
+  },
 ] as const)(
-  "keeps the header pickers clickable at $width px ($mode, viewport $viewport, $scope, repositories $repositories)",
-  async ({ width, viewport, mode, scope, repositories }) => {
+  "keeps the header pickers clickable at $width px ($mode, viewport $viewport, $scope, repositories $repositories, base $base)",
+  async ({ width, viewport, mode, scope, repositories, base }) => {
     using context = setup("origin/orphan");
     const metadata = preview();
     const files = ["src/a.ts", "src/a.test.ts"].map((path) => ({
@@ -569,8 +600,13 @@ it.each([
       additions: 120,
       deletions: 48,
     }));
-    const source = { ...metadata.sources[0]!, headRef: "t3/fix-diff-base-picker-narrow", files };
-    state.previews.set("main", Atom.make(AsyncResult.success({ ...metadata, sources: [source] })));
+    const source = {
+      ...metadata.sources[0]!,
+      baseRef: base,
+      headRef: "t3/fix-diff-base-picker-narrow",
+      files,
+    };
+    state.previews.set(base, Atom.make(AsyncResult.success({ ...metadata, sources: [source] })));
     state.previews.set(
       null,
       Atom.make(
@@ -591,7 +627,7 @@ it.each([
         }),
       );
     }
-    useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
+    useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, base);
     if (scope === "unstaged") useDiffPanelStore.getState().selectGitScope(context.threadRef, scope);
     const initialViewport = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(viewport, 800);
