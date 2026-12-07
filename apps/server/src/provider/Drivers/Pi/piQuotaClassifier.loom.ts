@@ -18,7 +18,9 @@ import { type ExhaustionMark, isActive, matches } from "../../ProviderHealthRegi
 
 /** A malformed request replays identically; never a window, whatever else it says. */
 const BAD_REQUEST_RE = /invalid_request_error|\[HTTP 400\]|^400\b|should match pattern/i;
-/** CLI Proxy's pool-wide refusal: every pooled account for the model is benched (DL-77 defect 1). */
+/** CLI Proxy's pool-wide refusal: every pooled account for the model is benched (DL-77 defect 1).
+ * Its "(reset after …)" is the soonest account's cooldown, a real window reset or a probe backoff of
+ * seconds, and does not say which, so it is not read: the marks and the hub's pool reading are. */
 const POOL_COOLING_DOWN_RE = /are cooling down/i;
 /** A plain throttle; a usage limit only with a provider wait, an active mark, or once it outlasts
  * pi's retries on a subscription (none recorded has cleared within minutes). */
@@ -27,8 +29,6 @@ const RATE_LIMITED_RE = /\b429\b|rate.?limit|too many requests/i;
 const SERVER_RETRY_DELAY_RE = /Server requested (\d+)s retry delay/i;
 /** pi-ai's ChatGPT usage-limit text, from the response's `resets_at`. */
 const CODEX_TRY_AGAIN_RE = /Try again in ~(\d+) min/i;
-/** CLI Proxy's pool refill, a Go duration such as "(reset after 1h19m46s)". */
-const PROXY_RESET_AFTER_RE = /\(reset after (?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?\)/i;
 
 const isoAt = (ms: number): IsoDateTime => DateTime.formatIso(DateTime.makeUnsafe(ms));
 
@@ -36,10 +36,7 @@ const retryAfterMsOf = (text: string): number | undefined => {
   const seconds = SERVER_RETRY_DELAY_RE.exec(text)?.[1];
   if (seconds !== undefined) return Number(seconds) * 1_000;
   const minutes = CODEX_TRY_AGAIN_RE.exec(text)?.[1];
-  if (minutes !== undefined) return Number(minutes) * 60_000;
-  const [match, h = 0, m = 0, sec = 0] = PROXY_RESET_AFTER_RE.exec(text) ?? [];
-  const ms = ((Number(h) * 60 + Number(m)) * 60 + Number(sec)) * 1_000;
-  return match === undefined || ms === 0 ? undefined : Math.round(ms);
+  return minutes === undefined ? undefined : Number(minutes) * 60_000;
 };
 
 export function classifyPiFailure(

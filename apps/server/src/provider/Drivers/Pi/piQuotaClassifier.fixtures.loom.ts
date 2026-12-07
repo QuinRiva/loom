@@ -18,6 +18,10 @@ const COOLING_DOWN_OPUS =
 const ACCOUNT_RATE_LIMIT =
   '429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account\'s rate limit. Please try again later."}}';
 
+/** The commonest recorded form: 22 of 35 "(reset after …)" refusals named under a minute. */
+export const COOLING_DOWN_7S =
+  '429 {"type":"error","error":{"type":"rate_limit_error","message":"All credentials for model claude-fable-5-2 are cooling down (last error: rate_limit_error: This request would exceed your account\'s rate limit. Please try again later.) (reset after 7s)"}}';
+
 /** Usage limits on wording alone, with no health mark. */
 export const PI_QUOTA_ERROR_TEXTS: ReadonlyArray<PiQuotaErrorText> = [
   { label: "V1 quota wording beside a 429", text: "429 usage limit reached; resets at 23:00" },
@@ -37,15 +41,14 @@ export const PI_QUOTA_ERROR_TEXTS: ReadonlyArray<PiQuotaErrorText> = [
     text: `Server requested 3639s retry delay (max: 60s). ${ACCOUNT_RATE_LIMIT}`,
     retryAfterMs: 3_639_000,
   },
+  // Its "(reset after …)" is the soonest account's probe backoff, so no wait is read from it.
   {
-    label: "proxy pool cooling down with its reset (recorded)",
-    text: '429 {"type":"error","error":{"type":"rate_limit_error","message":"All credentials for model claude-fable-5-2 are cooling down (last error: rate_limit_error: This request would exceed your account\'s rate limit. Please try again later.) (reset after 48m46s)"}}',
-    retryAfterMs: (48 * 60 + 46) * 1_000,
+    label: "proxy pool cooling down with a seconds-long backoff (recorded)",
+    text: COOLING_DOWN_7S,
   },
   {
-    label: "proxy pool cooling down with an hours-long reset (recorded)",
+    label: "proxy pool cooling down with an hours-long backoff (recorded)",
     text: '429 {"type":"error","error":{"type":"rate_limit_error","message":"All credentials for model claude-fable-5-2 are cooling down (last error: rate_limit_error: This request would exceed your account\'s rate limit. Please try again later.) (reset after 1h19m46s)"}}',
-    retryAfterMs: (79 * 60 + 46) * 1_000,
   },
   {
     label: "ChatGPT subscription limit (composed)",
