@@ -334,6 +334,15 @@ describe("source file focus", () => {
     await vi.waitFor(() => expect(editor.textContent).toContain("xabconst server"));
     expect(findField.value).toBe("server");
     editorHasFocus();
+
+    await userEvent.keyboard(
+      isMacPlatform(navigator.platform) ? "{Meta>}f{/Meta}" : "{Control>}f{/Control}",
+    );
+    await vi.waitFor(() => expect(deepActiveElement()).toBeInstanceOf(HTMLInputElement));
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(editorHasFocus);
+    await userEvent.keyboard("c");
+    await vi.waitFor(() => expect(editor.textContent).toContain("xabcconst server"));
   });
 
   it("does not undo a reload from disk back over the reloaded file", async () => {
