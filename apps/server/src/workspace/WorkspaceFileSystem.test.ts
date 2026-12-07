@@ -512,11 +512,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           .pipe(Effect.flip);
 
         expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspaceAbsoluteReadError);
-        expect(error).toMatchObject({
-          absolutePath: "relative/report.md",
-          failure: "path_not_absolute",
-        });
-        expect("cause" in error).toBe(false);
+        expect(error).toMatchObject({ absolutePath: "relative/report.md" });
       }),
     );
 
@@ -532,8 +528,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           .readAbsoluteFile({ absolutePath: path.join(outsideDir, "nested") })
           .pipe(Effect.flip);
 
-        expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspaceAbsoluteReadError);
-        expect(error).toMatchObject({ failure: "path_not_file" });
+        expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspacePathNotFileError);
       }),
     );
 
@@ -550,8 +545,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           .readAbsoluteFile({ absolutePath })
           .pipe(Effect.flip);
 
-        expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspaceAbsoluteReadError);
-        expect(error).toMatchObject({ failure: "binary_file" });
+        expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspaceBinaryFileError);
         expect("contents" in error).toBe(false);
       }),
     );
@@ -566,9 +560,9 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
           .readAbsoluteFile({ absolutePath: path.join(outsideDir, "missing.md") })
           .pipe(Effect.flip);
 
-        expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspaceAbsoluteReadError);
-        expect(error).toMatchObject({ failure: "operation_failed", operation: "realpath-target" });
-        expect((error.cause as NodeJS.ErrnoException).code).toBe("ENOENT");
+        expect(error).toBeInstanceOf(WorkspaceFileSystem.WorkspaceFileSystemOperationError);
+        expect(error).toMatchObject({ operation: "realpath-target" });
+        expect(((error as { cause?: unknown }).cause as NodeJS.ErrnoException).code).toBe("ENOENT");
       }),
     );
   });
