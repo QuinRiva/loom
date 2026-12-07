@@ -126,14 +126,10 @@ function readInstanceModelPreferences(
   settings: UnifiedSettings,
   instanceId: ProviderInstanceId,
 ): InstanceModelPreferences {
-  return (
-    settings.providerModelPreferences?.[instanceId] ?? {
-      hiddenModels: [],
-      modelOrder: [],
-      selectedModels: [],
-      showOnlySelectedModels: false,
-    }
-  );
+  const preferences = settings.providerModelPreferences?.[instanceId];
+  return preferences?.hiddenModels
+    ? preferences
+    : { hiddenModels: [], modelOrder: [], selectedModels: [], showOnlySelectedModels: false }; // loom: allow-list fields (DL-913)
 }
 
 function applyInstanceModelPreferences(
@@ -434,6 +430,8 @@ export function selectsPlanAgent(options: ModelSelection["options"]): boolean {
 export function resolveAppModelSelectionState(
   settings: UnifiedSettings,
   providers: ReadonlyArray<ServerProvider>,
+  // Project-scoped entries; snapshots alone carry only the environment's enabled flag.
+  scopedEntries?: ReadonlyArray<ProviderInstanceEntry>,
 ): ModelSelection {
   const selection = settings.textGenerationModelSelection ?? {
     instanceId: DEFAULT_TEXT_GENERATION_INSTANCE_ID,
@@ -443,7 +441,11 @@ export function resolveAppModelSelectionState(
   const supportedProviders = providers.filter(
     (provider) => provider.supportsTextGeneration !== false,
   );
-  const entries = deriveProviderInstanceEntries(supportedProviders);
+  const entries = deriveProviderInstanceEntries(supportedProviders).filter(
+    (entry) =>
+      !scopedEntries ||
+      scopedEntries.some((scoped) => scoped.instanceId === entry.instanceId && scoped.enabled),
+  );
   const selectedEntry = entries.find(
     (entry) => entry.instanceId === selection.instanceId && entry.enabled && entry.isAvailable,
   );

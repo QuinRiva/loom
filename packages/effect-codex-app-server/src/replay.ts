@@ -197,6 +197,14 @@ function normalizeReplayFrame(value: unknown): unknown {
     }
   }
 
+  // loom: Loom's message ids are `message:<uuid>`; upstream's recordings scope the uuid by thread.
+  if (typeof normalized.clientUserMessageId === "string") {
+    normalized.clientUserMessageId = normalized.clientUserMessageId.replace(
+      /^message:.*:([0-9a-f-]{36})$/u,
+      "message:$1",
+    );
+  }
+
   if (
     normalized.method === "turn/start" &&
     typeof normalized.params === "object" &&
@@ -276,6 +284,10 @@ function normalizeThreadRequest(frame: unknown, ignoredConfigKeys: ReadonlySet<s
     return frame;
   }
   const { cwd: _cwd, model: _model, config, ...params } = record.params as Record<string, unknown>;
+  // Older recordings omitted the source for ordinary threads.
+  if (record.method === "thread/start" && params.threadSource === "user") {
+    delete params.threadSource;
+  }
   if (typeof config !== "object" || config === null) return { ...record, params };
   const owned = Object.fromEntries(
     Object.entries(config as Record<string, unknown>).filter(

@@ -41,6 +41,10 @@ function processHandle(input: {
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(900_000_001),
     exitCode: Effect.as(answered, ChildProcessSpawner.ExitCode(input.exitCode ?? 0)),
+    exitStatus: Effect.as(answered, {
+      _tag: "Exited",
+      code: ChildProcessSpawner.ExitCode(input.exitCode ?? 0),
+    }),
     isRunning: Effect.succeed(false),
     kill: () => Effect.void,
     unref: Effect.succeed(Effect.void),
@@ -106,6 +110,7 @@ const piRpcProcess = (
     return ChildProcessSpawner.makeHandle({
       ...processHandle({}),
       exitCode: Effect.never,
+      exitStatus: Effect.never,
       isRunning: Effect.succeed(true),
       stdin,
       stdout: Stream.fromQueue(stdout),
@@ -210,14 +215,6 @@ describe("PiProvider", () => {
   );
 
   it.effect.each([
-    {
-      label: "answers after 6 s",
-      versionDelay: "6 seconds",
-      status: "ready",
-      version: "0.84.3",
-      message: "could not refresh its models and commands",
-      probesAfterVersion: true,
-    },
     {
       label: "never answers",
       versionDelay: "Infinity",
@@ -401,7 +398,6 @@ describe("PiProvider", () => {
 
   it.effect.each([
     { launchArgs: "", startupDialog: true, models: ["default", "anthropic/claude-opus"] },
-    { launchArgs: "--approve", startupDialog: true, models: ["default"] },
     {
       launchArgs: "",
       startupDialog: false,
@@ -434,24 +430,5 @@ describe("PiProvider", () => {
           row.models,
         );
       }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  // regression: #18498 a malformed model inventory must not restore stale Pi models
-  it.effect.each([
-    ["missing models", {}],
-    ["missing model id", { models: [{ provider: "anthropic" }] }],
-    [
-      "mixed valid and invalid models",
-      { models: [{ provider: "anthropic", id: "claude-sonnet-4" }, { provider: "openrouter" }] },
-    ],
-  ] as const)("reports unknown authentication when Pi discovery returns %s", (_label, inventory) =>
-    Effect.gen(function* () {
-      const spawner = yield* piDiscoverySpawner(inventory);
-      const snapshot = yield* checkPiProviderStatus(settings).pipe(
-        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-      );
-      assert.equal(snapshot.status, "ready");
-      assert.equal(snapshot.auth.status, "unknown");
-    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

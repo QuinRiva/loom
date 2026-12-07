@@ -21,12 +21,14 @@ describe("diffPanelStore v5 migration", () => {
             c: { kind: "branch", baseRef: "origin/main" },
           },
           branchBaseRefByThreadKey: { c: "origin/main" },
+          gitRepositoryPathByThreadKey: { b: "/repo/nested" },
         },
         4,
       ),
     ).toEqual({
       byThreadKey: { b: turn, c: { kind: "branch", baseRef: "origin/main" } },
       branchBaseRefByThreadKey: { c: "origin/main" },
+      gitRepositoryPathByThreadKey: { b: "/repo/nested" },
     });
   });
 
@@ -34,6 +36,7 @@ describe("diffPanelStore v5 migration", () => {
     expect(migrateDiffPanelState({ byThreadKey: { a: { kind: "unstaged" } } }, 2)).toEqual({
       byThreadKey: {},
       branchBaseRefByThreadKey: {},
+      gitRepositoryPathByThreadKey: {},
     });
   });
 });

@@ -17,6 +17,7 @@ import {
   isDefaultThreadSearchFilters,
   shelllessMatches,
   threadSearchExcerptLabel,
+  threadSearchFilterInput,
   threadSearchMatchedSubThreadTitle,
   threadSearchShowsExcerpt,
   threadSearchSubRows,
@@ -165,4 +166,9 @@ it("starts a fresh shown order when a switch flips on the same words", () => {
     "live-2",
     "archived",
   ]);
+});
+
+// The project chip has broken silently in two pulls: it must reach the request.
+it("sends the project chip's projects with the search", () => {
+  expect(threadSearchFilterInput({ projectIds: [projectId] })).toEqual({ projectIds: [projectId] });
 });

@@ -102,7 +102,12 @@ export const PER_INSTANCE_TABLES: ReadonlyArray<string> = [
   "auth_pairing_links",
   // Absolute task-folder roots on this machine, which removing a task folder deletes.
   "task_folders",
+  // A copied row would make this home try to run another home's settle script at boot.
+  "pending_settle_scripts",
 ];
+
+/** The workflow engine's and its cluster storage's tables, whatever this week's migrations named them. */
+const PER_INSTANCE_TABLE_PREFIX = /^(workflow|cluster)_/;
 
 /** Shared by several threads, so selected by session binding rather than by its nullable `thread_id`. */
 export const PROVIDER_SESSIONS_TABLE = "orchestration_v2_projection_provider_sessions";
@@ -148,7 +153,12 @@ export const readSliceSchema = Effect.fn("threadTreeSlice.readSchema")(function*
   const references = yield* sql<{ name: string; parent: string }>`
     SELECT m.name, f."table" AS parent FROM ${sql(schemaName)}.sqlite_master m, pragma_foreign_key_list(m.name, ${schemaName}) f
     WHERE m.type = 'table'`;
-  const cleared = new Set(clearedTables);
+  const cleared = new Set([
+    ...clearedTables,
+    ...entries
+      .filter((entry) => entry.type === "table" && PER_INSTANCE_TABLE_PREFIX.test(entry.name))
+      .map((entry) => entry.name),
+  ]);
   for (let grew = true; grew;) {
     grew = false;
     for (const { name, parent } of references) {

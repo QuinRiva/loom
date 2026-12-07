@@ -9,7 +9,7 @@ import {
 } from "@t3tools/client-runtime/state/loom/cacheLiveness";
 import type { LoomThreadCache } from "@t3tools/contracts";
 
-import { resolveSidebarThreadStatus } from "../components/Sidebar.logic";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { cn } from "../lib/utils";
 import type { SidebarThreadSummary } from "../types";
 import {
@@ -148,7 +148,7 @@ function ConnectedHoverBlock({
   return (
     <CacheHoverBlockView
       view={useCacheView(thread, cache)}
-      working={resolveSidebarThreadStatus(thread) === "working"}
+      working={resolveThreadListStatus(thread) === "working"}
     />
   );
 }

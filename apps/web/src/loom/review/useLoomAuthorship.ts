@@ -10,7 +10,7 @@ import type { LoomReviewAuthorshipResult, ScopedThreadRef } from "@t3tools/contr
 import { useLayoutEffect, useState } from "react";
 
 import { useEnvironmentQuery } from "../../state/query";
-import { revisionedQuery } from "../../state/revisionedQuery";
+import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 import { authorshipOf, narrowAuthorship } from "./authorship";
 import { AUTHORSHIP_CSS, createAuthorshipStamps } from "./authorshipStamps";
 import { useCodeQuestions } from "./codeQueryMarks";

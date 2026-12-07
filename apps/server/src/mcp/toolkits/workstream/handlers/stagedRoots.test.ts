@@ -79,6 +79,7 @@ const LaunchStub = Layer.effect(
         }).pipe(Effect.orDie),
       checkWorktreeBase: () => Effect.die("unused"),
       isNonGitProject: () => Effect.die("unused"),
+      childWorktreeRepositories: () => Effect.die("unused"),
       resolveClientWorkspaceStrategy: (input) =>
         Effect.succeed(plainFolder ? { type: "root" } : input.workspaceStrategy),
       retryPreparation: () => Effect.die("unused"),

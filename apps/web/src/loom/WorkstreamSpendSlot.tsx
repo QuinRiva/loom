@@ -5,6 +5,7 @@ import { createContext, useContext } from "react";
 import { Badge } from "../components/ui/badge";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { formatContextWindowTokens } from "../lib/contextWindow";
+import { useFormattingLocale } from "../i18n/I18nProvider";
 import { formatCostUsd } from "./costFormat";
 import { useThreadSpend, useTotalSpend } from "./threadSpend";
 
@@ -61,6 +62,7 @@ export function WorkstreamTotalSpend({
 
 /** A thread's context window: tokens used of the window, and the share used. */
 export function LoomContextChip({ usage }: { readonly usage: LoomContextUsage | null }) {
+  const locale = useFormattingLocale();
   if (!usage) return null;
   const max = usage.maxTokens ?? null;
   const percent = max ? Math.min(100, Math.round((usage.usedTokens / max) * 100)) : null;
@@ -69,8 +71,8 @@ export function LoomContextChip({ usage }: { readonly usage: LoomContextUsage | 
       // Red past 90%, the composer's context meter's threshold (ContextWindowMeter).
       className={`tabular-nums ${percent !== null && percent > 90 ? "text-destructive-foreground" : ""}`}
     >
-      context {formatContextWindowTokens(usage.usedTokens)}
-      {max ? ` / ${formatContextWindowTokens(max)}` : ""}
+      context {formatContextWindowTokens(usage.usedTokens, locale)}
+      {max ? ` / ${formatContextWindowTokens(max, locale)}` : ""}
       {percent !== null ? ` · ${percent}%` : ""}
     </span>
   );

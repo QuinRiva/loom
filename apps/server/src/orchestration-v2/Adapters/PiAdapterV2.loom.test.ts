@@ -156,6 +156,7 @@ const makeFakePi = Effect.gen(function* () {
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(999_999_998),
         exitCode: Effect.never,
+        exitStatus: Effect.never,
         isRunning: Effect.succeed(true),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
@@ -1220,6 +1221,7 @@ describe("PiRpc (loom) — worktree-local node_modules/.bin", () => {
           return ChildProcessSpawner.makeHandle({
             pid: ChildProcessSpawner.ProcessId(999_999_997),
             exitCode: Effect.never,
+            exitStatus: Effect.never,
             isRunning: Effect.succeed(true),
             kill: () => Effect.void,
             unref: Effect.succeed(Effect.void),

@@ -81,7 +81,10 @@ and would skip it below roughly 138k tokens of context on Opus 5.5.
 
 The process has to be alive to ping, so a 1-hour root's pi is released after
 **2 hours** idle instead of the usual 30 minutes. Past about 114 minutes its
-cache is dead anyway.
+cache is dead anyway. The composer sets both releases on every pi launch
+(`LONG_ROOT_IDLE_TIMEOUT_MS` and `SHORT_IDLE_TIMEOUT_MS`): without the 30-minute
+one, upstream would release a pi it can resume after 2 minutes, before its first
+idle ping.
 
 Both values are constants, not settings: the horizon is `LOOM_CACHE_HORIZON_MS`
 in `packages/contracts/src/orchestrationV2.loom.ts` (the sidebar ring replays

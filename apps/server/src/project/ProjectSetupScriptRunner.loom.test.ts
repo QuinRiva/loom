@@ -131,6 +131,8 @@ describe("ProjectSetupScriptRunner (loom)", () => {
       expect(written).toEqual({
         threadId: "thread-1",
         terminalId: "setup-setup",
+        // Upstream types only into the shell it opened (the fixture's pid).
+        expectedPid: 123,
         data: expect.stringMatching(
           /^ \( __t3_command=\$\(printf '%b_' 'pnpm install --frozen-lockfile'\); eval "\$\{__t3_command%_\}" \); printf '\\n__T3_SETUP_DONE___[0-9a-f]{32}:%s\\n' "\$\?"\r$/,
         ) as unknown as string,

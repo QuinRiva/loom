@@ -267,7 +267,8 @@ it.layer(LoomOrchestratorTestLayer)("LoomSessionComposer", (it) => {
           ...agentGitEnv(child),
           ...loomHiddenToolsEnv([]),
         });
-        assert.isUndefined(idleTimeoutMs);
+        // Upstream releases idle resumable sessions after 2 minutes; pi keeps its 30 (pull 18 §8.1 row 1).
+        assert.equal(idleTimeoutMs, 30 * 60_000);
       }),
     ),
   );
@@ -538,7 +539,7 @@ it.layer(LoomOrchestratorTestLayer)("LoomSessionComposer", (it) => {
             ...agentGitEnv(short),
             ...loomHiddenToolsEnv(SCHEDULING),
           });
-          assert.isUndefined(shortFields.idleTimeoutMs);
+          assert.equal(shortFields.idleTimeoutMs, 30 * 60_000);
           return NodeFS.readFileSync(
             NodePath.join(stateDir, "cache-retention-launches.jsonl"),
             "utf8",

@@ -61,6 +61,9 @@ import * as ThreadImportService from "../../../orchestration-v2/ThreadImportServ
 import * as HandoffTestkit from "../../../peer/handoff/ThreadHandoff.testkit.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as Workflows from "../../../workflows/Workflows.ts";
+import { McpSignIn } from "../../../mcpApps/McpSignIn.ts";
+import * as ThreadViewers from "../../../orchestration-v2/ThreadViewers.ts";
+import { WorkspaceFolders } from "../../../workspace/WorkspaceFolders.ts";
 import { HandoffDuplicateJudge } from "../../../loom/handoff/handoffDuplicates.ts";
 import { EmergentGoals } from "../../../loom/orchestration/EmergentGoalReactor.ts";
 import * as LoomGoalBroadcast from "../../../loom/projection/LoomGoalBroadcast.ts";
@@ -140,6 +143,9 @@ const stubServices = (stubs: McpServiceStubs) =>
     Layer.mock(MilestoneHub.MilestoneHub)({}),
     Layer.mock(ThreadImportService.ThreadImportService)({}),
     Layer.mock(Workflows.Workflows)({}),
+    Layer.mock(McpSignIn)({}),
+    Layer.mock(WorkspaceFolders)({}),
+    ThreadViewers.layer,
     HandoffTestkit.layerUnused,
     loomToolkitServiceStubs(stubs.loomStore, stubs.consult),
   );

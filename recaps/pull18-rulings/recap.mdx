@@ -1,0 +1,293 @@
+---
+kicker: "Decision batch · cadence pull 18 · upstream 4cf5a21959, 2,018 commits to 6 Dec · 5 rulings · 7 Dec 2026"
+reader:
+  who: Carl, Loom's maintainer, ruling on the five questions pull 18 leaves to him, in one sitting
+  knows: Loom and upstream T3 Code deeply as a user and maintainer; none of the pull's runbook, the researchers' findings, the orchestrating thread or upstream's week of PRs
+  after_first_screen: there are five decisions and "all as recommended" is a complete answer; two touch what he sees or pays for day to day (pi's idle release, Move to project) and three are housekeeping or a watch item (a Settings Tools page hidden behind a Labs switch that is off, what a deploy builds, upstream's second phone app); the merge is already going on the recommendations and overruling any of them later is a line or a small follow-up; only the deploy-build row has anything waiting on it
+manager_sessions:
+  - id: 01a24f4f-712e-72f4-bc97-7153d8a17b03
+    name: Pull 18 rulings for Carl
+    role: recap
+    authored_at: 2026-12-07T12:17:01.193Z
+---
+
+# Pull 18 needs five rulings from you, none of them hard to undo, and the merge is already going ahead on the recommendations
+
+Upstream shipped 2,018 commits in the week to 6 Dec, and five things in them need a ruling from you. Each has a recommendation from the pull's runbook, checked by an independent reviewer, and **"all as recommended" is a complete answer**. Two touch what you see or pay for day to day. **How long an idle pi thread keeps its pi process**: recommended 30 minutes, as today, against upstream's new 2. **"Move to project…" on every thread**, which on a workstream root moves only the root: recommended as shipped. Three are housekeeping or a watch item: **a Settings → Tools page** whose servers pi never uses, which stays hidden unless you turn on a new Labs switch (recommended as shipped), **what a deploy builds**, and **upstream's trial of a second phone app**.
+
+<Stats
+  items={[
+    { "value": "5", "label": "Decisions", "detail": "\"All as recommended\" answers every one. The block at the end takes it in one click." },
+    { "value": "2", "label": "Day to day", "tone": "info", "detail": "Pi's idle release (card 1), Move to project (card 2)." },
+    { "value": "3", "label": "Housekeeping or watch", "tone": "neutral", "detail": "The Tools page, hidden unless you turn on a Labs switch (card 3); what a deploy builds (card 4); upstream's second phone app (card 5)." },
+    { "value": "1", "label": "Waits on you", "tone": "accent", "detail": "What a deploy builds: a setting on your live install, changed only on your word. Now timed: it saves about 17 s a deploy." }
+  ]}
+/>
+
+<Callout tone="decision" title="What it means now" focus>
+  The merge is going ahead without waiting for you, on the runbook's judgement (checked by its reviewer) that no row blocks it and every one is cheap to reverse.
+
+  - **Pi's 30-minute idle release is being kept in the merge** (card 1): one line in a Loom-only file. Taking 2 minutes or another number later is that one line.
+  - **Move to project and the Tools page land as upstream shipped them** (cards 2 and 3). No part of the merge is resolved differently under any answer: the refusal for workstream roots, or hiding the page for good, is a small change before or after the deploy. Of the two, you would see only Move to project: the Tools page stays hidden while its Labs switch is off, as it is by default.
+  - **The second phone app changes nothing in this pull** (card 5), whatever you answer.
+  - **Only what a deploy builds waits on you** (card 4). It is a setting in `~/loom-releases/deploy.json` on your live install. The build has now been timed, and the saving is small: about 17 seconds a deploy. An agent sets it only on your word.
+
+  An item you leave undecided takes its recommendation, except card 4: it changes your live install, so it waits for your word, and left undecided nothing there changes. On a card, Accept takes the recommended answer; to choose another option, pick Reject and name it in the note (for card 1, the number of minutes).
+</Callout>
+
+## 1. All five at a glance
+
+The recommendations are the runbook's, not yours; nowhere here is a preference of yours assumed. "Where it stands" follows the pull's order of work: the merge, then integration work that makes each half compile and pass its tests, then a full test-and-build run, an agent smoke test, the PR, and the deploy, which is yours.
+
+<Table
+  filterable
+  density="compact"
+  columns={["#", "Decision", "Kind", "Recommended answer", "Where it stands", "Overruling it later costs"]}
+  rows={[
+    { "tone": "info", "cells": ["1", "**How long an idle pi thread keeps its process**: upstream now says 2 minutes", { "badge": { "label": "money and memory", "tone": "info" } }, "Keep 30 minutes for pi, as today", "Applied in the merge now", "One line, before or after the deploy"] },
+    ["2", "**\"Move to project…\"** on every thread; on a workstream root it moves the root only", { "badge": { "label": "you would see", "tone": "info" } }, "Take as shipped; a Loom refusal for roots with sub-threads as a follow-up", "Lands as shipped; no merge resolution differs", "The refusal is the same few lines whenever it is built"],
+    ["3", "**Settings → Tools**: MCP servers that pi threads do not use, on a page hidden until you turn on Labs → MCP gateway", { "badge": { "label": "hidden by default", "tone": "neutral" } }, "Take as shipped", "Lands as shipped; you see only a new Labs switch, off", "Hiding it for good: one or two marked lines, carried every pull"],
+    { "tone": "accent", "cells": ["4", "**What a deploy builds**: the default now also builds upstream's new docs site", { "badge": { "label": "host setting", "tone": "accent" } }, "Build only the server and web app (saves about 17 s a deploy); leaving it is reasonable too", "Timed; waits for your word", "One line in `deploy.json`"] },
+    ["5", "**Upstream's second phone app** (a trial port)", { "badge": "watch" }, "Watch; put new Loom phone logic in the shared client package where natural", "Nothing in this pull", "Nothing"]
+  ]}
+/>
+
+## 2. The one that costs money or memory every day
+
+<Card
+  eyebrow="1 · PI'S IDLE RELEASE"
+  heading="Upstream now shuts down an idle pi thread's process after 2 minutes instead of 30, which stops pi keeping that thread's prompt cache warm. Keep 30 minutes for pi, take upstream's 2, or pick a number in between?"
+  tone="info"
+  badge="recommend: keep 30 minutes"
+  meta={["applied in the merge now", "every child and every 5-minute-cache root", "one line to change, before or after the deploy"]}
+>
+  **Recommended: keep 30 minutes for pi, as today.** The runbook's reason: keeping caches warm is a deliberate Loom investment, the memory is what the VM carries today, and upstream's change is a general memory saving, not a fix for anything Loom hit. A re-count for this document backs it in money as well: on last week's traffic, 30 minutes was about **$22 a week cheaper** than 2 minutes, for about **0.4 GB of memory on average**.
+
+  **Who it touches, and how you would notice.** You and your agents, each time a pi thread gets a new message 2 to 30 minutes after its last turn: a child getting rework from its reviewer, a root you come back to after a break. Today pi keeps its process for 30 minutes after a turn. While the process lives, pi re-sends a tiny request about every 4.5 minutes to keep the 5-minute prompt cache from expiring. Under upstream's 2 minutes, every such return **waits a few seconds while pi starts again**. One that comes back after 5 minutes to a cache that would have been kept warm also **pays to write the whole prompt again**. You would notice the pause; the cost shows only in Usage. It happened **141 times last week**, about 20 a day.
+
+  **Not touched either way:** roots on the 1-hour cache, whose process Loom keeps for 2 hours, its own setting. On the cockpit every new root gets that cache. What is touched is every child, which is always on the 5-minute cache, and the roots still on it.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["What upstream changed", "Any agent that can resume from its saved session is now shut down after **2 minutes** idle instead of 30, and this week pi declares that it can. It merges with no conflict and would have applied silently.", "Upstream #49083; runbook §6.3"],
+      ["Returns 2 to 30 minutes after the previous turn, last week", "**141** turns on 5-minute-cache threads: 48 at 2 to 5 minutes, **93 at 5 to 30**. Under 2 minutes all 141 wait for pi to start; the first 48 still find their cache alive (it lasts 5 minutes on its own).", "Live database, 30 Nov to 7 Dec; runbook §6.3"],
+      { "tone": "info", "cells": ["How many of the 5-to-30-minute returns found a warm cache today", "**23**: 15 children waiting in a review gate and 8 roots. The other **71 already came back cold**, almost all children that had handed back, whose keep-warm requests Loom switches off. So 2 minutes turns 23 warm returns a week cold, not 93.", "Re-counted for this document from pi's session logs (94 returns on the re-count)"] },
+      ["What each of those 23 would cost under 2 minutes", "About **$1.40** each: about 262,000 tokens of context written to the cache instead of read from it, mostly Opus 5.5 at $5.00 a million to write against $0.20 to read. **About $32 a week.**", "Same; prices as pi records them"],
+      ["What keeping 30 minutes costs in keep-warm requests", "166 requests after a thread went idle, **$10 last week**. Requests sent during a running turn (about $58) happen either way.", "Same"],
+      ["Memory", "Each idle pi process holds about **350 MB** (7 running at the time of writing, 358 MB on average). Over last week, 30 minutes kept **1.3 idle processes on average**, 2 minutes would have kept 0.1: about 0.4 GB. At the busiest moment, 21 against 7 (about 7.5 GB against 2.5 GB). The VM has 64 GB, 52 GB of it free at the time of writing.", "`ps` and the live database, 7 Dec"],
+      ["Who else gets 2 minutes", "Every other provider takes upstream's 2 minutes under any answer; only pi's launch line changes.", "Runbook §6.3"]
+    ]}
+  />
+
+  Dollar figures are list prices as pi records them for each request; on the subscription accounts they are a share of the usage limit rather than cash.
+
+  **The rule this replaces.** Pull 17 carried the line "pi keeps 30 minutes: it declares no native resume". Pi now declares resume, so that premise is gone and the question is yours.
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see", "Against keeping 30 minutes, on last week's traffic"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Keep 30 minutes**" }, "Nothing changes: a child or root you come back to within half an hour answers at once on a warm cache.", "Holds about 1.3 idle pi processes on average (21 at the busiest moment)."],
+      ["**15 minutes**", "Returns within about 18 minutes stay warm; later ones pause for pi to start, and 5 of last week's 23 warm returns would have gone cold.", "About $2 a week more; 0.7 idle processes on average, 18 at the busiest."],
+      ["**10 minutes**", "Returns within about 14 minutes stay warm (the last keep-warm request before the shutdown buys about 5 more minutes); 8 of the 23 would have gone cold.", "About $4 a week more; 0.5 idle processes on average, 16 at the busiest."],
+      ["**Upstream's 2 minutes**", "Every return after 2 minutes pauses a few seconds for pi to start; all 23 warm returns go cold. The sidebar's cache ring may show \"kept warm\" for a minute or two after the process has gone.", "About $22 a week more; 0.1 idle processes on average, 7 at the busiest."]
+    ]}
+  />
+
+  **What changes if you accept.** Nothing beyond what the merge already does: every pi launch on the 5-minute cache gets a 30-minute idle release, set where Loom launches pi, from a 30-minute constant beside the 2-hour one. <Sidenote>Loom's `sessionComposerLive.ts`; the constant in `cacheRetention.loom.ts`.</Sidenote> A number of your own changes that constant.
+
+  **If nothing is decided:** 30 minutes stays, as today.
+
+  <Details summary="How the re-count was made, and one variant the researchers considered but did not offer">
+    **The runbook's count.** Turns on 5-minute-cache threads since 30 Nov, each against the end of the thread's previous turn, from the live database (read-only). It counted all 93 returns at 5 to 30 minutes as paying a cache write under 2 minutes.
+
+    **The re-count.** For each of those turns, it reads the first request of the returning turn in pi's own session log, and whether that request read the prompt from the cache or wrote it. 23 read it (warm); 71 wrote it (already cold today). The 23 are 15 children and 8 roots, all with keep-warm requests in the gap. Of the 71 cold, 70 had no keep-warm request at all: after a child hands back, Loom vetoes its keep-warm requests unless it is waiting in a review gate. The cost of each warm return under 2 minutes is its cached tokens priced at the 5-minute write rate less the read rate, from pi's per-model prices (Opus 5.5: $4 input, $5 write, $0.20 read a million; Fable 5.2: $8, $10, $0.20). The middle values assume pi's keep-warm schedule of a request about 4.5 minutes after the last one, so the cache outlives the process by about 5 minutes. Memory is the idle time each thread's process would have been held under each limit, summed over the week.
+
+    **A variant not offered this pull.** Shut down after 2 minutes only for children that have handed back and are not in a review gate, and keep 30 for the rest. Those are the 70 cold returns, whose keep-warm requests are already off, so it would give back most of the memory at no cache cost, still with the few-second pause. The server researcher left it out because the shutdown would need the review-gate check at the moment of release, which is more than a one-line change. If it appeals, say so in the note and it becomes a follow-up.
+  </Details>
+
+  <ReviewChoice itemId="idle-release" label="1 · Pi's idle release: keep 30 minutes for pi" placeholder="To choose another option, Reject and name it: upstream's 2 minutes, or a number of minutes…" />
+</Card>
+
+## 3. Two that land as upstream shipped them
+
+Both land as shipped under any answer; the question is only whether Loom adds or hides something afterwards. You would see Move to project on the day. The Tools page stays hidden unless you turn on a Labs switch.
+
+<Card
+  eyebrow="2 · MOVE TO PROJECT"
+  heading="Upstream added “Move to project…” to every thread's menu, Cmd+K and the phone. On a workstream root it moves the root and leaves its children behind. Take it as shipped, add a Loom refusal for roots with sub-threads, or move whole workstreams?"
+  tone="info"
+  badge="recommend: take as shipped, refusal as a follow-up"
+  meta={["you would see a new menu item", "lands as shipped; no merge resolution differs", "nothing warns before a split"]}
+>
+  **Recommended: take it as shipped now, and build the refusal as a follow-up after the pull.** Moving a thread is a deliberate act you would rarely take, and a split workstream is recoverable by moving the root back.
+
+  **Who it touches, and how you would notice.** Only you, and only if you choose Move to project on a root that has children. Nothing warns. The root goes to the other project's main folder (or a folder you pick), its children stay in the old worktree and project, its goal stays filed under the old project, and children it spawns afterwards start in its new folder rather than a worktree of their own. You would notice the root sitting alone in the new project with its children elsewhere. Moving a plain thread, or a root with no children, works as you would expect.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["Where it appears", "The thread menu, the command palette (Cmd+K) and the phone, for every thread except a sub-thread, which upstream refuses to move.", "Upstream #47234; runbook §6.13"],
+      ["Why a Loom root moves alone", "Every Loom child is stored as a sub-thread of its parent, so upstream moves the root and refuses the rest.", "Runbook §6.13"],
+      ["Who can trigger it", "Only a person. No agent tool moves a thread.", "Same"],
+      ["How to undo a split", "Move the root back to its original project.", "Same"]
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Take it as shipped now; refusal as a follow-up**" }, "The item on every root until the follow-up lands; after it, hidden on roots with sub-threads, and the server refuses to move them.", "A few lines in a Loom module and one menu condition, after the pull."],
+      ["**Take it as shipped, and leave it**", "The item on every root, for good; moving a root with children splits its workstream.", "Nothing."],
+      ["**Move the whole workstream and its goal together**", "Move to project on a root carries its children, worktrees and goal with it.", "Real feature work: its own goal."]
+    ]}
+  />
+
+  **What changes if you accept.** Nothing in the merge. The refusal joins the pull's follow-up list as agent work.
+
+  **If nothing is decided:** the same.
+
+  <ReviewChoice itemId="move-to-project" label="2 · Move to project: take as shipped, refusal for roots with sub-threads as a follow-up" placeholder="To choose another option, Reject and name it: leave it as shipped for good, or move whole workstreams…" />
+</Card>
+
+<Card
+  eyebrow="3 · SETTINGS → TOOLS"
+  heading="Upstream added a Settings → Tools page for MCP servers, which no pi thread ever reads. It stays hidden until you turn on a new Labs switch, off by default. Take it as shipped, hide the page for good, or make pi read it?"
+  tone="neutral"
+  badge="recommend: take as shipped"
+  meta={["you see one new Labs switch, off", "lands as shipped", "nothing changes for any agent"]}
+>
+  **Recommended: take it as shipped.** By default you see nothing but one new switch, and hiding the page for good would add a fork line to a page upstream is actively building and already hides.
+
+  **Who it touches, and how you would notice.** On the day, nothing but a new Labs switch, "MCP gateway", off. While it is off, the Tools page is not in Settings, settings search or the command palette. Only if you turn the switch on does the page appear. It shows "No MCP servers" and, under "Found in your agents", the four MCP servers in your Claude Code configuration, each with an Add button. Adding one saves it, but pi threads never read this list, and the page does not say so (its help page does). The risk is adding a server there and expecting your agents to use it, and it exists only once the switch is on.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["What the page feeds", "The list of MCP servers handed to each provider session. Loom's pi support reads only T3's own connection from it, never this list, and upstream's guide says pi is not supported.", "Upstream #47948, #47943; runbook §6.11"],
+      ["Your agents after the deploy", "Pi threads' tool lists and system prompts are unchanged.", "Runbook §6.11"],
+      ["The cockpit's settings today", "No MCP servers configured and no gateway setting, so the gateway stays off.", "Same"],
+      { "tone": "info", "cells": ["What the merged app shows with the switch off", "No Tools entry in the settings sidebar, settings search or the palette. Typing the page's address still opens it, with the four servers listed as above.", "The pull's smoke run of the merged app, Settings journey; runbook decision log"] }
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Take as shipped**" }, "One new Labs switch, off; the page only if you turn it on. Nothing changes for any agent.", "Nothing."],
+      ["**Hide the Tools page for good**", "No page even with the switch on.", "One or two marked lines in upstream's settings navigation, carried every pull, to hide what is already hidden by default."],
+      ["**Make pi read it**", "Pi threads get the servers you add there.", "Its own goal with evals, because it puts more tools beside Loom's roles."]
+    ]}
+  />
+
+  **If nothing is decided:** it lands as shipped, hidden until you turn the switch on.
+
+  <ReviewChoice itemId="tools-page" label="3 · Settings → Tools: take as shipped" placeholder="To choose another option, Reject and name it: hide the page for good, or make pi read it…" />
+</Card>
+
+## 4. Housekeeping, and one thing to watch
+
+<Card
+  eyebrow="4 · WHAT A DEPLOY BUILDS"
+  heading="A deploy builds the whole repository, which after this pull includes upstream's new docs site as well as the marketing site; Loom serves neither. Keep building everything, or build only the server and web app?"
+  tone="accent"
+  badge="recommend: server and web app only"
+  meta={["a setting on your live install", "about 17 seconds a deploy", "one line to change back"]}
+>
+  **The runbook's recommendation: build only the server and web app.** The time saved turned out small, about 17 seconds a deploy. What is left of the case is that a failure in building the docs site or the marketing site, neither of which Loom serves, can no longer fail one of your deploys. With a gain that small, leaving it as it is is a reasonable answer too.
+
+  **Who it touches, and how you would notice.** Every deploy, yours or an agent's. With no change, each build takes about 17 seconds longer, out of a deploy that spends minutes installing and watching the new server. And a deploy fails if the docs or marketing site fails to build, which you would see as a failed deploy for a site you do not use.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["The setting today", "`~/loom-releases/deploy.json` has no `build` key, so a deploy runs `pnpm build`, the whole repository's build.", "The live file, 7 Dec; runbook §6.19"],
+      ["What that now includes", "Upstream's new docs site (#44630), because the marketing site's build depends on it.", "Runbook §6.19"],
+      { "tone": "accent", "cells": ["The two builds, timed", "The whole repository (docs site, web, marketing site, server, desktop): **54 s**. Server and web app only: **37 s**. The docs site alone: 10 s. So about **17 s saved** a deploy.", "The pull's full build run, 7 Dec: fresh install, nothing cached; runbook deploy notes item 4"] },
+      ["The documented alternative", "`\"build\": [\"pnpm\", \"exec\", \"vp\", \"run\", \"--filter\", \"t3\", \"build\"]`, already described in `deploy/README.md` for a machine that needs only the server and web client.", "`deploy/README.md`"],
+      ["Why it is yours", "It is your live install's configuration, not code in the pull.", "Runbook §8.1"]
+    ]}
+  />
+
+  **What changes if you accept.** An agent adds the one `build` line above to `~/loom-releases/deploy.json`, and the deploy notes say so. Your Accept, or "Yes, all five as recommended" at the end, is the word it waits for.
+
+  **If nothing is decided:** nothing on your install changes, and deploys go on building everything, docs site included. This is the one card that does not take its recommendation by default. Changing it back later is deleting that line.
+
+  <ReviewChoice itemId="deploy-build" label="4 · Deploys build only the server and web app" placeholder="To choose another option, Reject: keep building everything…" />
+</Card>
+
+<Card
+  eyebrow="5 · A SECOND PHONE APP"
+  heading="Upstream is trialling a port of its phone app to a different native toolkit. If it ever replaces the current app, Loom's phone features would need porting. Watch, prepare now, or port early?"
+  tone="neutral"
+  badge="recommend: watch, prepare where natural"
+  meta={["nothing changes in this pull", "no cost under any answer", "matters only if upstream retires the current app"]}
+>
+  **Recommended: watch, and prepare where it comes naturally.** Each pull checks whether upstream's store build has moved to the new app; meanwhile new Loom phone logic goes in the shared client package rather than the phone app where that is natural, so a future port is smaller.
+
+  **Who it touches.** Nobody today. Upstream's App Store and Play builds, and Loom's own phone app, still come from the current app. It would matter only on the day upstream retires that app: Loom's phone features would then need porting before Loom could take upstream's phone changes again.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["What upstream shipped", "`apps/mobile-nitro`, a trial port to Nitro UI, on TestFlight under a separate trial app id. 74 upstream commits touched it this week; since 5 Dec upstream lands each phone feature in both apps.", "Upstream #49141, #49508, #49239; runbook §6.8"],
+      ["What builds the real apps", "The store pipelines and Loom's own phone build all still build the current app. Upstream has stated no plan to retire it, and still calls the new one a trial.", "Runbook §6.8"],
+      { "tone": "warning", "cells": ["What a port would mean", "About **7,100 lines** of Loom-only phone screens (the workstream screen, Tasks tab, hand-back and control cards, search chips, the document view, the in-app update notice), plus Loom's edits to 40 upstream phone files. Several weeks of agent work, a rebuilt phone build, and a pass on a phone that only you can run. Loom's shared client state (about 3,800 lines) carries over.", "Runbook §6.8"] },
+      ["The signal to watch", "Upstream's store workflow building the new app, or the new app taking the store id.", "Same"]
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What changes", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Watch, and prepare where natural**" }, "Each pull checks the signal; new Loom phone logic goes in the shared client package when that is natural.", "Slightly more care per phone change; nothing visible."],
+      ["**Watch only**", "Each pull checks the signal; if the store build moves, a port becomes its own goal then.", "Nothing now."],
+      ["**Port early**", "Start the port before upstream decides.", "Weeks of work that is wasted if the trial is dropped."]
+    ]}
+  />
+
+  **If nothing is decided:** watch, and prepare where natural.
+
+  <ReviewChoice itemId="second-phone-app" label="5 · Second phone app: watch, and prepare where natural" placeholder="To choose another option, Reject and name it: watch only, or port early…" />
+</Card>
+
+## 5. One answer for the whole batch
+
+If the recommendations are right as they stand, this is the only thing to click.
+
+<QuestionForm
+  questions={[
+    {
+      "id": "all-as-recommended",
+      "title": "Take the recommended answer on all five?",
+      "subtitle": "Under them, pi keeps its 30-minute idle release; Move to project lands as upstream shipped it, with a refusal to move a workstream root built afterwards; the Settings → Tools page lands as shipped, hidden until you turn on Labs → MCP gateway; deploys build only the server and web app, about 17 seconds faster; each pull watches upstream's second phone app.",
+      "mode": "single",
+      "options": [
+        { "id": "all", "label": "Yes, all five as recommended", "recommended": true, "detail": "This is also your word for an agent to set the deploy build line in your live install's settings." },
+        { "id": "except", "label": "As recommended, except the cards I marked Reject or Discuss", "detail": "Every card you left untouched takes its recommendation, except the deploy build (card 4): untouched, your install is left as it is and deploys go on building everything." }
+      ],
+      "refs": [{ "label": "1. All five at a glance", "anchor": "1-all-five-at-a-glance" }]
+    }
+  ]}
+/>
+
+## 6. For your information: what you will notice on the day, no answer needed
+
+- **A workstream root you snoozed after it finished now settles at its outcome time** instead of waiting in Snoozed. Upstream changed what snooze defers; none of your roots is in that state today, and reverting it is one moved line.
+- **Cmd/Ctrl+Enter in an idle thread sends and jumps to the next thread.** Plain Enter still sends and stays. It is added to your `keybindings.json` at first start; Settings → Keybindings removes it.
+- **If you named the cockpit something other than `carl-dev` on any device**, it shows `carl-dev` everywhere until you rename it once in Settings → Environments; after that the name follows you across devices.
+- **A single click in the Files tree opens a preview tab** (in italics) that the next click replaces; double-click or edit a file to keep its tab.
+- **On the phone, after installing the rebuilt app:** the web sidebar's look (shelf headers with counts), Select for bulk Settle and Snooze, and a compose button on every tab, which on an Android tablet floats over the workstream pane. Loom's workstream screen, Tasks tab and hand-back cards are as today.
+
+<Details summary="Where these come from">
+  The five cards are §8.1 of `docs/upstream-sync/43-cadence-pull-18-20261207/08-pre-rulings.md`, with the evidence in that runbook's §6.3, §6.8, §6.11, §6.13, §6.19 and its deploy notes. The idle-release re-count (card 1) was made for this document from the live database and pi's session logs, read-only. The full list of what changes on deploy is in the same folder's `00-headline.md`.
+</Details>

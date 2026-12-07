@@ -20,6 +20,8 @@ const legacyReaderFiles: Record<string, string> = {
   "workspace/foreignHomeGuard.loom.ts": "boot detection over copied V1 worktree paths (DL-81)",
   "cli/loomMigrate.loom.ts":
     "moves pre-V2 goal links and attachments with a migrated family (#507)",
+  "loom/deploy/cli.ts":
+    "the trial start predicts the foreign-home guard, which also reads V1 worktree paths",
 };
 const retiredPaths = [
   "orchestration",

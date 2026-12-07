@@ -17,7 +17,7 @@ are numbered in the order they were written.
 ## A pull's runbook
 
 From pull 12 (`37-…`) on, a runbook is a directory, not a file. The latest is
-[`42-cadence-pull-17-20261130/`](42-cadence-pull-17-20261130/); a new pull's S0
+[`43-cadence-pull-18-20261207/`](43-cadence-pull-18-20261207/); a new pull's S0
 starts from its shape:
 
 ```
@@ -29,6 +29,7 @@ NN-cadence-pull-<n>-<date>/
   b01-….md … b13-….md     from pull 16: Appendix B's zone files, a resolution per conflict hunk
   tools/                  from pull 16: the measurement scripts Appendix A runs
   decision-log.md         the ledger: one table, a row per decision, cited as DL-nnnn
+  follow-ups.md           everything left for after the merge: one table, a row per item
   s3-record.md, s4-record.md, deploy.md     session records and deploy notes
   clean-overlap-review.md, clean-overlap-zones.md   Gate 2's tables and zone lists
 ```
@@ -61,3 +62,101 @@ files without editing them (`deploy/README.md`).
 
 The history of a runbook from before it was split is under its old file name:
 `git log -- docs/upstream-sync/39-cadence-pull-14-20261101.md`.
+
+### After the merge: `follow-ups.md` and the post-deploy session
+
+A pull's sequence used to end at the shipper, and what it left for later stayed
+in whichever file its session wrote it in: pull 15's sat unread in eight files
+until an audit a fortnight later. So every runbook carries one list and one
+last session, whether or not the runbook S0 starts from has them.
+
+**`follow-ups.md` is the one list.** Whatever a session leaves for after the
+merge is a row there, and other files only cite the row: a finding S0 needs no
+ruling on, a gate review's follow-up, a journey S4 could not run live, a check
+only the live install can answer, a call that is Carl's once he has used the
+change. S0's own follow-ups are rows too; §8.3 only cites them (pull 17 kept a
+second list in §8.3 and three items were counted twice). A row says what the
+item is in words a reader outside the pull can follow, where it came from
+(session, `DL-` number or file) and what it needs: a check after the deploy,
+Carl's call, or agent work. A session that leaves nothing adds no row. S0 tells
+every session this in the sequencing section, beside the line about the
+decision log.
+
+**The post-deploy session is the last row of the sequencing table**, after the
+shipper. Its row reads `follow-ups.md`, `deploy.md` and this section.
+
+- **Start.** When the shipper reports the merge, the pull's orchestrator
+  schedules the session before it finishes (`schedule_task`): a `once` task for
+  the next morning, `bindToCurrentThread: false`, titled `Pull <n> post-deploy`,
+  with a prompt that says the orchestrator set it, not Carl, and names the
+  runbook directory, the merge commit and this section. It runs as a new thread
+  on a fresh worktree of `main`, so it needs none of the pull's own threads
+  (pulls 12 and 13's were archived on ship day). `once`, because a one-time task
+  whose hour passes while the VM sleeps runs on wake and a `fixed_time` one is
+  skipped. If Carl says he has deployed before it fires, in any thread, the
+  session runs then and the pending task is deleted (`list_scheduled_tasks`,
+  `delete_scheduled_task`) so it does not run twice.
+- **Is the deploy live.** The deploy is Carl's and may not have happened. The
+  release contains the merge when `git merge-base --is-ancestor <merge>
+  <sha>` succeeds for the `sha` of `loom-deploy status --json`; read the checks
+  once its `phase` is `live`. During the five-minute watch the launcher update
+  reads `pending` and becomes `committed` at the end, which is normal. If the
+  release does not contain the merge, the session schedules itself for the next
+  morning and stops with a plain reply (not a `workstream_submit`, which would
+  mark it done). That is the only reason to reschedule.
+- **Checks, read-only.** Read back from the live install what `deploy.md` says
+  happens at and after the switch, and run the check rows. A check that waits
+  on an event (Carl installing the phone app, answering a prompt, a message
+  sent during a switch) or needs a device this host lacks is reported as not
+  read, with what to read, what a pass looks like and who can read it; all of
+  one pull's go on one `post-pull` issue, and each session re-reads earlier
+  pulls' unread-check issues and closes those that pass. Where a check must be
+  read from the server's trace file soon after an event, say how long the file
+  currently holds and ask Carl in the recap to tell a thread right after the
+  event. To tell a host reboot from a deliberate restart, compare the
+  launcher's start time with `uptime -s`. Journal times are local and
+  `loom-deploy` times UTC: convert to one.
+- **An outcome for every row**, with its evidence: done, moot, dropped or open.
+  An item whose only effect is on threads from before the pull is dropped
+  without asking (Carl, reviewing pull 15's leftovers: "all the stuff here
+  that's trying to support "old" threads, or backport stuff to threads I'm never
+  going to touch, is safe to drop"). Every open `post-pull` issue the runbook
+  says the pull fixes or changes is re-checked and gets a comment saying what
+  changed.
+- **An issue for each open item worth acting on**, filed with the
+  `report-loom-issue` skill (`--needs-design` when the call is Carl's) and then
+  labelled `post-pull`. Before filing, search threads (`thread_search`) and
+  open issues for work already under way, and point there instead. An item that
+  belongs to an open `post-pull` issue is a comment on it with the evidence;
+  small agent-work items from one pull go in one issue; an earlier pull's issue
+  is closed only when every item in it is fixed, with the evidence. Not a task
+  in the pull's goal: that tree is archived with the goal, which is how pulls 12
+  and 13 lost theirs. The board is public, so a live credential or other
+  security gap goes to Carl in the document instead. An open item the session
+  recommends dropping or accepting as it is gets no issue: unanswered, the
+  recommendation stands.
+- **One decision document for Carl** (`mdx-visual-recap`,
+  `recaps/pull-<n>-post-deploy/recap.mdx`, signed with role `recap`): what
+  needs him first, each with a recommendation and its issue; then the check
+  results; the done, moot and dropped rows folded, so he can see nothing was
+  lost. The previous pull's post-deploy recap is the shape and size to aim for.
+  It goes out as a PR (`pnpm ship --pr-only`, after `git add`: `pnpm ship`
+  refuses untracked files), linked to the thread, and merges on Carl's "ship
+  it" once his answers to its cards are written into it, so the committed
+  record carries his rulings. A prompt the orchestrator wrote is not his word
+  to ship.
+
+The work splits well into two children: one reads the live install (the
+`deploy.md` items and earlier pulls' unread-check issues), the other gives the
+rows their outcomes and files the issues, each named the issues it owns.
+
+Done when every check has a result or a named owner, every row has an outcome,
+no open item is recorded only in the runbook, a thread or a task tree, and Carl
+has the document. His answers are applied to the issues when they come; what he
+approves is ordinary Loom work from its issue.
+
+**The next pull's S0** reads `gh issue list --label post-pull --state open`,
+which holds every earlier pull's leftovers and not only the last one's. An issue
+whose files the merge conflicts in or rewrites becomes merge work in the zone
+that owns the file, with a `follow-ups.md` row to close it after the deploy; the
+rest stay issues and are not copied into the runbook.

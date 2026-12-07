@@ -702,7 +702,7 @@ function PendingUserInputPreview({
         questionIndex={questionIndex}
         onToggleOption={(questionId, optionValue) => {
           const question = questions.find((entry) => entry.id === questionId);
-          if (!question) return;
+          if (!question) return false;
           setAnswers((current) => ({
             ...current,
             [questionId]: togglePendingUserInputOptionSelection(
@@ -711,6 +711,7 @@ function PendingUserInputPreview({
               optionValue,
             ),
           }));
+          return true;
         }}
         onAdvance={() => {
           setQuestionIndex((current) => Math.min(current + 1, questions.length - 1));

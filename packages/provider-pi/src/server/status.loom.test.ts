@@ -42,6 +42,9 @@ const fakePiSpawner = ChildProcessSpawner.make((command) =>
       exitCode: args.includes("--version")
         ? Effect.succeed(ChildProcessSpawner.ExitCode(0))
         : Effect.never,
+      exitStatus: args.includes("--version")
+        ? Effect.succeed({ _tag: "Exited" as const, code: ChildProcessSpawner.ExitCode(0) })
+        : Effect.never,
       isRunning: Effect.succeed(!args.includes("--version")),
       kill: () => Effect.void,
       unref: Effect.succeed(Effect.void),

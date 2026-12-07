@@ -6,9 +6,12 @@ import {
   type ThreadSearchFilters,
   type ThreadSearchTarget,
 } from "@t3tools/client-runtime/state/loom/threadSearch";
-import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
+import type {
+  EnvironmentThreadSearchMatch,
+  ThreadSearchScope,
+} from "@t3tools/client-runtime/state/thread-search";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { useMemo, useState } from "react";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -17,19 +20,11 @@ import { environmentThreadShells } from "../../state/threads";
 import { requestThreadMessageJump } from "./threadMessageJump";
 
 /**
- * `useThreadSearch` with the search field's switches and one workstream's unfolded sub-thread
- * rows. Both are transient (tier 4, `docs/architecture/loom-ui-state-tiers.md`): clearing the
- * field puts back the default, so a forgotten switch never hides results from a later search.
- * `projectIds` is the surface's own picker; a project chip in `filters` overrides it.
+ * The search field's switches and one workstream's unfolded sub-thread rows. Both are transient
+ * (tier 4, `docs/architecture/loom-ui-state-tiers.md`): clearing the field puts back the default,
+ * so a forgotten switch never hides results from a later search.
  */
-export function useFilteredThreadSearch(
-  environmentIds: Parameters<typeof useThreadSearch>[0],
-  query: string,
-  scope: {
-    readonly projectIds?: ReadonlyArray<ProjectId>;
-    readonly environmentLabels?: Record<string, string>;
-  },
-) {
+export function useThreadSearchSwitches(query: string) {
   const [filters, setFilters] = useState<ThreadSearchFilters>(DEFAULT_THREAD_SEARCH_FILTERS);
   const [unfolded, setUnfolded] = useState<{
     readonly root: Pick<EnvironmentThreadSearchMatch, "environmentId" | "threadId">;
@@ -40,23 +35,44 @@ export function useFilteredThreadSearch(
     setFilters(DEFAULT_THREAD_SEARCH_FILTERS);
     setUnfolded(null);
   }
-  const searchScope = {
-    ...scope,
+  return { query, filters, setFilters, unfolded, setUnfolded };
+}
+
+/** What the switches add to a search's scope; a project chip's projects replace the surface's own. */
+export function threadSearchSwitchScope(
+  filters: ThreadSearchFilters,
+  environmentIds: ReadonlyArray<EnvironmentId>,
+): Pick<ThreadSearchScope, "subThreads" | "archived" | "projectIdsByEnvironment"> {
+  const chip = filters.projectIds;
+  return {
     subThreads: filters.subThreads,
     archived: filters.archived,
-    ...(filters.projectIds === undefined ? {} : { projectIds: filters.projectIds }),
+    // A project id exists on one environment only, so the others return nothing for it.
+    ...(chip === undefined
+      ? {}
+      : { projectIdsByEnvironment: Object.fromEntries(environmentIds.map((id) => [id, chip])) }),
   };
-  const search = useThreadSearch(environmentIds, query, searchScope);
+}
+
+/** The rows the switches add: sub-thread rows (one workstream unfolded), and hits on roots with no shell. */
+export function useThreadSearchRows(
+  switches: ReturnType<typeof useThreadSearchSwitches>,
+  search: Pick<ReturnType<typeof useThreadSearch>, "matches" | "key">,
+) {
+  const { query, filters, setFilters, unfolded, setUnfolded } = switches;
   // Bound here, not in `unfold`: a recycled list cell can call an `unfold` from an older render.
   if (unfolded !== null && unfolded.key === null && search.key !== "") {
     setUnfolded({ root: unfolded.root, key: search.key });
   }
   // An unfold belongs to the results it was chosen from; new words or switches fold it again.
   const open = unfolded !== null && unfolded.key === search.key ? unfolded.root : null;
+  // One workstream on one environment: the surface's projects and labels do not matter here.
   const unfoldSearch = useThreadSearch(
     open === null ? [] : [open.environmentId],
     query,
-    open === null ? searchScope : { ...searchScope, rootThreadId: open.threadId },
+    open === null
+      ? {}
+      : { subThreads: filters.subThreads, archived: filters.archived, rootThreadId: open.threadId },
   );
   const subRows = useMemo(
     () => threadSearchSubRows(search.matches, unfoldSearch.matches),
@@ -70,13 +86,26 @@ export function useFilteredThreadSearch(
     [search.matches, held, hiding],
   );
   return {
-    search,
-    shellless,
     filters,
     setFilters,
+    shellless,
     subRows,
     unfold: (root: EnvironmentThreadSearchMatch) => setUnfolded({ root, key: null }),
   };
+}
+
+/** The palette's search: `useThreadSearch` with the switches. */
+export function useFilteredThreadSearch(
+  environmentIds: ReadonlyArray<EnvironmentId>,
+  query: string,
+  scope: Pick<ThreadSearchScope, "environmentLabels">,
+) {
+  const switches = useThreadSearchSwitches(query);
+  const search = useThreadSearch(environmentIds, query, {
+    ...scope,
+    ...threadSearchSwitchScope(switches.filters, environmentIds),
+  });
+  return { search, ...useThreadSearchRows(switches, search) };
 }
 
 /** Opens what a search row targets; the phone opens a report's sub-thread without the report. */
