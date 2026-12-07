@@ -1,0 +1,147 @@
+---
+reader:
+  who: "Carl, back on issue #378 after seven weeks, reading this among a dozen overnight PRs to decide what to do with the issue"
+  knows: pi, Loom's roles and tool_search, and the issue he wrote in October; none of tonight's evidence, and not that the October patch never shipped
+  after_first_screen: "the gap is real for eleven third-party tools, but only sign_document costs anything (34 misses in 44 days, from researchers, coders and reviewers); add it to those three role lists, accept the gap for the rest, and close #378 without a pi patch"
+kicker: "Explainer · issue #378, third-party pi tools outside every role list · evidence from 25 Oct to 7 Dec 2026"
+manager_sessions:
+  - id: 01a2512e-a071-7629-a9cb-cbc2180c9b52
+    name: "Unlisted extension tools: evidence and options"
+    role: explainer
+    authored_at: 2026-12-07T16:40:00.000Z
+---
+
+# Only one unreachable tool is missed, and a role-list line fixes it
+
+Eleven tools from Carl's pi packages are still unreachable in Loom sessions whose role does not list them. Across **3,069 Loom pi sessions in the 44 days since they went dark**, agents went looking for only one of them in earnest: **`sign_document`, missed 34 times**, all by roles whose list leaves it out (researcher 18, coder 9, reviewer 5, a retired assessor role 2). The October pi patch that would have fixed this generically **never shipped**: it passed review on 13 October and waited for a "ship it" that never came. No human asked a Loom thread for any of these tools in that window.
+
+<Stats
+  items={[
+    { "value": "34", "label": "Times an agent went looking for sign_document without it", "tone": "warning", "detail": "51 searches: 8 found nothing, 43 loaded 2 to 8 unrelated tools" },
+    { "value": "2", "label": "Calls to the session-search tools since 25 Oct", "tone": "success", "detail": "101 in the 11 days before; Loom's thread_search took 615 calls in their place" },
+    { "value": "3", "label": "Searches for any other unreachable tool", "tone": "neutral", "detail": "1 for session search, 1 for visual_explainer, 1 for intercom (since uninstalled)" },
+    { "value": "0", "label": "Content changes the October patch would have needed", "tone": "info", "detail": "It still applies cleanly to pi 1.6.1, three bumps later" }
+  ]}
+/>
+
+<Callout focus title="What it means now">
+**Recommendation: add `sign_document` to the coder, researcher and reviewer role lists, leave every other third-party tool unreachable on purpose, and close #378 without a pi patch.** The fix is three one-word edits in Loom's own `roles/` files, costs about 200 tokens of tool schema per session in those roles, and needs no pi upkeep. The researcher role is the sharpest case: its one skill, `mdx-visual-explainer`, tells it to sign what it writes, and its tool list does not let it. The rest of the gap costs nothing measurable, and several of those tools would do harm in a headless Loom session. One alternative is yours to weigh: register `sign_document` as searchable where it is defined, in pi-craft, which avoids the 200 tokens but also puts it behind a search in your terminal pi (§4).
+</Callout>
+
+## 1. Which tools are out of reach
+
+A Loom pi session loads Carl's global pi setup: every package in `~/.pi/agent/settings.json` plus `~/.pi/agent/extensions/`, with Loom's own extension and the T3 Code tool bridge added on the command line.<Sidenote>No `PI_CODING_AGENT_DIR` is set in a Loom session's environment, so pi uses `~/.pi/agent`; launch arguments in `packages/provider-pi/src/server/mcpInjection.ts`.</Sidenote> Loom's per-turn tool rule then switches on the role's list, keeps anything `tool_search` loaded, and leaves the rest off.<Sidenote>`toolProfilePart` in `apps/server/src/provider/Drivers/Pi/loomExtension.ts`, the `apply()` function.</Sidenote> A tool that is off and registered as always-declared (pi calls this `direct` exposure) cannot be found by `tool_search`, which only searches tools registered `deferred` or `codemode`.<Sidenote>pi 1.6.1 `dist/extensions/tool-search/tool.js`, `isSearchable()`; `dist/core/agent-session.js` `_getToolExposure()` reads only the registering definition.</Sidenote>
+
+The inventory below is from a real pi 1.6.1 session on the cockpit with Carl's settings, dumping every registered tool at startup, cross-checked against the tools this thread's own session was given.
+
+<Table
+  density="compact"
+  columns={["Tool", "Package", "Exposure", "Roles that list it", "Status in Loom"]}
+  rows={[
+    { "tone": "warning", "cells": ["`sign_document`", "pi-craft consult-manager", "direct", "orchestrator, planner, final-reviewer", { "badge": { "label": "missed 34×", "tone": "warning" } }] },
+    ["`consult_manager`", "pi-craft consult-manager", "direct", "orchestrator, planner, coder, reviewer", { "badge": { "label": "not missed", "tone": "neutral" } }],
+    ["`session_search`, `session_list`, `session_read`", "pi-session-search", "direct", "none", { "badge": { "label": "replaced", "tone": "success" } }],
+    ["`visual_explainer`", "visual-explainer", "direct", "none", { "badge": { "label": "keep off", "tone": "neutral" } }],
+    ["`plannotator_submit_plan`", "@plannotator/pi-extension", "direct", "none", { "badge": { "label": "keep off", "tone": "neutral" } }],
+    ["`studio_repl_status`, `studio_repl_send`, `studio_export_pdf`, `studio_export_html`", "pi-studio", "direct", "none", { "badge": { "label": "keep off", "tone": "neutral" } }],
+    ["`read_full`, `fd`, `rg`, `capture_lesson`, `web_search`, `fetch_content`, `get_search_content`", "pi-craft, pi-web-access", "direct", "most roles", { "badge": { "label": "listed", "tone": "success" } }],
+    ["`browser_*` (50 tools)", "pi-browser (Carl's fork)", "deferred", "none needed", { "badge": { "label": "searchable", "tone": "success" } }]
+  ]}
+/>
+
+The October list has changed: pi-memory, intercom and pi-diffloop are no longer installed, and pi-image-tools and pi-btw register no tools. pi-browser is reachable because Carl's fork now registers its tools `deferred` when pi has `tool_search` (PR #3 merged into the installed copy), which is the "fix where defined" route DL-1013 recorded.<Sidenote>`~/.pi/agent/extensions/pi-browser` at `2b249f4`, "Merge pull request #3 from QuinRiva/deferred-exposure-v2".</Sidenote> No project role overlay (`.t3code/roles/` in fathom-platform, loom, loom-slack-bridge) names any of these tools.
+
+## 2. How often it bites
+
+The window starts on 25 October, the first day no Loom session declared the session-search tools; until 23 October about 60% of Loom sessions still had them switched on.<Sidenote>Daily share of Loom session starts whose first tool list includes `session_search`: 143 of 212 on 14 Oct, 26 of 48 on 23 Oct, 0 of 16 on 25 Oct, and since then only 9 forks of older sessions, which replay their source's tool list.</Sidenote> The evidence is every pi session file under a cockpit worktree modified since 14 October, read for tool calls, `tool_search` queries and their results, and user messages naming these tools.
+
+<Table
+  density="compact"
+  columns={["Tool", "Before (14 to 24 Oct)", "After (25 Oct to 7 Dec)", "What agents did instead"]}
+  rows={[
+    { "tone": "warning", "cells": ["`sign_document`", "called wherever declared", "34 searches from roles without it; 509 calls overall from roles with it", "Read the authored-document skill and hand-wrote the `manager_sessions` block, or handed back an unsigned document"] },
+    ["`session_search` / `list` / `read`", "87 / 8 / 6 calls", "2 calls, both in one fork of an older session; 2 searches", "Loom's `thread_search`: 615 calls in the same window"],
+    ["`visual_explainer`", "4 calls", "1 search", "Loom's `html_preview` and MDX documents"],
+    ["`plannotator_submit_plan`, `studio_*`", "0 calls", "0 searches (one test probe tonight)", "nothing needed"],
+    ["`consult_manager`", "called where declared", "0 searches from roles without it", "`consult_thread`"]
+  ]}
+/>
+
+**What a miss costs.** One or two wasted turns on `tool_search` (51 searches across the 34 episodes), each of which either finds nothing or loads up to eight unrelated tools into the session. Then two to four reads of the authored-document skill to hand-sign, or an unsigned document. An unsigned document matters in the product: a Query on it forks whichever thread the reader opened it from, not the thread that wrote it.<Sidenote>`apps/server/src/loom/query/documentAuthor.ts` reads the `manager_sessions` manifest that `sign_document` writes.</Sidenote> Two examples, quoted:
+
+> "The recap is written and committed (48302a1), but I signed it by hand because the `sign_document` tool isn't available in this session." (a coder, 27 Oct)
+
+> "It's linted, rendered and committed in the workbench, then swept to main. It isn't signed, because no signing tool was available in this thread." (a researcher writing Carl an explainer, 10 Nov)
+
+**Why the rest costs nothing.** The session-search tools were heavily used until they went dark and then not missed at all, because Loom's own `thread_search` in the history toolset does the same job over Loom threads and now carries it. The others are either never sought or do the wrong thing in a headless, often remote session with no TUI human: `visual_explainer` writes HTML to `~/.agent/diagrams/` outside the worktree, where nothing renders in-app; `plannotator_submit_plan` waits for a human to annotate the plan in a browser; `studio_repl_*` drive a tmux REPL.
+
+**Humans.** No message from Carl in the window asks a Loom thread to use any of these tools. The bare user messages that name them are test prompts and thread notifications.
+
+## 3. What each option costs
+
+<Table
+  density="compact"
+  columns={["Option", "Fixes sign_document", "Upkeep over pi bumps", "Side effects", "Verdict"]}
+  rows={[
+    { "tone": "success", "cells": ["A. Add `sign_document` to coder, researcher, reviewer", "yes, 32 of 34 misses", "none", "about 200 tokens of schema per session in those roles", { "badge": { "label": "RECOMMENDED", "tone": "success" } }] },
+    ["B. Register `sign_document` deferred in pi-craft (the pi-browser pattern)", "yes, after one search", "none in Loom; pi-craft owns it", "your terminal pi needs a search to reach it too", { "badge": { "label": "ALTERNATIVE", "tone": "info" } }],
+    ["C. Ship the October patch (pi patch 0005, `setToolExposure`)", "yes, after one search", "small: still applies to 1.6.1 unchanged", "every unlisted tool becomes searchable, including the harmful ones; noisier search", { "badge": { "label": "REJECTED", "tone": "neutral" } }],
+    ["D. A pi-native lever without a patch", "no", "n/a", "none exists in pi 1.6.1", { "badge": { "label": "NOT POSSIBLE", "tone": "neutral" } }],
+    ["E. Fork pi-studio, plannotator, pi-session-search", "n/a", "a fork per package", "no demand to serve", { "badge": { "label": "REJECTED", "tone": "neutral" } }],
+    { "tone": "success", "cells": ["F. Accept the gap for the other ten tools", "n/a", "none", "tools that would misbehave stay off", { "badge": { "label": "RECOMMENDED", "tone": "success" } }] }
+  ]}
+/>
+
+### What happened to the October patch
+
+It was built, reviewed and never merged.
+
+- **Built:** branch `t3/searchable-extension-tools`, commit `043a4eefba`, added pi patch 0005 and the Loom rule.
+- **Reviewed:** passed clean on 13 October.
+- **Stalled:** the orchestrator asked "ship it, ship it with `memory_forget` kept out of reach, or hold", then a cockpit incident took over the conversation. It asked again; no answer is recorded.
+- **Abandoned:** the branch was never pushed, and the thread was archived on 20 October.<Sidenote>Root thread "Plan next upstream T3 Code sync", session `01a12fbb-4b76-7471-99c3-da097400f2a0`, messages at 23:03 and 23:51 UTC on 12 Oct; `git merge-base --is-ancestor 043a4eefba origin/main` is false; no `t3/searchable-extension-tools` branch on GitHub.</Sidenote> So no pi bump dropped it, and the "DL-1014" it cited was taken by an unrelated settings fix.
+
+It was never proposed upstream: Carl's only pi issue is #11157. An outside user asked pi on 24 November for the same lever ("deferred exposure for package tools, set outside the package's code") and the issue was auto-closed within seconds by pi's new-contributor rule, with no maintainer reply.<Sidenote>earendil-works/pi #12491. Searches of pi issues and PRs for `setToolExposure`, exposure overrides and a default-exposure setting find nothing else; the 1.6.1 CHANGELOG adds exposure controls only for MCP servers.</Sidenote>
+
+### What the patch would have cost to keep
+
+Less than the issue feared. Loom's existing pi patch has been carried across **eight pi bumps in 67 days**, from 0.86.0 on 20 Sep to 1.6.1 on 26 Nov. The readable `--cwd` diff (0001) was re-derived at every one. The bundle applier `patch-bundle.mjs` was rewritten four times when pi's bundle layout changed.<Sidenote>`git log origin/main -- infra/pi-patches/ 'patches/*pi-coding-agent*'`: commits a96be2e, b486203, e56949a, 992cf17, 9364a6f, 9ddde83, 58d6ddc, cc57803.</Sidenote> But 0005 touches stable code: its readable diff applies to stock 1.6.1 at zero fuzz (line offsets only), and all six of its bundle anchors still match exactly once in 1.6.1's CLI chunk. It would have ridden 1.3.0, 1.5.1 and 1.6.1 without a content change.
+
+The reason to reject it is not upkeep. It serves no measured need beyond `sign_document`, and its generality is a cost: it would make `visual_explainer`, `plannotator_submit_plan` and the `studio_*` tools loadable by any search whose words overlap theirs.
+
+### Why there is no pi-native route
+
+<Table
+  density="compact"
+  columns={["Mechanism in pi 1.6.1", "Why it does not make another extension's tool searchable"]}
+  rows={[
+    ["Re-register the tool under the same name from Loom's extension", "pi keeps the first registration of a name across extensions (`getAllRegisteredTools` in `dist/core/extensions/runner.js`). Whichever one wins, Loom has no handle on the original's `execute`: `getAllTools()` returns metadata only."],
+    ["A Loom proxy tool, registered `deferred` under a new name, calling the original through `ctx.executeTool`", "`executeTool` only reaches callable tools, and a `direct` tool is callable only while active. Keeping the originals active needs `prepareLoadout` to hide their declarations, and the proxies rename tools the skills refer to by name. It can be built, but it is a second tool layer to maintain for one tool."],
+    ["`prepareLoadout`", "Rewrites descriptions and hides declarations of active tools; cannot change exposure, which is what `tool_search` filters on."],
+    ["MCP `toolExposure` / `registerMcpServer`", "Applies only to MCP server tools; these are extension tools."],
+    ["`defaultTools`, `--tools`, `--exclude-tools`", "Switch tools on or remove them; none sets exposure."]
+  ]}
+/>
+
+## 4. What this means for you
+
+- **Decide A or B for `sign_document`.** A is the recommendation: three one-word edits to `roles/coder.md`, `roles/researcher.md` and `roles/reviewer.md`, live at the next deploy, nothing else to own. B moves the same fix into pi-craft's consult-manager extension, as pi-browser did: no resident tokens in Loom, but your terminal sessions would find `sign_document` only through `tool_search`. Both cost the agent nothing at the moment it needs to sign, since the skills already name the tool.
+- **Close #378** once A or B lands. The generic question it asks no longer has a customer: the session-search tools have a Loom replacement and the others should stay off.
+- **Nothing to watch in pi.** If pi ever adds a per-tool or per-package exposure setting, revisit; the one request for it so far went unanswered.
+
+## 5. Open edges
+
+- The counts rest on `tool_search` queries that name the tool or its purpose. An agent that wanted a tool and never searched for it is invisible here; the hand-signing and unsigned hand-backs in §2 are the visible part of that.
+- Forked and consulted sessions replay their parent's history, so raw search counts double-count; the 34 is de-duplicated by the minute of the search.
+- Unreachable is not the same as unloaded. plannotator, pi-studio, pi-session-search and visual-explainer still load in every Loom session (plannotator writes a state entry into every transcript). Scoping them out of Loom sessions is a separate tidy-up, not part of this issue.
+
+<Details summary="Method and raw counts">
+
+- **Inventory:** a throwaway extension loaded with `pi --mode rpc --no-session -e` under the global pi 1.6.1 and Carl's `~/.pi/agent`, writing `pi.getAllTools()` (name, exposure, source path) at `session_start`; cross-checked against the first system message of this thread's own session file, which lists the declared tools.
+- **Sessions:** 4,106 pi session files modified since 14 Oct; Loom sessions identified by the Loom preamble in the first system message. 3,069 Loom session starts from 25 Oct to 7 Dec; 767 of them declared `sign_document`.
+- **Searches for `sign_document` by role** (from the role line in each session's prompt): researcher 18, coder 9, reviewer 5, assessor 2.
+- **Results of those searches:** the 34 episodes made 51 distinct searches; 8 returned "No matching tools found." and 43 loaded between 1 and 8 unrelated tools (mostly `mcp__t3-code__*`, sometimes `browser_*`).
+- **Patch check:** `patch -p1 -F0 --dry-run` of `043a4eefba:infra/pi-patches/0005-pi-set-tool-exposure.patch` against a copy of 1.6.1's `dist/`: all 8 hunks succeed, offsets 5 to 168 lines. Each of the six 0005 regexes in that commit's `patch-bundle.mjs` matches once in `dist/bundle/chunks/chunk-ORY5MLDF.js`.
+- **Resident cost of option A:** `sign_document`'s description, parameters and guidelines serialise to 816 bytes.
+
+</Details>
