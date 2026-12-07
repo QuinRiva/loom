@@ -130,6 +130,20 @@ export interface DeliveredItem {
   readonly atMs: number;
 }
 
+/** Items of the Loom control messages `threadId` has received, oldest first: the "already told" ledger. */
+export const deliveredItems = Effect.fn("WorkstreamDispatcher.deliveredItems")(function* (
+  threadId: ThreadId,
+) {
+  const { messages } = yield* (yield* OrchestratorV2).getThreadRecords(threadId, ["messages"], {
+    messageRoles: ["user"],
+  });
+  return messages.flatMap((message): ReadonlyArray<DeliveredItem> => {
+    const payload = message.loom?.controlPayload;
+    const atMs = DateTime.toEpochMillis(message.createdAt);
+    return payload === undefined ? [] : payload.items.map((item) => ({ payload, item, atMs }));
+  });
+});
+
 /** What a `server:` dispatch came to: `receipted` = sent before (accepted, or dead when `accepted` is false). */
 export type PassDispatchOutcome =
   | { readonly status: "accepted" | "deferred" | "dead" }
@@ -422,14 +436,7 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
       const stamp = String(shells.get(threadId)?.latestUserMessageAt ?? null);
       const cached = memory.deliveredCache.get(threadId);
       if (cached?.stamp === stamp) return cached.items;
-      const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"], {
-        messageRoles: ["user"],
-      });
-      const items = messages.flatMap((message) => {
-        const payload = message.loom?.controlPayload;
-        const atMs = DateTime.toEpochMillis(message.createdAt);
-        return payload === undefined ? [] : payload.items.map((item) => ({ payload, item, atMs }));
-      });
+      const items = yield* deliveredItems(threadId);
       memory.deliveredCache.set(threadId, { stamp, items });
       return items;
     }),

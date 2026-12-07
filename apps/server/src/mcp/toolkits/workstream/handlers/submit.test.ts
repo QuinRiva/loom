@@ -17,6 +17,7 @@ import {
   NO_RESPONSE_BLOCK,
   SUBMIT_REFUSED_WHILE_HELD,
   SUBMIT_REFUSED_WHILE_RAISED,
+  submitRefusedUntold,
 } from "../../../../loom/prompt/prose.ts";
 import {
   loomEvent,
@@ -217,6 +218,46 @@ it.layer(HandlerTestLayer)("workstream submit and set_outcome", (it) => {
           (yield* store.getWorkstream(reviewer))!.lastRoutes.map((route) => route.to),
           [a, b],
         );
+      }),
+  );
+
+  it.effect(
+    "a completing submit is refused once while a finished child is untold; the refusal tells it (#570)",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* LoomStoreV2;
+        const root = ThreadId.make("untold-root");
+        yield* seedThread({ threadId: root });
+        const parent = yield* spawn(root, "Parent");
+        const reader = yield* spawn(parent, "Reader");
+        const running = yield* spawn(parent, "Still reading");
+        yield* callAs(reader, "workstream_submit", { markdown: report("READER_FINDING") });
+        const readerReport = (yield* store.getWorkstream(reader))!.reportPath!;
+
+        const refused = yield* callAs(parent, "workstream_submit", { markdown: report("done") });
+        assert.isTrue(refused.isError);
+        assert.equal(
+          refused.text,
+          submitRefusedUntold([`- Reader (\`${reader}\`): done, report \`${readerReport}\``]),
+        );
+        assert.notInclude(refused.text, running);
+        assert.isNull((yield* store.getWorkstream(parent))!.reportPath);
+        // The refusal delivered the digest, so the dispatcher's ledger counts the reader as told.
+        const { messages } = yield* (yield* Orchestrator.OrchestratorV2).getThreadRecords(
+          parent,
+          ["messages"],
+          { messageRoles: ["user"] },
+        );
+        const digests = messages.filter((m) => m.loom?.controlPayload?.kind === "digest");
+        assert.deepEqual(
+          digests.map((m) => m.loom!.controlPayload!.items.map((item) => item.threadId)),
+          [[reader]],
+        );
+        assert.include(digests[0]!.text, "READER_FINDING");
+
+        const accepted = yield* callAs(parent, "workstream_submit", { markdown: report("done") });
+        assert.isFalse(accepted.isError, accepted.text);
+        assert.equal((yield* store.getWorkstream(parent))!.outcome, "done");
       }),
   );
 

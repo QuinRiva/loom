@@ -191,6 +191,17 @@ export const SUBMIT_REFUSED_WHILE_HELD =
   "Refused: this thread is held `awaiting_acceptance`, and completing now would release the work that waits on it before a human has accepted it. The hold ends when the human approves in this thread, or when your parent accepts you. If you have revised the work, hand it back held again: `mcp__t3-code__workstream_submit` with outcome `awaiting_acceptance`.";
 
 /**
+ * A completing submit while sub-threads it was never told of have finished; the notice the
+ * refusal delivers follows the tool result. One line per child.
+ */
+export const submitRefusedUntold = (children: ReadonlyArray<string>) =>
+  [
+    "Refused: these sub-threads finished and you had not been told yet. Their notice, with each report's summary, follows this result:",
+    ...children,
+    "Read the reports that bear on your work and fold what they found into your report, then call `mcp__t3-code__workstream_submit` again: these threads will not hold it back a second time.",
+  ].join("\n");
+
+/**
  * The header of a report the control plane synthesises for a thread that
  * ended its turn without submitting (the quiescence rail). `<grace>` is
  * replaced with the grace that elapsed.

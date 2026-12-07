@@ -125,6 +125,38 @@ const submit = (threadId: ThreadId, outcome?: string, reportPath?: string) =>
     ...(outcome === undefined ? {} : { outcome }),
   });
 
+/** A Pi tool call still running on the seeded run. */
+const runningToolCall = (threadId: ThreadId, toolName: string) =>
+  Effect.map(DateTime.now, (now) => {
+    const ids = seededRunIds(threadId);
+    return {
+      id: EventId.make(`event:running-tool:${threadId}`),
+      type: "turn-item.updated",
+      threadId,
+      runId: ids.runId,
+      occurredAt: now,
+      payload: {
+        id: TurnItemId.make(`turn-item:${threadId}:running-tool`),
+        threadId,
+        runId: ids.runId,
+        nodeId: ids.nodeId,
+        providerThreadId: ids.providerThreadId,
+        providerTurnId: ids.providerTurnId,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: "running",
+        title: toolName,
+        startedAt: now,
+        completedAt: null,
+        updatedAt: now,
+        type: "dynamic_tool",
+        toolName,
+        input: { timeout_s: 1800 },
+      },
+    } as unknown as OrchestrationV2DomainEvent;
+  });
+
 it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
   it.effect("promotion: briefed, unblocked children are kicked off exactly once", () =>
     Effect.gen(function* () {
@@ -643,6 +675,49 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
         [c],
       );
     }),
+  );
+
+  it.effect(
+    "FYI digest: a parent waiting in bg_wait is steered it; one in another tool waits (#570)",
+    () =>
+      Effect.gen(function* () {
+        const [waiting, waitingChild, working, workingChild] = [
+          "bg-wait-root",
+          "bg-wait-child",
+          "bg-work-root",
+          "bg-work-child",
+        ].map((id) => ThreadId.make(id));
+        const runs = new Map<ThreadId, string>();
+        for (const [parent, child, tool] of [
+          [waiting!, waitingChild!, "bg_wait"],
+          [working!, workingChild!, "read"],
+        ] as const) {
+          yield* seedThread({ threadId: parent });
+          yield* spawnChild({ parentThreadId: parent, threadId: child, graphKey: "child" });
+          runs.set(parent, (yield* seedRunningRun({ threadId: parent, live: true })).runId);
+          yield* writeEvents([yield* runningToolCall(parent, tool)]);
+          yield* submit(child);
+        }
+
+        yield* runPass;
+        const [digest, ...rest] = yield* withPayload(waiting!, "digest");
+        assert.isEmpty(rest);
+        assert.deepEqual(
+          digest!.loom!.controlPayload!.items.map((item) => item.threadId),
+          [waitingChild!],
+        );
+        // Steered into the running turn (which ends the wait), not queued behind it.
+        assert.equal(digest?.runId, runs.get(waiting!));
+        assert.isEmpty((yield* projection(waiting!)).runs.filter((run) => run.status === "queued"));
+
+        assert.isEmpty(yield* withPayload(working!, "digest"));
+        const deferred = yield* Effect.flatMap(WorkstreamDispatcher, (d) => d.deferredWakes);
+        assert.equal(deferred.get(working!)?.get("digest"), 1);
+        assert.isUndefined(deferred.get(waiting!));
+
+        yield* runPass;
+        assert.lengthOf(yield* withPayload(waiting!, "digest"), 1);
+      }),
   );
 
   it.effect("advise: a slow-tool advisory joins the next digest once", () =>
