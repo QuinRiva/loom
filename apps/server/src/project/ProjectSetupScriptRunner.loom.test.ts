@@ -23,7 +23,11 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as ProjectService from "./ProjectService.ts";
 import * as ProjectSetupScriptRunner from "./ProjectSetupScriptRunner.ts";
-import { WORKTREE_SETUP_STATE_FILE, WorktreeSetupState } from "./ProjectSetupScriptRunner.loom.ts";
+import {
+  settledWorktreeSetupState,
+  WORKTREE_SETUP_STATE_FILE,
+  WorktreeSetupState,
+} from "./ProjectSetupScriptRunner.loom.ts";
 
 const makeProject = (
   command: string,
@@ -312,6 +316,18 @@ describe("ProjectSetupScriptRunner (loom)", () => {
       expect(yield* fs.readFileString(statePath)).toBe(ready);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+
+  // Upstream's run below Full access settles `skipped` with no exit code; an agent must not read it as a failure.
+  it("records a run skipped below Full access as skipped, not failed", () => {
+    expect(settledWorktreeSetupState(Option.some({ exitCode: null, skipped: true }))).toMatchObject(
+      {
+        status: "skipped",
+      },
+    );
+    expect(settledWorktreeSetupState(Option.some({ exitCode: null }))).toMatchObject({
+      status: "failed",
+    });
+  });
 
   // Nothing upstream settles a hung script, and an agent polling `pending`
   // would wait on it forever.
