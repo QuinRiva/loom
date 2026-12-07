@@ -4,18 +4,19 @@ An eval runs a real model against T3 Code's real text or code and scores what th
 
 Write or run an eval when a change affects what a model sees or does: agent instructions, MCP tool descriptions and schemas, tool results, generated titles, or the guidance an agent gets for a feature such as Device Manager.
 
-| Eval                                      | Measures                                                                                             |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| [mcp-tool-use](mcp-tool-use/)             | Whether agents use T3's MCP tools correctly, including device routing and recovery, in fake threads. |
-| [thread-titles](thread-titles/)           | Whether generated thread titles name the right subject.                                              |
-| [pr-content](pr-content/)                 | Whether PR generation describes the diff when project instructions try to redirect it.               |
-| [voice-cleanup](voice-cleanup/)           | Whether optional dictation cleanup edits only the spoken text and preserves its meaning.             |
-| [test-signal](test-signal/)               | Whether a cheap model running the test-signal check flags low-signal tests.                          |
-| [workflow-authoring](workflow-authoring/) | Whether a model writes a working workflow file from the `t3-workflows` skill alone.                  |
-| [explainer-density](explainer-density/)   | How dense the prose is that an agent writes under the MDX document skills at a git ref.              |
-| [loom-handback](loom-handback/)           | Whether Loom threads hand back, hold and tell their parent as the control plane expects.             |
+| Eval                                        | Measures                                                                                             |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| [mcp-tool-use](mcp-tool-use/)               | Whether agents use T3's MCP tools correctly, including device routing and recovery, in fake threads. |
+| [thread-titles](thread-titles/)             | Whether generated thread titles name the right subject.                                              |
+| [pr-content](pr-content/)                   | Whether PR generation describes the diff when project instructions try to redirect it.               |
+| [voice-cleanup](voice-cleanup/)             | Whether optional dictation cleanup edits only the spoken text and preserves its meaning.             |
+| [test-signal](test-signal/)                 | Whether a cheap model running the test-signal check flags low-signal tests.                          |
+| [workflow-authoring](workflow-authoring/)   | Whether a model writes a working workflow file from the `t3-workflows` skill alone.                  |
+| [explainer-density](explainer-density/)     | How dense the prose is that an agent writes under the MDX document skills at a git ref.              |
+| [loom-handback](loom-handback/)             | Whether Loom threads hand back, hold and tell their parent as the control plane expects.             |
+| [review-adjudication](review-adjudication/) | Whether a coder acts on review findings that matter and leaves the ones that change nothing.         |
 
-<!-- loom: the explainer-density and loom-handback rows are Loom's evals (822db4a19e) -->
+<!-- loom: the explainer-density, loom-handback and review-adjudication rows are Loom's evals (822db4a19e, #572) -->
 
 ## Run an eval
 
