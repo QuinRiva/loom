@@ -19,8 +19,9 @@ pnpm ship … --merge-only # upstream-sync branch (see below)
 pnpm ship … --dry-run    # preview the exact steps
 ```
 
-It pins the PR target (`gh repo set-default QuinRiva/loom`), commits, rebases
-onto current `origin/main`, runs the gate (`vp check`, `vp run typecheck`, the
+It pins the PR target (`gh repo set-default QuinRiva/loom`), commits, catches
+up with current `origin/main` (a merge when the branch carries a merge commit,
+else a rebase; nothing when it already contains main), runs the gate (`vp check`, `vp run typecheck`, the
 unmarked-delta sweep), pushes, opens the PR into `main`, merges, confirms the
 merged state and deletes the remote branch explicitly. Run `vp run lint:mobile`
 yourself when you touched native mobile code.
@@ -42,7 +43,7 @@ source of truth; its "Judgement calls" section has the detail. In short:
   paragraph; GitHub renders every newline as a line break.
 - Upstream-sync branches (a `git merge upstream/main` commit in history) must
   not be rebased or squash-merged: run with `--merge-only`.
-- Real rebase conflicts: the script aborts and names the files. Escalate to the
+- Real conflicts catching up with `origin/main`: the script aborts and names the files. Escalate to the
   orchestrator/human rather than guessing; the doc's "Resolving a conflict by
   hand" (explicit-path staging, `git status` clean, then `pnpm ship` again) is
   the procedure for whoever holds the goal context.
