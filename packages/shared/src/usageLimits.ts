@@ -1217,9 +1217,14 @@ export function hasProviderUsageLimits(
     sources.some(
       (source) =>
         source.accounts.some((account) => account.driver === driver) || unreadableHub(source),
-    )
+    ) ||
+    providers.some((provider) => provider.driver === driver && modelsReachHub(provider, sources)) // loom
   );
 }
+
+// loom: a pi model sent to a hub has that hub's limits, though pi reads none of its own.
+const modelsReachHub = (provider: ServerProvider, sources: UsageLimitSourceSnapshots) =>
+  provider.enabled && provider.models.some((model) => hubsAt(model.endpoint, sources).length > 0);
 
 export function sameUsageLimitCommandCoverage(
   previous: UsageLimitSourceSnapshots,
@@ -1244,6 +1249,7 @@ export function withUsageLimitsCommands(
   const supportedDrivers = new Set([
     ...providersWithLimits(providers).map((provider) => provider.driver),
     ...sources.flatMap((source) => source.accounts.map((account) => account.driver)),
+    ...providers.filter((provider) => modelsReachHub(provider, sources)).map((p) => p.driver), // loom
   ]);
   const unreadableSource = sources.some(unreadableHub);
   return providers.map((provider) => {
@@ -1267,13 +1273,43 @@ export function withUsageLimitsCommands(
   });
 }
 
+// loom: loopback names are one host; pi's hub provider says localhost where the hub is 127.0.0.1.
+const canonicalOrigin = (origin: string) =>
+  origin.replace(/^(\w+:\/\/)(?:localhost|127\.0\.0\.1|\[::1\])(?=:|$)/, "$1localhost");
+
+/**
+ * loom: where a thread's turns go and the model id a hub knows them by. A pi instance reaches a
+ * backend per model, and names a hub's model with its provider prefix ("cliproxy/claude-opus-5-5").
+ */
+export function hubTarget(
+  provider: ServerProvider,
+  model: string | null,
+): { readonly endpoint: string | undefined; readonly model: string | null } {
+  const entry = provider.models.find((candidate) => candidate.slug === model);
+  const prefix = entry?.subProvider === undefined ? undefined : `${entry.subProvider}/`;
+  return {
+    endpoint: entry?.endpoint ?? provider.auth.endpoint,
+    model: prefix && model?.startsWith(prefix) ? model.slice(prefix.length) : model,
+  };
+}
+
+/** loom: the hubs listening at an endpoint origin. */
+export function hubsAt(
+  endpoint: string | undefined,
+  sources: UsageLimitSourceSnapshots,
+): UsageLimitSourceSnapshots {
+  if (endpoint === undefined) return [];
+  const origin = canonicalOrigin(endpoint);
+  return sources.filter((source) => source.origin && canonicalOrigin(source.origin) === origin);
+}
+
 /** The hubs an instance sends its requests through: those whose address is its endpoint. */
 export function instanceHubs(
   provider: ServerProvider,
   sources: UsageLimitSourceSnapshots,
+  model: string | null = null, // loom: pi's endpoint is the model's
 ): UsageLimitSourceSnapshots {
-  const endpoint = provider.auth.endpoint;
-  return endpoint === undefined ? [] : sources.filter((source) => source.origin === endpoint);
+  return hubsAt(hubTarget(provider, model).endpoint, sources); // loom: per model, loopback-aware
 }
 
 /** The hub accounts that serve a model: those that list it, else every account of the driver. */
@@ -1312,10 +1348,12 @@ export function collectProviderUsageLimits(
   const selected = providers.find((provider) => provider.instanceId === instanceId);
   if (!selected) return null;
   // Only an instance sent to a hub is known to reach the accounts that hub routes its model to.
-  const hubs = instanceHubs(selected, sources);
+  const hubs = instanceHubs(selected, sources, model); // loom: pi's endpoint is the model's
+  // loom: an instance whose endpoint is per model reaches limits only through its model's hub.
+  if (hubs.length === 0 && selected.models.some((entry) => entry.endpoint)) return null;
   const routes =
     hubs.length > 0
-      ? hubRoutes(hubs, selected.driver, model)
+      ? hubRoutes(hubs, selected.driver, hubTarget(selected, model).model) // loom: unprefixed
       : (account: UsageLimitSourceAccount) => account.driver === selected.driver;
   const shownHubs = hubs.length > 0 ? hubs : sources;
   const drivers = new Set(

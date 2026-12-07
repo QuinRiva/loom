@@ -27,6 +27,7 @@ import * as SqlError from "effect/sql/SqlError";
 
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
+import { hubTarget } from "@t3tools/shared/usageLimits"; // loom: pi's per-model hub endpoint
 import {
   ProviderTurnAnalytics,
   type ProviderTurnAnalyticsContext,
@@ -709,16 +710,17 @@ export const layer: Layer.Layer<
                 ? { ...input.event.failure, message: "Killed: out of memory.", code: "oom_kill" }
                 : input.event.failure;
               // A proxied CLI can drop the reset time; the hub still knows when its pool refills.
-              const endpoint =
+              const snapshot =
                 reported.class === "usage_limit" && reported.resetAt == null
-                  ? (yield* Effect.flatMap(
+                  ? yield* Effect.flatMap(
                       instances.getInstance(input.providerInstanceId),
                       (instance) => instance?.snapshot.getSnapshot ?? Effect.undefined,
-                    ))?.auth.endpoint
+                    )
                   : undefined;
-              const hubResetAt =
-                endpoint === undefined
-                  ? null
+              // loom: pi's endpoint is the failing model's, so read the model before the endpoint.
+              const target =
+                snapshot === undefined
+                  ? undefined
                   : yield* Effect.gen(function* () {
                       // The failing run's model, which may differ from a selection changed mid-turn.
                       const { runs } =
@@ -733,9 +735,15 @@ export const layer: Layer.Layer<
                       ).model;
                     }).pipe(
                       Effect.orElseSucceed(() => null),
-                      Effect.flatMap((model) =>
-                        usageLimitResets.resetAt(input.event.driver, endpoint, model),
-                      ),
+                      Effect.map((model) => hubTarget(snapshot, model)),
+                    );
+              const hubResetAt =
+                target?.endpoint === undefined
+                  ? null
+                  : yield* usageLimitResets.resetAt(
+                      input.event.driver,
+                      target.endpoint,
+                      target.model,
                     );
               const failure = hubResetAt === null ? reported : { ...reported, resetAt: hubResetAt };
               return [

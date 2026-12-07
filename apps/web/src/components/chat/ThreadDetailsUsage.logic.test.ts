@@ -124,4 +124,35 @@ describe("resolveThreadDetailsLimits", () => {
       rows: [{ label: "Session", left: 70, accounts: 1, from: { hubs: ["Hub"], signedIn: false } }],
     });
   });
+
+  // loom: pi reaches a usage hub per model, by its own endpoint
+  it("pools a pi hub model by its own endpoint, though pi reads no limits of its own", () => {
+    const pi: ServerProvider = {
+      ...claudeInstance(unsupported),
+      instanceId: ProviderInstanceId.make("pi"),
+      driver: ProviderDriverKind.make("pi"),
+      auth: { status: "unknown" },
+      usageLimits: undefined,
+      models: [
+        { subProvider: "cliproxy", endpoint: "http://localhost:8317" },
+        { subProvider: "anthropic", endpoint: "https://api.anthropic.com" },
+      ].map((model) => ({
+        ...model,
+        slug: `${model.subProvider}/claude-opus-5-5`,
+        name: "Opus",
+        isCustom: false,
+        capabilities: null,
+      })),
+    };
+    const sources = [
+      hub("Hub", [{ id: "a.json", models: ["claude-opus-5-5"], limits: limitsAt(10) }]),
+    ];
+    const resolve = (model: string) =>
+      resolveThreadDetailsLimits(pi.instanceId, model, [pi], sources, now);
+    expect(resolve("cliproxy/claude-opus-5-5")).toMatchObject({
+      kind: "pool",
+      windows: [{ label: "Session", remainingPercent: 90 }],
+    });
+    expect(resolve("anthropic/claude-opus-5-5")).toBeNull();
+  });
 });

@@ -18,7 +18,9 @@ import { type ExhaustionMark, isActive, matches } from "../../ProviderHealthRegi
 
 /** A malformed request replays identically; never a window, whatever else it says. */
 const BAD_REQUEST_RE = /invalid_request_error|\[HTTP 400\]|^400\b|should match pattern/i;
-/** CLI Proxy's pool-wide refusal: every pooled account for the model is benched (DL-77 defect 1). */
+/** CLI Proxy's pool-wide refusal: every pooled account for the model is benched (DL-77 defect 1).
+ * Its "(reset after …)" is the soonest account's cooldown, a real window reset or a probe backoff of
+ * seconds, and does not say which, so it is not read: the marks and the hub's pool reading are. */
 const POOL_COOLING_DOWN_RE = /are cooling down/i;
 /** A plain throttle; a usage limit only with a provider wait, an active mark, or once it outlasts
  * pi's retries on a subscription (none recorded has cleared within minutes). */

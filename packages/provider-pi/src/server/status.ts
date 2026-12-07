@@ -99,6 +99,10 @@ function piModelsFromSettings(
   );
 }
 
+// loom: the origin pi sends this model's requests to; one pi instance reaches many backends.
+const piModelEndpoint = (baseUrl: string | undefined) =>
+  baseUrl !== undefined && URL.canParse(baseUrl) ? { endpoint: new URL(baseUrl).origin } : {};
+
 function parseDiscoveredModels(
   data: unknown,
   state: unknown,
@@ -129,6 +133,7 @@ function parseDiscoveredModels(
       slug,
       name: recordString(model, "name") ?? slug,
       subProvider: provider,
+      ...piModelEndpoint(recordString(model, "baseUrl")), // loom: matches the model to a usage hub
       isCustom: false,
       ...(slug === LOOM_PI_DEFAULT_MODEL ? { isDefault: true } : {}), // loom: new threads land on it (DR-9)
       capabilities: piModelCapabilities(

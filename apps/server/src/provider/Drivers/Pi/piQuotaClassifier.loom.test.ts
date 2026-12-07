@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { ExhaustionMark } from "../../ProviderHealthRegistry.ts";
 import { classifyPiFailure } from "./piQuotaClassifier.loom.ts";
 import {
+  COOLING_DOWN_7S,
   PI_ACCOUNT_RATE_LIMIT_TEXT,
   PI_NON_QUOTA_ERROR_TEXTS,
   PI_QUOTA_ERROR_TEXTS,
@@ -36,6 +37,16 @@ describe("classifyPiFailure", () => {
       usageLimit: true,
       retryAfterMs: 3_639_000,
       resetAt: "2026-10-06T01:00:39.000Z",
+    });
+  });
+
+  it("never takes the proxy's seconds-long cooldown as the pool's reset (#600)", () => {
+    const fable = { instanceId: "pi", model: "cliproxy/claude-fable-5-2" };
+    const hourAway = mark({ accountKey: "pi", until: iso(NOW + 3_600_000), windowLabel: "weekly" });
+    expect(classifyPiFailure(COOLING_DOWN_7S, fable, [hourAway], NOW)).toEqual({
+      usageLimit: true,
+      resetAt: iso(NOW + 3_600_000),
+      windowLabel: "weekly",
     });
   });
 
