@@ -79,6 +79,7 @@ import {
   FOREIGN_HOME_REFUSAL_DETAIL,
   refuseForeignHomeSideEffect,
 } from "../workspace/foreignHomeGuard.loom.ts";
+import { filterLoomPrivateRefs } from "./loomPrivateRefs.loom.ts"; // loom
 
 const CHECKPOINT_REFS_PREFIX_SLASH = `${CHECKPOINT_REFS_PREFIX}/`;
 
@@ -2719,7 +2720,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         },
       );
       if (result.exitCode !== 0 || result.stdoutTruncated) return null;
-      const visibleRefs = filterPrivateCheckpointRefs(result.stdout);
+      const visibleRefs = filterLoomPrivateRefs(filterPrivateCheckpointRefs(result.stdout)); // loom
       const symbolicHead = yield* executeGit(
         "GitVcsDriver.readBranchPickerRefs",
         cwd,

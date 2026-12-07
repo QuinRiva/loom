@@ -31,6 +31,7 @@ import * as ServerConfig from "../../config.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import { LOOM_REVIEW_REFS_PREFIX } from "../../vcs/loomPrivateRefs.loom.ts";
 import * as VcsDriverRegistry from "../../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import {
@@ -48,7 +49,7 @@ const commitAll = (cwd: string) => {
   git(cwd, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "c");
 };
 const reviewRefs = (cwd: string) =>
-  git(cwd, "for-each-ref", "--format=%(refname)", ReviewSnapshotService.REVIEW_REFS_PREFIX)
+  git(cwd, "for-each-ref", "--format=%(refname)", LOOM_REVIEW_REFS_PREFIX)
     .split("\n")
     .filter((ref) => ref !== "");
 

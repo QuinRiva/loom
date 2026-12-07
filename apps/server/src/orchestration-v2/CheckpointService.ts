@@ -34,6 +34,7 @@ import { isGitImport, parseTurnDiffFilesFromNumstat } from "../checkpointing/Dif
 import type { CheckpointStoreError } from "../checkpointing/Errors.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import { LoomStoreV2 } from "../loom/projection/LoomStore.ts"; // loom:
+import { LOOM_BASELINE_REFS_PREFIX } from "../vcs/loomPrivateRefs.loom.ts"; // loom:
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { CHECKPOINT_REFS_PREFIX } from "../vcs/VcsDriver.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
@@ -306,7 +307,6 @@ export const checkpointRefForScopeOrdinal = Effect.fn("checkpointRefForScopeOrdi
 // upstream reuses the previous run's checkpoint (which, in a shared checkout, holds sibling
 // edits made between this thread's runs). Keyed like the upstream ref it sits beside: the
 // ordinal is the baseline ordinal (run ordinal - 1); the scope id is hashed (it contains ':').
-const LOOM_BASELINE_REFS_PREFIX = "refs/t3/loom-baseline";
 export function loomBaselineRef(input: {
   readonly scopeId: CheckpointScopeId;
   readonly ordinalWithinScope: number;
