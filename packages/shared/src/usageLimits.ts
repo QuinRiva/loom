@@ -1107,7 +1107,9 @@ export function unlinkedUsageSources(
     const accounts = hubs
       .flatMap((hub) => hub.accounts)
       .filter((account) => account.driver === "claudeAgent");
-    if (accounts.length === 0 || hubs.some((hub) => hub.error)) return [];
+    // loom: an HTTP quota source lists no accounts, so its failure leaves the linking intact.
+    if (accounts.length === 0 || hubs.some((hub) => hub.kind === "cliproxy" && hub.error))
+      return [];
     const prefix = presentations.size > 1 ? `${entry.target.label} · ` : "";
     return Object.values(serverConfig?.settings?.providerInstances ?? {}).flatMap((instance) =>
       (instance.usageSources ?? []).flatMap((source) => {
