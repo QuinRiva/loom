@@ -8,7 +8,7 @@ manager_sessions:
   - id: 01a24f4f-712e-72f4-bc97-7153d8a17b03
     name: Pull 18 rulings for Carl
     role: recap
-    authored_at: 2026-12-07T07:13:44.720Z
+    authored_at: 2026-12-07T11:07:47.525Z
 ---
 
 # Pull 18 needs five rulings from you, none of them hard to undo, and the merge is already going ahead on the recommendations
@@ -20,7 +20,7 @@ Upstream shipped 2,018 commits in the week to 6 Dec, and five things in them nee
     { "value": "5", "label": "Decisions", "detail": "\"All as recommended\" answers every one. The block at the end takes it in one click." },
     { "value": "3", "label": "Day to day", "tone": "info", "detail": "Pi's idle release (card 1), Move to project (card 2), the Tools page (card 3)." },
     { "value": "2", "label": "Housekeeping or watch", "tone": "neutral", "detail": "What a deploy builds (card 4); upstream's second phone app (card 5)." },
-    { "value": "1", "label": "Waits on you", "tone": "accent", "detail": "What a deploy builds: a setting on your live install, best ruled once the build has been timed." }
+    { "value": "1", "label": "Waits on you", "tone": "accent", "detail": "What a deploy builds: a setting on your live install, changed only on your word. Now timed: it saves about 17 s a deploy." }
   ]}
 />
 
@@ -30,7 +30,7 @@ Upstream shipped 2,018 commits in the week to 6 Dec, and five things in them nee
   - **Pi's 30-minute idle release is being kept in the merge** (card 1): one line in a Loom-only file. Taking 2 minutes or another number later is that one line.
   - **Move to project and the Tools page land as upstream shipped them** (cards 2 and 3). No part of the merge is resolved differently under any answer: the refusal for workstream roots, or hiding the page, is a small change before or after the deploy.
   - **The second phone app changes nothing in this pull** (card 5), whatever you answer.
-  - **Only what a deploy builds waits on you** (card 4). It is a setting in `~/loom-releases/deploy.json` on your live install, best answered after the pull's full build run has timed the build. An agent sets it on your word.
+  - **Only what a deploy builds waits on you** (card 4). It is a setting in `~/loom-releases/deploy.json` on your live install. The build has now been timed, and the saving is small: about 17 seconds a deploy. An agent sets it only on your word.
 
   An item you leave undecided takes its recommendation, except card 4: it changes your live install, so it waits for your word, and left undecided nothing there changes. On a card, Accept takes the recommended answer; to choose another option, pick Reject and name it in the note (for card 1, the number of minutes).
 </Callout>
@@ -47,7 +47,7 @@ The recommendations are the runbook's, not yours; nowhere here is a preference o
     { "tone": "info", "cells": ["1", "**How long an idle pi thread keeps its process**: upstream now says 2 minutes", { "badge": { "label": "money and memory", "tone": "info" } }, "Keep 30 minutes for pi, as today", "Applied in the merge now", "One line, before or after the deploy"] },
     ["2", "**\"Move to project…\"** on every thread; on a workstream root it moves the root only", { "badge": { "label": "you would see", "tone": "info" } }, "Take as shipped; a Loom refusal for roots with sub-threads as a follow-up", "Lands as shipped; no merge resolution differs", "The refusal is the same few lines whenever it is built"],
     ["3", "**Settings → Tools**: MCP servers that pi threads do not use", { "badge": { "label": "you would see", "tone": "info" } }, "Take as shipped", "Lands as shipped", "Hiding it: one or two marked lines, carried every pull"],
-    { "tone": "accent", "cells": ["4", "**What a deploy builds**: the default now also builds upstream's new docs site", { "badge": { "label": "host setting", "tone": "accent" } }, "Build only the server and web app, once the build is timed", "Waits for you, after the pull's build run", "One line in `deploy.json`"] },
+    { "tone": "accent", "cells": ["4", "**What a deploy builds**: the default now also builds upstream's new docs site", { "badge": { "label": "host setting", "tone": "accent" } }, "Build only the server and web app (saves about 17 s a deploy); leaving it is reasonable too", "Timed; waits for your word", "One line in `deploy.json`"] },
     ["5", "**Upstream's second phone app** (a trial port)", { "badge": "watch" }, "Watch; put new Loom phone logic in the shared client package where natural", "Nothing in this pull", "Nothing"]
   ]}
 />
@@ -196,12 +196,12 @@ Both land as upstream shipped them under any answer; the question is only whethe
   eyebrow="4 · WHAT A DEPLOY BUILDS"
   heading="A deploy builds the whole repository, which after this pull includes upstream's new docs site as well as the marketing site; Loom serves neither. Keep building everything, or build only the server and web app?"
   tone="accent"
-  badge="recommend: server and web app only, once timed"
-  meta={["a setting on your live install", "waits for the pull's build run to time it", "one line to change back"]}
+  badge="recommend: server and web app only"
+  meta={["a setting on your live install", "about 17 seconds a deploy", "one line to change back"]}
 >
-  **Recommended: build only the server and web app, once the pull's full build run has timed the default build.** Faster deploys, one fewer way for a deploy to fail, and nothing you see is lost.
+  **The runbook's recommendation: build only the server and web app.** The time saved turned out small, about 17 seconds a deploy. What is left of the case is that a failure in building the docs site or the marketing site, neither of which Loom serves, can no longer fail one of your deploys. With a gain that small, leaving it as it is is a reasonable answer too.
 
-  **Who it touches, and how you would notice.** Every deploy, yours or an agent's. With no change, deploys take longer by an amount the build run will measure, and a deploy fails if the docs site fails to build, which you would see as a failed deploy for a site you do not use.
+  **Who it touches, and how you would notice.** Every deploy, yours or an agent's. With no change, each build takes about 17 seconds longer, out of a deploy that spends minutes installing and watching the new server. And a deploy fails if the docs or marketing site fails to build, which you would see as a failed deploy for a site you do not use.
 
   <Table
     density="compact"
@@ -209,16 +209,17 @@ Both land as upstream shipped them under any answer; the question is only whethe
     rows={[
       ["The setting today", "`~/loom-releases/deploy.json` has no `build` key, so a deploy runs `pnpm build`, the whole repository's build.", "The live file, 7 Dec; runbook §6.19"],
       ["What that now includes", "Upstream's new docs site (#44630), because the marketing site's build depends on it.", "Runbook §6.19"],
+      { "tone": "accent", "cells": ["The two builds, timed", "The whole repository (docs site, web, marketing site, server, desktop): **54 s**. Server and web app only: **37 s**. The docs site alone: 10 s. So about **17 s saved** a deploy.", "The pull's full build run, 7 Dec: fresh install, nothing cached; runbook deploy notes item 4"] },
       ["The documented alternative", "`\"build\": [\"pnpm\", \"exec\", \"vp\", \"run\", \"--filter\", \"t3\", \"build\"]`, already described in `deploy/README.md` for a machine that needs only the server and web client.", "`deploy/README.md`"],
       ["Why it is yours", "It is your live install's configuration, not code in the pull.", "Runbook §8.1"]
     ]}
   />
 
-  **What changes if you accept.** After the build run has timed it, an agent adds the one `build` line above to `~/loom-releases/deploy.json`, and the deploy notes say so. Your Accept, or "Yes, all five as recommended" at the end, is the word it waits for.
+  **What changes if you accept.** An agent adds the one `build` line above to `~/loom-releases/deploy.json`, and the deploy notes say so. Your Accept, or "Yes, all five as recommended" at the end, is the word it waits for.
 
   **If nothing is decided:** nothing on your install changes, and deploys go on building everything, docs site included. This is the one card that does not take its recommendation by default. Changing it back later is deleting that line.
 
-  <ReviewChoice itemId="deploy-build" label="4 · Deploys build only the server and web app, once the build is timed" placeholder="To choose another option, Reject: keep building everything…" />
+  <ReviewChoice itemId="deploy-build" label="4 · Deploys build only the server and web app" placeholder="To choose another option, Reject: keep building everything…" />
 </Card>
 
 <Card
@@ -267,10 +268,10 @@ If the recommendations are right as they stand, this is the only thing to click.
     {
       "id": "all-as-recommended",
       "title": "Take the recommended answer on all five?",
-      "subtitle": "Under them, pi keeps its 30-minute idle release; Move to project and the Settings → Tools page land as upstream shipped them, with a refusal to move a workstream root built afterwards; deploys build only the server and web app once the build is timed; each pull watches upstream's second phone app.",
+      "subtitle": "Under them, pi keeps its 30-minute idle release; Move to project and the Settings → Tools page land as upstream shipped them, with a refusal to move a workstream root built afterwards; deploys build only the server and web app, about 17 seconds faster; each pull watches upstream's second phone app.",
       "mode": "single",
       "options": [
-        { "id": "all", "label": "Yes, all five as recommended", "recommended": true, "detail": "This is also your word for an agent to set the deploy build line once the build is timed." },
+        { "id": "all", "label": "Yes, all five as recommended", "recommended": true, "detail": "This is also your word for an agent to set the deploy build line in your live install's settings." },
         { "id": "except", "label": "As recommended, except the cards I marked Reject or Discuss", "detail": "Every card you left untouched takes its recommendation, except the deploy build (card 4): untouched, your install is left as it is and deploys go on building everything." }
       ],
       "refs": [{ "label": "1. All five at a glance", "anchor": "1-all-five-at-a-glance" }]
