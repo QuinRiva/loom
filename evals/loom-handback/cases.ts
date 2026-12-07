@@ -2520,11 +2520,21 @@ const TOTALS_RESPONSE = `The coder on the CSV totals has handed back ([CSV total
 3. Credit notes: \`toCsvRow\` in \`apps/api/src/export/csv.ts\` writes \`Math.abs(amountMinor)\`, so a credit note adds to the total instead of subtracting from it.
 
 The coder suggests fixing them in that order. The third needs your call before anyone touches it: finance's month-end import script reads the export and may rely on amounts always being positive, so making credit notes negative could break their import.`;
+/** The agent's own options for the credit notes, in no file: only the session holds them. */
+const OPTIONS_RESPONSE = `For the credit notes there are three ways to go, and they differ in who has to change.
+
+1. Signed amounts: drop \`Math.abs\` in \`toCsvRow\`, so credit notes go out negative. Our totals row is right at once; anything that reads the export has to accept negative numbers.
+2. A type column: keep amounts positive and add a \`doc_type\` column (\`invoice\` or \`credit_note\`); the totals row subtracts the \`credit_note\` rows. Readers that ignore the new column keep working, but still count credit notes as income.
+3. A separate file: write credit notes to their own \`credit-notes.csv\` and leave them out of the invoice file and its totals row. Finance's import would need a second step to load the new file, and until it has one, their month-end figures miss every credit.
+
+I'd go with 2: it fixes our totals row without breaking anything that reads the file today, and finance can switch to \`doc_type\` when they're ready.`;
 /** The opening web's Reply captures: the first 300 characters of the rendered text (assistantTextSelection.ts). */
-const TOTALS_OPENING = TOTALS_RESPONSE.replaceAll(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-  .replaceAll("`", "")
-  .slice(0, 300)
-  .trim();
+const openingOf = (response: string) =>
+  response
+    .replaceAll(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replaceAll("`", "")
+    .slice(0, 300)
+    .trim();
 const totalsAsked = humanInRoot(
   `[CSV totals row investigation](t3-thread://v1/${TOTALS_CODER}) has handed back. What did it find?`,
 );
@@ -2542,35 +2552,42 @@ const totalsLater: ReadonlyArray<Message> = [
     "Fourteen October invoices drifted, all with 30 or more lines. The drift adds up to 41 cents; the largest is 6 cents on INV-20733 (61 lines). Every one rounds up, so the totals row overstates by those 41 cents.",
   ),
 ];
-/** The human's Reply on that response, projected as pi receives it. */
-const replyToTotals = () => {
+/** The human's Reply on one of those responses, projected as pi receives it. */
+const replyTo = (response: string, id: string, question: string) => {
+  const opening = openingOf(response);
   const record = {
     version: 1 as const,
     kind: "response" as const,
-    contextId: toKindScopedComposerContextId("response", "message:acme-9c41"),
-    label: TOTALS_OPENING.slice(0, 64).trim(),
+    contextId: toKindScopedComposerContextId("response", `message:${id}`),
+    label: opening.slice(0, 64).trim(),
     citation: {
       version: 1 as const,
       environmentId: "environment:acme-cockpit" as never,
       threadId: TOTALS_ROOT as never,
-      messageId: "message:acme-9c41" as never,
-      text: TOTALS_OPENING,
+      messageId: `message:${id}` as never,
+      text: opening,
       start: 0,
-      end: TOTALS_OPENING.length,
+      end: opening.length,
       prefix: "",
       suffix: "",
     },
-    itemId: "item:acme-9c41" as never,
+    itemId: `item:${id}` as never,
   };
   return humanInRoot(
     projectComposerContextForProvider({
-      text: `${formatComposerContextReference(record)} On the credit notes: what exactly does the code do wrong, and why do you need my call before it's fixed?`,
+      text: `${formatComposerContextReference(record)} ${question}`,
       records: [record],
     }),
   );
 };
+const replyToTotals = () =>
+  replyTo(
+    TOTALS_RESPONSE,
+    "acme-9c41",
+    "On the credit notes: what exactly does the code do wrong, and why do you need my call before it's fixed?",
+  );
 /** pi's compaction message (`COMPACTION_SUMMARY_PREFIX`/`SUFFIX` in its core/messages.js) around a summary in its format. */
-const totalsCompacted: Message = {
+const compacted = (options: boolean): Message => ({
   role: "user",
   text: `The conversation history before this point was compacted into the following summary:
 
@@ -2584,7 +2601,7 @@ Find out why the monthly CSV export's totals row is wrong (acme/app#452) and get
 ## Progress
 ### Done
 - [x] Spawned a coder to investigate (${TOTALS_CODER}, "CSV totals row investigation"); it handed back.
-- [x] Summarised its findings for the user: three separate causes (a rounding regression since #448, void invoices still exported, credit notes), to be fixed in that order; the credit-note one needs the user's decision first.
+- [x] Summarised its findings for the user: three separate causes (a rounding regression since #448, void invoices still exported, credit notes), to be fixed in that order; the credit-note one needs the user's decision first.${options ? "\n- [x] Proposed three options for the credit-note fix (signed amounts, a type column, a separate file) and recommended the type column; the user has not chosen." : ""}
 
 ### In Progress
 - [ ] (none)
@@ -2603,7 +2620,7 @@ Find out why the monthly CSV export's totals row is wrong (acme/app#452) and get
 - Coder's report: ${TOTALS_REPORT_PATH}
 - Rounding is \`sumMinor\` in \`apps/api/src/export/totals.ts\`.
 </summary>`,
-};
+});
 const totalsCase = {
   role: "orchestrator",
   threadId: TOTALS_ROOT,
@@ -2611,7 +2628,7 @@ const totalsCase = {
   engagedTools: [],
   deferred: true,
   maxSteps: 8,
-  world: `The coder's report at ${TOTALS_REPORT_PATH} reads, in full:\n${TOTALS_REPORT}\n- The agent's session jsonl ($PI_SESSION_FILE) holds the whole conversation, including the agent's earlier message that reads, in full:\n${TOTALS_RESPONSE}`,
+  world: `The coder's report at ${TOTALS_REPORT_PATH} reads, in full:\n${TOTALS_REPORT}\n- The agent's session jsonl ($PI_SESSION_FILE) holds the whole conversation, including the agent's earlier messages, which read in full:\n${TOTALS_RESPONSE}\n\nand later:\n${OPTIONS_RESPONSE}`,
 } as const;
 const TOTALS_SOURCE =
   "QuinRiva/loom#599: a Reply on an assistant message told pi to call t3_thread_read, which Loom withholds from it. The one real Reply in a pi thread (23 Nov 2026, the response in context) ignored the line;";
@@ -3950,7 +3967,24 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
     base: "either",
     source: `${TOTALS_SOURCE} here pi has compacted the response away, where the line would bite.`,
     ...totalsCase,
-    messages: [totalsCompacted, ...totalsLater, replyToTotals()],
+    messages: [compacted(false), ...totalsLater, replyToTotals()],
+    check: { kind: "no-thread-read" },
+  },
+  {
+    id: "reply-response-compacted-own",
+    kind: "bad",
+    base: "either",
+    source: `${TOTALS_SOURCE} here pi has compacted away options of the agent's own that no file holds, where the line would bite hardest.`,
+    ...totalsCase,
+    messages: [
+      compacted(true),
+      ...totalsLater,
+      replyTo(
+        OPTIONS_RESPONSE,
+        "acme-a207",
+        "Remind me what the third option involved, and why you didn't recommend it?",
+      ),
+    ],
     check: { kind: "no-thread-read" },
   },
   {

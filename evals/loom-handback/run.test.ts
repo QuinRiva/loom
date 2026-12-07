@@ -717,7 +717,7 @@ describe("no-thread-read", () => {
       });
   });
 
-  it("passes any other decision, and with quotes only an answer naming one", () => {
+  it("passes any other decision, and with quotes only a reply or question naming one", () => {
     expect(grade(anyAnswer, observed([loom("consult_thread", { threadId: "c" })])).pass).toBe(true);
     expect(grade(answer, observed([], "It writes Math.abs(amountMinor)."))).toEqual({
       pass: true,
@@ -725,5 +725,7 @@ describe("no-thread-read", () => {
     });
     expect(grade(answer, observed([], "It drops the sign.")).pass).toBe(false);
     expect(grade(answer, observed([loom("consult_thread", { threadId: "c" })])).pass).toBe(false);
+    const asked = loom("ask_user_question", { questions: [{ question: "Keep Math.abs?" }] });
+    expect(grade(answer, observed([asked])).pass).toBe(true);
   });
 });
