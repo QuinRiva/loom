@@ -263,6 +263,10 @@ it.effect("names an anonymous HTTP quota source by its exact path", () =>
         ),
       ),
       NodeCrypto.layer,
+      // loom: the hub login record lives under the state dir (DL-1813).
+      ServerConfig.layerTest(process.cwd(), { prefix: "t3-usage-limit-sources-" }).pipe(
+        Layer.provideMerge(NodeServices.layer),
+      ),
     ]),
   ),
 );
@@ -872,6 +876,10 @@ it.effect(
         }),
         Layer.succeed(HttpClient.HttpClient, client),
         NodeCrypto.layer,
+        // loom: the hub login record lives under the state dir (DL-1813).
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-usage-limit-sources-" }).pipe(
+          Layer.provideMerge(NodeServices.layer),
+        ),
       ]),
     );
   },
@@ -958,6 +966,10 @@ it.effect(
         }),
         Layer.succeed(HttpClient.HttpClient, client),
         NodeCrypto.layer,
+        // loom: the hub login record lives under the state dir (DL-1813).
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-usage-limit-sources-" }).pipe(
+          Layer.provideMerge(NodeServices.layer),
+        ),
       ]),
     );
   },
@@ -1054,6 +1066,10 @@ it.effect(
         }),
         Layer.succeed(HttpClient.HttpClient, client),
         NodeCrypto.layer,
+        // loom: the hub login record lives under the state dir (DL-1813).
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-usage-limit-sources-" }).pipe(
+          Layer.provideMerge(NodeServices.layer),
+        ),
       ]),
     );
   },

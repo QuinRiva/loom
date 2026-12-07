@@ -847,6 +847,7 @@ describe("sparse ServerSettings wire encoding", () => {
       issues: [],
       providers: [],
       availableEditors: [],
+      remoteEditorSshHost: null, // loom: client-launched editor SSH host
       observability: {
         logsDirectoryPath: "/tmp/logs",
         localTracingEnabled: false,
@@ -882,6 +883,7 @@ describe("sparse ServerSettings wire encoding", () => {
       issues: [] as const,
       providers: [] as const,
       availableEditors: [] as const,
+      remoteEditorSshHost: null, // loom: client-launched editor SSH host
       observability: {
         logsDirectoryPath: "/tmp/logs",
         localTracingEnabled: false,

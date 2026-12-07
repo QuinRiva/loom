@@ -173,6 +173,7 @@ const openWith = (
           McpProviderSessions.layer,
           ProviderInstallationGate.layer,
           stores,
+          ThreadCommandExecutor.layer,
           ...(composer === undefined ? [] : [composer]),
           ...(loomStore === undefined ? [] : [loomStore]),
         ),

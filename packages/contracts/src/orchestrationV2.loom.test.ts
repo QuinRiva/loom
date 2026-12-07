@@ -19,6 +19,7 @@ import {
   OrchestrationV2DomainEvent,
   OrchestrationV2DomainEventJson,
   OrchestrationV2ShellStreamItem,
+  OrchestrationV2ShellStreamItemBase,
   OrchestrationV2SubscribeShellInput,
   OrchestrationV2ThreadShellJson,
   OrchestrationV2UserInputQuestion,
@@ -148,7 +149,7 @@ describe("Loom sidecar contract splices", () => {
       [OrchestrationV2DomainEvent.members, "type"],
       [OrchestrationV2DomainEventJson.members, "type"],
       [OrchestrationV2Command.members, "type"],
-      [OrchestrationV2ShellStreamItem.members, "kind"],
+      [OrchestrationV2ShellStreamItemBase.members, "kind"],
     ] as const) {
       const literals = typeLiterals(members, key);
       expect(new Set(literals).size).toBe(literals.length);

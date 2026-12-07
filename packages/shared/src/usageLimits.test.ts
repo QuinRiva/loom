@@ -1016,6 +1016,7 @@ describe("pooled account columns", () => {
           environments: [{ environmentId: EnvironmentId.make("env-a"), label: "Laptop" }],
           sourceLabel: null,
           redeem: null,
+          login: null, // loom: the hub's login record; a native reading has none
           limits: { checkedAt: "2026-09-03T11:00:00.000Z", windows: interleaved },
         },
       ],

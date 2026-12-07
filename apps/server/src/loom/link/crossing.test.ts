@@ -55,6 +55,7 @@ import {
   servePeer,
 } from "../../peer/PeerLinks.testkit.ts";
 import * as PeerMcpClient from "../../peer/PeerMcpClient.ts";
+import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as RepositoryIdentityResolver from "../../project/RepositoryIdentityResolver.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import {
@@ -126,6 +127,7 @@ const launchingStubs = (launches: Array<ThreadLaunchService.ThreadLaunchInput>) 
             }).pipe(Effect.orDie),
           checkWorktreeBase: () => Effect.die("unused"),
           isNonGitProject: () => Effect.die("unused"),
+          childWorktreeRepositories: () => Effect.die("unused"),
           retryPreparation: () => Effect.die("unused"),
           prepareRun: () => Effect.die("unused"),
           resolveClientWorkspaceStrategy: (input) => Effect.succeed(input.workspaceStrategy),
@@ -766,6 +768,11 @@ it.effect("upstream's failure wordings still read as the §5.2 sentences", () =>
       const peer = yield* Layer.build(
         PeerMcpClient.layer.pipe(
           Layer.provide(Layer.succeed(HttpClient.HttpClient, client)),
+          Layer.provide(
+            Layer.mock(ServerEnvironment.ServerEnvironment)({
+              getDescriptor: Effect.succeed(cockpit),
+            }),
+          ),
           Layer.provide(
             Layer.mock(PeerLinks.PeerLinks)({
               resolve: () =>

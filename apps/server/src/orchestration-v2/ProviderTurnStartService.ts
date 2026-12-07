@@ -1947,11 +1947,14 @@ export const layer: Layer.Layer<
                 )
                 .map((attempt) => attempt.id),
             );
-            const sourceMessage = (yield* projectionStore.getThreadRecords(
-              nativeForkTransfer.sourceThreadId,
-              ["messages"],
-              { messageIds: [sourceRun.userMessageId] },
-            )).messages.find((message) => message.id === sourceRun.userMessageId);
+            const sourceMessage =
+              sourceRun === undefined // loom: a run-less source has no starting message (pi's fork reads none)
+                ? undefined
+                : (yield* projectionStore.getThreadRecords(
+                    nativeForkTransfer.sourceThreadId,
+                    ["messages"],
+                    { messageIds: [sourceRun.userMessageId] },
+                  )).messages.find((message) => message.id === sourceRun.userMessageId);
             const forked = yield* Effect.result(
               session.forkThread({
                 sourceProviderThread,

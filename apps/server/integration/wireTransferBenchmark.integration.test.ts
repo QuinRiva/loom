@@ -216,6 +216,15 @@ import * as WorkspaceFileSystem from "../src/workspace/WorkspaceFileSystem.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as Ws from "../src/ws.ts";
+import { LoomCacheBroadcast } from "../src/loom/projection/LoomCacheBroadcast.ts"; // loom:
+import { LoomGoalBroadcast } from "../src/loom/projection/LoomGoalBroadcast.ts"; // loom:
+import { LoomStoreV2 } from "../src/loom/projection/LoomStore.ts"; // loom:
+import { LoomDeploy } from "../src/loom/deploy/LoomDeploy.ts"; // loom:
+import { LoomUsageLedger } from "../src/loom/economics/LoomUsageLedger.ts"; // loom:
+import { ReviewAuthorship } from "../src/loom/review/ReviewAuthorship.ts"; // loom:
+import { ReviewSnapshotService } from "../src/loom/review/ReviewSnapshotService.ts"; // loom:
+import { LoomThreadConsult } from "../src/loom/workstream/consult.ts"; // loom:
+import { ProviderHealthRegistry } from "../src/provider/ProviderHealthRegistry.ts"; // loom:
 import {
   diffWebSocketTransferTotals,
   measureHttpGet,
@@ -292,6 +301,7 @@ const CLIENT_SHELL_SUBSCRIPTION = {
   compactShell: true,
   compactIds: true,
   acceptShellDeltas: true,
+  loom: false, // loom: measures upstream's shell wire; Loom's goal items need its stores
 } satisfies Required<
   Omit<
     OrchestrationV2SubscribeShellInput,
@@ -1425,6 +1435,19 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         ProviderInstallationGate.layer,
         FetchHttpClient.layer,
         FeatureFlags.layerTest(),
+        // loom: Ws.layer serves Loom's methods too; the config read overlays provider health only.
+        Layer.succeed(LoomStoreV2, {} as never),
+        Layer.succeed(LoomGoalBroadcast, {} as never),
+        Layer.succeed(LoomThreadConsult, {} as never),
+        Layer.succeed(LoomCacheBroadcast, {} as never),
+        Layer.mock(ProviderHealthRegistry)({
+          snapshot: Effect.succeed([]),
+          streamChanges: Stream.empty,
+        }),
+        Layer.mock(LoomDeploy)({}),
+        Layer.mock(LoomUsageLedger)({}),
+        Layer.mock(ReviewAuthorship)({}),
+        Layer.mock(ReviewSnapshotService)({}),
       );
 
       const layerAllServices = Layer.mergeAll(
