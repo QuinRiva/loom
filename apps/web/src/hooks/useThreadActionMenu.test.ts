@@ -75,6 +75,7 @@ vi.mock("../state/threadHandoff", () => ({
 }));
 vi.mock("../state/environments", () => ({ usePrimaryEnvironmentId: () => "primary" }));
 vi.mock("../loom/loomGoalState", () => ({ readLoomGoal: () => null })); // loom: goal submenu
+vi.mock("../loom/loomChildren", () => ({ readHasLoomChildren: () => false })); // loom: not a workstream root
 vi.mock("../loom/sidebarGoalActions", () => ({
   // loom: no goal, so the menu is upstream's
   showWithLoomGoalMenu: (api: { contextMenu: { show: unknown } }) => api.contextMenu.show,
