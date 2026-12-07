@@ -5,14 +5,20 @@
  */
 import { countGoalTasks } from "@t3tools/client-runtime/state/loom/goalTasks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, LoomGoalShell, LoomGoalTask } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  GoalTaskId,
+  LoomGoalShell,
+  LoomGoalTask,
+  LoomGoalTaskEdit,
+} from "@t3tools/contracts";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { LinkifiedText } from "../loom/referenceLinks";
 import { GoalThreadsSection } from "../loom/GoalThreadsSection";
-import { goalTaskRewriteFor, type GoalTaskEdit } from "../loom/goalTaskEdits";
 import { loomCommands, useLoomGoal } from "../loom/loomGoalState";
+import { reportFailure } from "../loom/sidebarGoalActions";
 import {
   type AnchoredThreadsByTask,
   anchoredThreadsByTask,
@@ -166,6 +172,12 @@ function TaskTextInput({
   );
 }
 
+/** What a removal names as seen: the server refuses it if the task now holds anything else. */
+const subtreeIds = (task: LoomGoalTask): GoalTaskId[] => [
+  task.id,
+  ...task.children.flatMap(subtreeIds),
+];
+
 type Editing =
   | { readonly kind: "rename" | "add-child"; readonly taskId: string }
   | { readonly kind: "add-root" }
@@ -184,7 +196,7 @@ function TaskTree({
   activeThreadId: string | null;
   editing: Editing;
   setEditing: (editing: Editing) => void;
-  onEdit: (edit: GoalTaskEdit) => void;
+  onEdit: (edit: LoomGoalTaskEdit) => void;
 }) {
   const subtree = { anchors, activeThreadId, editing, setEditing, onEdit };
   return (
@@ -199,7 +211,9 @@ function TaskTree({
                 <Checkbox
                   checked={task.done}
                   aria-label={task.done ? "Mark not done" : "Mark done"}
-                  onCheckedChange={() => onEdit({ kind: "toggle", taskId: task.id })}
+                  onCheckedChange={(checked) =>
+                    onEdit({ _tag: "setDone", taskId: task.id, done: checked })
+                  }
                 />
               </span>
               {renaming ? (
@@ -208,7 +222,7 @@ function TaskTree({
                   placeholder="Task"
                   onSubmit={(text) => {
                     setEditing(null);
-                    onEdit({ kind: "rename", taskId: task.id, text });
+                    onEdit({ _tag: "rename", taskId: task.id, text });
                   }}
                   onCancel={() => setEditing(null)}
                 />
@@ -245,7 +259,9 @@ function TaskTree({
                   variant="ghost"
                   size="icon-tiny"
                   aria-label="Remove task"
-                  onClick={() => onEdit({ kind: "remove", taskId: task.id })}
+                  onClick={() =>
+                    onEdit({ _tag: "remove", taskId: task.id, seenTaskIds: subtreeIds(task) })
+                  }
                 >
                   <XIcon />
                 </Button>
@@ -260,7 +276,7 @@ function TaskTree({
                     placeholder="New subtask"
                     onSubmit={(text) => {
                       setEditing(null);
-                      onEdit({ kind: "add", parentTaskId: task.id, text });
+                      onEdit({ _tag: "add", parentTaskId: task.id, text });
                     }}
                     onCancel={() => setEditing(null)}
                   />
@@ -284,14 +300,13 @@ export function GoalPanelView({
   thread: Pick<EnvironmentThreadShell, "id" | "environmentId">;
   shells: ReadonlyArray<EnvironmentThreadShell>;
 }) {
-  const rewrite = useAtomCommand(loomCommands.goalTaskRewrite);
+  const editTask = useAtomCommand(loomCommands.goalTaskEdit);
   const anchors = anchoredThreadsByTask(shells, goal.id, thread.environmentId);
   const [editing, setEditing] = useState<Editing>(null);
-  const onEdit = (edit: GoalTaskEdit) => {
-    const input = goalTaskRewriteFor(goal.tasks, edit);
-    if (input)
-      void rewrite({ environmentId: thread.environmentId, input: { goalId: goal.id, ...input } });
-  };
+  const onEdit = (edit: LoomGoalTaskEdit) =>
+    void editTask({ environmentId: thread.environmentId, input: { goalId: goal.id, edit } }).then(
+      reportFailure("Task not changed"),
+    );
   return (
     <>
       <GoalHeader goal={goal} environmentId={thread.environmentId} />
@@ -314,7 +329,7 @@ export function GoalPanelView({
             placeholder="New task"
             onSubmit={(text) => {
               setEditing(null);
-              onEdit({ kind: "add", parentTaskId: null, text });
+              onEdit({ _tag: "add", parentTaskId: null, text });
             }}
             onCancel={() => setEditing(null)}
           />

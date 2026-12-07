@@ -51,7 +51,7 @@ import {
 
 export const LOOM_WS_METHODS = {
   goalUpdate: "loom.goal.update",
-  goalTaskRewrite: "loom.goal.task.rewrite",
+  goalTaskEdit: "loom.goal.task.edit",
   // A goal the cold shell snapshot left out (it carries only its threads' goals).
   goalGet: "loom.goal.get",
   // 3b — the drafters.
@@ -127,46 +127,25 @@ export const LoomGoalUpdateInput = Schema.Struct({
 });
 export type LoomGoalUpdateInput = typeof LoomGoalUpdateInput.Type;
 
-/** One submitted task: an existing `id` keeps its identity; a missing one is minted. */
-export interface LoomGoalTaskRewriteNode {
-  readonly id?: GoalTaskId | undefined;
-  readonly text: string;
-  readonly done: boolean;
-  readonly children: ReadonlyArray<LoomGoalTaskRewriteNode>;
-}
-interface LoomGoalTaskRewriteNodeEncoded {
-  readonly id?: string | undefined;
-  readonly text: string;
-  readonly done: boolean;
-  readonly children: ReadonlyArray<LoomGoalTaskRewriteNodeEncoded>;
-}
-export const LoomGoalTaskRewriteNode: Schema.Codec<
-  LoomGoalTaskRewriteNode,
-  LoomGoalTaskRewriteNodeEncoded
-> = Schema.Struct({
-  id: Schema.optional(GoalTaskId),
-  text: TrimmedNonEmptyString,
-  done: Schema.Boolean,
-  children: Schema.Array(
-    Schema.suspend(
-      (): Schema.Codec<LoomGoalTaskRewriteNode, LoomGoalTaskRewriteNodeEncoded> =>
-        LoomGoalTaskRewriteNode,
-    ),
-  ),
-});
-
 /**
- * `loom.goal.task.rewrite`: the submitted tree IS the result (declarative
- * replace, as `mcp__t3-code__goal_tasks_rewrite`). `branchTaskId` null = the whole tree;
- * set = an anchored branch: `tasks` is exactly one root carrying that id,
- * spliced in place of the branch, the rest of the tree untouched.
+ * One Tasks-panel edit on the server's current tree, touching only the task it names, so a stale
+ * panel cannot delete or revert agents' writes. `setDone` is absolute, not a flip. `remove` lists
+ * the subtree the panel showed; the server refuses it if the live subtree holds any other task.
  */
-export const LoomGoalTaskRewriteInput = Schema.Struct({
-  goalId: GoalId,
-  branchTaskId: Schema.NullOr(GoalTaskId),
-  tasks: Schema.Array(LoomGoalTaskRewriteNode),
-});
-export type LoomGoalTaskRewriteInput = typeof LoomGoalTaskRewriteInput.Type;
+export const LoomGoalTaskEdit = Schema.Union([
+  Schema.TaggedStruct("add", {
+    parentTaskId: Schema.NullOr(GoalTaskId),
+    text: TrimmedNonEmptyString,
+  }),
+  Schema.TaggedStruct("setDone", { taskId: GoalTaskId, done: Schema.Boolean }),
+  Schema.TaggedStruct("rename", { taskId: GoalTaskId, text: TrimmedNonEmptyString }),
+  Schema.TaggedStruct("remove", { taskId: GoalTaskId, seenTaskIds: Schema.Array(GoalTaskId) }),
+]);
+export type LoomGoalTaskEdit = typeof LoomGoalTaskEdit.Type;
+
+/** `loom.goal.task.edit`: one task-level edit; a task the goal no longer has is refused. */
+export const LoomGoalTaskEditInput = Schema.Struct({ goalId: GoalId, edit: LoomGoalTaskEdit });
+export type LoomGoalTaskEditInput = typeof LoomGoalTaskEditInput.Type;
 
 /** One thread's spend from the usage ledger (seam 11; `cachedTokens` = cache read + write). */
 export const LoomThreadSpend = Schema.Struct({
@@ -686,7 +665,7 @@ const goalRpc = <Tag extends string, Payload extends Schema.Top>(tag: Tag, paylo
 /** The members `rpc.ts` spreads into `WsRpcGroup`. */
 export const LoomWsRpcs = [
   goalRpc(LOOM_WS_METHODS.goalUpdate, LoomGoalUpdateInput),
-  goalRpc(LOOM_WS_METHODS.goalTaskRewrite, LoomGoalTaskRewriteInput),
+  goalRpc(LOOM_WS_METHODS.goalTaskEdit, LoomGoalTaskEditInput),
   Rpc.make(LOOM_WS_METHODS.goalGet, {
     payload: LoomGoalGetInput,
     success: LoomGoalGetResult,

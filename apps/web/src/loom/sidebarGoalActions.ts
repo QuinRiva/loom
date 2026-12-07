@@ -19,7 +19,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { promptGoalForm } from "./goalFormDialogStore";
 import { loomCommands } from "./loomGoalState";
 
-const reportFailure = (title: string) => (result: AtomCommandResult<unknown, unknown>) => {
+export const reportFailure = (title: string) => (result: AtomCommandResult<unknown, unknown>) => {
   if (result._tag !== "Failure") return;
   const error = squashAtomCommandFailure(result);
   toastManager.add(
