@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { workstreamFields, workstreamShell } from "./loomTestFixtures.ts";
 import {
+  archiveRowsOf,
   hostedThreadIds,
   isListedThread,
   isSubRow,
@@ -79,5 +80,48 @@ describe("side-thread row rules", () => {
     const fork = side("fork-1", "author", "coder");
     expect(isTopLevelRow(fork, hostedOf(root("author"), fork))).toBe(true);
     expect(isTopLevelRow(root("author"), new Set())).toBe(true);
+  });
+});
+
+describe("archive rows", () => {
+  // Archived newest first, as the archive lists them; `createdAt` orders siblings.
+  const archived = (shell: ReturnType<typeof root>, createdAt: string) => ({
+    environmentId: "env",
+    id: shell.id,
+    createdAt,
+    source: shell,
+  });
+  const list = [
+    archived(child("reviewer", "author"), "03"),
+    archived(root("other"), "01"),
+    archived(child("coder", "author"), "02"),
+    archived(child("fixer", "coder"), "04"),
+    archived(root("author"), "00"),
+    archived(child("orphan", "live-root"), "05"),
+    archived(side("query-1", "coder", DOCUMENT_QUERY_ROLE), "06"),
+  ];
+  const rowsOf = (shown?: (thread: (typeof list)[number]) => boolean) =>
+    archiveRowsOf(list, shown).map(({ thread, depth }) => `${"  ".repeat(depth)}${thread.id}`);
+
+  it("lists each workstream as one block under its root, keeping every thread", () => {
+    expect(rowsOf()).toEqual([
+      "other",
+      "author",
+      "  coder",
+      "    fixer",
+      "    query-1",
+      "  reviewer",
+      "orphan",
+    ]);
+  });
+
+  it("keeps the ancestors of a match so a child's root stays findable", () => {
+    expect(rowsOf((thread) => thread.id === "fixer")).toEqual(["author", "  coder", "    fixer"]);
+    expect(rowsOf((thread) => thread.id === "author")).toEqual(["author"]);
+  });
+
+  it("still lists threads whose parents form a cycle", () => {
+    const loop = [archived(child("a", "b"), "00"), archived(child("b", "a"), "01")];
+    expect(archiveRowsOf(loop).map(({ thread }) => thread.id)).toEqual(["a", "b"]);
   });
 });

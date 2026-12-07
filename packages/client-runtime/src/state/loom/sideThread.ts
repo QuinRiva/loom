@@ -1,6 +1,7 @@
 /**
  * Presentation selectors for side threads (`SIDE_THREAD_ROLES` in contracts): where a side thread
- * shows in a flat list, a sidebar, and the thread tabs. Shared so web and mobile read one rule.
+ * shows in a flat list, a sidebar, and the thread tabs, and how the archive nests threads. Shared so
+ * web and mobile read one rule.
  */
 import { sideThreadOf, type OrchestrationV2ThreadShell, type ThreadId } from "@t3tools/contracts";
 
@@ -35,7 +36,9 @@ export const isSubRow = (shell: Pick<Shell, "workstream">, hosted: ReadonlySet<T
  * The thread a shell hangs from in presentation: its `subagent` parent (the workstream edge),
  * else its side-thread anchor, else null for a root. The one place lineage and the class meet.
  */
-const presentationParentOf = (shell: Pick<Shell, "lineage" | "workstream">): ThreadId | null =>
+export const presentationParentOf = (
+  shell: Pick<Shell, "lineage" | "workstream">,
+): ThreadId | null =>
   shell.lineage.relationshipToParent === "subagent"
     ? shell.lineage.parentThreadId
     : (sideThreadOf(shell.workstream)?.anchorThreadId ?? null);
@@ -63,3 +66,51 @@ export const hostedThreadIds = (
   parents: ReadonlyMap<ThreadId, ThreadId | null>,
 ): ReadonlySet<ThreadId> =>
   new Set([...parents.keys()].filter((id) => parents.has(hostRowOf(id, parents))));
+
+/**
+ * Archive rows: each thread directly under the one it hangs from (`presentationParentOf`), at
+ * `depth` below it, so a workstream reads as one block under its root; a thread whose parent is
+ * not in `threads` is top-level. Roots keep the input order, siblings run oldest first. With
+ * `shown`, only the threads it accepts and the ancestors that lead to them.
+ */
+export function archiveRowsOf<
+  T extends {
+    readonly environmentId: string;
+    readonly id: ThreadId;
+    readonly createdAt: string;
+    readonly source: Shell;
+  },
+>(threads: ReadonlyArray<T>, shown?: (thread: T) => boolean) {
+  const byKey = new Map(threads.map((thread) => [`${thread.environmentId}:${thread.id}`, thread]));
+  const parentOf = (thread: T) => {
+    const parentId = presentationParentOf(thread.source);
+    return parentId === null ? undefined : byKey.get(`${thread.environmentId}:${parentId}`);
+  };
+  const children = new Map<T, T[]>();
+  for (const thread of [...threads].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    const parent = parentOf(thread);
+    if (parent === undefined) continue;
+    const siblings = children.get(parent);
+    if (siblings) siblings.push(thread);
+    else children.set(parent, [thread]);
+  }
+  const lineOf = (thread: T) => {
+    const line = [thread];
+    for (let at = parentOf(thread); at && !line.includes(at); at = parentOf(at)) line.push(at);
+    return line;
+  };
+  const visible = shown && new Set(threads.filter(shown).flatMap(lineOf));
+  const rows: Array<{ readonly thread: T; readonly depth: number }> = [];
+  const placed = new Set<T>();
+  const place = (thread: T, depth: number) => {
+    if (placed.has(thread)) return;
+    placed.add(thread);
+    if (visible && !visible.has(thread)) return;
+    rows.push({ thread, depth });
+    for (const child of children.get(thread) ?? []) place(child, depth + 1);
+  };
+  for (const thread of threads) if (parentOf(thread) === undefined) place(thread, 0);
+  // A parent cycle has no root, so its threads are listed after the rest.
+  for (const thread of threads) place(thread, 0);
+  return rows;
+}

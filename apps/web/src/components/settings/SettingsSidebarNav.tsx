@@ -69,6 +69,7 @@ import {
 } from "./useAvailableSettingsSearchItems";
 import { handleSettingsSectionKeyDown } from "./settingsSectionNavigation";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
+import { focusArchiveSearch } from "../../loom/ArchiveSearchInput"; // loom: archive search and nesting
 
 const SnapShotIcon = createLucideIcon("snap-shot", [
   [
@@ -198,6 +199,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
       }
 
       event.preventDefault();
+      if (isFindShortcut && focusArchiveSearch()) return; // loom: find on the Archive page searches the archive
       setCompactSearchOpen(true);
       searchInputRef.current?.focus();
       searchInputRef.current?.select();
