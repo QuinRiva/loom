@@ -4,7 +4,9 @@
  * forget it. Goal-tool branch scoping lives in `loom/goals/goalTaskTree.ts`.
  */
 import type { ThreadId } from "@t3tools/contracts";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 
 import * as LoomStore from "../../../loom/projection/LoomStore.ts";
 import { resolveThreadRef } from "../../../loom/workstream/threadResolve.ts";
@@ -56,6 +58,17 @@ export const requireWorkstreamCaller = Effect.fn("LoomToolkit.requireWorkstreamC
     };
   },
 );
+
+/**
+ * `McpSchema.EnabledWhen` for Loom's tools: listed only to a caller `requireWorkstreamCaller`
+ * admits, so an outside client (MCP OAuth, a link, the CLI) is not offered tools it cannot call.
+ */
+export const workstreamCallersOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope =
+    fiber && Context.getOrUndefined(fiber.context, McpInvocationContext.McpInvocationContext);
+  return scope?.thread !== undefined && scope.capabilities.has("workstream");
+};
 
 const mapStoreError = Effect.mapError(
   (error: LoomStore.LoomStoreError) => new LoomToolError({ message: error.message }),
