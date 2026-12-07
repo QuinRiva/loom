@@ -5,7 +5,7 @@ import type { LoomContextItem } from "@t3tools/contracts";
 import { type ReactNode, use } from "react";
 
 import { TimelineRowCtx } from "../../../components/chat/timelineRowContext";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../../../components/ui/tooltip";
+import { SharedTooltipTrigger } from "../../../components/ui/shared-tooltip";
 import { useClientSettings } from "../../../hooks/useSettings";
 import { cn } from "../../../lib/utils";
 import { formatCostUsd } from "../../costFormat";
@@ -69,42 +69,40 @@ export function FigureCell(props: {
     return start < BAR_PX ? [{ ...segment, width: Math.min(width, BAR_PX - start) }] : [];
   });
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span
-            className={cn("flex shrink-0 items-center gap-1.5", props.className)}
-            data-context-figure=""
-            onClick={(event) => event.stopPropagation()}
-          />
-        }
-      >
+    <SharedTooltipTrigger
+      side="left"
+      className="max-w-80"
+      label={props.card}
+      render={
         <span
-          className={cn(
-            "w-14 text-right text-xs tabular-nums",
-            props.amber
-              ? "font-medium text-warning-foreground"
-              : props.strong
-                ? "text-foreground/80"
-                : "text-muted-foreground",
-          )}
-        >
-          {props.text}
-        </span>
-        <span className="flex h-1 shrink-0 gap-px overflow-hidden" style={{ width: BAR_PX }}>
-          {bars.map((bar) => (
-            <span
-              key={bar.id}
-              className={cn("h-full shrink-0", bar.className)}
-              style={{ width: bar.width }}
-            />
-          ))}
-        </span>
-      </TooltipTrigger>
-      <TooltipPopup side="left" className="max-w-80">
-        {props.card}
-      </TooltipPopup>
-    </Tooltip>
+          className={cn("flex shrink-0 items-center gap-1.5", props.className)}
+          data-context-figure=""
+          onClick={(event) => event.stopPropagation()}
+        />
+      }
+    >
+      <span
+        className={cn(
+          "w-14 text-right text-xs tabular-nums",
+          props.amber
+            ? "font-medium text-warning-foreground"
+            : props.strong
+              ? "text-foreground/80"
+              : "text-muted-foreground",
+        )}
+      >
+        {props.text}
+      </span>
+      <span className="flex h-1 shrink-0 gap-px overflow-hidden" style={{ width: BAR_PX }}>
+        {bars.map((bar) => (
+          <span
+            key={bar.id}
+            className={cn("h-full shrink-0", bar.className)}
+            style={{ width: bar.width }}
+          />
+        ))}
+      </span>
+    </SharedTooltipTrigger>
   );
 }
 
