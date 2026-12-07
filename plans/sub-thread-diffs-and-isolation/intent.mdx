@@ -1,0 +1,149 @@
+---
+reader:
+  who: Carl, deciding what to do with issue 351 (per-child diffs and isolation) before anything is built
+  knows: Loom as its daily user (workstreams, children, the Diff panel, goal hand-offs, tonight's overnight run); not the code, not what has shipped in this area since he filed the issue, not tonight's measurements
+  after_first_screen: the issue is two problems; the diff half is mostly solved by the Authors view shipped on 17 Nov and needs one small finish; the isolation half rarely bites, except when fanning out independent PRs like tonight, where an opt-in child with its own checkout and branch (and no automatic merge) would have kept 47 roots as one workstream; he approves both, or keeps fan-outs as separate roots
+kicker: "Intent brief · issue #351 · draft for your corrections · 8 Dec 2026"
+status: draft
+manager_sessions:
+  - id: 01a25193-80bb-754c-a1e4-901fb199d560
+    name: Issue 351 intent brief
+    role: intent
+    authored_at: 2026-12-07T17:52:01.598Z
+---
+
+# Per-child diffs and isolation: finish the diff half small, and offer isolation only as an opt-in child with its own branch
+
+**Recommendation: do not build the redesign the issue asks for as one piece. It is two problems, and one is mostly solved since you filed it.**
+
+- **Seeing what one child changed.** Since 17 Nov the whole-branch diff names the thread behind every committed line and can narrow to one thread ("Written by"). What is left is small. A child's Diff panel should open on that child's own lines. A single-turn view should say when another thread's edits are in it, which is **about one child turn in five**. About a day.
+- **Stopping siblings colliding.** This rarely does harm in a shared checkout. Where isolation pays is fanning out independent PRs, as tonight. Offer it as an **option when spawning a child**: the child gets its own checkout and branch, and its work leaves only as commits on that branch. The server never commits or merges for it, and that automatic commit-and-merge is what leaked last time. A few days, plus setup scripts that wait their turn instead of all starting at once.
+
+**Your decision:** whether to build that isolated child (recommended, after the diff finish), or keep launching fan-outs as separate top-level threads.
+
+<Stats
+  items={[
+    { value: "1 in 5", label: "child turn diffs showing another thread's edits", detail: "359 of 1,865 since 7 Oct, counting edit-tool edits only; orchestrators' turns 8%", tone: "warning" },
+    { value: "25%", label: "editing turns with another thread editing the same checkout at once", detail: "619 of 2,466; 64 of 323 checkouts, nearly all sibling children", tone: "neutral" },
+    { value: "6", label: "workstreams where two threads edited the same file at once", detail: "19 turns in 9 weeks, under 1%; no lost work found", tone: "success" },
+    { value: "47", label: "separate top-level threads tonight", detail: "one workstream's worth of work with no reports, gates or prompts back to the orchestrator", tone: "risk" },
+  ]}
+/>
+
+<Callout focus title="What it means now">
+Who hits the diff half: you, when you open a child to see what it did. Nothing records how often you do. A single turn's diff is a snapshot of the whole shared checkout, so about one child turn in five also shows a sibling's work. The whole-branch view with Authors already gives the right answer, if you pick the child's chip. Who hits the isolation half: orchestrators running writers in parallel, about seven workstreams a week. That costs agents workarounds, not lost work. Tonight is the case where it really cost something.
+</Callout>
+
+**Goal.** In your words, when you filed this: "we often split work into subthreads, so having it work as 'per subthread' is a similar conceptual idea (i.e. being able to see which/when an thread did the work)". And on 1 Aug: "The whole reason we use isolated worktrees for child is *exclusively* for diff tracking back to child processes". So the first goal is attribution: see one child's work on its own. Isolation is wanted only where it pays for itself.
+
+**You'll know it works when.**
+
+- You open a coder child that ran beside a sibling. Its Diff panel opens on the lines its own commits wrote, with its uncommitted changes listed apart. None of the sibling's lines are in it.
+- You pick one of that child's turns. If another thread edited files during that turn, the view names the thread and those files.
+- _If you approve the isolated child:_ an orchestrator fans out N issue fixes as children, each with its own checkout. Each child opens its own PR. The orchestrator gets their reports, can gate them, and sends a follow-up to the child that did the work. Nothing lands on the orchestrator's branch unless it merges it. "Restore files" on rollback works in that child.
+- **Must not** let the server make a commit or a merge on any branch on a thread's behalf. Untracked and ignored files never enter a commit an agent did not make.
+- **Must not** add any cost to an ordinary spawn: no checkout, no install, no merge.
+- **Must not** let launching many isolated children at once take the machine down.
+
+## 1. What failed before, so it is not built again
+
+The retired design gave every writing child its own checkout and branch. When the child finished, the server committed **everything** in that checkout with `git add -A`, then merged it into whatever branch the parent had checked out. It sometimes did the same mid-turn on a dirty parent.
+
+In #294 that put about 620 scratch files, including production client data, onto an orchestrator's branch. From there they reached a remote PR branch, which took a force-push to clean. A symlinked `.t3code/roles` got through the ignore rules the same way. The design was dropped in the October upstream merge in favour of the shared checkout, and its code was deleted on 27 Oct.
+
+The separate checkout was not the fault. The fault was the **automatic commit and merge**. The proposal keeps the checkout and drops that step:
+
+<Table
+  density="compact"
+  columns={["", "Retired design (until Oct)", "Proposed isolated child"]}
+  rows={[
+    { cells: ["Who gets a checkout", "every writing child, by default", "only a child spawned with the option; everything it spawns shares its checkout"] },
+    { tone: "risk", cells: ["How work leaves the child", "server snapshot-commits the whole tree, untracked files included, then merges into the parent's branch", "only commits the child makes on its own branch"] },
+    { tone: "success", cells: ["How it reaches the parent or a PR", "automatically, on done", "the child's own PR, or a merge the parent agent chooses to run"] },
+    { cells: ["Machinery", "about 2,400 lines of fan-in, clean-up and merge code, in play for every writing child", "a spawn option on the existing checkout launch; nothing for an ordinary child"] },
+  ]}
+/>
+
+## 2. The diff half is mostly built
+
+**What exists.** Every agent commit carries a trailer naming its thread. Since 17 Nov the Diff panel's whole-branch view uses git blame to colour each committed line by that thread, and a "Written by" row filters to one thread. It works for parallel siblings, and it counts shell edits, formatters and generated files, because it reads commits rather than tool calls. It is on web and desktop.
+
+**What is left.** A child's panel opens on upstream's single-turn snapshot of the shared checkout, not on its own lines. That turn view includes other threads' edits in **359 of 1,865 child turns** (19%) and **67 of 839 orchestrator turns** (8%) since 7 Oct. That counts only edits made with the edit tools. The "all turns" view is worse, because it spans the gaps between turns too.
+
+**Why not filter by the files a thread touched with its edit tools**, the issue's first option. Of 1,857 turn diffs since 1 Nov, only **190 (10%)** contain nothing but files the thread wrote with its own edit or write calls. The rest also changed files through the shell: other writes (31%), git operations such as rebase or merge (21%), and formatters or code generators (7%). A filter on edit-tool files would hide most of what agents actually change.
+
+The same record can still name a sibling whose edits are in a turn. That is all the second check above asks for.
+
+**One caveat on commits.** The trailer records who **committed**, not who wrote. In 342 of 1,425 agent commits in this repo since 1 Nov (24%), at least one file had last been edited by another thread and never by the committer. That is mostly orchestrators committing their children's documents. The coder role already says "commit your own files", which keeps coders' attribution clean.
+
+## 3. The isolation half: rare in a shared checkout, costly in a fan-out
+
+**Within one workstream.** Two threads editing the same checkout at once is common (a quarter of editing turns). Two editing the **same file** at once is rare: 19 turns in 6 workstreams in 9 weeks, for example four MDX renderer packages all adding to `index.css`. The edit tool replaces exact text and fails if it has changed, so it does not silently overwrite a sibling.
+
+Thread history shows the cost as workarounds, not lost work. One child ran its checks on a frozen `git archive` copy and staged only its own lines with `git apply --cached`, because a sibling had uncommitted edits in the same files. "Restore files" stays refused in a shared checkout, which is correct: restoring a whole-tree snapshot cannot spare another thread's work.
+
+**Tonight, the fan-out case.** About 47 issue fixes ran as separate top-level threads, each in its own checkout, because a child cannot have one. Isolation itself worked: every PR carries only its own files. What it cost was mostly the loss of being children, as the orchestrator reports:
+
+- No report or wake on completion. About 44 of 47 sent a notify they were asked to send. One opened its PR silently. One never started because its checkout preparation failed under load, and was found 35 minutes later by querying the database.
+- No gating with a rework loop. A finished root cannot be prompted, so five follow-ups became five more roots pushing to another thread's branch from fresh checkouts. Once the disk was too full for more, a child was told to commit inside finished threads' checkouts.
+- 47 goals in your sidebar, no shared task tree, briefs that each listed every sibling's scope, and a dispatcher child needed only because a hand-off inherits the caller's model.
+- Machine load. Three batches of 12 to 16 launches, each with a dependency install and then typechecks and tests, drove load to about 200 on 16 cores and used all swap. Locks left by timed-out git commands blocked branch deletion in every checkout. Each checkout cost about 2 GB of disk. Checkout creation and 40 test suites arrived together and cannot be separated. The same 40 coders in one shared checkout would still have run 40 typechecks.
+
+**What the isolated child would have made of tonight:** one workstream with 47 children, each with its own checkout, branch and PR. Reports and wakes as usual, gates with rework, a follow-up as one prompt to the child that holds the context, one task tree, and nothing new in the sidebar. The disk and install cost per checkout stays the same, so setup scripts would wait their turn, a few at a time.
+
+**Approaches in play.**
+
+- **Diff half: a child's panel opens on its own work.** It opens on the whole-branch view, narrowed to the child's lines, with its uncommitted changes listed apart. A single-turn view names any other thread whose edit-tool edits fall in that turn. _Recommended._
+- **Diff half, alternative: a list of the child's commits, newest first, each opening its diff.** Wins if "when" matters more than "which lines survive", since the blame view shows only lines no later commit replaced.
+- **Isolation: an isolated child on request**, as in §1, built on the worktree launch that hand-off roots and upstream's own `delegate_task` already use. Setup scripts run a few at a time. _Recommended._
+- **Isolation, alternative: keep fan-outs as top-level threads** and fix their gaps one by one. Wake the caller when a handed-off thread finishes, let it prompt a finished one, pick the model at hand-off. Wins if fan-outs stay as rare as they have been, twice in two months. It rebuilds parenthood piece by piece.
+- Dropped: **filter diffs by the files a thread's edit tools touched**, because 90% of turns also change files through the shell (§2).
+- Dropped: **automatic merge-back of a child's work**, in any form (§1).
+- Dropped: **a per-thread "restore files" in a shared checkout.** A whole-tree restore cannot spare a sibling's work. Undoing one thread's work there means reverting its commits, which an agent can already do when asked.
+
+**Decided.** "being able to see which/when an thread did the work" (when filing this issue). "The whole reason we use isolated worktrees for child is *exclusively* for diff tracking back to child processes" (1 Aug).
+
+- _Assumed:_ a shared checkout stays the default for every role. Isolation is chosen per spawn by the orchestrator, never imposed by the server.
+- _Assumed:_ an isolated child's own children, and a review gate on it, work in its checkout. So the unit isolated is one issue's whole subtree, as each root ran tonight.
+- _Assumed:_ the single-turn view **names** the other threads' files rather than hiding them, because shell edits cannot be attributed and hiding would sometimes hide the child's own work.
+- _Assumed:_ an isolated child's checkout is removed with the child only when it has no uncommitted changes and its branch is pushed. Otherwise it stays for you.
+- _Assumed:_ the authorship work stays on web and desktop. Mobile keeps upstream's diff review, as the Authors view did.
+
+**Not doing.** Preventing or locking parallel edits to the same file. Any server-made commit, stash or merge on a branch. Changing how top-level threads or hand-offs get their checkouts. Throttling agents' own test runs (tonight's other load source), which is its own issue if wanted.
+
+**Questions for you.**
+
+<QuestionForm
+  questions={[
+    {
+      id: "isolated-child",
+      title: "Should an orchestrator be able to give a child its own checkout and branch?",
+      subtitle: "Pays off for fan-outs of independent PRs like tonight; nothing changes for ordinary spawns. The server never commits or merges for it.",
+      mode: "single",
+      refs: [{ label: "3. The isolation half", anchor: "3-the-isolation-half-rare-in-a-shared-checkout-costly-in-a-fan-out" }],
+      options: [
+        { id: "build", label: "Yes, as an option at spawn, after the diff finish", detail: "A few days, plus setup scripts that wait their turn. Tonight would have been one workstream of 47 children.", recommended: true },
+        { id: "roots", label: "No; keep fan-outs as separate top-level threads and fix their gaps one by one", detail: "Wake the caller on finish, prompt a finished root, choose the model at hand-off." },
+        { id: "none", label: "No isolation work at all", detail: "Fan-outs keep working as tonight did." },
+      ],
+    },
+    {
+      id: "diff-finish",
+      title: "Should a child's Diff panel open on its own work, and should single-turn views name other threads' edits?",
+      subtitle: "The Authors view already attributes committed lines; this makes it the child's default and makes the turn view honest.",
+      mode: "single",
+      refs: [{ label: "2. The diff half is mostly built", anchor: "2-the-diff-half-is-mostly-built" }],
+      options: [
+        { id: "yes", label: "Yes, both", detail: "About a day, web and desktop.", recommended: true },
+        { id: "commits", label: "Yes, but as a list of the child's commits rather than its surviving lines" },
+        { id: "close", label: "No; the Authors chip is enough, close the diff half" },
+      ],
+    },
+  ]}
+/>
+
+**Still unknown.**
+
+- How often you open a child's diff. Nothing records it: the server keeps about half an hour of traces, and its own turn captures call the same diff code. It does not gate either answer. If it matters, a counter on the panel would settle it within a week.
+- How much of tonight's memory exhaustion came from creating checkouts rather than from 40 test suites at once. That decides whether queueing setup scripts is enough, or whether isolated children also need a cap on how many run at once. A deliberate fan-out of ten would show it.
+- Whether a gate reviewer can join an isolated child's checkout through the existing spawn path, or needs the gate to say so. The plan settles it against the code.
