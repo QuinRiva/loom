@@ -843,7 +843,7 @@ export const layer: Layer.Layer<
                     Effect.catch((cause) =>
                       Effect.logWarning("orchestration V2 previous checkpoint ref lookup failed", {
                         scopeId: input.scope.id,
-                        checkpointRef: previousCheckpointRef,
+                        checkpointRef: diffBaseRef, // loom: the ref looked up
                         cause: String(cause),
                       }).pipe(Effect.as(false)),
                     ),

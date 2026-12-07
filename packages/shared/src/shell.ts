@@ -585,8 +585,8 @@ function readEnvPath(env: NodeJS.ProcessEnv): string | undefined {
 // loom: worktree-local node_modules/.bin on a spawned child's PATH.
 /**
  * Prepends `<cwd>/node_modules/.bin` to PATH so a worktree child resolves its own workspace
- * binaries (e.g. `vp`), not the server checkout's. Prepend-wins (never strips inherited entries),
- * dedupes, and returns a fresh env; the input is never mutated.
+ * binaries (e.g. `vp`), not the server checkout's. Prepend-wins: drops only an inherited copy of
+ * the local bin, keeps every other entry verbatim, and returns a fresh env; the input is never mutated.
  */
 export function withLocalNodeModulesBin(
   env: NodeJS.ProcessEnv,
