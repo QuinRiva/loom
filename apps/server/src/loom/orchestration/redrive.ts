@@ -1,6 +1,6 @@
 /**
  * The re-drive planner. The arm writes only to the commanded thread, so every effect on another
- * thread (cancel, archive, unarchive and delete cascades, wedged dependents, goal attach, gate
+ * thread (cancel, archive and unarchive cascades, wedged dependents, goal attach, gate
  * legs) is derived here as one per-thread command with an episode-keyed `server:` id. A receipted
  * id is never re-sent; a deferral leaves no receipt, so the same id is retried on the next pass.
  */
@@ -81,7 +81,7 @@ const attentionRaise = (
     reason,
   }) satisfies OrchestrationV2ServerCommand;
 const upstreamThreadCommand = (
-  type: "thread.archive" | "thread.unarchive" | "thread.delete",
+  type: "thread.archive" | "thread.unarchive",
   threadId: ThreadId,
   id: string,
 ) => ({ type, commandId: CommandId.make(id), threadId }) satisfies OrchestrationV2ServerCommand;
@@ -183,13 +183,12 @@ export const planReDrive = (input: {
   const { rows, now } = input;
   const byId = new Map(rows.map((row) => [row.threadId, row]));
   const nodes = rows.map((row) => ({ ...row, id: row.threadId }));
-  const descendants = (threadId: ThreadId) => descendantsOf(threadId, nodes);
   const parentOf = (row: LoomThreadWorkstream) =>
     row.parentThreadId === null ? undefined : byId.get(row.parentThreadId);
   // Episode scoping: a cascade reaches only descendants that existed when the episode was stamped,
   // and only episodes with a stamp (imported rows carry none — they are history, not news).
   const under = (root: LoomThreadWorkstream, at: IsoDateTime) =>
-    descendants(root.threadId).filter((d) => d.deletedAt === null && d.createdAt <= at);
+    descendantsOf(root.threadId, nodes).filter((d) => d.deletedAt === null && d.createdAt <= at);
   return [
     // cancel cascade
     ...rows
@@ -229,7 +228,8 @@ export const planReDrive = (input: {
             : [];
         }),
       ),
-    // archive / unarchive / delete cascades (upstream commands with Loom-derived ids)
+    // archive / unarchive cascades (upstream commands with Loom-derived ids); upstream's own
+    // thread.delete takes every subagent thread, and so every Loom child, in the same step
     ...rows
       .filter((r) => r.archivedAt !== null)
       .flatMap((root) =>
@@ -256,19 +256,6 @@ export const planReDrive = (input: {
               "thread.unarchive",
               d.threadId,
               `server:loom:cascade-unarchive:${root.unarchivedEventId}:${d.threadId}`,
-            ),
-          ),
-      ),
-    ...rows
-      .filter((r) => r.deletedAt !== null)
-      .flatMap((root) =>
-        descendants(root.threadId)
-          .filter((d) => d.deletedAt === null)
-          .map((d) =>
-            upstreamThreadCommand(
-              "thread.delete",
-              d.threadId,
-              `server:loom:cascade-delete:${root.threadId}:${root.deletedAt}:${d.threadId}`,
             ),
           ),
       ),
@@ -401,7 +388,7 @@ const PASS_TRIGGER_EVENT_TYPES: ReadonlySet<string> = new Set([
   "thread.kickoff-brief-set",
   "thread.goal-set",
   "thread.peer-message-recorded",
-  // upstream lifecycle the cascades follow (they must not wait for the tick)
+  // upstream lifecycle the cascades and wake sets follow (they must not wait for the tick)
   "thread.archived",
   "thread.unarchived",
   "thread.deleted",
