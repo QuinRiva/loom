@@ -1272,6 +1272,33 @@ it.layer(
     }).pipe(Effect.provide(TestClock.layer())),
   );
 
+  // loom: nobody watching terminal output means no process-table sweep; the first viewer starts one.
+  it.effect("runs no process-table query for a running shell until something subscribes", () =>
+    Effect.gen(function* () {
+      const shell = { pid: 9000, ppid: 1, name: "zsh" };
+      let queries = 0;
+      const { manager } = yield* createManager(5, {
+        subscribeToEvents: false,
+        subprocessPollIntervalMs: 1_000,
+        processKillGraceMs: 0,
+        processTable: Effect.sync(() => {
+          queries += 1;
+          return [shell, { pid: 200, ppid: 9000, name: "node" }];
+        }),
+      }).pipe(Effect.provide(layerWithHostPlatform("linux")));
+      yield* manager.open(openInput());
+
+      yield* TestClock.adjust("1 minute");
+      expect(queries).toBe(0);
+
+      const unsubscribe = yield* manager.subscribe(() => Effect.void);
+      yield* TestClock.adjust("1 second");
+      expect(queries).toBeGreaterThan(0);
+      unsubscribe();
+      yield* manager.close({ threadId: "thread-1" });
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
   // Answers process-table queries after `queryDuration`, honoring the caller's
   // timeout the way ProcessRunner's `timedOutResult` mode does.
   const slowProcessTable = (

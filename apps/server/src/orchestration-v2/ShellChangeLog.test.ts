@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import type { ApplicationStoredEvent } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime"; // loom:
 import * as Effect from "effect/Effect";
 
 import { makeShellChangeLog, shellReplayFromChanges } from "./ShellChangeLog.ts";
@@ -34,7 +35,16 @@ const THREAD_UPDATES: ReadonlyArray<readonly [string, object?]> = [
   ["message.updated"],
   ["node.updated"],
   ["provider-turn.updated"],
-  ["turn-item.updated", { type: "command_execution" }],
+  // loom: a mid-run tool update carries its times; Loom's card step boundary reads them.
+  [
+    "turn-item.updated",
+    {
+      type: "command_execution",
+      status: "running",
+      startedAt: DateTime.makeUnsafe(1_000),
+      updatedAt: DateTime.makeUnsafe(1_500),
+    },
+  ],
   ["turn-item.updated", { type: "secret_request" }],
   ["run.updated"],
   ["thread.settled"],

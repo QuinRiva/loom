@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import { makeShellChangeLog } from "./ShellChangeLog.ts"; // loom: the step-boundary resume case
 import {
   applyShellStreamWireOptions,
   bufferShellLiveStream,
@@ -100,6 +101,15 @@ describe("subagent shell events", () => {
     expect(publishes(toolItem({}))).toBe(false);
     expect(publishes(toolItem({ type: "reasoning", status: "completed" }))).toBe(false);
     expect(publishes(stored("child", "message.updated", { status: "completed" }))).toBe(false);
+    // A long-gap resume replays from the change log, which keeps the same boundary.
+    const log = makeShellChangeLog();
+    log.record([
+      { ...toolItem({ updatedAt: runningTool.startedAt }), sequence: 1 },
+      { ...toolItem({}), sequence: 2 },
+    ] as ReadonlyArray<ApplicationStoredEvent>);
+    expect(log.changesAfter(0)?.changes).toEqual([
+      expect.objectContaining({ threadId: "child", sequence: 2, subagentSequence: 1 }),
+    ]);
   });
 
   it("tracks subagents created after the subscription starts", () => {
