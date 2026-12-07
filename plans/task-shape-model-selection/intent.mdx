@@ -1,0 +1,155 @@
+---
+reader:
+  who: Carl, deciding whether the taskShape parameter on workstream spawns is finished or removed, before anything is built
+  knows: Loom as a daily user (spawns, roles, the model presets, the monthly platform update); that he called taskShape "an unfinished feature" on 27 October; not the code, the July design's details or the usage numbers below
+  after_first_screen: configured as documented, taskShape would hand 84% of the spawns that use it the model they already get, and its quota routing works against how he steers quota; the recommendation is to remove it, which reverses his October word, so he says remove or finish
+kicker: "Intent brief · issue #497 · draft for your corrections · 8 Dec 2026"
+status: draft
+manager_sessions:
+  - id: 01a25193-220f-709d-b6c7-3fa3017a02a9
+    name: Issue 497 intent brief
+    role: intent
+    authored_at: 2026-12-07T17:43:32.570Z
+---
+
+# Remove taskShape: finished as designed, it would change almost nothing, and the one thing it adds fights how you steer quota
+
+**Recommendation: remove `taskShape` and the model score matrix behind it.** A child keeps getting its model the way every spawn does today: its role's preset, or a model the orchestrator names. Orchestrators pass a shape on one spawn in eight, and every one has fallen through to the role preset. Had the documented matrix been switched on, **389 of those 466 spawns would have got the same model**. With Claude-only profiles, "explore" and "thorough" both pick Opus, which the coder, reviewer and researcher presets already give. Its one new behaviour, steering away from a nearly spent account, is the opposite of tonight's aim: spend two expiring accounts' Opus, never touch Fable. Removing it is about half a day and deletes roughly 600 lines. It reverses your 27 October ruling, quoted below, so it is your call.
+
+<Stats
+  items={[
+    { value: "466 of 3,784", label: "child spawns since 7 Oct passed a shape", detail: "12%; peak 18% a week in early Nov, 8% this week", tone: "neutral" },
+    { value: "0", label: "spawns where a shape chose the model", detail: "the settings it needs were never applied; each spawn got a fall-through warning", tone: "risk" },
+    { value: "389 of 466", label: "would have got the same model with the documented matrix", detail: "84%: Opus either way", tone: "warning" },
+    { value: "68", label: "would have changed, in two months", detail: "32 planners Fable to Opus; 36 'mechanical' spawns Opus to Haiku, 10 of them ground-truth audits", tone: "warning" },
+  ]}
+/>
+
+<Callout focus title="Your decision">
+Remove taskShape, or finish it as you asked in October. The recommended answer removes it. If you would rather finish it, the smallest working version and how you would tell it is choosing well are under "If you choose to finish it", and the bottom form takes either answer.
+</Callout>
+
+## The brief
+
+**Goal.** Your words on the October audit PR: "No - this is simply an unfinished feature - and we should add an issue to finish to revisit the research, update it and finish the implementation." The question underneath: does letting an orchestrator describe the kind of work, and having the server pick the model, give you better or cheaper children than the role presets do? If it does, finish it; if not, stop every orchestrator reading a parameter that does nothing.
+
+**You'll know it works when** (remove, the recommended answer):
+
+- The spawn and scaffold tools no longer offer `taskShape` or `sensitive`; an orchestrator spawning a reviewer, coder or researcher gets the same role preset model it gets today, and a spawn result no longer carries the "no workstreamModelProfiles are configured" warning.
+- `docs/operations/model-profiles.md` is gone, and the monthly platform update has one fewer surface to think about: nothing in it, `docs/operations/platform-update.md` or the design-council skill mentions profiles or shapes.
+- **Must not:** change which model any spawn gets today. Role presets, a named `modelPreset`, an explicit `modelSelection`, the warning that a child's model is currently exhausted, and run-time failover to `cliproxy/claude-opus-5-5` all behave exactly as now.
+
+**Approaches in play.**
+
+- **Remove it.** Wins if role presets plus an explicit model already cover what orchestrators need, which the usage below says they do. _Recommended._
+- **Finish it as designed** (your October framing): re-score the current models, apply the profiles to the cockpit settings, and add what tonight showed missing (a way to keep a model out, and a higher bar for "mechanical"). Wins if you want the server, not the orchestrator, to make quota-aware model choices, and accept re-scoring every model release.
+- **Keep the word, drop the matrix**: each shape names a preset (say "mechanical" means the Sonnet preset), so the platform update rolls them like any preset and there is no scoring. Wins if the only thing you want from shapes is a cheap route for bounded work. It is what an explicit Sonnet `modelSelection` already does (27 spawns in two months), under a name.
+- Dropped: **leave it as is and tell orchestrators to omit it.** That was the October audit rewording you rejected, and a parameter whose description says to ignore it is still read on every orchestrator turn.
+
+**Decided.** "instruct them to not use fable" (tonight's run) is a one-night instruction, not a standing rule; it is evidence here, not a constraint on the outcome.
+_Assumed:_ removing the parameters is a breaking change to the spawn tools with no grace period: an orchestrator whose session still holds the old tool list and passes `taskShape` gets the tools' usual unknown-field error once and retries without it. Picking that over silently accepting the old field, because the error is self-correcting and a shim would be permanent; redirect if wrong.
+_Assumed:_ the July plan, `plans/2026-07-13-capability-based-model-selection.md`, is marked superseded by this brief in the same PR that removes the code.
+
+**Not doing.** Changing any role preset (the planner preset stays on Fable). A per-spawn or per-night "never use this model" control; tonight's need for one is real, and it would be its own brief. Cross-vendor defaults: every default stays Claude, as the platform-update skill already requires.
+
+## What happens today, and how often
+
+<Details summary="What a shape does on main">
+
+1. `workstream_spawn` and `workstream_scaffold` accept `taskShape` (`explore`, `thorough`, `mechanical`) and `sensitive: "security"` (`apps/server/src/mcp/toolkits/workstream/defs.ts`).
+2. The server resolves a shape against the `workstreamModelProfiles` setting: per-model scores on four axes, a cost, and quota headroom (`resolveShapeSelection` in `apps/server/src/mcp/toolkits/workstream/modelSelection.ts`).
+3. That setting has never been applied on the cockpit (`~/.t3/cockpit/userdata/settings.json` has no such key today), so every shape falls through to the role preset and the spawn result says so in a warning.
+4. Orchestrators read that warning and keep passing shapes: 241 different threads have done it since 7 October.
+
+</Details>
+
+<Details summary="Who passes a shape, and for what (live database, 7 Oct to 7 Dec)">
+
+- **thorough, 366**: mostly review gates (188 reviewer spawns, "Judge the built llm-client change against Carl's approved brief"), then researchers (86) and coders (67). The role already tells the server a reviewer is a reviewer.
+- **explore, 64**: researchers (32: "Gemini Flash 3.8 spend breakdown", "Cortes and Bupa: why a document may explain it"), coders (18), planners (13).
+- **mechanical, 36**: about 20 truly bounded jobs (comment-cap sweeps, a lockfile resync, docs). The rest are not: **eight "Blind truth" audits** of what Mirvac's documents and Yardi say for 22 to 31 fields each, a blind second coding of 30 messages, a run-to-run variance study, and real code fixes ("Three edge types in #4532"). The matrix sends "mechanical" to Haiku, so ground truth for a client audit would have been established by the cheapest model.
+- For comparison, 183 spawns named an explicit model and 133 a named preset (120 of them `planner`), so orchestrators already pick models by name when they want one.
+
+</Details>
+
+<Details summary="What the documented matrix would have picked">
+
+`docs/operations/model-profiles.md` says to apply the Claude rows only (an OpenAI profile would make OpenAI a default). With those rows:
+
+- **explore** and **thorough** both rank Opus 5.5 first (it scores highest on every axis that sorts them), then Fable, then Sonnet. The coder, reviewer and researcher presets are already Opus 5.5.
+- **mechanical** ranks by price, so Haiku first.
+
+Replayed over the 466 shaped spawns:
+
+- 389 unchanged.
+- 32 planners moved from the Fable planner preset to Opus.
+- 36 moved from Opus to Haiku.
+- 7 with no role preset would have got Opus instead of their parent's model.
+- 2 named an explicit model, which wins anyway.
+
+"Explore" and "thorough" only pick different models once an OpenAI model is in the set. The reviewer preset runs Opus today, so that is not the configuration you run.
+
+</Details>
+
+<Details summary="Why the quota routing conflicts with tonight, and with how you use quota">
+
+- A shape picks the top-ranked model whose account is not nearly spent: a model at 90% or more of its window is demoted and the next one in the ranking wins (`headroomBucketFor`).
+- For explore and thorough the next one after Opus is Fable. Tonight's run set out to spend two accounts' Opus allowance by 8am, so as Opus approached its limit, shaped spawns would have moved to Fable, the model you said not to use (or to Sonnet, had Fable's own spent allowance been recorded). The orchestrator forbade `taskShape` in every brief it wrote tonight for that reason.
+- The router also pools accounts (an instance counts as only as spent as its freshest account), so it cannot express "use these two accounts first" at all.
+- What already handles a spent account: every spawn warns when its model is exhausted, and run-time failover moves a stuck thread to the configured fallback (`providerFailover.fallbackTarget`, Opus 5.5 today). Neither depends on shapes.
+
+</Details>
+
+<Details summary="What upkeep finishing would commit you to">
+
+- Four judged scores per model, re-done at each release. The platform update rolls model ids forward by tier on its own; it does not and cannot score them, so every monthly run gains a manual judgement step.
+- The operator doc has already drifted: it scores Fable 5 while the planner preset runs Fable 5.2, keeps a Haiku 4.5 row beside a Haiku 5.5 note, and scores GPT-6 Sol while the opt-in presets use GPT-6.1 Sol.
+- The "ten-minute edit" in the doc assumes trusted head-to-head benchmarks exist for each new model the week it ships.
+
+</Details>
+
+<Details summary="What removing it deletes">
+
+- `taskShape` and `sensitive` on the spawn and scaffold tools (`defs.ts`, `handlers/spawn.ts`, `handlers/scaffold.ts`, the fork-from field check in `handlers/childNode.ts`).
+- The shape resolver and quota buckets in `modelSelection.ts` (about 220 of its 520 lines), keeping role presets, named presets, explicit selection, catalogue validation and the exhausted-model warning.
+- `TaskShape`, `WorkstreamModelProfile` and the `workstreamModelProfiles` setting in `packages/contracts/src/settings.loom.ts` and its patch handling in `packages/shared/src/serverSettings.ts`, with their tests. No live settings file carries the key, so nothing migrates.
+- `docs/operations/model-profiles.md` (266 lines), its link in `docs/operations/platform-update.md`, the mention in `.agents/skills/design-council/SKILL.md`, and the profiles line in the pi-craft platform-update skill (a separate repo; a one-line follow-up PR there).
+- Lost with it: the only place a spawn considers quota before choosing a model. Nothing uses that today.
+
+</Details>
+
+## If you choose to finish it
+
+The smallest version that does something is **two Claude profiles: Opus 5.5 and Sonnet 5.5**. Explore and thorough pick Opus, as today. Mechanical picks Sonnet. When Opus is nearly spent, explore and thorough drop to Sonnet. Fable stays out because leaving a model out of the profiles is the only way to keep the server off it. Haiku stays out because a third of the past two months' "mechanical" labels were ground-truth work.
+
+Beyond applying the setting it needs three changes:
+
+- The platform update writes the profiles' model ids, as it does the presets'.
+- The "mechanical" description says plainly that audits, and anything whose answer is checked against a client, are not mechanical.
+- The operator doc is cut to the two rows in use.
+
+You would tell it is choosing well from the line every shaped spawn already returns, "model selected by shape: …". Once a month, count shaped spawns by the model picked, and read ten "mechanical" ones to check they were truly bounded work. If after a month nearly every pick is Opus, it is the role preset under another name, and removal is back on the table.
+
+## Questions for you
+
+<QuestionForm
+  questions={[
+    {
+      id: "finish-or-remove",
+      title: "What happens to taskShape?",
+      subtitle: "You called it unfinished in October. Finished as documented, it gives 84% of shaped spawns the model they already get, and its quota routing would have moved spawns off Opus tonight, towards Fable.",
+      mode: "single",
+      options: [
+        { id: "remove", label: "Remove it, with the score matrix and its operator doc", detail: "About half a day; every spawn keeps today's model; no monthly scoring.", recommended: true },
+        { id: "finish-minimal", label: "Finish it with two profiles, Opus and Sonnet", detail: "Mechanical work goes to Sonnet and spawns avoid a nearly spent Opus; adds a monthly check and keeps the parameter.", },
+        { id: "shape-to-preset", label: "Keep the word, map each shape to a preset", detail: "No scores; a cheap route for bounded work under a name the platform update rolls." },
+        { id: "finish-full", label: "Finish it as designed: re-score all current models and apply the full Claude matrix", detail: "Your October framing; Fable and Haiku become picks again, with the problems above." },
+      ],
+      refs: [{ label: "Approaches in play", anchor: "the-brief" }],
+    },
+  ]}
+/>
+
+**Still unknown.**
+
+- Whether your October ruling rested on something this brief does not see, such as cross-vendor routing (thorough work to GPT Sol) that you mean to turn on later. If so, that is the case for finishing, and it is the one configuration where the shapes would pick different models; say so and the brief turns to the finish path with an OpenAI profile as an explicit opt-in.
