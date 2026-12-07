@@ -400,6 +400,21 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
     [...snapshot.threads, ...snapshot.archivedThreads].map((shell) => [shell.id, shell]),
   );
   const deferredWakes = new Map<ThreadId, Map<string, number>>();
+  const loadDelivered = Effect.fn("WorkstreamDispatcher.delivered")(function* (
+    threadId: ThreadId,
+    stamp: string,
+  ) {
+    const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"], {
+      messageRoles: ["user"],
+    });
+    const items = messages.flatMap((message) => {
+      const payload = message.loom?.controlPayload;
+      const atMs = DateTime.toEpochMillis(message.createdAt);
+      return payload === undefined ? [] : payload.items.map((item) => ({ payload, item, atMs }));
+    });
+    memory.deliveredCache.set(threadId, { stamp, items });
+    return items;
+  });
   const now = yield* DateTime.now;
   return {
     now,
@@ -418,21 +433,14 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
     },
     startedAtMs: memory.startedAtMs,
     lastHeartbeatMs: memory.lastHeartbeatMs,
-    delivered: Effect.fn("WorkstreamDispatcher.delivered")(function* (threadId) {
+    // No span on a cache hit: hits run tens of times a second and would flood the trace file.
+    delivered: (threadId) => {
       const stamp = String(shells.get(threadId)?.latestUserMessageAt ?? null);
       const cached = memory.deliveredCache.get(threadId);
-      if (cached?.stamp === stamp) return cached.items;
-      const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"], {
-        messageRoles: ["user"],
-      });
-      const items = messages.flatMap((message) => {
-        const payload = message.loom?.controlPayload;
-        const atMs = DateTime.toEpochMillis(message.createdAt);
-        return payload === undefined ? [] : payload.items.map((item) => ({ payload, item, atMs }));
-      });
-      memory.deliveredCache.set(threadId, { stamp, items });
-      return items;
-    }),
+      return cached?.stamp === stamp
+        ? Effect.succeed(cached.items)
+        : loadDelivered(threadId, stamp);
+    },
     sent: (id) => Effect.map(receipts.getByCommandId(CommandId.make(id)), Option.isSome),
     dispatch: (rail, command, count = 1) =>
       dispatchServerCommand(command).pipe(

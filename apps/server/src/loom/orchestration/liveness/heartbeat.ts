@@ -5,6 +5,7 @@
  * item is no beat: the stall nudge itself writes one.
  */
 import type { OrchestrationV2DomainEvent, ThreadId } from "@t3tools/contracts";
+import { routineSpan } from "@t3tools/shared/observability";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -47,7 +48,7 @@ const make = Effect.gen(function* () {
   }>();
   const lastHeartbeatMs = (threadId: ThreadId) => beats.get(threadId) ?? floorMs;
 
-  const observe = Effect.fn("loom.heartbeat.observe")(function* (
+  const observe = Effect.fn("loom.heartbeat.observe", { attributes: routineSpan })(function* (
     event: OrchestrationV2DomainEvent,
   ) {
     if (event.type === "thread.workstream-created") isLoom.delete(event.threadId);
