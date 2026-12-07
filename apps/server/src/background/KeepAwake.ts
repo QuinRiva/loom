@@ -127,7 +127,8 @@ const retryWithBackoff =
       Effect.retry(backoff),
     );
 
-class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExited>()(
+// loom: exported for KeepAwake.test.ts.
+export class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExited>()(
   "KeepAwakeInhibitorExited",
   { exitCode: Schema.Number, stderr: Schema.String },
 ) {
@@ -135,6 +136,39 @@ class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExit
     return `sleep inhibitor exited with code ${this.exitCode}${this.stderr ? `: ${this.stderr}` : ""}`;
   }
 }
+
+// loom: polkit only grants a block-mode sleep inhibitor to a login session, so a server outside
+// one (e.g. a systemd user service on a headless host) is refused for good; retrying cannot help.
+const POLICY_REFUSAL = /Interactive authentication required|Access denied/i;
+const isInhibitorExited = Schema.is(KeepAwakeInhibitorExited);
+const isPolicyRefusal = (error: unknown): error is KeepAwakeInhibitorExited =>
+  isInhibitorExited(error) && POLICY_REFUSAL.test(error.stderr);
+
+// loom: retries `holdOnce` like any other inhibitor exit, except that a policy refusal warns once
+// and turns every later hold into a no-op for the life of the server.
+export const holdUnlessRefused = <E, R>(
+  holdOnce: Effect.Effect<never, E | KeepAwakeInhibitorExited, R>,
+) =>
+  Ref.make(false).pipe(
+    Effect.map((refused) =>
+      holdOnce.pipe(
+        Effect.catchIf(isPolicyRefusal, (error) =>
+          Ref.set(refused, true).pipe(
+            Effect.andThen(
+              Effect.logWarning(
+                "keep-awake is unavailable on this host: the OS refused a sleep inhibitor, typically because the server runs outside a login session (e.g. as a systemd user service). Grant org.freedesktop.login1.inhibit-block-sleep with a polkit rule, then restart the server.",
+                { reason: error.stderr },
+              ),
+            ),
+          ),
+        ),
+        retryWithBackoff("keep-awake sleep inhibitor stopped"),
+        Effect.ignore,
+        Effect.when(Effect.map(Ref.get(refused), (value) => !value)),
+        Effect.asVoid,
+      ),
+    ),
+  );
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -240,10 +274,7 @@ export const layer = Layer.effectDiscard(
         stderr: (yield* Fiber.join(stderr)).trim(),
       });
     }).pipe(Effect.scoped);
-    const hold = holdOnce.pipe(
-      retryWithBackoff("keep-awake sleep inhibitor stopped"),
-      Effect.ignore,
-    );
+    const hold = yield* holdUnlessRefused(holdOnce); // loom: a policy refusal is not retried
 
     yield* forkParked(
       holdWhileWanted(
