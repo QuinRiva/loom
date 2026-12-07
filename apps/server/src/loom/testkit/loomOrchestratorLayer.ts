@@ -13,6 +13,7 @@ import {
   type ModelSelection,
   NodeId,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2ProviderFailure,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -447,25 +448,57 @@ export const completeSeededRun = Effect.fn("loom.testkit.completeSeededRun")(fun
 /**
  * Completes every blocking run on the thread (orchestrator-started runs never
  * progress on the inert session), optionally recording a last assistant
- * message on the latest; returns that run.
+ * message on the latest, or failing it on a provider `failure`; returns that run.
  */
 export const completeOpenRuns = Effect.fn("loom.testkit.completeOpenRuns")(function* (
   threadId: ThreadId,
   lastAssistantText?: string,
+  failure?: OrchestrationV2ProviderFailure,
 ) {
   const now = yield* DateTime.now;
   const runs = (yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(
     threadId,
   )).runs.filter((run) => ["preparing", "starting", "running", "waiting"].includes(run.status));
+  const last = runs.at(-1);
   const events: Array<OrchestrationV2DomainEvent> = runs.map((run) => ({
     id: EventId.make(`event:complete-open-run:${run.id}`),
     type: "run.updated",
     threadId,
     runId: run.id,
     occurredAt: now,
-    payload: { ...run, status: "completed", completedAt: now },
+    payload: {
+      ...run,
+      status: failure !== undefined && run === last ? "failed" : "completed",
+      completedAt: now,
+    },
   }));
-  const last = runs.at(-1);
+  if (last !== undefined && failure !== undefined) {
+    events.unshift({
+      id: EventId.make(`event:failure:${last.id}`),
+      type: "turn-item.updated",
+      threadId,
+      runId: last.id,
+      occurredAt: now,
+      payload: {
+        id: TurnItemId.make(`turn-item:failure:${last.id}`),
+        threadId,
+        runId: last.id,
+        nodeId: last.rootNodeId ?? NodeId.make(`node:${last.id}`),
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 11,
+        status: "failed",
+        title: null,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+        type: "error",
+        failure,
+      },
+    });
+  }
   if (last !== undefined && lastAssistantText !== undefined) {
     events.unshift({
       id: EventId.make(`event:last-assistant:${last.id}`),

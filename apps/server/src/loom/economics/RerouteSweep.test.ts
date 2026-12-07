@@ -484,6 +484,33 @@ it.layer(Layer.merge(LoomOrchestratorTestLayer, FakePiProviders))("Loom reroute 
     ),
   );
 
+  it.effect("a Fable thread failed on the hub's cooling-down 429 moves to Opus and resumes", () =>
+    Effect.gen(function* () {
+      const threadId = ThreadId.make("reroute-cooling-down");
+      const classified = yield* (yield* LoomPiAdapterHooks).classifier(
+        '429 {"type":"error","error":{"type":"rate_limit_error","message":"All credentials for model claude-fable-5-2 are cooling down (last error: rate_limit_error: This request would exceed your account\'s rate limit. Please try again later.) (reset after 46s)"}}',
+        FABLE,
+        true,
+      );
+      assert.isTrue(classified.usageLimit);
+      const { runId } = yield* seedLimited(threadId, classified.resetAt ?? null, undefined, FABLE);
+      yield* pass;
+      assert.deepEqual((yield* shellOf(threadId)).modelSelection, FALLBACK);
+      assert.deepEqual(
+        (yield* sweepMessages(threadId)).map((message) => message.id),
+        [`message:server:loom:reroute:${threadId}:${runId}`],
+      );
+    }).pipe(
+      Effect.provide(
+        LoomProviderHealthLive.pipe(
+          Layer.provide(ServerSettings.layerTest()),
+          Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-reroute-cooling-" })),
+          Layer.provide(NodeServices.layer),
+        ),
+      ),
+    ),
+  );
+
   it.effect(
     "seam 13b: upstream's limit-resume on a cancelled Loom thread is an accepted no-op",
     () =>
