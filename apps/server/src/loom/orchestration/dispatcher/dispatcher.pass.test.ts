@@ -1249,6 +1249,8 @@ it.layer(TestLayer)("wedged dependents (issue #577)", (it) => {
         outcome: "cancelled",
       });
       const wedgedId = `server:loom:wedged:${(yield* row(coder!)).outcomeEventId}:${gate!}`;
+      // Past the wedge grace, so the pass plans the raise the parent's late cancel then races.
+      yield* TestClock.adjust("1 minute");
       yield* Effect.scoped(
         Effect.flatMap(
           Layer.build(racingDispatcher(gate!)),
