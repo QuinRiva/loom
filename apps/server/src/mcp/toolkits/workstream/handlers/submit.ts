@@ -28,7 +28,7 @@ import {
 import {
   digestMessage,
   untoldTerminalItems,
-} from "../../../../loom/orchestration/dispatcher/rails.ts";
+} from "../../../../loom/orchestration/dispatcher/terminalItems.ts";
 import { formatWakeTimestamp } from "../../../../loom/orchestration/dispatcher/wakes.ts";
 import {
   appendWorkstreamReport,

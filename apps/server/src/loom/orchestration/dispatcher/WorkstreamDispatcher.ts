@@ -73,6 +73,7 @@ import {
   yieldRail,
 } from "./rails.ts";
 import { steerRedelivery } from "./steerRedelivery.ts";
+import { deliveredItems } from "./terminalItems.ts";
 import type { WakeMember } from "./wakes.ts";
 
 /** How often the pass re-runs with no trigger (time-based rails: grace windows, rungs, flush ages). */
@@ -129,20 +130,6 @@ export interface DeliveredItem {
   readonly item: ControlPayloadItem;
   readonly atMs: number;
 }
-
-/** Items of the Loom control messages `threadId` has received, oldest first: the "already told" ledger. */
-export const deliveredItems = Effect.fn("WorkstreamDispatcher.deliveredItems")(function* (
-  threadId: ThreadId,
-) {
-  const { messages } = yield* (yield* OrchestratorV2).getThreadRecords(threadId, ["messages"], {
-    messageRoles: ["user"],
-  });
-  return messages.flatMap((message): ReadonlyArray<DeliveredItem> => {
-    const payload = message.loom?.controlPayload;
-    const atMs = DateTime.toEpochMillis(message.createdAt);
-    return payload === undefined ? [] : payload.items.map((item) => ({ payload, item, atMs }));
-  });
-});
 
 /** What a `server:` dispatch came to: `receipted` = sent before (accepted, or dead when `accepted` is false). */
 export type PassDispatchOutcome =
