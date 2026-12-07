@@ -30,6 +30,10 @@ import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderInstanceRegistryMutator from "./ProviderInstanceRegistryMutator.ts";
 import * as ProviderOrchestrationAdapterInfrastructure from "./ProviderOrchestrationAdapterInfrastructure.ts";
 import * as AcpRegistrySupport from "@t3tools/provider-acp-registry/server/AcpRegistrySupport";
+import {
+  AcpRegistryDriver,
+  type AcpRegistryDriverEnv,
+} from "@t3tools/provider-acp-registry/server"; // loom: dev-only Replay driver
 import * as ProviderHostLive from "./ProviderHostLive.ts";
 import type * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import type * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
@@ -39,7 +43,7 @@ import type * as ServerSecretStore from "../auth/ServerSecretStore.ts"; // loom:
 
 type ProviderInstanceRegistryHydrationEnv =
   | Exclude<
-      BuiltInDriversEnv,
+      BuiltInDriversEnv | AcpRegistryDriverEnv, // loom: dev-only Replay driver
       | ProviderOrchestrationAdapterInfrastructure.ProviderOrchestrationAdapterInfrastructure
       | AcpRegistrySupport.AcpRegistryCatalog
       | ProviderHost.ProviderHost
@@ -211,8 +215,12 @@ export const layer: Layer.Layer<
     );
     // Instances of drivers the policy leaves out stay listed, as unavailable, so their threads
     // explain why instead of losing their provider.
-    const layerMutable = ProviderInstanceRegistry.layer({
-      drivers: BUILT_IN_DRIVERS,
+    // loom: the registry is Pi-only, but dev servers add the ACP driver the Replay (dev) seed runs on.
+    const layerMutable = ProviderInstanceRegistry.layer<BuiltInDriversEnv | AcpRegistryDriverEnv>({
+      drivers:
+        (yield* ServerConfig.ServerConfig).devUrl === undefined
+          ? BUILT_IN_DRIVERS
+          : [...BUILT_IN_DRIVERS, AcpRegistryDriver],
       configMap: initialConfigMap,
       blockedReason: (driver) =>
         ManagedProviders.disallowedDriverReason(serverSettings.managedPolicy, driver),
