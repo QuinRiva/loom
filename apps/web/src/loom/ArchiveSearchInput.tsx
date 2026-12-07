@@ -1,4 +1,4 @@
-// loom: the Archive page's own search, which the settings find shortcut focuses .
+// loom: the Archive page's own search, which the settings find shortcut focuses.
 import { SearchIcon } from "lucide-react";
 import { useGT } from "gt-react";
 

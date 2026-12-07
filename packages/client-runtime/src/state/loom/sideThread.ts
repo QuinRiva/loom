@@ -36,9 +36,7 @@ export const isSubRow = (shell: Pick<Shell, "workstream">, hosted: ReadonlySet<T
  * The thread a shell hangs from in presentation: its `subagent` parent (the workstream edge),
  * else its side-thread anchor, else null for a root. The one place lineage and the class meet.
  */
-export const presentationParentOf = (
-  shell: Pick<Shell, "lineage" | "workstream">,
-): ThreadId | null =>
+const presentationParentOf = (shell: Pick<Shell, "lineage" | "workstream">): ThreadId | null =>
   shell.lineage.relationshipToParent === "subagent"
     ? shell.lineage.parentThreadId
     : (sideThreadOf(shell.workstream)?.anchorThreadId ?? null);
