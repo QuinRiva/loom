@@ -42,7 +42,7 @@ Loom runs unpatched** — silently, with no install-time error.
 
 So each patch exists in two forms, and both are part of the pnpm patch:
 
-- the readable diff below (`0001-…patch` … `0004-…patch`), applied to `dist/`;
+- the readable diff below (`0002-…patch` … `0004-…patch`), applied to `dist/`;
 - the same change applied to the bundle by `patch-bundle.mjs`, as anchored
   string replacements against the minified chunks. Since 0.99 the patches
   land in different chunks (the auth storage and the CLI's `main()` were split
@@ -52,11 +52,9 @@ So each patch exists in two forms, and both are part of the pnpm patch:
   bundle drifted fails loudly.
 
 The two forms must stay behaviourally identical, which means reusing pi's own
-helpers in the bundle rather than re-implementing them: `--cwd` is resolved by
-pi's `resolvePath` in both (a hand-rolled `path.resolve` clone silently dropped
-bare `~` and `file://` targets that the readable patch accepts). The applier
-asserts that name is still bound in the CLI chunk, declared there (≤0.87) or
-imported unaliased (0.99+).
+helpers in the bundle rather than re-implementing them (the retired 0001 once
+shipped a hand-rolled clone of pi's `resolvePath` that silently dropped bare
+`~` and `file://` targets the readable patch accepted).
 
 Keeping `bin.pi` on the bundle is deliberate: the unbundled entry boots ~275 ms
 slower and holds ~23 MB more RSS per pi process (measured on 0.86.0), which Loom
@@ -90,15 +88,15 @@ The atomic-write harness in step 3 imports the global install by default, so
 for this copy it runs unmodified. Running pi processes keep the old code;
 nothing needs killing.
 
-0001/0002 were authored against pi **0.82.1** and 0003/0004 against **1.1.0**; all
-four diffs apply to **1.6.1**
+0002 was authored against pi **0.82.1** and 0003/0004 against **1.1.0**; all
+three diffs apply to **1.6.1**
 (the currently bundled pin). If a patch stops applying cleanly, upstream has
 moved: re-derive it against the new dist rather than force-applying.
 
 While the global install lags the bundled pin, `apply.sh` results on it say
-nothing about the bundled copy, and an older global pi may lack the RPC half
-of 0001 — harmless, since only Loom's server sends `cwdOverride`, and it spawns
-the bundled copy.
+nothing about the bundled copy. A global pi patched before 0001 was retired
+keeps 0001's edits until its next reinstall; that is harmless, since nothing
+passes `--cwd` or `cwdOverride`.
 
 ## Re-deriving after a pi version bump
 
@@ -110,11 +108,6 @@ Not optional, and it has paid off twice. Against the new pristine tarball
 - **0002** — if `dist/core/auth-storage.js` writes via `renameSync` (or any
   atomic replace) on _both_ the `withLock` and `withLockAsync` paths, drop the
   patch. `grep -n "writeFileSync\|renameSync" dist/core/auth-storage.js`.
-- **0001** — if pi has a native `--cwd` on the headless `--session` path
-  (`grep -n '"--cwd"' dist/cli/args.js`), drop the patch **only** if
-  `PiCwdOverride.contract.test.ts` passes against stock. Retiring a patch that
-  was still needed is silent amnesia (a resumed session creates a new empty
-  session with the same id), so the bar is proof, not plausibility.
 - **0003** — if `dist/core/cache-warmer.js` already reads the idle horizon
   from configuration (an env var or setting), drop the patch and point Loom's
   composer at the upstream knob instead. If `MAX_IDLE_WARMING_AGE_MS` is gone or
@@ -124,6 +117,10 @@ Not optional, and it has paid off twice. Against the new pristine tarball
   messages by object identity, or `_refreshFinalizedContext` (`dist/core/agent-session.js`)
   keeps message objects when the projection is unchanged, drop the patch — after
   proving it with the 0004 harness (stock must then ping once).
+
+Check too that Loom still uses what each patch adds (grep `apps`, `packages`
+and `scripts` for its flag or field): a patch nothing calls is retired whatever
+stock does.
 
 Record the outcome here either way.
 
@@ -170,6 +167,15 @@ a cwd, and the contract test against the stock 1.6.1 bundle fails the same
 byte-identical and `_refreshFinalizedContext` unchanged; the 0004 harness on the 1.6.1 bundle
 with only 0004 reverted → repro no ping, `REPRO=off` one ping at +54.0.
 
+**0001 retired (December 2026, on 1.6.1).** Loom stopped using it, not because
+stock pi gained it: since upstream pull 16 a moved worktree's pi session is
+resumed with stock `pi --fork` (DL-2070 and DL-2241 in the pull 16 decision
+log), and nothing passes `--cwd` or `cwdOverride`. Carl ruled to retire it in DL-2416 (card 12 of
+`recaps/pull16-rulings/recap.mdx`); the 1.6.1 bump re-derived it anyway, so it
+was dropped on 1.6.1 without a version bump. Stock 1.6.1 still has neither, so
+`pi --cwd` is again an unknown option. The diff and its contract test are in
+git history (`git log -- infra/pi-patches/0001-pi-cwd-override-rpc-resume.patch`).
+
 ### 1. Move the version pins
 
 Both places matter:
@@ -193,7 +199,7 @@ rather than `/tmp`, and install with `CI=true vp i --no-frozen-lockfile`; the
 ```bash
 # patchedDependencies entry removed (or commented out) until patch-commit:
 pnpm install                       # resolves the new version, unpatched — the moment to run the
-                                   # step-0 retirement proofs against stock (contract test, harness)
+                                   # step-0 retirement proofs against stock (the harnesses)
 rm -rf /tmp/pi-patch-<newVersion>  # never reuse a stale editable dir
 pnpm patch @earendil-works/pi-coding-agent@<newVersion> --edit-dir /tmp/pi-patch-<newVersion>
 diff -r --brief <pristine-tarball-dir> /tmp/pi-patch-<newVersion>   # must be empty
@@ -226,11 +232,6 @@ tarball) so `infra/pi-patches/` applies to the new dist at zero offset, then:
   reproduce the `patch-commit` tree byte for byte (`diff -r`), and re-running
   `patch-commit` on it leaves `patches/…patch` unchanged;
 - `node --check` every patched file, the minified chunk included;
-- `PiCwdOverride.contract.test.ts` runs (not skips) and passes — it drives the
-  resolved `bin.pi`, so it covers the bundle, not the readable tree;
-- `--cwd` still resolves via pi's `resolvePath` in the bundle. Cheap proof
-  against the resolved `dist/bundle/cli.js`: `--session x --cwd '~/nope'` and
-  `--cwd 'file:///nope'` must report the _expanded_ path in the error;
 - the auth write is atomic in the copy Loom resolves. The decisive check is
   `atomic-window.mjs` from `/home/Carl/pi-craft/local-patches/authlock-repro/`
   (separate-process readers; in-process readers falsely report clean): every
@@ -263,129 +264,6 @@ the **old** pi, and the model probes pass on it anyway (builtin models come from
 `~/.pi/agent/models-store.json`, custom ones from the extensions). Assert
 `grep '"version"' "$(readlink -f packages/provider-pi/node_modules/@earendil-works/pi-coding-agent)/package.json"`
 before trusting any result.
-
-## 0001 — `--cwd <dir>` for headless session resume, and `cwdOverride` on RPC `switch_session`
-
-**Problem.** Loom deletes a completed sub-thread's worktree after fan-in. pi
-welds a session to its birth cwd twice: the session directory is derived from
-the launch cwd's slug (launching from anywhere else silently creates a _new
-empty session with the same id_ — amnesia, not an error), and the header cwd
-must exist or RPC startup hard-exits:
-
-```
-Stored session working directory does not exist: /…/ws-…-planner-0ab903d0
-```
-
-So a human could not reopen a finished thread to ask it a question.
-
-**Fix.** pi already supports relocation — `SessionManager.open(path,
-sessionDir, cwdOverride)`, which interactive mode uses as its official
-missing-cwd fallback (`modes/interactive/interactive-mode.js`, the "cwd from
-session file does not exist → continue in current cwd" prompt). Only the
-headless path never exposed the parameter. The patch adds `--cwd <dir>`:
-
-- valid **only** with an explicit `--session <path>`; rejected with
-  `--session-id`, `--fork`, `--continue`, `--resume`, `--no-session` (each of
-  those can create a session, which would make the cwd/session-dir semantics
-  ambiguous);
-- a missing or non-directory target is a usage error;
-- when valid, the session opens with the override as the manager's cwd. The
-  missing-session-cwd check then passes for free, because
-  `getMissingSessionCwdIssue` reads `sessionManager.getCwd()`
-  (`core/session-cwd.js`). Settings, extensions, and project trust already
-  resolve against `sessionManager.getCwd()`, so they follow the override.
-- The header is never rewritten and the file is never copied: it stays the
-  faithful record of where the work originally happened, and the conversation
-  continues by append. Relocation is per-launch and runtime-only.
-- Absent the flag, behaviour is unchanged (including `--fork`, which
-  `mcp__t3-code__consult_thread` depends on).
-
-**The RPC half (added at 1.0.2).** Orchestration V2's `PiAdapterV2` does not
-resume with `--session`: it starts pi fresh and sends `switch_session
-{ sessionPath }`, and pi builds the resumed runtime in the session's _recorded_
-cwd — so a reaped worktree fails the resume, and a recorded cwd that still
-exists but differs from the thread's runs the thread's tools in the wrong
-place. The runtime host already accepts `switchSession(path, { cwdOverride })`
-(`core/agent-session-runtime.js` → `SessionManager.open(path, undefined,
-cwdOverride)`); only the RPC command handler never passed it. The patch adds an
-optional `cwdOverride` field to the `switch_session` command
-(`modes/rpc/rpc-types.d.ts`) and passes it through (`modes/rpc/rpc-mode.js`):
-
-- resolved against the pi process's cwd with pi's `resolvePath`, exactly as
-  `--cwd` is;
-- a missing or non-directory target throws, which the RPC command loop turns
-  into an error response for that command id ("cwdOverride directory does not
-  exist: …"); the process stays up and the current session is untouched;
-- when valid, the same relocation semantics as `--cwd`: header never rewritten,
-  conversation continues by append, tools run in the override;
-- absent the field, behaviour is unchanged. A stock pi ignores the unknown
-  field, so an unpatched bundle degrades silently to the old behaviour — only
-  the contract test notices.
-
-In the bundle the RPC edit lands in the same chunk as `main()` (since 0.99 the
-CLI and the RPC loop share it), behind the helper `__loomResolveRpcCwdOverride`
-in the 0001 header; that helper is now the 0001 idempotency marker, so a chunk
-patched by an older copy of `patch-bundle.mjs` (CLI half only) reads as
-unpatched.
-
-Files: `dist/cli/args.js`, `dist/cli/args.d.ts`, `dist/main.js`,
-`dist/modes/rpc/rpc-mode.js`, `dist/modes/rpc/rpc-types.d.ts`.
-
-Pinned by the contract test
-`apps/server/src/provider/Drivers/Pi/PiCwdOverride.contract.test.ts` — six CLI
-`--cwd` cases plus three RPC `switch_session` cases — which drives the bundled
-`bin.pi` resolved by `resolveBundledPiCliPath()`. Because pi is a workspace
-dependency it is always present, so the test never skips and **fails loudly**
-if the bundled copy is unresolvable or unpatched — exactly the upstream drift we
-want to hear about.
-
-Upstreamable as-is: "headless resume after the working directory moved" is
-needed by any daemon embedding pi, and interactive mode's prompt shows the
-semantics are already accepted.
-
-0.86.0 drift: unchanged except that `createSessionManager` is now `export`ed, so
-the signature hunk had to be re-derived. 0.87.1 drift: none in this patch's
-territory — all nine bundle anchors matched first try and the readable hunks
-applied at a pure line offset (0.87.1 only reworked `--mode` validation and
-`prepareInitialMessage` nearby). 0.99.2 drift: the readable hunks applied at a
-pure line offset (re-derived), but esbuild moved the CLI's `main()` into its own
-chunk and `resolvePath` became an import there, so `patch-bundle.mjs` now
-locates each patch's chunk separately. Still **not** retired: stock 0.99.2
-rejects `--cwd` as an unknown option (the contract test fails 5 of 6 against
-it), so there is still no `--cwd` on the headless path. The only cosmetic difference in the
-bundle is that the two usage errors are plain text rather than chalk-red, since
-chalk's binding there is mangled by esbuild; path resolution and every accepted
-`--cwd` form are identical, because both forms call pi's `resolvePath`.
-1.0.2 drift: `args.js` hunk 1 failed only because its context line
-`result.models = args[++i].split(",")…` became a four-line chain (re-derived);
-`args.js` hunk 2 moved three lines and two `main.js` hunks six; `args.d.ts` was
-clean. The bundle's chunk layout is the 0.99 one (`main()` and the RPC loop in
-`chunk-ZSBPJAJ2.js`, auth storage in `chunk-PDFMCAOZ.js`), all eight existing
-0001 anchors matched exactly once, and the new RPC anchor
-(`case"switch_session":{let result=await runtimeHost.switchSession(command.sessionPath);`)
-matches once — `patch-bundle.mjs` reports `0001 … patched (9 edits)`.
-1.1.0 drift: `args.js` gained a `--tools` validation block and a `--no-mcp`
-flag, so its two hunks moved one and eleven lines (re-derived, contexts
-unchanged); every other 0001 file applied at zero offset. The bundle keeps the
-0.99 layout (`main()` and the RPC loop in `chunk-OIM2DMFI.js`, auth storage in
-`chunk-MXTZIDYW.js`) and all nine 0001 anchors matched first try.
-1.3.0 drift: `main.js` gained a theme-validator move and an `inlineApiKey`
-line above the patched region, so hunks 5–6 moved three lines (re-derived);
-every other 0001 file is byte-identical to 1.1.0. Same chunk layout (`main()`
-and the RPC loop in `chunk-66G7ITPS.js`, auth storage in `chunk-5GTPJSRI.js`),
-all nine anchors matched first try, contract test 9 of 9.
-1.5.1 drift: only the `--session-id`/`--fork` help lines next to the `--cwd`
-help hunk were reworded (re-derived); `main.js` and `rpc-mode.js` hunks moved
-45–54 and 22 lines. `main()` and the RPC loop are in `chunk-ZKNSXGL5.js`, auth
-storage in `chunk-4KSTFUIK.js`; all nine anchors matched first try, contract
-test 9 of 9.
-1.6.1 drift: RPC `switch_session` no longer rebinds the session itself (the
-runtime host's rebind callback now does, subscribing before extensions bind so
-`session_start` events reach the client), so the `rpc-mode.js` call-site hunk
-lost its `rebindSession()` trailing context (re-derived; the edit is the same
-one line); `main.js` hunks moved 6–12 lines. `main()` and the RPC loop are in
-`chunk-ORY5MLDF.js`, auth storage in `chunk-DPMEYYP2.js`; all nine anchors
-matched first try, contract test 9 of 9.
 
 ## 0002 — atomic `auth.json` write
 
