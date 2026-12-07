@@ -307,6 +307,7 @@ describe("review comment context parsing", () => {
       },
     )!;
     const importedPrFinding = {
+      kind: "line" as const, // loom: the review-comment union
       id: "pull-request-finding:PRRT_123",
       sectionId: "pull-request:42",
       sectionTitle: "PR #42 review",
@@ -336,7 +337,10 @@ describe("review comment context parsing", () => {
       { ...typedPrSelection, id: typedPrSelectionRecord.contextId },
       roundTrippedPrSelection,
     ]) {
-      expect(isUserAuthoredReviewComment(userAuthored)).toBe(true);
+      // loom: only the mdx-anchor variant lacks a diff, and none here is one
+      expect(userAuthored.kind !== "mdx-anchor" && isUserAuthoredReviewComment(userAuthored)).toBe(
+        true,
+      );
     }
 
     for (const generated of [
@@ -354,7 +358,8 @@ describe("review comment context parsing", () => {
       reviewCommentContextRecord(guideStop),
       { ...guideStop, id: reviewCommentContextRecord(guideStop).contextId },
     ]) {
-      expect(isUserAuthoredReviewComment(generated)).toBe(false);
+      // loom: only the mdx-anchor variant lacks a diff, and none here is one
+      expect(generated.kind !== "mdx-anchor" && isUserAuthoredReviewComment(generated)).toBe(false);
     }
   });
 });

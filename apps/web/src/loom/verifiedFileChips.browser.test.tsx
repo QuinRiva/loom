@@ -68,7 +68,7 @@ function Harness({ metas }: { metas: ReadonlyArray<MarkdownFileLinkMeta> }) {
   return (
     <div>
       {metas.map((entry) => (
-        <span key={entry.filePath}>{chip(entry, `\`${entry.filePath}\``)}</span>
+        <span key={entry.filePath}>{chip(entry, `\`${entry.filePath}\``, true)}</span>
       ))}
     </div>
   );

@@ -591,6 +591,7 @@ describe("mobile task permissions", () => {
           {
             requestId,
             createdAt: "2026-09-05T00:00:00.000Z",
+            blocking: true, // loom: open questions
             responseCapability: "live",
             dismissible: false,
             questions: [state.question],
@@ -659,6 +660,7 @@ describe("mobile task permissions", () => {
           {
             requestId,
             createdAt: "2026-09-05T00:00:00.000Z",
+            blocking: true, // loom: open questions
             responseCapability: "live",
             dismissible: false,
             questions: [state.question],

@@ -283,7 +283,7 @@ export function useThreadSearch(
     ? visibleThreadSearch(normalizedQuery, ready, previous)
     : { query: "", key: "", matches: EMPTY_THREAD_SEARCH_MATCHES }; // loom: key
   // The shown results' rows stay mounted until newer results replace them.
-  const shownKey = visible.key === "" ? null : visible.key; // loom: the key they were fetched under
+  const shownKey = visible.key || null; // loom: the key they were fetched under
   const [settledKey, setSettledKey] = useState<string | null>(null);
   if (settledKey !== null && settledKey !== shownKey) {
     setSettledKey(null);
@@ -327,7 +327,7 @@ export function useThreadSearch(
   return {
     matches: visible.matches,
     query: visible.query,
-    key: visible.key, // loom
+    key: shownKey ?? "", // loom
     isPending,
     isSettled,
     failed,

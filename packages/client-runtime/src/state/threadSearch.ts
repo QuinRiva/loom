@@ -439,8 +439,8 @@ export function nextShownOrder(
 export interface SettledThreadSearch {
   readonly query: string;
   // loom: the search key they were fetched under; shown order and mounted rows follow it, so a
-  // flipped switch on the same words starts a fresh order.
-  readonly key: string;
+  // flipped switch on the same words starts a fresh order. Optional: mobile-nitro never sets it.
+  readonly key?: string;
   readonly matches: ReadonlyArray<EnvironmentThreadSearchMatch>;
 }
 

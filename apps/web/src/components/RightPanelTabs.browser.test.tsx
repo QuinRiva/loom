@@ -179,6 +179,7 @@ describe("preview file tab context menu", () => {
       id: "file:src/preview.ts",
       kind: "file",
       relativePath: "src/preview.ts",
+      absolutePath: null, // loom: a file outside the workspace carries its absolute path
       revealLine: null,
       revealRequestId: 1,
       tabMode: "preview",
@@ -187,6 +188,7 @@ describe("preview file tab context menu", () => {
       id: "file:src/kept.ts",
       kind: "file",
       relativePath: "src/kept.ts",
+      absolutePath: null, // loom: a file outside the workspace carries its absolute path
       revealLine: null,
       revealRequestId: 2,
     };

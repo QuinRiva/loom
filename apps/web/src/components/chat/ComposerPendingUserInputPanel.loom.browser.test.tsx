@@ -43,7 +43,7 @@ function panel(questionIndex: number, onAdvance: () => void) {
       respondingRequestIds={[]}
       answers={{}}
       questionIndex={questionIndex}
-      onToggleOption={() => {}}
+      onToggleOption={() => true}
       onAdvance={onAdvance}
       onDismiss={() => {}}
     />

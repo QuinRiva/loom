@@ -357,6 +357,12 @@ it("keeps ordering unlocked through the final environment response and resets af
             source: "user",
             snippet: "redis",
             messageCreatedAt: "2026-10-02T00:00:00.000Z",
+            // loom: the fields that draw a row without a shell
+            title: "B strong",
+            archivedAt: null,
+            updatedAt: "2026-10-02T00:00:00.000Z",
+            matchedThreadId: null,
+            matchedThreadTitle: null,
           },
         ],
       }),

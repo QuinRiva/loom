@@ -124,6 +124,10 @@ async function type(selector: string, value: string) {
   await act(async () => input(selector).blur());
 }
 // loom: pi leads the driver list, so the Codex-only manual setup needs Codex picked first.
+const radio = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+    (element) => element.textContent?.trim() === label,
+  );
 const configureCodexManually = async () => {
   await act(async () => radio("Codex")!.click());
   await click("Configure manually");

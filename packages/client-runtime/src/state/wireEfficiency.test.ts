@@ -152,6 +152,7 @@ const BASE_SERVER_CONFIG: ServerConfigType = {
   issues: [],
   providers: [],
   availableEditors: [],
+  remoteEditorSshHost: null, // loom: client-launched editor SSH host
   observability: {
     logsDirectoryPath: "/workspace/logs",
     localTracingEnabled: false,
