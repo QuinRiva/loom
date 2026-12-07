@@ -1203,10 +1203,11 @@ describe("background-jobs part", () => {
   it("runs a job in a process group of its own, which session_shutdown stops whole", async () => {
     const jobs = load();
     // The job writes its group and a grandchild's pid here; reading a FIFO waits for the writer.
+    // The grandchild outlives the 120 s test timeout, so a shutdown that misses it fails.
     const fifo = NodePath.join(jobs.sessionDir, "started");
     NodeChildProcess.execFileSync("mkfifo", [fifo]);
     const reported = NodeFS.promises.readFile(fifo, "utf8");
-    const { pid } = await jobs.start(`sleep 30 & echo "$(ps -o pgid= -p $$) $!" > ${fifo}; wait`);
+    const { pid } = await jobs.start(`sleep 600 & echo "$(ps -o pgid= -p $$) $!" > ${fifo}; wait`);
     const [group, grandchild] = (await reported).trim().split(/\s+/).map(Number);
     const stat = NodeFS.readFileSync("/proc/self/stat", "utf8");
     expect(group).toBe(pid);
