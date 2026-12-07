@@ -458,10 +458,8 @@ function formatComposerContextProviderPayload(record: KnownComposerContextRecord
         }
       }
       // The opening stays: without it an agent rereads a response it already has, to be sure.
-      lines.push(
-        `starts: ${citation.text.replace(/\s+/g, " ").trim()}`,
-        `Read it in full: t3_thread_read(${JSON.stringify({ threadId: citation.threadId, itemId: record.itemId })})`,
-      );
+      // loom: no `t3_thread_read` call to read the rest; Loom withholds that tool from pi.
+      lines.push(`starts: ${citation.text.replace(/\s+/g, " ").trim()}`);
       return lines.join("\n");
     }
     case "environment":

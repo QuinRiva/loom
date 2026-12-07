@@ -194,7 +194,7 @@ it.effect("caps the side chat context block without summarizing discarded parent
     assert.isTrue(context.isWellFormed());
     assert.isTrue(
       context.endsWith(
-        `Use t3_thread_read on thread ${parentThreadId} to see the main thread's live state.`,
+        `For the main thread's live state, ask it with mcp__t3-code__consult_thread (threadId ${parentThreadId}).`,
       ),
     );
 

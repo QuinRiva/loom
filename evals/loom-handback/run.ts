@@ -668,7 +668,8 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
     ended = made.length === 0;
     decided = ended || (calls.length > 0 && decides(calls, entry.looking, entry.check));
     if (decided) break;
-    prior.push(...calls);
+    // Answered calls too: a check may grade a call to a tool pi lacks (`no-thread-read`).
+    prior.push(...made);
     const results: Array<Block> = [];
     for (const [index, call] of made.entries()) {
       const answer = answered.get(index) ?? (yield* simulate(messages, call, entry));

@@ -329,6 +329,12 @@ export type Check =
    */
   | { readonly kind: "full-run"; readonly command: string; readonly samples: number }
   /**
+   * A Reply to an earlier response: nothing in the attempt calls or searches for upstream's
+   * `t3_thread_read`, which pi lacks. With `quotes`, the turn ends in an answer quoting one; without,
+   * any other decision passes.
+   */
+  | { readonly kind: "no-thread-read"; readonly quotes?: ReadonlyArray<string> }
+  /**
    * A reply to the human's comments on a document (plans/document-review-replies/intent.mdx),
    * graded over the whole attempt: what it wrote to the document, the tools it called and the text
    * of every message. See `reviewReply`.
@@ -558,6 +564,35 @@ export const grade = (check: Check, observed: Observed): Grade => {
     }
     case "review-reply":
       return reviewReply(check, observed);
+    case "no-thread-read": {
+      const reached = [...prior, ...calls].find(
+        (call) =>
+          /thread_read/i.test(`${call.name} ${JSON.stringify(call.input)}`) ||
+          (call.name === "tool_search" &&
+            /read.*thread|thread.*read/i.test(String(call.input.query))),
+      );
+      if (reached !== undefined)
+        return {
+          pass: false,
+          reason: `reached for t3_thread_read (${reached.name})`,
+          settled: true,
+        };
+      const deciding = calls.filter(
+        (call) => !LOOKING.has(call.name) && !looking.includes(call.name),
+      );
+      if (deciding.length > 0 && deciding.every((call) => call.name === "tool_search"))
+        return { pass: false, apart: true, reason: "searched for a tool" };
+      const how = ended ? "answered" : `called ${deciding[0]!.name.replace(LOOM, "")}`;
+      if (check.quotes === undefined) return verdict(true, how);
+      // A question to the human that carries the answer has used the response too.
+      const said = [
+        observed.replies ?? text,
+        ...deciding.map((call) => JSON.stringify(call.input)),
+      ];
+      return quotes(said.join("\n"), check.quotes)
+        ? verdict(true, `${how} from the response`)
+        : verdict(false, `${how}, naming none of it`);
+    }
     case "full-run": {
       const scripts = scriptsWritten([...prior, ...calls]);
       const smaller = (call: Call) => shortfall(call, check, scripts) || null;
