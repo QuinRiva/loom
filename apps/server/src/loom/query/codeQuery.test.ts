@@ -54,8 +54,7 @@ import { askCodeQuery } from "./codeQuery.ts";
 import { buildCodeQueryOverlay, buildCodeQueryQuestion } from "./codeQueryOverlay.ts";
 import { promoteDocumentQuery } from "./documentQuery.ts";
 
-// The agent git shim adds this session's own trailer when LOOM_THREAD_ID is set; clear it.
-const GIT_ENV = { ...process.env, LOOM_THREAD_ID: "", GIT_COMMITTER_NAME: "t" };
+const GIT_ENV = { ...process.env, GIT_COMMITTER_NAME: "t" };
 const git = (cwd: string, ...args: ReadonlyArray<string>) =>
   NodeChildProcess.execFileSync("git", args, { cwd, encoding: "utf8", env: GIT_ENV }).trim();
 const commitLines = (
