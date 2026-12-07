@@ -297,7 +297,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.subscribeAuthAccess]: "auth",
   // loom: seam 21 — Loom's ws methods (rpc.loom.ts) share one aggregate.
   [LOOM_WS_METHODS.goalUpdate]: "loom",
-  [LOOM_WS_METHODS.goalTaskRewrite]: "loom",
+  [LOOM_WS_METHODS.goalTaskEdit]: "loom",
   [LOOM_WS_METHODS.goalGet]: "loom", // loom: goals off the cold snapshot
   [LOOM_WS_METHODS.handoffDraft]: "loom",
   [LOOM_WS_METHODS.retroDraft]: "loom",

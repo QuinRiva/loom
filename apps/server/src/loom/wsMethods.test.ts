@@ -1,7 +1,14 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { GoalId, GoalTaskId, LOOM_WS_METHODS, ProjectId } from "@t3tools/contracts";
+import {
+  GoalId,
+  GoalTaskId,
+  LOOM_WS_METHODS,
+  type LoomGoalTask,
+  type LoomGoalTaskEdit,
+  ProjectId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
@@ -71,23 +78,11 @@ it.layer(TestLayer)("loom ws goal methods", (it) => {
         const renamed = yield* handlers[LOOM_WS_METHODS.goalUpdate]({ goalId, title: "Renamed" });
         assert.strictEqual(renamed.goal.title, "Renamed");
 
-        // Branch rewrite: tick A1 and add a child under A; B is untouched.
-        const branch = yield* handlers[LOOM_WS_METHODS.goalTaskRewrite]({
-          goalId,
-          branchTaskId: task("a"),
-          tasks: [
-            {
-              id: task("a"),
-              text: "A",
-              done: false,
-              children: [
-                { id: task("a1"), text: "A1", done: true, children: [] },
-                { text: "A2", done: false, children: [] },
-              ],
-            },
-          ],
-        });
-        const [a, b] = branch.goal.tasks;
+        const edit = (edit: LoomGoalTaskEdit) =>
+          handlers[LOOM_WS_METHODS.goalTaskEdit]({ goalId, edit });
+        yield* edit({ _tag: "setDone", taskId: task("a1"), done: true });
+        const added = yield* edit({ _tag: "add", parentTaskId: task("a"), text: "A2" });
+        const [a, b] = added.goal.tasks;
         assert.deepStrictEqual(
           a!.children.map((child) => [child.text, child.done]),
           [
@@ -100,7 +95,7 @@ it.layer(TestLayer)("loom ws goal methods", (it) => {
         const published = yield* PubSub.takeAll(subscription);
         assert.deepStrictEqual(
           published.map((item) => (item.kind === "goal.updated" ? item.goal.title : item.kind)),
-          ["Renamed", "Renamed"],
+          ["Renamed", "Renamed", "Renamed"],
         );
         assert.strictEqual(
           (published.at(-1) as { goal: { tasks: ReadonlyArray<unknown> } }).goal.tasks.length,
@@ -138,33 +133,104 @@ it.layer(TestLayer)("loom ws goal methods", (it) => {
     }),
   );
 
-  it.effect("refuses an illegal rewrite and the stubbed drafter methods by name", () =>
+  it.effect("a stale panel's edits keep what agents wrote since its copy (#653)", () =>
     Effect.gen(function* () {
       yield* seedGoal;
+      const store = yield* LoomStore.LoomStoreV2;
       const handlers = yield* makeLoomWsHandlers;
-      const wrongRoot = yield* Effect.exit(
-        handlers[LOOM_WS_METHODS.goalTaskRewrite]({
+      const stale = (yield* handlers[LOOM_WS_METHODS.goalGet]({ goalId })).goal!.tasks;
+      const write = (id: string, parent: string | null, text: string, done: boolean, at: number) =>
+        store.tasks.upsert({
           goalId,
-          branchTaskId: task("a"),
-          tasks: [{ id: task("b"), text: "B", done: false, children: [] }],
-        }),
-      );
-      assert.isTrue(Exit.isFailure(wrongRoot));
-      const duplicate = yield* Effect.exit(
-        handlers[LOOM_WS_METHODS.goalTaskRewrite]({
-          goalId,
-          branchTaskId: task("a"),
-          tasks: [
-            {
-              id: task("a"),
-              text: "A",
-              done: false,
-              children: [{ id: task("b"), text: "B", done: false, children: [] }],
-            },
+          id: task(id),
+          parentTaskId: parent === null ? null : task(parent),
+          text,
+          done,
+          position: at,
+        });
+      // Agents write after the panel took its copy: a subtask, a tick and two renames, a new task.
+      yield* write("a1", "a", "A1 (agent)", true, 0);
+      yield* write("a2", "a", "A2 (agent)", false, 1);
+      yield* write("b", null, "B (agent)", false, 1);
+      yield* write("c", null, "C (agent)", false, 2);
+      const edit = (edit: LoomGoalTaskEdit) =>
+        handlers[LOOM_WS_METHODS.goalTaskEdit]({ goalId, edit });
+      const staleA = stale[0]!;
+      yield* edit({ _tag: "setDone", taskId: staleA.id, done: !staleA.done });
+      yield* edit({ _tag: "rename", taskId: staleA.id, text: "A (panel)" });
+      yield* edit({ _tag: "add", parentTaskId: staleA.id, text: "A3 (panel)" });
+      yield* edit({ _tag: "add", parentTaskId: null, text: "D (panel)" });
+      // The stale view shows A1 open; ticking it sends the state the user chose, so it stays done.
+      yield* edit({ _tag: "setDone", taskId: task("a1"), done: !staleA.children[0]!.done });
+
+      const tree = (yield* store.goals.get(goalId))!.tasks;
+      const outline = (tasks: ReadonlyArray<LoomGoalTask>): unknown =>
+        tasks.map((each) => [each.text, each.done, outline(each.children)]);
+      assert.deepStrictEqual(outline(tree), [
+        [
+          "A (panel)",
+          true,
+          [
+            ["A1 (agent)", true, []],
+            ["A2 (agent)", false, []],
+            ["A3 (panel)", false, []],
           ],
-        }),
+        ],
+        ["B (agent)", false, []],
+        ["C (agent)", false, []],
+        ["D (panel)", false, []],
+      ]);
+
+      // Removing A from the stale view would take A2 with it, which the panel never showed.
+      const seenSubtree = (each: LoomGoalTask): GoalTaskId[] => [
+        each.id,
+        ...each.children.flatMap(seenSubtree),
+      ];
+      const refused = yield* Effect.exit(
+        edit({ _tag: "remove", taskId: staleA.id, seenTaskIds: seenSubtree(staleA) }),
       );
-      assert.isTrue(Exit.isFailure(duplicate));
+      assert.isTrue(Exit.isFailure(refused));
+      assert.strictEqual((yield* store.goals.get(goalId))!.tasks.length, 4);
+      // A removal whose subtree the panel saw whole goes through, children included.
+      const fresh = (yield* store.goals.get(goalId))!.tasks[0]!;
+      const removed = yield* edit({
+        _tag: "remove",
+        taskId: fresh.id,
+        seenTaskIds: seenSubtree(fresh),
+      });
+      assert.deepStrictEqual(
+        removed.goal.tasks.map((each) => each.text),
+        ["B (agent)", "C (agent)", "D (panel)"],
+      );
     }),
+  );
+
+  it.effect("refuses an edit to a task the goal no longer has, and republishes the goal", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* seedGoal;
+        const store = yield* LoomStore.LoomStoreV2;
+        const handlers = yield* makeLoomWsHandlers;
+        const subscription = yield* (yield* LoomGoalBroadcast.LoomGoalBroadcast).subscribe;
+        yield* store.tasks.markDeleted(goalId, task("b"));
+        const edit = (edit: LoomGoalTaskEdit) =>
+          Effect.exit(handlers[LOOM_WS_METHODS.goalTaskEdit]({ goalId, edit }));
+        for (const refused of [
+          { _tag: "setDone", taskId: task("b"), done: true },
+          { _tag: "rename", taskId: task("b"), text: "B again" },
+          { _tag: "add", parentTaskId: task("b"), text: "Under B" },
+          { _tag: "remove", taskId: task("b"), seenTaskIds: [task("b")] },
+          { _tag: "rename", taskId: task("a"), text: "x".repeat(301) },
+        ] as const) {
+          assert.isTrue(Exit.isFailure(yield* edit(refused)), refused._tag);
+        }
+        assert.deepStrictEqual(
+          (yield* store.goals.get(goalId))!.tasks.map((each) => [each.id, each.text]),
+          [[task("a"), "A"]],
+        );
+        // Each refusal sends the current goal, so a stale panel catches up before a retry.
+        assert.strictEqual((yield* PubSub.takeAll(subscription)).length, 5);
+      }),
+    ),
   );
 });

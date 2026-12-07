@@ -29,7 +29,7 @@ export function createLoomCommandAtoms<R, E>(
   ) => createEnvironmentRpcCommand(runtime, { label: `environment-data:${tag}`, tag });
   return {
     goalUpdate: command(LOOM_WS_METHODS.goalUpdate),
-    goalTaskRewrite: command(LOOM_WS_METHODS.goalTaskRewrite),
+    goalTaskEdit: command(LOOM_WS_METHODS.goalTaskEdit),
     handoffDraft: command(LOOM_WS_METHODS.handoffDraft),
     retroDraft: command(LOOM_WS_METHODS.retroDraft),
     threadHistory: command(LOOM_WS_METHODS.threadHistory),
