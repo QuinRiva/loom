@@ -87,9 +87,11 @@ const apply = () => {
   const deny = new Set(profile.denyList);
   const allowed = (name) => names.has(name) && !deny.has(name) && !HUMAN_INPUT.includes(name);
   const base = profile.activeTools.length > 0 ? profile.activeTools : [...names];
-  // A deferred tool is active only because tool_search (or this function) put it there.
+  // A deferred tool is active only because tool_search (or this function) put it there. A
+  // model-only one is the bridge's hidden alias, which the bridge reconciles after this: dropping
+  // it here re-declares it at the head of the next request and misses the whole prompt cache.
   const active = new Set(pi.getActiveTools());
-  const discovered = registered.filter((tool) => tool.exposure === "deferred" && active.has(tool.name)).map((tool) => tool.name);
+  const discovered = registered.filter((tool) => (tool.exposure === "deferred" || tool.exposure === "model-only") && active.has(tool.name)).map((tool) => tool.name);
   ctx.syncHumanInput?.();
   // The background-job tools are active in every profile, like tool_search.
   const wanted = new Set([...[...base, "tool_search", "bg_start", "bg_wait", ...discovered].filter(allowed), ...(ctx.humanInputRefused() ? [] : HUMAN_INPUT)]);
