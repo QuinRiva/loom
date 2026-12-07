@@ -1670,7 +1670,7 @@ export default function DiffPanel({
             >
               <ComboboxTrigger
                 render={<Button variant="ghost-muted" size="xs" />}
-                className="min-w-9 max-w-48 shrink-0"
+                className="min-w-9 max-w-48 shrink-0 @max-[42rem]/diff-header:max-w-24" // loom: a long base must not push the toolbar out
                 aria-label={gt`Change comparison target. Currently ${{ base: comparisonBaseRef }}`}
               >
                 <span className="min-w-0 truncate">{comparisonBaseRef}</span>
@@ -1780,8 +1780,14 @@ export default function DiffPanel({
         )}
       >
         {codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length) ? (
-          // loom: the first to give way, so the default-width panel keeps the whole toolbar
-          <span className="contents @max-[38rem]/diff-header:hidden">
+          // loom: with the base picker, the first to give way so a default-width panel fits the toolbar
+          <span
+            className={cn(
+              "contents",
+              narrowHeaderHidden,
+              canSelectBranchBase && "@max-[38rem]/diff-header:hidden",
+            )}
+          >
             <DiffStatLabel
               additions={diffLineStat.additions}
               deletions={diffLineStat.deletions}
