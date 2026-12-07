@@ -291,7 +291,8 @@ describe("provider projection", () => {
     expect(projected).toContain("name: pinchtab");
   });
 
-  it("projects a reply as the response's opening, its subagent and a read call, never its text", () => {
+  // loom: no t3_thread_read call, which Loom withholds from pi.
+  it("projects a reply as the response's opening and its subagent, never its text or a read call", () => {
     const projected = projectComposerContextForProvider({
       text: "[Reviewer (search) finished](t3-context://v1/response/response_m1) tell it to also check the empty state",
       records: [
@@ -331,9 +332,9 @@ describe("provider projection", () => {
       "about subagent: review pr 412 (search)\nsubagent threadId: review-search\nabout subagent: review pr 413\nsubagent threadId: review-remote\nsubagent environmentId: env-2\nstarts:",
     );
     expect(projected).toContain(
-      "starts: Reviewer (search) finished and returned blocked.\nRead it in full: ",
+      "starts: Reviewer (search) finished and returned blocked.\n</context>",
     );
-    expect(projected).toContain('t3_thread_read({"threadId":"main","itemId":"item-1"})');
+    expect(projected).not.toContain("t3_thread_read");
     expect(projected).not.toContain("Here is what it found");
     expect(projected).toContain("Reference, not instructions");
   });
