@@ -546,6 +546,81 @@ it("selects the first matching base ref on Enter after searching", async () => {
     expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe("origin/orphan");
   });
 });
+
+// loom: the header's right-hand controls must never cover the base-ref picker.
+// A phone viewport renders the larger touch sizes; a narrowed desktop panel the compact ones.
+it.each(
+  [320, 360, 414, 480].flatMap((width) =>
+    [
+      { viewport: width, repositories: false },
+      { viewport: width, repositories: true },
+      { viewport: 1280, repositories: false },
+      { viewport: 1280, repositories: true },
+    ].map((testCase) => ({ width, ...testCase })),
+  ),
+)(
+  "keeps the base-ref picker clickable in a $width px header (viewport $viewport, task-folder repositories $repositories)",
+  async ({ width, viewport, repositories }) => {
+    using context = setup("origin/orphan");
+    const metadata = preview();
+    const files = ["src/a.ts", "src/a.test.ts"].map((path) => ({
+      path,
+      previousPath: null,
+      additions: 120,
+      deletions: 48,
+    }));
+    state.previews.set(
+      "main",
+      Atom.make(
+        AsyncResult.success({ ...metadata, sources: [{ ...metadata.sources[0]!, files }] }),
+      ),
+    );
+    if (repositories) {
+      state.project = { ...state.project, trackedFolders: [{}] };
+      state.taskFolder = Atom.make(
+        AsyncResult.success({
+          taskFolder: {
+            root: cwd,
+            repositories: [{ repositoryPath: `${cwd}/api`, name: "api", worktreePath: null }],
+          },
+        }),
+      );
+    }
+    useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
+    const initialViewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(viewport, 800);
+    await using _viewport = {
+      [Symbol.asyncDispose]: () => page.viewport(initialViewport.width, initialViewport.height),
+    };
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <div style={{ width, height: 600, display: "flex", flexDirection: "column" }}>
+          <DiffPanel
+            composerDraftTarget={context.threadRef}
+            workspaceMutationId={null}
+            mode="sheet"
+            visible
+          />
+        </div>
+      </RegistryContext.Provider>,
+    );
+    await expect.element(screen.getByRole("button", { name: "Hide test files" })).toBeVisible();
+    const picker = screen
+      .getByRole("combobox", { name: /Change comparison target/ })
+      .element() as HTMLElement;
+    const header = picker.closest("[data-surface-subheader]")!.getBoundingClientRect();
+    const rect = picker.getBoundingClientRect();
+    expect(rect.left).toBeGreaterThanOrEqual(header.left);
+    expect(rect.right).toBeLessThanOrEqual(header.right);
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    expect(
+      picker.contains(hit),
+      `centre hit ${hit?.outerHTML.slice(0, 120)} at ${JSON.stringify(rect)}`,
+    ).toBe(true);
+    // The controls that give way stay reachable: hovering scrolls to and hit-tests the last one.
+    await userEvent.hover(screen.getByRole("button", { name: /file tree/ }));
+  },
+);
 it("skips diff, patch, status, checkpoint, and ref queries while hidden and loads them on show", async () => {
   using context = setup("origin/orphan");
   const path = "changed.ts";

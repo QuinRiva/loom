@@ -1332,18 +1332,25 @@ export default function DiffPanel({
   };
 
   // Two pickers leave no room for these in a phone-width panel, where a split view cannot fit anyway.
-  const narrowHeaderHidden =
-    repositorySections.length > 0 ? "@max-[30rem]/diff-header:hidden" : undefined;
+  const narrowHeaderHidden = "@max-[30rem]/diff-header:hidden"; // loom: with one picker too
   const headerRow = (
     <>
-      <div className="@container/diff-refs flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
+      {/* loom: keep room for the base picker; the toolbar scrolls instead of covering it */}
+      <div
+        className={cn(
+          "@container/diff-refs flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]",
+          canSelectBranchBase &&
+            (gitRepositories.length > 0 ? "min-w-[min(15rem,100%)]" : "min-w-[min(13rem,100%)]"),
+        )}
+      >
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button size="xs" variant="secondary" />}
             className={cn(
               "max-w-full",
               headerCommitSha !== null && "min-w-0 shrink",
-              repositorySections.length > 0 && "min-w-14 shrink",
+              (repositorySections.length > 0 || (isGitSelection && gitRepositories.length > 0)) && // loom: or the Git repository picker
+                "min-w-14 shrink",
             )}
             aria-label={gt`Diff scope: ${{ scope: selectedScopeLabel }}`}
             data-workspace-focus-default
@@ -1754,7 +1761,8 @@ export default function DiffPanel({
       </div>
       <div
         className={cn(
-          "flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]",
+          // loom: scrolls rather than covering the pickers when the header is too narrow
+          "flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden [-webkit-app-region:no-drag] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           headerCommitSha !== null && "gap-0",
         )}
       >
