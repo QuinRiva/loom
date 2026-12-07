@@ -3,23 +3,23 @@ kicker: "Decision batch · cadence pull 18 · upstream 4cf5a21959, 2,018 commits
 reader:
   who: Carl, Loom's maintainer, ruling on the five questions pull 18 leaves to him, in one sitting
   knows: Loom and upstream T3 Code deeply as a user and maintainer; none of the pull's runbook, the researchers' findings, the orchestrating thread or upstream's week of PRs
-  after_first_screen: there are five decisions and "all as recommended" is a complete answer; three touch what he sees or pays for day to day (pi's idle release, Move to project, the Settings Tools page) and two are housekeeping or a watch item (what a deploy builds, upstream's second phone app); the merge is already going on the recommendations and overruling any of them later is a line or a small follow-up; only the deploy-build row has anything waiting on it
+  after_first_screen: there are five decisions and "all as recommended" is a complete answer; two touch what he sees or pays for day to day (pi's idle release, Move to project) and three are housekeeping or a watch item (a Settings Tools page hidden behind a Labs switch that is off, what a deploy builds, upstream's second phone app); the merge is already going on the recommendations and overruling any of them later is a line or a small follow-up; only the deploy-build row has anything waiting on it
 manager_sessions:
   - id: 01a24f4f-712e-72f4-bc97-7153d8a17b03
     name: Pull 18 rulings for Carl
     role: recap
-    authored_at: 2026-12-07T11:07:47.525Z
+    authored_at: 2026-12-07T12:17:01.193Z
 ---
 
 # Pull 18 needs five rulings from you, none of them hard to undo, and the merge is already going ahead on the recommendations
 
-Upstream shipped 2,018 commits in the week to 6 Dec, and five things in them need a ruling from you. Each has a recommendation from the pull's runbook, checked by an independent reviewer, and **"all as recommended" is a complete answer**. Three touch what you see or pay for day to day. **How long an idle pi thread keeps its pi process**: recommended 30 minutes, as today, against upstream's new 2. **"Move to project…" on every thread**, which on a workstream root moves only the root, and **a new Settings → Tools page** whose servers pi never uses: both recommended as shipped. Two are housekeeping or a watch item: **what a deploy builds** and **upstream's trial of a second phone app**.
+Upstream shipped 2,018 commits in the week to 6 Dec, and five things in them need a ruling from you. Each has a recommendation from the pull's runbook, checked by an independent reviewer, and **"all as recommended" is a complete answer**. Two touch what you see or pay for day to day. **How long an idle pi thread keeps its pi process**: recommended 30 minutes, as today, against upstream's new 2. **"Move to project…" on every thread**, which on a workstream root moves only the root: recommended as shipped. Three are housekeeping or a watch item: **a Settings → Tools page** whose servers pi never uses, which stays hidden unless you turn on a new Labs switch (recommended as shipped), **what a deploy builds**, and **upstream's trial of a second phone app**.
 
 <Stats
   items={[
     { "value": "5", "label": "Decisions", "detail": "\"All as recommended\" answers every one. The block at the end takes it in one click." },
-    { "value": "3", "label": "Day to day", "tone": "info", "detail": "Pi's idle release (card 1), Move to project (card 2), the Tools page (card 3)." },
-    { "value": "2", "label": "Housekeeping or watch", "tone": "neutral", "detail": "What a deploy builds (card 4); upstream's second phone app (card 5)." },
+    { "value": "2", "label": "Day to day", "tone": "info", "detail": "Pi's idle release (card 1), Move to project (card 2)." },
+    { "value": "3", "label": "Housekeeping or watch", "tone": "neutral", "detail": "The Tools page, hidden unless you turn on a Labs switch (card 3); what a deploy builds (card 4); upstream's second phone app (card 5)." },
     { "value": "1", "label": "Waits on you", "tone": "accent", "detail": "What a deploy builds: a setting on your live install, changed only on your word. Now timed: it saves about 17 s a deploy." }
   ]}
 />
@@ -28,7 +28,7 @@ Upstream shipped 2,018 commits in the week to 6 Dec, and five things in them nee
   The merge is going ahead without waiting for you, on the runbook's judgement (checked by its reviewer) that no row blocks it and every one is cheap to reverse.
 
   - **Pi's 30-minute idle release is being kept in the merge** (card 1): one line in a Loom-only file. Taking 2 minutes or another number later is that one line.
-  - **Move to project and the Tools page land as upstream shipped them** (cards 2 and 3). No part of the merge is resolved differently under any answer: the refusal for workstream roots, or hiding the page, is a small change before or after the deploy.
+  - **Move to project and the Tools page land as upstream shipped them** (cards 2 and 3). No part of the merge is resolved differently under any answer: the refusal for workstream roots, or hiding the page for good, is a small change before or after the deploy. Of the two, you would see only Move to project: the Tools page stays hidden while its Labs switch is off, as it is by default.
   - **The second phone app changes nothing in this pull** (card 5), whatever you answer.
   - **Only what a deploy builds waits on you** (card 4). It is a setting in `~/loom-releases/deploy.json` on your live install. The build has now been timed, and the saving is small: about 17 seconds a deploy. An agent sets it only on your word.
 
@@ -46,7 +46,7 @@ The recommendations are the runbook's, not yours; nowhere here is a preference o
   rows={[
     { "tone": "info", "cells": ["1", "**How long an idle pi thread keeps its process**: upstream now says 2 minutes", { "badge": { "label": "money and memory", "tone": "info" } }, "Keep 30 minutes for pi, as today", "Applied in the merge now", "One line, before or after the deploy"] },
     ["2", "**\"Move to project…\"** on every thread; on a workstream root it moves the root only", { "badge": { "label": "you would see", "tone": "info" } }, "Take as shipped; a Loom refusal for roots with sub-threads as a follow-up", "Lands as shipped; no merge resolution differs", "The refusal is the same few lines whenever it is built"],
-    ["3", "**Settings → Tools**: MCP servers that pi threads do not use", { "badge": { "label": "you would see", "tone": "info" } }, "Take as shipped", "Lands as shipped", "Hiding it: one or two marked lines, carried every pull"],
+    ["3", "**Settings → Tools**: MCP servers that pi threads do not use, on a page hidden until you turn on Labs → MCP gateway", { "badge": { "label": "hidden by default", "tone": "neutral" } }, "Take as shipped", "Lands as shipped; you see only a new Labs switch, off", "Hiding it for good: one or two marked lines, carried every pull"],
     { "tone": "accent", "cells": ["4", "**What a deploy builds**: the default now also builds upstream's new docs site", { "badge": { "label": "host setting", "tone": "accent" } }, "Build only the server and web app (saves about 17 s a deploy); leaving it is reasonable too", "Timed; waits for your word", "One line in `deploy.json`"] },
     ["5", "**Upstream's second phone app** (a trial port)", { "badge": "watch" }, "Watch; put new Loom phone logic in the shared client package where natural", "Nothing in this pull", "Nothing"]
   ]}
@@ -111,9 +111,9 @@ The recommendations are the runbook's, not yours; nowhere here is a preference o
   <ReviewChoice itemId="idle-release" label="1 · Pi's idle release: keep 30 minutes for pi" placeholder="To choose another option, Reject and name it: upstream's 2 minutes, or a number of minutes…" />
 </Card>
 
-## 3. Two you would see on screen
+## 3. Two that land as upstream shipped them
 
-Both land as upstream shipped them under any answer; the question is only whether Loom adds or hides something afterwards.
+Both land as shipped under any answer; the question is only whether Loom adds or hides something afterwards. You would see Move to project on the day. The Tools page stays hidden unless you turn on a Labs switch.
 
 <Card
   eyebrow="2 · MOVE TO PROJECT"
@@ -156,14 +156,14 @@ Both land as upstream shipped them under any answer; the question is only whethe
 
 <Card
   eyebrow="3 · SETTINGS → TOOLS"
-  heading="After the deploy Settings gains a Tools page that offers to add the MCP servers from your Claude Code configuration, but no pi thread ever gets them. Take it as shipped, hide the page, or make pi read it?"
-  tone="info"
+  heading="Upstream added a Settings → Tools page for MCP servers, which no pi thread ever reads. It stays hidden until you turn on a new Labs switch, off by default. Take it as shipped, hide the page for good, or make pi read it?"
+  tone="neutral"
   badge="recommend: take as shipped"
-  meta={["you would see a new settings page", "lands as shipped", "nothing changes for any agent"]}
+  meta={["you see one new Labs switch, off", "lands as shipped", "nothing changes for any agent"]}
 >
-  **Recommended: take it as shipped.** It costs nothing, and hiding it adds a fork line to a page upstream is actively building.
+  **Recommended: take it as shipped.** By default you see nothing but one new switch, and hiding the page for good would add a fork line to a page upstream is actively building and already hides.
 
-  **Who it touches, and how you would notice.** You, if you open the page. It shows "No MCP servers" and, under "Found in your agents", the four MCP servers in your Claude Code configuration, each with an Add button. Adding one saves it, but pi threads never read this list, and the page does not say so (its help page does). The risk is adding a server there and expecting your agents to use it. Labs also gains an "MCP gateway" switch, off, which only matters for servers on this page.
+  **Who it touches, and how you would notice.** On the day, nothing but a new Labs switch, "MCP gateway", off. While it is off, the Tools page is not in Settings, settings search or the command palette. Only if you turn the switch on does the page appear. It shows "No MCP servers" and, under "Found in your agents", the four MCP servers in your Claude Code configuration, each with an Add button. Adding one saves it, but pi threads never read this list, and the page does not say so (its help page does). The risk is adding a server there and expecting your agents to use it, and it exists only once the switch is on.
 
   <Table
     density="compact"
@@ -171,7 +171,8 @@ Both land as upstream shipped them under any answer; the question is only whethe
     rows={[
       ["What the page feeds", "The list of MCP servers handed to each provider session. Loom's pi support reads only T3's own connection from it, never this list, and upstream's guide says pi is not supported.", "Upstream #47948, #47943; runbook §6.11"],
       ["Your agents after the deploy", "Pi threads' tool lists and system prompts are unchanged.", "Runbook §6.11"],
-      ["The cockpit's settings today", "No MCP servers configured and no gateway setting, so the gateway stays off.", "Same"]
+      ["The cockpit's settings today", "No MCP servers configured and no gateway setting, so the gateway stays off.", "Same"],
+      { "tone": "info", "cells": ["What the merged app shows with the switch off", "No Tools entry in the settings sidebar, settings search or the palette. Typing the page's address still opens it, with the four servers listed as above.", "The pull's smoke run of the merged app, Settings journey; runbook decision log"] }
     ]}
   />
 
@@ -179,15 +180,15 @@ Both land as upstream shipped them under any answer; the question is only whethe
     density="compact"
     columns={["Option", "What you see", "What it costs"]}
     rows={[
-      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Take as shipped**" }, "The page and the Labs switch; nothing changes for any agent.", "Nothing."],
-      ["**Hide the Tools page**", "No page.", "One or two marked lines in upstream's settings navigation, carried every pull."],
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Take as shipped**" }, "One new Labs switch, off; the page only if you turn it on. Nothing changes for any agent.", "Nothing."],
+      ["**Hide the Tools page for good**", "No page even with the switch on.", "One or two marked lines in upstream's settings navigation, carried every pull, to hide what is already hidden by default."],
       ["**Make pi read it**", "Pi threads get the servers you add there.", "Its own goal with evals, because it puts more tools beside Loom's roles."]
     ]}
   />
 
-  **If nothing is decided:** the page appears as shipped.
+  **If nothing is decided:** it lands as shipped, hidden until you turn the switch on.
 
-  <ReviewChoice itemId="tools-page" label="3 · Settings → Tools: take as shipped" placeholder="To choose another option, Reject and name it: hide the page, or make pi read it…" />
+  <ReviewChoice itemId="tools-page" label="3 · Settings → Tools: take as shipped" placeholder="To choose another option, Reject and name it: hide the page for good, or make pi read it…" />
 </Card>
 
 ## 4. Housekeeping, and one thing to watch
@@ -268,7 +269,7 @@ If the recommendations are right as they stand, this is the only thing to click.
     {
       "id": "all-as-recommended",
       "title": "Take the recommended answer on all five?",
-      "subtitle": "Under them, pi keeps its 30-minute idle release; Move to project and the Settings → Tools page land as upstream shipped them, with a refusal to move a workstream root built afterwards; deploys build only the server and web app, about 17 seconds faster; each pull watches upstream's second phone app.",
+      "subtitle": "Under them, pi keeps its 30-minute idle release; Move to project lands as upstream shipped it, with a refusal to move a workstream root built afterwards; the Settings → Tools page lands as shipped, hidden until you turn on Labs → MCP gateway; deploys build only the server and web app, about 17 seconds faster; each pull watches upstream's second phone app.",
       "mode": "single",
       "options": [
         { "id": "all", "label": "Yes, all five as recommended", "recommended": true, "detail": "This is also your word for an agent to set the deploy build line in your live install's settings." },
