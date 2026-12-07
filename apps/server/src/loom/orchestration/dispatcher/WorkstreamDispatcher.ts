@@ -432,14 +432,16 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
     },
     startedAtMs: memory.startedAtMs,
     lastHeartbeatMs: memory.lastHeartbeatMs,
-    delivered: Effect.fn("WorkstreamDispatcher.delivered")(function* (threadId) {
+    // No span on a cache hit: hits run tens of times a second and would flood the trace file.
+    delivered: (threadId) => {
       const stamp = String(shells.get(threadId)?.latestUserMessageAt ?? null);
       const cached = memory.deliveredCache.get(threadId);
-      if (cached?.stamp === stamp) return cached.items;
-      const items = yield* deliveredItems(threadId);
-      memory.deliveredCache.set(threadId, { stamp, items });
-      return items;
-    }),
+      return cached?.stamp === stamp
+        ? Effect.succeed(cached.items)
+        : deliveredItems(threadId).pipe(
+            Effect.tap((items) => Effect.sync(() => memory.deliveredCache.set(threadId, { stamp, items }))),
+          );
+    },
     sent: (id) => Effect.map(receipts.getByCommandId(CommandId.make(id)), Option.isSome),
     dispatch: (rail, command, count = 1) =>
       dispatchServerCommand(command).pipe(
