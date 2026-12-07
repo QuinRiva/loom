@@ -47,7 +47,7 @@ import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
 import { readLoomGoal } from "../loom/loomGoalState"; // loom: goal submenu
 import { showWithLoomGoalMenu, useLoomGoalActions } from "../loom/sidebarGoalActions"; // loom
-import { configuredHostedAppUrl } from "../hostedPairing";
+import { shareOrigin } from "../loom/shareOrigin"; // loom: copied links open on this server
 import {
   deriveLogicalProjectKeyFromSettings,
   derivePhysicalProjectKey,
@@ -336,7 +336,7 @@ export function useThreadActionMenu(input: {
           return;
         case "copy-thread":
           void copyThreadReference(
-            threadChipCopyTarget(threadRef, thread.title, configuredHostedAppUrl(), m),
+            threadChipCopyTarget(threadRef, thread.title, shareOrigin(), m), // loom
           );
           return;
         case "copy-thread-id":
