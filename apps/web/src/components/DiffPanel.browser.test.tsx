@@ -118,6 +118,11 @@ vi.mock("~/state/queries", () => ({
   useProjectPathSearch: vi.fn(), // loom: Loom's review imports reach projectFilesQueryState
 }));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => async () => {} }));
+// loom: the author card would take the gutter click upstream's annotation-draft case makes
+vi.mock("../loom/review/AuthorCard", async (original) => ({
+  ...(await original<typeof import("../loom/review/AuthorCard")>()),
+  useAuthorCardSlot: () => undefined,
+}));
 vi.mock("~/editorPreferences", () => ({
   useOpenInPreferredEditor: () => async (target: string) => {
     state.editorOpens.push(target);

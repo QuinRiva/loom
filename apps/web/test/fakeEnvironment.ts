@@ -9,6 +9,7 @@ import {
   MessageId,
   OrchestrationV2DispatchCommandError,
   ORCHESTRATION_PROTOCOL_VERSION,
+  LOOM_WS_METHODS, // loom: archived-root shells
   ORCHESTRATION_V2_WS_METHODS,
   ProjectId,
   ProviderInstanceId,
@@ -458,6 +459,8 @@ const subscribe = <A>(first: ReadonlyArray<A>, register?: (queue: Queue.Queue<A>
   );
 
 const handlers: Record<string, (input: never) => unknown> = {
+  // loom: no thread here is an archived root, so a route waiting on one learns it is missing
+  [LOOM_WS_METHODS.threadShell]: () => Effect.succeed({ thread: null }),
   // Recorded, and accepted only when the scenario asks, since a pending command holds every
   // later command on its thread. Accepted commands' events never arrive.
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command: OrchestrationV2Command) =>
