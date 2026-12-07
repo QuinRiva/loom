@@ -95,7 +95,11 @@ const loomSkillsListing = (roleSkills: ReadonlyArray<string>) => {
 
 it.effect("Loom's per-turn agent context stays under its limits", () =>
   Effect.gen(function* () {
-    const mcp = yield* serveMcp({}, { threadId: LOOM_TEST_THREAD });
+    // A Loom thread's credential, as ProviderSessionManager issues it.
+    const mcp = yield* serveMcp(
+      {},
+      { threadId: LOOM_TEST_THREAD, capabilities: ["workstream", "pull-requests"] },
+    );
     const registered = [...(yield* mcp.listTools), ...EXTENSION_TOOLS];
     const measure = (role: string, isChild: boolean) => {
       const { overlay, parts } = addendumParts({

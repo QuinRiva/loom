@@ -19,6 +19,7 @@ import {
   DOCUMENT_QUERY_TOOLS,
   isReadOnlyCaller,
   requireWorkstreamCaller,
+  workstreamCallersOnly,
   type WorkstreamCaller,
 } from "./authorisation.ts";
 import { LOOM_TOOL_DEFS, LoomToolError, type LoomToolDef, type LoomToolHandlers } from "./defs.ts";
@@ -106,7 +107,7 @@ const registerLoomToolkit = Effect.fn("LoomToolkit.register")(function* (
           "loom/promptGuidelines": def.promptGuidelines,
         },
       }),
-      annotations: Context.empty(),
+      annotations: Context.make(McpSchema.EnabledWhen, workstreamCallersOnly),
       handle: (payload) =>
         Effect.withFiber((fiber) =>
           callLoomTool(def, handlers, payload).pipe(
