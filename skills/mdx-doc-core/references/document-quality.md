@@ -337,11 +337,13 @@ slice is sized to stay legible at the resolution a model reads an image. The
 cut falls wherever the page height does, so a block or heading continued
 across two slices is the slicing, not a defect. Do not load browser tools to
 look at the page instead: the slices show the same render, and a loaded tool
-stays in your context for every later turn. If the run cannot write the
-slices (no chromium on this machine), the visual check is out of reach in
-this thread; say so in your report. Reserve a browser or a live instance for
-what genuinely needs interaction: annotation, `<Prototype>` flows, a
-`<QuestionForm>`, a layout question that depends on the real panel width.
+stays in your context for every later turn. The first `--png` run after a
+Playwright upgrade downloads its headless browser (about 120 MiB) and says so.
+If the run still cannot write the slices (the download failed, say offline),
+the visual check is out of reach in this thread; say so in your report.
+Reserve a browser or a live instance for what genuinely needs interaction:
+annotation, `<Prototype>` flows, a `<QuestionForm>`, a layout question that
+depends on the real panel width.
 
 Fix overlap, excessive whitespace, clipped fragments, misleading inactive
 controls, poor contrast and unreadable diagrams before handing off. The page

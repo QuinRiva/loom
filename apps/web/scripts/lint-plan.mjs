@@ -216,9 +216,9 @@ async function renderFindings(mdxSource, planDir) {
 }
 
 /** Standalone page with the app's stylesheet, `MdxPlanRenderer`'s root wrapper and its
- * `data-plan-bleed` stamps, so blocks get the in-app measure and bleed. The bleed budget
- * keys off `100vw` as the panel's keys off the panel, so the app's HTML preview lays it
- * out at the panel's width. */
+ * `data-plan-bleed` stamps, so blocks get the in-app measure and bleed; the bleed budget keys
+ * off `100vw` so the app's HTML preview lays it out at the panel's width. The body's inline
+ * `overflow` undoes the app shell's `overflow: hidden`, which stops a standalone page scrolling. */
 async function writeStandalonePage(html, target, planPath) {
   const css = (await server.transformRequest("/src/index.css?direct"))?.code ?? "";
   const { stampBleedingBlocks } = await server.ssrLoadModule(
@@ -246,7 +246,7 @@ async function writeStandalonePage(html, target, planPath) {
 <title>${NodePath.basename(planPath)}</title>
 <style>${css}</style>
 </head>
-<body class="bg-background text-foreground" style="--timeline-available-width: 100vw">
+<body class="bg-background text-foreground" style="--timeline-available-width: 100vw; overflow: visible">
 <div data-plan-root class="plan-mdx mx-auto max-w-4xl px-6 py-5">${body}</div>
 </body>
 </html>
@@ -268,7 +268,25 @@ const PNG_SLICE_HEIGHT = 1100;
  * render surface to the whole document and fails intermittently past ~10k px. */
 async function writeScreenshots(pageFile) {
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch();
+  // Nothing else installs the headless shell a Playwright bump pins, so fetch it with the
+  // installer of the same package; Playwright locks the cache against concurrent installs.
+  const browser = await chromium.launch().catch((error) => {
+    if (!String(error?.message).includes("Executable doesn't exist")) throw error;
+    console.error(
+      "lint-plan: installing Playwright's headless Chromium for --png (one-time download)",
+    );
+    NodeChildProcess.execFileSync(
+      process.execPath,
+      [
+        NodeURL.fileURLToPath(new URL("cli.js", import.meta.resolve("playwright/package.json"))),
+        "install",
+        "chromium-headless-shell",
+        "--no-progress",
+      ],
+      { stdio: ["ignore", 2, 2] },
+    );
+    return chromium.launch();
+  });
   try {
     const page = await browser.newPage({
       viewport: { width: PNG_WIDTH, height: PNG_SLICE_HEIGHT },
