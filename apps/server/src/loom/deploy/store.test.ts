@@ -20,6 +20,7 @@ import {
   planRetention,
   publish,
   readPublished,
+  releaseOfArgv,
   type ReleaseRecord,
   run,
   storePaths,
@@ -102,6 +103,7 @@ describe("planRetention", () => {
       ),
       keepReleases: 3,
       copies: [],
+      launcher: undefined,
     });
     expect(removed.toSorted()).toEqual(["r1", "r2"]);
   });
@@ -121,6 +123,7 @@ describe("planRetention", () => {
         copy("u4", "2026-11-04T00:00:00Z", "r3", "r4"),
         copy("u5", "2026-11-05T00:00:00Z", "r4", "r5"),
       ],
+      launcher: undefined,
     });
     expect(removed).toEqual([]);
   });
@@ -135,8 +138,40 @@ describe("planRetention", () => {
       ),
       keepReleases: 3,
       copies: [],
+      launcher: undefined,
     });
     expect(removed).toEqual(["n1"]);
+  });
+
+  it("never removes the release the running launcher was started from", () => {
+    const plan = (launcher: string | undefined) =>
+      planRetention({
+        manifest: manifestOf(
+          record("r1", "ready"),
+          record("r2", "ready"),
+          record("r3", "ready"),
+          record("r4", "previous"),
+          record("r5", "current"),
+        ),
+        keepReleases: 3,
+        copies: [],
+        launcher,
+      });
+    expect(plan(undefined).toSorted()).toEqual(["r1", "r2"]);
+    expect(plan("r1")).toEqual(["r2"]);
+  });
+
+  it("reads the launcher's release from its command line", () => {
+    const releases = "/home/Carl/loom-releases/releases";
+    expect(
+      releaseOfArgv(
+        ["node", `${releases}/r1/apps/server/dist/bin.mjs`, "__service-launcher"],
+        releases,
+      ),
+    ).toBe("r1");
+    expect(releaseOfArgv(["node", "/elsewhere/bin.mjs", "__service-launcher"], releases)).toBe(
+      undefined,
+    );
   });
 });
 
