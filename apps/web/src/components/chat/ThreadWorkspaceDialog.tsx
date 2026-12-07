@@ -37,6 +37,7 @@ export function MissingWorkspaceWarning({
   path,
   changeProject,
   canMove,
+  workstreamRoot, // loom
   checking,
   onCheck,
 }: {
@@ -44,6 +45,8 @@ export function MissingWorkspaceWarning({
   readonly path: string;
   readonly changeProject: boolean;
   readonly canMove: boolean;
+  /** loom: its sub-threads only follow a project-folder repair, so it cannot move alone. */
+  readonly workstreamRoot: boolean;
   readonly checking: boolean;
   readonly onCheck: () => void;
 }) {
@@ -60,24 +63,28 @@ export function MissingWorkspaceWarning({
           <div className="flex flex-wrap gap-1.5">
             {canMove ? (
               <>
-                <Button
-                  size="xs"
-                  onClick={() =>
-                    openThreadWorkspaceDialog(
-                      thread,
-                      changeProject ? "project-directory" : "directory",
-                    )
-                  }
-                >
-                  {changeProject ? <T>Change project folder</T> : <T>Choose folder</T>}
-                </Button>
-                <Button
-                  size="xs"
-                  variant="outline"
-                  onClick={() => openThreadWorkspaceDialog(thread, "scratch")}
-                >
-                  <T>Continue without project</T>
-                </Button>
+                {changeProject || !workstreamRoot ? ( // loom: a root stays with its sub-threads
+                  <Button
+                    size="xs"
+                    onClick={() =>
+                      openThreadWorkspaceDialog(
+                        thread,
+                        changeProject ? "project-directory" : "directory",
+                      )
+                    }
+                  >
+                    {changeProject ? <T>Change project folder</T> : <T>Choose folder</T>}
+                  </Button>
+                ) : null}
+                {workstreamRoot ? null : ( // loom
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => openThreadWorkspaceDialog(thread, "scratch")}
+                  >
+                    <T>Continue without project</T>
+                  </Button>
+                )}
               </>
             ) : null}
             <Button size="xs" variant="ghost" disabled={checking} onClick={onCheck}>

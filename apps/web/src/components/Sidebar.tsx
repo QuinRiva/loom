@@ -329,6 +329,7 @@ import { rowAttentionOf } from "@t3tools/client-runtime/state/loom/rollup"; // l
 import { sidebarHostRowThreadId, sidebarTopLevelThreads } from "./Sidebar.logic.loom"; // loom: side-thread sub-rows; side threads nest under their host
 import { GoalFormDialogHost } from "../loom/GoalFormDialogHost";
 import { readLoomGoal } from "../loom/loomGoalState";
+import { readHasLoomChildren } from "../loom/loomChildren"; // loom
 import { showWithLoomGoalMenu, useLoomGoalActions } from "../loom/sidebarGoalActions";
 
 declare module "@tanstack/react-router" {
@@ -3012,6 +3013,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               ),
               canMoveWorkspace:
                 thread.lineage.relationshipToParent !== "subagent" &&
+                !readHasLoomChildren(threadRef) && // loom: a root's sub-threads cannot follow it
                 threadCanStartHandoff(thread.handoff) &&
                 readCanMoveThreadWorkspace(threadRef.environmentId),
               canContinueElsewhere:

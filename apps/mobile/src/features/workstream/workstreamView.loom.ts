@@ -13,6 +13,7 @@ import {
   workstreamRollupOf,
 } from "@t3tools/client-runtime/state/loom/rollup";
 import {
+  hasLoomChildren,
   type WorkstreamIndex,
   workstreamIndexOf,
 } from "@t3tools/client-runtime/state/loom/workstream";
@@ -21,6 +22,7 @@ import {
   type WorkstreamNode,
   type WorkstreamNodeIndex,
 } from "@t3tools/client-runtime/state/loom/workstreamNodes";
+import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
@@ -52,6 +54,25 @@ export const workstreamEnvironmentIndexAtom = Atom.family((environmentId: Enviro
     };
   }).pipe(Atom.withLabel(`loom-workstream-index:${environmentId}`)),
 );
+
+const hasLoomChildrenAtom = Atom.family((key: string) => {
+  const [environmentId, threadId] = parseWorkstreamKey(key);
+  return Atom.make((get) => {
+    const children = get(workstreamEnvironmentIndexAtom(environmentId))?.rollup.childrenByParent;
+    return hasLoomChildren(threadId, children?.get(threadId) ?? []);
+  }).pipe(Atom.withLabel(`loom-has-children:${key}`));
+});
+const NO_CHILDREN_ATOM = Atom.make(false).pipe(Atom.withLabel("loom-has-children:none"));
+
+/** A workstream root, whose workspace the server will not move without its sub-threads. */
+export const useHasLoomChildren = (
+  ref: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId } | null,
+) =>
+  useAtomValue(
+    ref === null
+      ? NO_CHILDREN_ATOM
+      : hasLoomChildrenAtom(workstreamKey(ref.environmentId, ref.threadId)),
+  );
 
 const EMPTY_BADGES: ReadonlyMap<ThreadId, WorkstreamBadge> = new Map();
 

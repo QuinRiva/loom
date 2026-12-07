@@ -120,6 +120,7 @@ import { QueuedMessageIcon } from "./queued-message-icon";
 import { shouldFadeThreadRow } from "./thread-row-emphasis";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import { useWorkstreamBadge, WorkstreamRowEntries } from "./WorkstreamBadge.loom"; // loom: 3d-3, goal tasks count
+import { useHasLoomChildren } from "../workstream/workstreamView.loom"; // loom
 import {
   ThreadHostPressureIcon,
   showThreadHostPressureNote,
@@ -1341,9 +1342,14 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const handleRename = useCallback(() => onRenameThread(thread), [onRenameThread, thread]);
   const { canOperateThread, triageOnly, canShareWithGuest } = props;
   const canContinueElsewhere = props.canMoveThreads && threadCanStartHandoff(thread.handoff);
+  const workstreamRoot = useHasLoomChildren({
+    environmentId: thread.environmentId,
+    threadId: thread.id,
+  }); // loom: a root's sub-threads cannot follow it
   const canMoveWorkspace =
     useCanMoveThreadWorkspace(thread.environmentId) &&
     thread.lineage.relationshipToParent !== "subagent" &&
+    !workstreamRoot && // loom
     threadCanStartHandoff(thread.handoff) &&
     thread.archivedAt === null;
   const navigation = useNavigation();

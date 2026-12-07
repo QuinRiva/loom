@@ -27,6 +27,15 @@ export const childrenOf = <T extends Pick<OrchestrationV2ThreadShell, "lineage">
   threads: ReadonlyArray<T>,
 ): ReadonlyArray<T> => threads.filter((thread) => thread.lineage.parentThreadId === parentThreadId);
 
+/** A workstream root: one of `threads` is its Loom child, so its workspace cannot move alone. */
+export const hasLoomChildren = (
+  threadId: ThreadId,
+  threads: ReadonlyArray<Pick<OrchestrationV2ThreadShell, "lineage" | "workstream">>,
+): boolean =>
+  threads.some(
+    (thread) => thread.lineage.parentThreadId === threadId && thread.workstream !== undefined,
+  );
+
 export const startNodeOf = (workstream: LoomThreadShellFields) => ({
   ...workstream,
   id: workstream.threadId,
