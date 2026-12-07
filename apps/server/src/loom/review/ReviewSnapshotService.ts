@@ -39,10 +39,10 @@ import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import { storageCleanupActivityAt } from "../../storageCleanup.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import { LOOM_REVIEW_REFS_PREFIX } from "../../vcs/loomPrivateRefs.loom.ts";
 import { refuseForeignHomeSideEffect } from "../../workspace/foreignHomeGuard.loom.ts";
 import { enumerateReviewSources, type ReviewSource } from "./ReviewSources.ts";
 
-export const REVIEW_REFS_PREFIX = "refs/t3/loom-review";
 export const SNAPSHOTS_PER_SOURCE = 50;
 export const QUIET_DAYS = 14;
 const MAX_ARTIFACT_FILE_BYTES = 5 * 1024 * 1024;
@@ -141,7 +141,8 @@ const describeMessage = (text: string) => {
 };
 
 const key = (value: string) => Base64Url.encode(value);
-const reviewThreadRefPrefix = (threadId: ThreadId) => `${REVIEW_REFS_PREFIX}/${key(threadId)}/`;
+const reviewThreadRefPrefix = (threadId: ThreadId) =>
+  `${LOOM_REVIEW_REFS_PREFIX}/${key(threadId)}/`;
 const reviewSnapshotRef = (threadId: ThreadId, sourceId: string, messageId: string) =>
   `${reviewThreadRefPrefix(threadId)}${key(sourceId)}/${key(messageId)}`;
 const reviewLiveRef = (threadId: ThreadId, sourceId: string) =>

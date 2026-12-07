@@ -1,10 +1,10 @@
 import type { PlanCommentAnchor } from "@t3tools/contracts";
 
 /**
- * Renders a {@link PlanCommentAnchor} into the agent-facing text for an MDX-plan annotation, ported
- * and trimmed from BuilderIO's `formatPlanCommentAnchorForAgent`. In `shared` because both the
- * composer-context provider projection and apps/web's `<review_comment>` serialisation use it.
- * Section and quoted passage are the record's own lines, so the anchor adds only what they lack.
+ * Renders a {@link PlanCommentAnchor} into the agent-facing text the composer-context provider
+ * projection gives an MDX-plan annotation, ported and trimmed from BuilderIO's
+ * `formatPlanCommentAnchorForAgent`. Section and quoted passage are the record's own lines, so the
+ * anchor adds only what they lack.
  */
 
 /**

@@ -470,6 +470,7 @@ export default function DiffPanel({
     cwd: activeCwd ?? null,
     ignoreWhitespace: diffIgnoreWhitespace,
     enabled: (gitStatusData?.isRepo ?? true) && canReadFiles && toolCallSelection === null,
+    visible, // loom: hidden, the interval reads wait like upstream's queries
   });
   // Turn and git diffs name files from the repository root; a tool call's diff names them as
   // its provider recorded them, absolute or relative to the workspace.
@@ -974,6 +975,7 @@ export default function DiffPanel({
     threadRef: routeThreadRef ?? null,
     baseRef: loomReview ? null : selectedBaseRef,
     eligible:
+      visible && // loom: no blame for a hidden panel
       canReadFiles &&
       !toolCallSelection &&
       (loomReview

@@ -7,12 +7,13 @@
  */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type {
+  LoomReviewDiffResult,
   LoomReviewInterval,
   ReviewDiffPreviewResult,
   ReviewDiffPreviewSource,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import { useEnvironmentQuery, type EnvironmentQueryView } from "../../state/query";
@@ -47,18 +48,21 @@ export function useLoomReviewSelection({
   cwd,
   ignoreWhitespace,
   enabled,
+  visible,
 }: {
   threadRef: ScopedThreadRef | null;
   cwd: string | null;
   ignoreWhitespace: boolean;
   enabled: boolean;
+  /** Hidden, the panel reads nothing and keeps its last diff, as upstream's queries do. */
+  visible: boolean;
 }) {
   const threadKey = threadRef ? scopedThreadKey(threadRef) : null;
   const intervalId = useReviewBaselineStore((state) =>
     threadKey === null ? null : state.intervalIdByThreadKey[threadKey],
   );
   const sources = useReviewBaselineStore((state) => state.sources);
-  const intervals = useLoomReviewIntervals(enabled ? threadRef : null);
+  const intervals = useLoomReviewIntervals(enabled && visible ? threadRef : null);
   const hasIntervals = (intervals.data?.intervals.length ?? 0) > 0;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- seeds the live interval into the review store once intervals load, never over a user's choice
   useEffect(() => {
@@ -70,9 +74,9 @@ export function useLoomReviewSelection({
   // An interval capped away falls back to upstream's scope; the live one can load before the list.
   const active =
     enabled && intervalId != null && (interval !== undefined || intervals.data === null);
-  const diff = useEnvironmentQuery(
+  const diffTarget =
     active && threadRef
-      ? loomReviewQueries.diff({
+      ? {
           environmentId: threadRef.environmentId,
           input: {
             threadId: threadRef.threadId,
@@ -80,9 +84,21 @@ export function useLoomReviewSelection({
             sourceKinds: REVIEW_SOURCE_KINDS[sources],
             ignoreWhitespace,
           },
-        })
-      : null,
+        }
+      : null;
+  const fetched = useEnvironmentQuery(
+    visible && diffTarget ? loomReviewQueries.diff(diffTarget) : null,
   );
+  const diffKey = diffTarget ? JSON.stringify(diffTarget) : null;
+  const [retained, setRetained] = useState<{ key: string; data: LoomReviewDiffResult } | null>(
+    null,
+  );
+  if (diffKey !== null && fetched.data !== null && retained?.data !== fetched.data)
+    setRetained({ key: diffKey, data: fetched.data });
+  const diff = {
+    ...fetched,
+    data: fetched.data ?? (retained !== null && retained.key === diffKey ? retained.data : null),
+  };
   const getFileContents = useAtomCommand(loomReviewQueries.fileContents);
   const label = useLoomIntervalLabel(interval);
   if (!active || !threadRef || cwd === null) return null;

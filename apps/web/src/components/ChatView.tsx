@@ -47,6 +47,7 @@ import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
 import { useHubLoginBannerItems } from "../loom/HubLoginBanner"; // loom
 import { ReferenceLinksProvider } from "../loom/referenceLinks"; // loom:
 import { useLoomRightPanelSurfaces } from "../loom/useLoomRightPanelSurfaces"; // loom: 3d-2 seam 18
+import { useHasLoomChildren } from "../loom/loomChildren"; // loom
 import { useLoomThreadFamily } from "../loom/useLoomThreadFamily"; // loom: workstream family (DL-1706)
 import { useReviewPanelWidthKey } from "../loom/review/useReviewFollow"; // loom: diff author query
 import { LoomStagedCards } from "../loom/LoomStagedCards"; // loom: 3d-4 staged cards
@@ -1361,6 +1362,7 @@ export default function ChatView(props: ChatViewProps) {
       : null;
   const activeProject = useProject(activeProjectRef);
   const canMoveWorkspace = useAtomValue(canMoveThreadWorkspaceAtom(environmentId));
+  const workstreamRoot = useHasLoomChildren(activeThreadRef); // loom
   const workspacePath = activeThread?.worktreePath ?? activeProject?.workspaceRoot;
   const missingPath = missingWorkspacePath(serverRuntime?.lastError);
   const workspaceError =
@@ -1392,6 +1394,7 @@ export default function ChatView(props: ChatViewProps) {
             activeThreadShell?.archivedAt === null &&
             activeThreadShell.lineage.relationshipToParent !== "subagent" &&
             threadCanStartHandoff(activeThreadShell.handoff),
+          workstreamRoot, // loom
         }
       : null;
   const activeProjectSettings = resolveProjectSettings(
