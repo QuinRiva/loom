@@ -26,7 +26,8 @@ const isTextGenerationError = Schema.is(TextGenerationError);
 
 // Pi's `errorMessage` is the provider's raw response text and can echo
 // credentials, so only a leading HTTP status reaches the error detail.
-const piTurnErrorDetail = (errorMessage: string | undefined) => {
+// loom: exported for Loom's one-shot pi call (apps/server piOneShot.ts).
+export const piTurnErrorDetail = (errorMessage: string | undefined) => {
   const status = errorMessage?.match(/^([45]\d\d)\b/)?.[1];
   return status === undefined
     ? "Pi could not generate text: the model provider reported an error."
