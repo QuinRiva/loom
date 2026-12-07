@@ -23,7 +23,12 @@ import {
   NO_RESPONSE_BLOCK,
   SUBMIT_REFUSED_WHILE_HELD,
   SUBMIT_REFUSED_WHILE_RAISED,
+  submitRefusedUntold,
 } from "../../../../loom/prompt/prose.ts";
+import {
+  digestMessage,
+  untoldTerminalItems,
+} from "../../../../loom/orchestration/dispatcher/terminalItems.ts";
 import { formatWakeTimestamp } from "../../../../loom/orchestration/dispatcher/wakes.ts";
 import {
   appendWorkstreamReport,
@@ -138,6 +143,33 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
   if (held && outcome === "awaiting_acceptance" && humanInTurn) {
     yield* asToolError(writeWorkstreamReport(caller.threadId, input.markdown));
     return HELD_AGAIN_ECHO;
+  }
+  // A finished thread gets no FYI digest, so children it was never told of are told now: the digest
+  // is steered in under its own id (the dispatcher's "told" ledger) and this submit refused once.
+  const untold = completes ? yield* asToolError(untoldTerminalItems(caller.threadId, tree)) : [];
+  if (
+    untold.length > 0 &&
+    (yield* dispatch(digestMessage(caller.threadId, untold, "steered")).pipe(
+      Effect.as(true),
+      Effect.catch((error) =>
+        Effect.logWarning("loom.submit.untold-digest-failed", {
+          threadId: caller.threadId,
+          error: error.message,
+        }).pipe(Effect.as(false)),
+      ),
+    ))
+  ) {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const children = yield* Effect.forEach(untold, (item) => {
+      const child = tree.find(
+        (node) => node.threadId === (item.member?.id ?? item.extra?.childId),
+      )!;
+      return Effect.map(asToolError(orchestrator.getThreadShell(child.threadId)), (shell) => ({
+        ...child,
+        title: shell?.title ?? child.threadId,
+      }));
+    });
+    return yield* fail(submitRefusedUntold(children));
   }
 
   const reportPath = yield* asToolError(

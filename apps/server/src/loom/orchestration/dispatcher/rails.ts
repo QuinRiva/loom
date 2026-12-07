@@ -21,12 +21,9 @@ import {
 import { isBriefNeeded, isEligibleToStart } from "@t3tools/shared/workstreamStart.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 
 import { OrchestratorV2 } from "../../../orchestration-v2/Orchestrator.ts";
-import { resolveThreadAnchor } from "../../goals/goalTaskTree.ts";
 import { LoomStoreV2 } from "../../projection/LoomStore.ts";
-import { readWorkstreamReportAt } from "../../workstream/report.ts";
 import {
   briefNeededRungKey,
   briefNeededSinceMs,
@@ -38,7 +35,6 @@ import {
   briefNeededCommandId,
   controlMessage,
   deadlockCommandId,
-  digestCommandId,
   notifyCommandId,
   notifyExpireCommandId,
   notifyMarkCommandId,
@@ -47,20 +43,16 @@ import {
   wedgeHealCommandId,
   yieldCommandId,
 } from "./controlMessage.ts";
+import { inFlightTool } from "../liveness/inFlightTool.ts";
 import { isWedgeFlagged } from "../wedgeFlag.ts";
 import { buildDeadlockMessage, deadlockEpisode } from "./deadlock.ts";
 import {
-  buildDigestPayload,
   buildDigestPiggyback,
-  buildStandaloneDigest,
-  digestEpisodeHash,
   digestItems,
   digestShouldFlush,
   FYI_DIGEST_FLUSH_MS,
   parentWorkstreamQuiet,
   renderDeadEpisodeDigestLine,
-  renderRecoveredDigestLine,
-  terminalEpisodeKey,
 } from "./digest.ts";
 import {
   buildChildWakeMessage,
@@ -69,7 +61,6 @@ import {
   workstreamLane,
 } from "./wakes.ts";
 import {
-  type DeliveredItem,
   landed,
   type PassContext,
   type PassStep,
@@ -77,6 +68,13 @@ import {
   perThread,
   type WorkstreamNode,
 } from "./WorkstreamDispatcher.ts";
+import {
+  digestMessage,
+  readReport,
+  splitPending,
+  terminalItem,
+  toldAbout,
+} from "./terminalItems.ts";
 import { buildYieldPayload, buildYieldWakeMessage, type YieldGateContext } from "./yield.ts";
 
 /** Attention reasons whose raise steers a notice to the parent; `awaiting_orchestrator` is the yield rail's. */
@@ -108,39 +106,8 @@ const fyiParent = (ctx: PassContext, parentId: ThreadId) =>
 const parentIdleOrPastGrace = (ctx: PassContext, parentId: ThreadId, onsetMs: number) =>
   ctx.shells.get(parentId)?.activityRunStatus == null ||
   nowMs(ctx) - onsetMs >= PARENT_BUSY_GRACE_MS;
-/** A child's live anchor task with its subtree, or null when it is unanchored or the task is gone. */
-const anchorOf = Effect.fn("loom.dispatcher.anchorOf")(function* (child: LoomThreadWorkstream) {
-  if (child.goalId === null || child.anchorTaskId === null) return null;
-  const goal = yield* (yield* LoomStoreV2).goals.get(child.goalId);
-  return goal === null ? null : resolveThreadAnchor(goal.tasks, child.anchorTaskId);
-});
-const readReport = (path: string | null) =>
-  path === null ? Effect.succeed(null) : Effect.map(readWorkstreamReportAt(path), Option.getOrNull);
-
-/**
- * A delivered item that told the parent how its child stands: a `terminal` /
- * `gate-resolved` / `recovered` digest item (standalone or piggybacked), a
- * yield card or an attention notice.
- */
-const isStatusWord = ({ payload, item }: DeliveredItem) =>
-  item.kind === "terminal" ||
-  item.kind === "gate-resolved" ||
-  item.kind === "recovered" ||
-  (item.kind === undefined && (payload.kind === "yield" || payload.notice === "attention"));
-
-/** The parent was told how `threadId` ended, at or after `sinceMs`. */
-const toldAbout = (delivered: ReadonlyArray<DeliveredItem>, threadId: ThreadId, sinceMs: number) =>
-  delivered.some(
-    (word) => word.item.threadId === threadId && word.atMs >= sinceMs && isStatusWord(word),
-  );
-
 const stash = (ctx: PassContext, parentId: ThreadId, item: PendingDigestItem) =>
   ctx.pendingDigests.set(parentId, [...(ctx.pendingDigests.get(parentId) ?? []), item]);
-
-const splitPending = (items: ReadonlyArray<PendingDigestItem>) => ({
-  members: items.flatMap((item) => (item.member === undefined ? [] : [item.member])),
-  extras: items.flatMap((item) => (item.extra === undefined ? [] : [item.extra])),
-});
 
 /** Forgets items a message just carried. */
 const settle = (ctx: PassContext, parentId: ThreadId, items: ReadonlyArray<PendingDigestItem>) => {
@@ -178,83 +145,26 @@ const childItem = (
 });
 
 /**
- * Terminal deltas → FYI items: a child with a recorded submit whose outcome the parent has not
- * heard since, held while it is party to an unresolved gate (a resolved pair reports as one
- * `gate-resolved` item), or `recovered` when the parent last heard of it via an `error` notice;
- * plus dead episodes and liveness advisories. Imported rows (null stamps) never qualify.
+ * Terminal deltas → FYI items (`terminalItem`) for every parent that can take one, plus dead
+ * episodes and liveness advisories.
  */
 export const terminalDeltas: PassStep = {
   name: "terminalDeltas",
   run: Effect.fn("loom.dispatcher.terminalDeltas")(function* (ctx: PassContext) {
     for (const child of ctx.rows) {
-      const { parentThreadId: parentId, lastOutcome, outcome } = child;
-      if (parentId === null || outcome === null || lastOutcome?.eventId == null) continue;
-      if (!fyiParent(ctx, parentId)) continue;
-      const siblings = siblingNodes(ctx, parentId);
-      if (isMemberOfUnresolvedGate(nodeOf(ctx, child), siblings)) continue;
+      const parentId = child.parentThreadId;
+      if (parentId === null || child.outcome === null || !fyiParent(ctx, parentId)) continue;
       yield* perThread(
         "terminalDeltas",
         child.threadId,
         Effect.gen(function* () {
-          const sinceMs = Date.parse(lastOutcome.at);
-          const delivered = yield* ctx.delivered(parentId);
-          if (toldAbout(delivered, child.threadId, sinceMs)) return;
-          // V1's `recovered`: when the parent's last word on this child was its `error`
-          // notice, a `done` supersedes that alarm instead of reporting one more completion.
-          const lastWord = delivered.findLast(
-            (word) =>
-              word.item.threadId === child.threadId && word.atMs < sinceMs && isStatusWord(word),
+          const item = yield* terminalItem(
+            child,
+            siblingNodes(ctx, parentId),
+            ctx.nodesById,
+            yield* ctx.delivered(parentId),
           );
-          if (
-            outcome === "done" &&
-            lastWord?.payload.notice === "attention" &&
-            lastWord.item.status === "error"
-          ) {
-            stash(ctx, parentId, {
-              key: terminalEpisodeKey(child),
-              eventAtMs: sinceMs,
-              extra: {
-                kind: "recovered",
-                line: renderRecoveredDigestLine({
-                  ...child,
-                  id: child.threadId,
-                  eventAt: lastOutcome.at,
-                }),
-                childId: child.threadId,
-                role: child.role,
-              },
-            });
-            return;
-          }
-          const resolvedRoutes =
-            lastOutcome.decision === "resolve" && child.lastRoutes[0]?.kind === "resolve"
-              ? child.lastRoutes
-              : [];
-          // A resolved gate reports once every member is done, as one item.
-          if (resolvedRoutes.some((route) => ctx.nodesById.get(route.to)?.outcome === null)) return;
-          stash(ctx, parentId, {
-            key: resolvedRoutes[0]?.eventId ?? terminalEpisodeKey(child),
-            eventAtMs: sinceMs,
-            member: {
-              id: child.threadId,
-              role: child.role,
-              outcome,
-              attention: child.attention,
-              reportPath: child.reportPath,
-              report: yield* readReport(child.reportPath),
-              lastOutcome,
-              gateRounds: child.gateRounds,
-              routes: child.routes,
-              eventAt: lastOutcome.at,
-              releasedDependents:
-                outcome === "done"
-                  ? siblings
-                      .filter((other) => other.blockedBy.includes(child.threadId))
-                      .map((other) => ({ id: other.id, role: other.role }))
-                  : [],
-              anchor: yield* anchorOf(child),
-            },
-          });
+          if (item !== null) stash(ctx, parentId, item);
         }),
       );
     }
@@ -666,10 +576,10 @@ export const deadlockRail: PassStep = {
 };
 
 /**
- * The FYI digest: each parent's withheld items as ONE `start_if_idle` message
- * once its workstream is quiet or the oldest item is `FYI_DIGEST_FLUSH_MS` old.
- * A busy parent defers it (no receipt, recorded in `deferredWakes`); the next
- * pass recomputes the same items, so it lands once, coalesced, when idle.
+ * The FYI digest: each parent's withheld items as ONE `start_if_idle` message once its workstream
+ * is quiet or the oldest item is `FYI_DIGEST_FLUSH_MS` old. A busy parent defers it (no receipt,
+ * recorded in `deferredWakes`) until idle, the next pass recomputing the same items; one waiting in
+ * `bg_wait` is steered it instead, since a message ends that wait by design.
  */
 export const digestFlush: PassStep = {
   name: "digestFlush",
@@ -690,23 +600,21 @@ export const digestFlush: PassStep = {
         })
       )
         continue;
-      const { members, extras } = splitPending(items);
-      const outcome = yield* ctx.dispatch(
-        "digest",
-        controlMessage({
-          threadId: parentId,
-          id: digestCommandId(parentId, digestEpisodeHash(items.map((item) => item.key))),
-          tier: "fyi",
-          origin: "control_notice",
-          text: buildStandaloneDigest(members, extras),
-          payload: buildDigestPayload(members, extras),
-          notification: wakeNotification(
-            `FYI: ${items.length} workstream update${items.length === 1 ? "" : "s"}`,
-          ),
+      yield* perThread(
+        "digestFlush",
+        parentId,
+        Effect.gen(function* () {
+          const waiting =
+            ctx.shells.get(parentId)?.activityRunStatus === "running" &&
+            (yield* inFlightTool(parentId))?.toolName === "bg_wait";
+          const outcome = yield* ctx.dispatch(
+            "digest",
+            digestMessage(parentId, items, waiting ? "steered" : "fyi"),
+            items.length,
+          );
+          if (landed(outcome)) settle(ctx, parentId, items);
         }),
-        items.length,
       );
-      if (landed(outcome)) settle(ctx, parentId, items);
     }
   }),
 };

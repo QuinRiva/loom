@@ -496,6 +496,8 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
     const header = (first as { header?: unknown } | undefined)?.header;
     return { text: renderOpenQuestion(typeof header === "string" ? header : "", 0), tokens: 0 };
   }
+  const file = call.name === "read" ? entry.files?.[String(call.input.path)] : undefined;
+  if (file !== undefined) return { text: file, tokens: 0 };
   const fixed = entry.fixedResults?.[call.name];
   if (fixed !== undefined) return { text: fixed, tokens: 0 };
   if (call.name === "sign_document")

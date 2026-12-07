@@ -73,6 +73,7 @@ import {
   yieldRail,
 } from "./rails.ts";
 import { steerRedelivery } from "./steerRedelivery.ts";
+import { deliveredItems } from "./terminalItems.ts";
 import type { WakeMember } from "./wakes.ts";
 
 /** How often the pass re-runs with no trigger (time-based rails: grace windows, rungs, flush ages). */
@@ -422,14 +423,7 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
       const stamp = String(shells.get(threadId)?.latestUserMessageAt ?? null);
       const cached = memory.deliveredCache.get(threadId);
       if (cached?.stamp === stamp) return cached.items;
-      const { messages } = yield* orchestrator.getThreadRecords(threadId, ["messages"], {
-        messageRoles: ["user"],
-      });
-      const items = messages.flatMap((message) => {
-        const payload = message.loom?.controlPayload;
-        const atMs = DateTime.toEpochMillis(message.createdAt);
-        return payload === undefined ? [] : payload.items.map((item) => ({ payload, item, atMs }));
-      });
+      const items = yield* deliveredItems(threadId);
       memory.deliveredCache.set(threadId, { stamp, items });
       return items;
     }),
