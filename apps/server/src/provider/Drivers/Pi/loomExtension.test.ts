@@ -16,7 +16,7 @@ import { HUMAN_INPUT } from "../../../mcp/toolkits/workstream/families.ts";
 import { assembleLoomExtensionSource, LOOM_EXTENSION_PARTS } from "./loomExtension.ts";
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
-type Exposure = "direct" | "deferred" | "hidden";
+type Exposure = "direct" | "model-only" | "deferred" | "hidden";
 interface StubTool {
   readonly name: string;
   readonly exposure?: Exposure;
@@ -69,13 +69,15 @@ const load = async (
   const tools = new Map<string, StubTool>();
   const all = new Map(Object.entries(registered));
   let active = new Set(
-    [...all].flatMap(([name, exposure]) => (exposure === "direct" ? [name] : [])),
+    [...all].flatMap(([name, exposure]) =>
+      exposure === "direct" || exposure === "model-only" ? [name] : [],
+    ),
   );
   const notices: Array<string> = [];
-  // pi activates a direct tool on registration and never declares a hidden one.
+  // pi activates a direct or model-only tool on registration and never declares a hidden one.
   const register = (name: string, exposure: Exposure = "direct") => {
     all.set(name, exposure);
-    if (exposure === "direct") active.add(name);
+    if (exposure === "direct" || exposure === "model-only") active.add(name);
     if (exposure === "hidden") active.delete(name);
   };
   const pi = {
@@ -171,6 +173,19 @@ describe("Loom pi extension", () => {
     await pi.emit("before_agent_start");
 
     assert.deepEqual(pi.order(), loaded);
+  });
+
+  // A dropped alias reappears in the request's head tool list, so the next request misses the cache.
+  it("keeps the bridge's active alias of a searched-in tool", async () => {
+    const alias = "mcp__t3_code__workstream_spawn";
+    const pi = await load(serving(() => profile()));
+    pi.register(alias, "model-only");
+    await pi.emit("session_start");
+    pi.search(SPAWN);
+
+    await pi.emit("before_agent_start");
+
+    assert.include(pi.active(), alias);
   });
 
   it("moves pi's system message ahead of injected session_start notes, request-locally", async () => {
