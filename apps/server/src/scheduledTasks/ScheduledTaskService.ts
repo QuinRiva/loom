@@ -233,6 +233,12 @@ function resolveThreadMode(
   return stored === "new_thread" && input.threadId != null ? "continue" : stored;
 }
 
+// loom: off the wire contract, so only the server's MCP path can name the prompt's author thread.
+export interface ScheduledTaskUpsertWithAuthor extends ScheduledTaskUpsertInput {
+  /** The thread whose agent sends this prompt; omitted when a person or a threadless caller does. */
+  readonly promptAuthorThreadId?: ThreadId | undefined;
+}
+
 interface ScheduledTaskRow {
   readonly task_id: string;
   readonly title: string;
@@ -248,6 +254,7 @@ interface ScheduledTaskRow {
   readonly interaction_mode: string;
   readonly created_by: string;
   readonly creation_source: string;
+  readonly prompt_author_thread_id: string | null; // loom: named in the fire's author label
   readonly created_at: string;
   readonly updated_at: string;
   readonly next_run_at: string | null;
@@ -283,7 +290,7 @@ export class ScheduledTaskService extends Context.Service<
     readonly list: () => Effect.Effect<ScheduledTaskListResult, ScheduledTaskError>;
     readonly subscribeList: () => Stream.Stream<ScheduledTaskListResult, ScheduledTaskError>;
     readonly upsert: (
-      input: ScheduledTaskUpsertInput,
+      input: ScheduledTaskUpsertWithAuthor, // loom: an agent's save names its thread
     ) => Effect.Effect<ScheduledTaskMutationResult, ScheduledTaskError>;
     readonly setEnabled: (
       input: ScheduledTaskSetEnabledInput,
@@ -447,6 +454,9 @@ const decodeRow = Effect.fnUntraced(
       interactionMode: row.interaction_mode,
       createdBy: row.created_by,
       creationSource: row.creation_source,
+      ...(row.prompt_author_thread_id === null // loom: named in the fire's author label
+        ? {}
+        : { promptAuthorThreadId: row.prompt_author_thread_id }),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       nextRunAt: row.next_run_at,
@@ -585,6 +595,7 @@ export const layer = Layer.effect(
         interaction_mode,
         created_by,
         creation_source,
+        prompt_author_thread_id, -- loom: named in the fire's author label
         created_at,
         updated_at,
         next_run_at,
@@ -627,6 +638,7 @@ export const layer = Layer.effect(
         interaction_mode,
         created_by,
         creation_source,
+        prompt_author_thread_id, -- loom: named in the fire's author label
         created_at,
         updated_at,
         next_run_at,
@@ -707,6 +719,7 @@ export const layer = Layer.effect(
           interaction_mode,
           created_by,
           creation_source,
+          prompt_author_thread_id, -- loom: named in the fire's author label
           created_at,
           updated_at,
           next_run_at,
@@ -732,6 +745,7 @@ export const layer = Layer.effect(
           ${task.interactionMode},
           ${task.createdBy},
           ${task.creationSource},
+          ${task.promptAuthorThreadId ?? null}, -- loom: named in the fire's author label
           ${task.createdAt},
           ${task.updatedAt},
           ${task.nextRunAt},
@@ -762,6 +776,7 @@ export const layer = Layer.effect(
           model_selection_json = excluded.model_selection_json,
           runtime_mode = excluded.runtime_mode,
           interaction_mode = excluded.interaction_mode,
+          prompt_author_thread_id = excluded.prompt_author_thread_id, -- loom: upsert decides it
           updated_at = excluded.updated_at,
           -- Keep a next_run_at that a finishing run moved during this save, unless
           -- another edit changed the schedule or enabled state meanwhile.
@@ -1196,6 +1211,11 @@ export const layer = Layer.effect(
         const messageId = MessageId.make(`scheduled-task-message:${fireKey}`);
         const prompt = webhook?.prompt ?? active.prompt;
         const threadMode = scheduledTaskThreadMode(active);
+        // loom: the author label names the thread that wrote the prompt
+        const loom =
+          active.promptAuthorThreadId === undefined
+            ? {}
+            : { loom: { promptAuthorThreadId: active.promptAuthorThreadId } };
 
         // A bound thread can move to another project (No project to a project) while
         // this fires. Follow it; one move needs at most two retries. Same ids replay safely.
@@ -1211,6 +1231,7 @@ export const layer = Layer.effect(
               threadId,
               messageId,
               scheduledTaskId: active.id,
+              ...loom, // loom:
               text: prompt,
               attachments: [],
               mode: "queue",
@@ -1252,6 +1273,7 @@ export const layer = Layer.effect(
                       initialMessage: {
                         messageId,
                         scheduledTaskId: active.id,
+                        ...loom, // loom:
                         text: prompt,
                         attachments: [],
                       },
@@ -1775,6 +1797,11 @@ export const layer = Layer.effect(
         isSameSchedule(existingTask.schedule, schedule);
       if (!scheduleUnchanged)
         yield* requireFutureOnce({ enabled: input.enabled, schedule }, now, id);
+      // loom: whoever wrote the prompt as saved; a save that keeps the prompt keeps its author.
+      const promptAuthorThreadId =
+        existingTask?.prompt === input.prompt
+          ? existingTask.promptAuthorThreadId
+          : input.promptAuthorThreadId;
       const task: ScheduledTask = {
         id,
         title: input.title,
@@ -1790,6 +1817,7 @@ export const layer = Layer.effect(
         interactionMode: input.interactionMode,
         createdBy: existingTask?.createdBy ?? input.createdBy ?? "user",
         creationSource: input.creationSource ?? "web",
+        ...(promptAuthorThreadId === undefined ? {} : { promptAuthorThreadId }), // loom:
         createdAt: existingTask?.createdAt ?? iso(now),
         updatedAt: iso(now),
         nextRunAt: scheduleUnchanged

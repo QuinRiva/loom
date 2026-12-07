@@ -13,6 +13,7 @@ import {
   type OrchestrationV2WorkflowOrigin,
   type OrchestrationV2LinkOrigin,
   type OrchestrationV2LinkedSender, // loom: a hand-off from a linked machine
+  type LoomMessageFields, // loom: a scheduled fire's prompt author
   type OrchestrationV2ProviderThreadNativeMetadata,
   type OrchestrationV2ThreadProjection,
   type ProviderDriverKind,
@@ -97,6 +98,7 @@ export interface ThreadLaunchInitialMessage {
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly senderThreadId?: ThreadId;
   readonly linkedSender?: OrchestrationV2LinkedSender; // loom: a hand-off from a linked machine
+  readonly loom?: LoomMessageFields; // loom: a scheduled fire's prompt author
   readonly text: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
   readonly context?: import("@t3tools/contracts").OrchestrationMessageContext | undefined;
@@ -1602,6 +1604,9 @@ const make = Effect.gen(function* () {
                 ...(input.initialMessage.linkedSender === undefined // loom: as senderThreadId
                   ? {}
                   : { linkedSender: input.initialMessage.linkedSender }),
+                ...(input.initialMessage.loom === undefined // loom: as senderThreadId
+                  ? {}
+                  : { loom: input.initialMessage.loom }),
                 attachments: input.initialMessage.attachments,
                 ...(input.initialMessage.context ? { context: input.initialMessage.context } : {}),
                 ...(input.initialMessage.outputSchema === undefined

@@ -15,9 +15,18 @@ export const AUTHOR_LABELS = {
   /** The same from a thread on a linked machine (upstream's `linkedSender`). */
   linkedAgentRoot: (senderThreadId: string) =>
     `[Brief from another agent (thread ${senderThreadId} on another machine), not from the human]`,
-  /** A scheduled-task fire; `createdBy` on the message is the task's creator. */
-  scheduledByHuman: "[Scheduled-task prompt, written earlier by the human]",
-  scheduledByAgent: "[Scheduled-task prompt, written earlier by an agent]",
+  /** A scheduled-task fire, by a task a person made and whose prompt no agent has rewritten. */
+  scheduledByHuman: (taskId: string) =>
+    `[Scheduled-task prompt (task ${taskId}), written earlier by the human]`,
+  /** The same by an agent: in another thread, in the receiving one, or in none on record. */
+  scheduledByAgent: (taskId: string, authorThreadId?: string, receivingThreadId?: string) =>
+    `[Scheduled-task prompt (task ${taskId}), written earlier by an agent${
+      authorThreadId === undefined
+        ? ""
+        : authorThreadId === receivingThreadId
+          ? " in this thread"
+          : ` in thread ${authorThreadId}`
+    }]`,
   /** Upstream's restart and usage-limit "Continue where you left off." */
   automatedResume: "[Automated resume by T3 Code, not from the human]",
   /** Anything else the server sent that no rule above names. */
@@ -37,10 +46,13 @@ export interface AuthoredMessage {
     | {
         readonly origin?: "kickoff" | "orchestrator" | "control_notice" | "notify" | undefined;
         readonly humanAuthored?: boolean | undefined;
+        readonly promptAuthorThreadId?: string | undefined;
       }
     | undefined;
   /** The receiving thread has a parent (it is a child). */
   readonly hasParent: boolean;
+  /** The receiving thread, so a fire into the thread that scheduled it can say so. */
+  readonly threadId?: string | undefined;
 }
 
 /**
@@ -58,10 +70,13 @@ const UPSTREAM_RESUME_MESSAGE_ID = /^(message:restart-continuation:|limit-resume
 export const authorLabel = (message: AuthoredMessage): string | null => {
   const origin = message.loom?.origin;
   if (origin === "control_notice" || origin === "notify") return null;
-  if (message.scheduledTaskId !== undefined)
-    return message.createdBy === "user"
-      ? AUTHOR_LABELS.scheduledByHuman
-      : AUTHOR_LABELS.scheduledByAgent;
+  if (message.scheduledTaskId !== undefined) {
+    const author = message.loom?.promptAuthorThreadId;
+    // A person's task whose prompt an agent has since rewritten is the agent's words.
+    return message.createdBy === "user" && author === undefined
+      ? AUTHOR_LABELS.scheduledByHuman(message.scheduledTaskId)
+      : AUTHOR_LABELS.scheduledByAgent(message.scheduledTaskId, author, message.threadId);
+  }
   // Every dispatched message carries the stamp; one without a `loom` field never passed the
   // orchestrator (an upstream fixture), so `createdBy` is all there is to go on.
   if (message.loom?.humanAuthored ?? message.createdBy === "user")
