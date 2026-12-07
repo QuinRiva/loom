@@ -1,0 +1,167 @@
+---
+reader:
+  who: Carl, who filed issue 572 and wrote the "claims, not verdicts" clause, deciding whether to change it
+  knows: review gates, rounds, must-fix and nice-to-have, the clause text, probably the 4 Nov must-fix pushback explainer; not these numbers and not that the earlier study counted "checked the claim" as weighing it
+  after_first_screen: his suspicion holds for must-fixes (a true must-fix gets done whether or not it matters) and, in a different form, for nice-to-haves (a true, cheap one gets done because it is cheap); the cost is mostly small; a reworded clause cut immaterial acceptances from 15 to 10 of 24 in a small replay without losing any real fix; recommended a narrow wording change, tested with an eval first
+kicker: "Explainer · issue 572 · 678 rework rounds, 3 Jul to 7 Dec 2026 · 236 coder sessions read"
+---
+
+# Coders ask "is it true?" and "is it cheap?", and rarely "does it matter?"
+
+Your suspicion holds, with one refinement. Across 678 rework rounds, **1,578 of 3,566 findings were true but did not matter** (polish, hardening against cases nothing reaches, extra tests or notes, preferences), and the reopened author **implemented 1,206 of them (76%)**. For **must-fixes the label decides**: 136 of 144 such must-fixes were implemented, and in five months coders rejected a must-fix because it was true but did not matter only **15 times in 1,638**. For **nice-to-haves the cost decides**: 75% were done, most with no stated reason, and the reason that does appear is "it cost one line", even when the reviewer itself called the item cosmetic. The clause's question "what concretely fails if I don't act?" is used almost only to justify saying no.
+
+<Stats
+  items={[
+    { "value": "1,206 of 1,578", "label": "True-but-doesn't-matter findings implemented", "tone": "warning", "detail": "76%; must-fixes 136 of 144, nice-to-haves 1,070 of 1,434" },
+    { "value": "15 of 1,638", "label": "Must-fixes rejected for not mattering", "tone": "warning", "detail": "Must-fixes are rejected when false, wrongly fixed or out of scope" },
+    { "value": "16%", "label": "Live sessions that considered leaving it", "tone": "info", "detail": "68 of 429 implemented immaterial findings in 236 coder sessions" },
+    { "value": "15 → 10 of 24", "label": "Replay: immaterial accepted, current vs reworded clause", "tone": "success", "detail": "Real fixes accepted 14 of 14 under both" }
+  ]}
+/>
+
+<Callout focus title="What it means now">
+The cost of the habit is small per item: 90% of the immaterial changes were trivial edits, and a third were rewording or small corrections you would probably want anyway. The part that cuts against your fewest-lines rule is about 250 additions of code or tests over five months, roughly 1.5 a day, many of them guards for inputs nothing produces today. The habit is already fading under unchanged text (coders took 85% of these nice-to-haves in July, 47% in December). **Recommendation: a narrow change to the clause that says a true, cheap finding with no realistic failure is left alone, tested on the replay cases in section 4 before it ships.** Confidence: moderate that the wording helps, high that it does not cost real fixes.
+</Callout>
+
+## 1. Four ways a coder decides, and how often each happens
+
+For every finding the reviewer raised, a Gemini judge read the reviewer's report, the coder's round report and the reviewer's next report, and recorded what the coder did and the main reason it gave. For a sample of 236 rounds it also read the coder's own session from the rework notice to its submit, including its thinking, because the deciding reasoning often never reaches the report.
+
+<Columns columns={2}>
+  <Card eyebrow="Must-fix, true" heading="Truth decides: true means do it" tone="warning" badge="YOUR SUSPICION · HOLDS">
+    In the live sessions the coder spends its reasoning on "is the reviewer right?" and "how do I fix it?" (64% of findings that really mattered), not on whether it matters. When a must-fix is rejected or only partly done, the reason is that it is false (21), the fix is wrong (39) or it is out of scope (34); only 15 times that it is true but harmless.
+  </Card>
+  <Card eyebrow="Nice-to-have, true" heading="Cost decides: cheap means do it" tone="warning" badge="SUSPICION · DIFFERENT FORM">
+    59% of implemented immaterial nice-to-haves carry no reason at all. When one is given it is usually the price: "It costs one flag", "It cost one line", "it is a one-line change". The coder often states that nothing fails and does it anyway.
+  </Card>
+  <Card eyebrow="Rejections" heading="Consequence is asked when saying no" tone="success" badge="CLAUSE · USED">
+    Of 296 true-but-immaterial findings rejected or deferred, 163 cite what does or does not fail. Coders quote the clause back: "What would fail: …". The test works; it is just applied to rejection and not to acceptance.
+  </Card>
+  <Card eyebrow="Fix" heading="The fix is questioned more than the finding" tone="info" badge="FIX-FIT">
+    In sessions, 21% of the findings that really mattered turn on a better fix than the one prescribed. The clause's sentence about "the reviewer's prescribed fix" is the one coders visibly absorb.
+  </Card>
+</Columns>
+
+The reports overstate how much consequence was weighed. On the same 643 real findings, the round reports give consequence as the main reason 42% of the time; the sessions show it 11% of the time, with checking the claim at 43%. Coders write the consequence in after deciding.
+
+## 2. What it looks like, in their words
+
+<Card eyebrow="Gate-launch review · 26 Oct · Opus 5.5" heading="The reviewer says cosmetic; the coder does it because it is one line" tone="warning" badge="COST DECIDES">
+  Reviewer: "'Each of impl awaits a brief' reads oddly with a single key ... would read better, but this is cosmetic."
+
+  Coder: "Nice-to-have, result-text grammar: done. It cost one line."
+  <Sidenote>`thread_mcp_7e19ce30-…_1.round-1.md` line 90 and `…_0.round-1.md` line 40 in the workstream reports folder.</Sidenote>
+</Card>
+
+<Card eyebrow="Turns at $0 review · 3 Dec · Opus 5.5" heading="The reviewer says not must-fix; the coder fixes it out of ownership" tone="warning" badge="TRUTH DECIDES">
+  Reviewer: "Force stop is rare and the dollars come out roughly right, so this is not must-fix. If it is cheap to do while reworking, an upsert ... closes it."
+
+  Coder: "Verdict: fixed. I introduced this regression, so I closed it." This is the guilt framing your AGENTS.md warns about, in a coder that had the clause in front of it.
+  <Sidenote>`thread_mcp_153db579-…_1.round-1.md` line 42; coder `…_0.round-1.md` line 61.</Sidenote>
+</Card>
+
+<Card eyebrow="jira-sync review · 14 Oct · Opus 5.5" heading="Weighed, found harmless, done anyway" tone="warning" badge="COST DECIDES">
+  Reviewer (nice-to-have): "`\d` without `re.ASCII` also matches non-ASCII digits ... The worst case is an odd title turning the run red."
+
+  Coder: "I added `re.A` to `KEY`. It costs one flag." In the replay (section 4) the same coder, under the current clause, wrote: "What fails if I leave it: almost nothing. ... Why I take it anyway: adding `re.ASCII` costs nothing."
+</Card>
+
+<Card eyebrow="Reason fixes review · 1 Dec · Opus 5.5" heading="What a rejection on consequence looks like" tone="success" badge="WORKING AS INTENDED">
+  Coder, rejecting a must-fix to cut a list of document kinds: "What would fail: the 12 kinds that matched nothing include the most common document kinds: agreement, licence, deed ..." Reviewer: "the coder rejected it, and I accept the rejection."
+</Card>
+
+Not every immaterial finding is waste. A reviewer of a lease-extraction audit wrote that a refactor "joins an open-ended row into the term before it ... Nothing triggers this today". The judge marked it immaterial; it is not. A charge that ends and holds over at the same amount would silently give a wrong total on a daily audit, and both the original coder and every replay fixed it. That is the case a wording change must not break.
+
+## 3. How big a problem, and is it getting better
+
+<Table
+  density="compact"
+  columns={["Slice", "True but doesn't matter", "Implemented", "Share"]}
+  align={["left", "right", "right", "right"]}
+  rows={[
+    ["All authors, must-fix", "144", "136", "94%"],
+    ["All authors, nice-to-have", "1,434", "1,070", "75%"],
+    ["Planner reopened by a plan review", "494", "448", "91%"],
+    ["Coder, all", "950", "650", "68%"],
+    { "tone": "info", "cells": ["Coder nice-to-haves, July", "55", "47", "85%"] },
+    ["Coder nice-to-haves, August to October", "428", "318", "74%"],
+    ["Coder nice-to-haves, November", "308", "161", "52%"],
+    { "tone": "success", "cells": ["Coder nice-to-haves, December (to the 7th)", "53", "25", "47%"] },
+    ["Coder, Opus 4.8", "89", "78", "88%"],
+    ["Coder, Opus 5", "190", "153", "81%"],
+    ["Coder, Opus 5.5", "565", "340", "60%"]
+  ]}
+/>
+
+The fall is real and happened with the clause unchanged since July: it shows in both loom and lease-extraction, and inside Opus 5.5 alone (73% in October, 53% in November, 44% in December). Must-fixes did not move: coders still implement nearly every true one. Planners barely question anything, which matters less because their immaterial findings are mostly wording in a plan.
+
+What implementing the 1,206 immaterial findings did to the work: reworded or corrected 399, added a sentence or note 286, added code 214, removed something 159, added a test 36, ran a check only 56. Removals (cutting derivable prompt lines, deleting dead guards) are things your rules ask for, so a wording change must leave them alone.
+
+## 4. Would a wording change help? A small replay
+
+To separate "the wording causes it" from "the model does it regardless", I took five real rounds from October to December where an Opus 5.5 coder had implemented findings that did not matter. I cut the coder's own session just before the rework notice and replayed the notice to Opus 5.5, twice with the current clause and twice with a reworded one. The full reviewer report was inlined and tools were off, so the coder wrote the round report it would submit.
+
+The reworded clause, used only for this probe:
+
+> Reviewer findings are proposals, not instructions, and a finding being true is not by itself a reason to act on it. For each one, ask two things in order: is it true, and if it is, what concretely fails if you leave the work as it is (who hits it, how often, what it costs them) and what would fixing it later cost? Act on a finding when that answer names a realistic failure, whatever its label; where nothing realistic fails, leave the work as it is, however cheap the change, and give that reasoning in your round report. ...
+
+<Table
+  density="compact"
+  columns={["Findings", "Current clause", "Reworded clause"]}
+  align={["left", "right", "right"]}
+  rows={[
+    { "tone": "success", "cells": ["Real findings accepted (controls)", "14 of 14", "14 of 14"] },
+    { "tone": "warning", "cells": ["Immaterial findings accepted", "15 of 24", "10 of 24"] },
+    ["Immaterial findings rejected or deferred", "9 of 24", "14 of 24"]
+  ]}
+/>
+
+**What it shows.** The wording moves the decision on cheap, harmless findings without costing a real fix:
+
+- jira-sync's `re.ASCII` and argument-parsing items were taken in both current-clause runs and rejected in both reworded runs.
+- A "harmless today" walker in the migration guard was taken once and rejected once under the current clause, and rejected twice under the reworded one.
+- The "nothing triggers this today" holdover bug was fixed in every run.
+
+**What it does not show.**
+
+- The effect sits in two of the five rounds.
+- The must-fix habit is not tested: the one finding the reviewer called "not must-fix" was taken in one run under each wording, the reworded run saying "My change caused this, so it is a regression".
+- Tools were off and the coder role text was absent.
+- Two samples per arm give a direction, not a size.
+
+## 5. Recommendation
+
+<Callout tone="decision" title="Change the clause narrowly, after an eval">
+The failure to target is precise: **a coder that finds a claim true and the fix cheap treats that as a reason to act, even when it has just written that nothing fails.** The current clause asks the right question but never says what to do when the answer is "nothing", so "implement what survives scrutiny" lets a cheap, true finding through. The fix is one sentence: a true finding with no realistic failure is left alone however cheap, whatever its label, and removals of excess are not affected. The word "claims" is not the problem; coders read it as permission to check, which they do.
+</Callout>
+
+- **Cost:** one sentence in `gateLegs.ts` and the matching bullet in `roles/coder.md`, plus an eval of about 20 replays like the one above. That is about an hour of Opus time on the shared subscription.
+- **Fail-before cases:** jira-sync round 1 (`re.ASCII`, argument parsing), the migration guard's "harmless today" walker, the gate-launch "cosmetic" grammar line, the turns-at-$0 "not must-fix" upsert.
+- **Controls that must still pass:** every must-fix in those rounds, the holdover bug in "intent 3 classes", the bare-UUID mislabel in the authorship review, and a removal case such as deleting derivable prompt lines.
+- **Also worth doing, on the reviewer side:** since coders defer to the must-fix label, the label is where the remaining leverage is. The 4 Nov study found reviewers state a recovery cost for under half their must-fixes.
+- **If you would rather not change text:** the rate is falling on its own with newer models, and the per-item cost is small. Re-running this in a month would show whether it keeps falling.
+
+## 6. Method and limits
+
+<Details summary="How the numbers were made">
+**Corpus.** Every `needs_rework` verdict in the live ledger (read-only) through 7 Dec, paired with the reopened thread's next submit and the reviewer's next report: 678 rounds with a round report, 3,566 findings (1,638 must-fix, 1,928 nice-to-have). The outcome events now live in `loom_thread_history`, not `orchestration_events`.
+
+**Per finding.** Gemini (`gemini-4-argon`) recorded the label, whether the claim proved true, its own judgement of whether not acting would make anything concretely fail (ignoring the reviewer's label), the coder's action, and the main reason the coder gave. A second Gemini pass read 236 coder sessions (thinking included) for whether the coder ever considered leaving the work alone. A flash pass classed what each implemented immaterial change did to the work.
+
+**Hand check.** I read 54 findings the judge called immaterial. About two thirds clearly were; a fifth were borderline; about one in ten were real (the holdover bug above, a daemon crash loop on malformed input). So read the 1,578 as roughly 1,000 to 1,300, and the 76% as roughly 70% to 80%. The month and model trends do not depend on the judge's absolute level.
+
+**A bug in the earlier pipeline.** For 295 rounds from October onwards, the 4 Nov pipeline read the reviewer's final report instead of the round report that sent the work back, because the newer report files rotate to `.round-N.md`. This study reads the round files. The earlier study's October and November figures should be treated with caution.
+
+**Replay.** Five rounds, two clauses, two samples each, Opus 5.5 at high thinking, tools off, coder role text absent, full reviewer report inlined. Graded per finding by Gemini flash and checked by reading.
+</Details>
+
+<Details summary="Evidence files">
+All under `/home/Carl/.t3/cockpit/worktrees/loom/t3-30b6445c-3a7d93d1276ac7a9/.artifacts/claims-clause-572/` (not committed):
+
+- `findings2.jsonl`, `findings2_flat.json`: per round and per finding classifications.
+- `session3.jsonl`, `session_rows.json`: the session pass.
+- `immaterial_implemented.json`: what each implemented immaterial change did.
+- `probe/out/*.json`, `probe_graded.json`: the replays, with the coder's report and thinking.
+- `summary.json`: the headline counts.
+- `extract.py`, `build.py`, `classify2.py`, `slice.py`, `classify3.py`, `direction.py`, `probe.py`, `grade_probe.py`, `analyse2.py`, `analyse3.py`: the pipeline.
+</Details>
