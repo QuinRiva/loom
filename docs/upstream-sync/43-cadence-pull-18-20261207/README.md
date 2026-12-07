@@ -8,7 +8,7 @@ manager_sessions:
 
 # 43: Cadence pull 18 (base `46f558a487` → `upstream/main` `4cf5a21959`, 2026-12-07)
 
-**Status: S0 written (runbook, measurement, DL-3000 to DL-3020) and gate-reviewed (clean after one rework round, 7 Dec). S1 can start under the recommended answers of §8.1; no row blocks it.**
+**Status: built and proved, awaiting Carl's word to ship (7 Dec). Merge commit `f80c281480`, both Gate 1 reviewers clean; S2a and S2b green; Gate 2's two defects fixed; S3 green from a fresh install (`s3-record.md`); S4's journeys pass with one fix, reviewed clean (`s4-record.md`). Carl has not yet ruled on §8.1; the build follows each row's recommendation.**
 
 This is the runbook for pull 18, in pull 17's shape (doc 42) with one more S1
 lane: the merge is resolved by a lead and three lane coders (server; web;
