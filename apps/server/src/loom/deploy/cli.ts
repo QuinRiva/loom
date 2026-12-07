@@ -35,6 +35,7 @@ import {
   homePaths,
   installPiSkills,
   keptDir,
+  launcherRelease,
   listKeptCopies,
   type LoomDeployStatus,
   markCurrent,
@@ -382,9 +383,11 @@ async function engine(config: DeployConfig, releaseDir: string, args: ReadonlyAr
       child.once("exit", (code) => resolve(code ?? 1));
     });
 
-  // The newest failed release was kept for inspection until this deploy.
+  // The newest failed release was kept for inspection until this deploy. A put-back release can
+  // still be the launcher's, when the service restarted during its watch.
+  const launcher = launcherRelease(config);
   const failed = Object.values(readManifest(paths.manifest).releases).filter(
-    (r) => r.status === "failed" && r.id !== flags.release,
+    (r) => r.status === "failed" && r.id !== flags.release && r.id !== launcher,
   );
   for (const record of failed) removeRelease(config, record.id);
   writeJsonAtomic(
@@ -1006,6 +1009,7 @@ function afterAccept(config: DeployConfig, releaseDir: string) {
     manifest: readManifest(paths.manifest),
     keepReleases: config.keepReleases,
     copies: listKeptCopies(config),
+    launcher: launcherRelease(config),
   });
   for (const gone of removed) {
     removeRelease(config, gone);

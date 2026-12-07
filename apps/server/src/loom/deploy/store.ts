@@ -337,18 +337,42 @@ export function pruneKeptCopies(config: DeployConfig): void {
   }
 }
 
+/** The release folder an argument (from `/proc/<pid>/cmdline`) runs from, if it is in the store. */
+export const releaseOfArgv = (argv: ReadonlyArray<string>, releasesDir: string) =>
+  argv
+    .find((arg) => arg.startsWith(`${releasesDir}/`))
+    ?.slice(releasesDir.length + 1)
+    .split("/")[0];
+
+/**
+ * The release the running launcher was started from. It lives until the service restarts, and a
+ * lazy import on its switch path would fail if that folder were gone. Best effort: undefined when
+ * the service is down or its command line names no release.
+ */
+export function launcherRelease(config: DeployConfig): string | undefined {
+  const pid = systemctl("show", config.unit, "--property=MainPID", "--value").stdout.trim();
+  try {
+    const argv = NodeFS.readFileSync(`/proc/${Number(pid)}/cmdline`, "utf8").split("\0");
+    return releaseOfArgv(argv, realpathOr(storePaths(config.root).releases));
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The release folders after-accept removes: all but the current, the previous and the newest
- * other, keeping any release a kept copy returns to.
+ * other, keeping any release a kept copy returns to and the one the running launcher came from.
  */
 export function planRetention(input: {
   readonly manifest: Manifest;
   readonly keepReleases: number;
   readonly copies: ReadonlyArray<KeptCopy>;
+  readonly launcher: string | undefined;
 }): ReadonlyArray<string> {
-  const protectedIds = new Set(
-    input.copies.flatMap((copy) => [copy.fromRelease ?? "", copy.toRelease]),
-  );
+  const protectedIds = new Set([
+    ...input.copies.flatMap((copy) => [copy.fromRelease ?? "", copy.toRelease]),
+    input.launcher ?? "",
+  ]);
   const records = Object.values(input.manifest.releases).filter(
     (record) => record.status !== "failed",
   );
