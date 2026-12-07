@@ -112,7 +112,7 @@ export const makeLoomWsHandlers = Effect.gen(function* () {
       if (current === null || current.deletedAt !== null) {
         return yield* fail(method, `Goal ${goalId} was not found.`);
       }
-      // A refused edit came from a stale view: send the goal as it stands so the client catches up.
+      // A refused write may come from a stale view: send the goal as it stands so the client catches up.
       yield* write(current).pipe(Effect.tapError(() => broadcast.publish(goalShellItem(current))));
       const goal = (yield* loomStore.goals.get(goalId))!;
       yield* broadcast.publish(goalShellItem(goal));

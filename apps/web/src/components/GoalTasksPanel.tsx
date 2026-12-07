@@ -5,7 +5,6 @@
  */
 import { countGoalTasks } from "@t3tools/client-runtime/state/loom/goalTasks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type {
   EnvironmentId,
   GoalTaskId,
@@ -19,6 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { LinkifiedText } from "../loom/referenceLinks";
 import { GoalThreadsSection } from "../loom/GoalThreadsSection";
 import { loomCommands, useLoomGoal } from "../loom/loomGoalState";
+import { reportFailure } from "../loom/sidebarGoalActions";
 import {
   type AnchoredThreadsByTask,
   anchoredThreadsByTask,
@@ -30,7 +30,6 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Input } from "./ui/input";
-import { stackedThreadToast, toastManager } from "./ui/toast";
 
 /**
  * What a blur (commit) does for an edit-in-place field: commit a genuine,
@@ -306,17 +305,7 @@ export function GoalPanelView({
   const [editing, setEditing] = useState<Editing>(null);
   const onEdit = (edit: LoomGoalTaskEdit) =>
     void editTask({ environmentId: thread.environmentId, input: { goalId: goal.id, edit } }).then(
-      (result) => {
-        if (result._tag !== "Failure") return;
-        const error = squashAtomCommandFailure(result);
-        toastManager.add(
-          stackedThreadToast({
-            type: "error",
-            title: "Task not changed",
-            description: error instanceof Error ? error.message : "An error occurred.",
-          }),
-        );
-      },
+      reportFailure("Task not changed"),
     );
   return (
     <>
