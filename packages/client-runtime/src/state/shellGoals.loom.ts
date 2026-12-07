@@ -4,7 +4,7 @@ import type { LoomGoalShellStreamItem, OrchestrationV2ShellSnapshot } from "@t3t
  * Applies one Loom goal item to the shell snapshot's `goals`, keyed by goal id.
  * Goal items carry no sequence (a goal write advances no thread event), so the
  * caller applies them ungated; a stale `goal.updated` loses to the stored goal
- * by `updatedAt`, and the snapshot's `goals` resynchronises on reconnect.
+ * by `updatedAt`. A resume restates the goals written since the client's cursor.
  */
 export function applyLoomGoalItem(
   snapshot: OrchestrationV2ShellSnapshot,
