@@ -15,9 +15,7 @@ import {
   type LoomConsultCancelInput,
   type LoomContextUsageInput,
   type LoomGoal,
-  type LoomGoalTask,
-  type LoomGoalTaskRewriteInput,
-  type LoomGoalTaskRewriteNode,
+  type LoomGoalTaskEditInput,
   type LoomGoalGetInput,
   type LoomGoalUpdateInput,
   type LoomMobileApkUrlInput,
@@ -59,79 +57,13 @@ import { buildHandoffDraftTurnStart, launchDraftFork } from "./handoff/handoffDr
 import { launchRetro, RETRO_RUNS_DIR } from "./handoff/retroDraft.ts";
 import { goalShellItem, LoomGoalBroadcast } from "./projection/LoomGoalBroadcast.ts";
 import { promptCapturePathsOf } from "./loomPaths.ts";
+import { validateGoalTaskText } from "./goals/goalTaskMarkdown.ts";
+import { findGoalTask, flattenGoalTasks } from "./goals/goalTaskTree.ts";
 import { LoomThreadConsult } from "./workstream/consult.ts";
 import { ReviewSnapshotService } from "./review/ReviewSnapshotService.ts";
 import { ReviewAuthorship } from "./review/ReviewAuthorship.ts";
 import { UsageLimitSources } from "../usage/UsageLimitSources.ts";
-import {
-  type LoomGoalTaskInput,
-  type LoomStoreError,
-  LoomStoreV2,
-} from "./projection/LoomStore.ts";
-
-const toRewriteNode = (task: LoomGoalTask): LoomGoalTaskRewriteNode => ({
-  id: task.id,
-  text: task.text,
-  done: task.done,
-  children: task.children.map(toRewriteNode),
-});
-
-interface TaskNode {
-  readonly id?: string | undefined;
-  readonly children: ReadonlyArray<TaskNode>;
-}
-
-const collectIds = (nodes: ReadonlyArray<TaskNode>): string[] =>
-  nodes.flatMap((node) => [
-    ...(node.id === undefined ? [] : [node.id]),
-    ...collectIds(node.children),
-  ]);
-
-/**
- * The full submitted tree: the submission itself, or (for a branch) the current
- * tree with the branch node replaced by the single submitted root. Returns an
- * error message when the submission is not a legal rewrite of `goal`.
- */
-const resolveTaskRewrite = (
-  goal: Pick<LoomGoal, "tasks">,
-  input: Pick<LoomGoalTaskRewriteInput, "branchTaskId" | "tasks">,
-): ReadonlyArray<LoomGoalTaskRewriteNode> | string => {
-  const known = new Set(collectIds(goal.tasks));
-  const submittedIds = collectIds(input.tasks);
-  const unknown = submittedIds.find((id) => !known.has(id));
-  if (unknown !== undefined) return `Task ${unknown} is not a task in this goal.`;
-  let tree: ReadonlyArray<LoomGoalTaskRewriteNode> = input.tasks;
-  if (input.branchTaskId !== null) {
-    const branchId = input.branchTaskId;
-    if (!known.has(branchId)) return `Branch ${branchId} is not a task in this goal.`;
-    if (input.tasks.length !== 1 || input.tasks[0]!.id !== branchId) {
-      return `A branch rewrite submits exactly one root task, the branch ${branchId}.`;
-    }
-    const splice = (nodes: ReadonlyArray<LoomGoalTask>): LoomGoalTaskRewriteNode[] =>
-      nodes.map((node) =>
-        node.id === branchId
-          ? input.tasks[0]!
-          : { ...toRewriteNode(node), children: splice(node.children) },
-      );
-    tree = splice(goal.tasks);
-  }
-  const ids = collectIds(tree);
-  const duplicate = ids.find((id, index) => ids.indexOf(id) !== index);
-  return duplicate === undefined ? tree : `Task ${duplicate} appears more than once.`;
-};
-
-const flattenTree = (
-  nodes: ReadonlyArray<LoomGoalTaskRewriteNode>,
-  parentTaskId: GoalTaskId | null,
-  mint: () => GoalTaskId,
-): LoomGoalTaskInput[] =>
-  nodes.flatMap((node, position) => {
-    const id = node.id ?? mint();
-    return [
-      { id, parentTaskId, text: node.text, done: node.done, position },
-      ...flattenTree(node.children, id, mint),
-    ];
-  });
+import { type LoomStoreError, LoomStoreV2 } from "./projection/LoomStore.ts";
 
 /** The connection's session, which `ws.ts` provides per connection for methods acting as the caller. */
 export class LoomWsSession extends Context.Service<LoomWsSession, AuthenticatedSession>()(
@@ -180,7 +112,8 @@ export const makeLoomWsHandlers = Effect.gen(function* () {
       if (current === null || current.deletedAt !== null) {
         return yield* fail(method, `Goal ${goalId} was not found.`);
       }
-      yield* write(current);
+      // A refused write may come from a stale view: send the goal as it stands so the client catches up.
+      yield* write(current).pipe(Effect.tapError(() => broadcast.publish(goalShellItem(current))));
       const goal = (yield* loomStore.goals.get(goalId))!;
       yield* broadcast.publish(goalShellItem(goal));
       return { goal: Struct.omit(goal, ["deletedAt"]) };
@@ -225,18 +158,47 @@ export const makeLoomWsHandlers = Effect.gen(function* () {
               description: input.description ?? goal.description,
             }),
       ),
-    [LOOM_WS_METHODS.goalTaskRewrite]: (input: LoomGoalTaskRewriteInput) =>
-      goalWrite(LOOM_WS_METHODS.goalTaskRewrite, input.goalId, (goal) =>
+    // The Tasks panel: one task per edit against the current tree, never its own possibly stale copy.
+    [LOOM_WS_METHODS.goalTaskEdit]: ({ goalId, edit }: LoomGoalTaskEditInput) =>
+      goalWrite(LOOM_WS_METHODS.goalTaskEdit, goalId, (goal) =>
         Effect.gen(function* () {
-          const tree = resolveTaskRewrite(goal, input);
-          if (typeof tree === "string") return yield* fail(LOOM_WS_METHODS.goalTaskRewrite, tree);
-          const fresh = (yield* Effect.forEach(idlessNodes(tree), () => random.uuidV4()))[
-            Symbol.iterator
-          ]();
-          return yield* loomStore.tasks.replaceTree(
-            goal.id,
-            flattenTree(tree, null, () => GoalTaskId.make(fresh.next().value!)),
-          );
+          const refuse = (message: string) => fail(LOOM_WS_METHODS.goalTaskEdit, message);
+          const textError = "text" in edit ? validateGoalTaskText(edit.text) : undefined;
+          if (textError !== undefined) return yield* refuse(textError);
+          const gone = (taskId: string) => refuse(`Task ${taskId} is no longer in this goal.`);
+          if (edit._tag === "add") {
+            const siblings =
+              edit.parentTaskId === null
+                ? goal.tasks
+                : findGoalTask(goal.tasks, edit.parentTaskId)?.children;
+            if (siblings === undefined) return yield* gone(edit.parentTaskId!);
+            return yield* loomStore.tasks.upsert({
+              goalId,
+              id: GoalTaskId.make(yield* random.uuidV4()),
+              parentTaskId: edit.parentTaskId,
+              text: edit.text,
+              done: false,
+              position: Math.max(-1, ...siblings.map((task) => task.position)) + 1,
+            });
+          }
+          const task = findGoalTask(goal.tasks, edit.taskId);
+          if (task === null) return yield* gone(edit.taskId);
+          if (edit._tag === "remove") {
+            const seen = new Set(edit.seenTaskIds);
+            if (flattenGoalTasks([task]).some((each) => !seen.has(each.id)))
+              return yield* refuse(
+                `"${task.text}" has subtasks added since this view loaded, so nothing was removed. Check them and try again.`,
+              );
+            return yield* loomStore.tasks.markDeleted(goalId, task.id);
+          }
+          return yield* loomStore.tasks.upsert({
+            goalId,
+            id: task.id,
+            parentTaskId: task.parentTaskId,
+            position: task.position,
+            text: edit._tag === "rename" ? edit.text : task.text,
+            done: edit._tag === "setDone" ? edit.done : task.done,
+          });
         }),
       ),
     // `/handoff`: a hidden `handoff-drafter` fork of the source, kicked off on the explanation.
@@ -362,10 +324,3 @@ export const makeLoomWsHandlers = Effect.gen(function* () {
       ),
   };
 });
-
-/** The nodes that need a minted id (one UUID each). */
-const idlessNodes = (nodes: ReadonlyArray<TaskNode>): ReadonlyArray<TaskNode> =>
-  nodes.flatMap((node) => [
-    ...(node.id === undefined ? [node] : []),
-    ...idlessNodes(node.children),
-  ]);
