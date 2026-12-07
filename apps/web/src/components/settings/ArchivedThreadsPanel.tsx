@@ -325,7 +325,10 @@ export function ArchivedThreadsPanel() {
         description={
           <span className={hasMultipleEnvironments ? "block truncate" : undefined}>
             {hasMultipleEnvironments ? `${thread.environmentLabel} · ` : null}
-            {depth > 0 ? `${thread.source.workstream?.role?.trim() || gt`Sub-thread`} · ` : null}
+            {/* loom: role on every spawned thread, so one whose spawner is not archived reads as a child */}
+            {depth > 0 || thread.source.lineage.relationshipToParent === "subagent"
+              ? `${thread.source.workstream?.role?.trim() || gt`Sub-thread`} · `
+              : null}
             <T>
               Archived <RelativeTime timestamp={thread.archivedAt ?? thread.createdAt} />
               {" \u00b7 Created "}
