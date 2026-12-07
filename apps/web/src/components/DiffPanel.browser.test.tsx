@@ -38,6 +38,7 @@ const state = vi.hoisted(() => ({
   project: { workspaceRoot: "/project", repositoryIdentity: null } as {
     workspaceRoot: string;
     repositoryIdentity: { rootPath: string } | null;
+    title?: string;
     trackedFolders?: ReadonlyArray<unknown>;
   },
   toolCallItem: null as unknown,
@@ -547,20 +548,19 @@ it("selects the first matching base ref on Enter after searching", async () => {
   });
 });
 
-// loom: the header's right-hand controls must never cover the base-ref picker.
-// A phone viewport renders the larger touch sizes; a narrowed desktop panel the compact ones.
-it.each(
-  [320, 360, 414, 480].flatMap((width) =>
-    [
-      { viewport: width, repositories: false },
-      { viewport: width, repositories: true },
-      { viewport: 1280, repositories: false },
-      { viewport: 1280, repositories: true },
-    ].map((testCase) => ({ width, ...testCase })),
-  ),
-)(
-  "keeps the base-ref picker clickable in a $width px header (viewport $viewport, task-folder repositories $repositories)",
-  async ({ width, viewport, repositories }) => {
+// loom: the header's toolbar must never cover the pickers; it scrolls instead, and only when
+// the pickers leave it too little room. A phone viewport renders the larger touch sizes.
+it.each([
+  { width: 320, viewport: 320, mode: "sheet", scope: "branch", repositories: false },
+  { width: 320, viewport: 320, mode: "sheet", scope: "branch", repositories: true },
+  { width: 320, viewport: 320, mode: "sheet", scope: "unstaged", repositories: true },
+  { width: 414, viewport: 414, mode: "sheet", scope: "branch", repositories: true },
+  { width: 360, viewport: 1280, mode: "embedded", scope: "branch", repositories: true },
+  { width: 540, viewport: 1280, mode: "embedded", scope: "branch", repositories: false },
+  { width: 700, viewport: 1280, mode: "embedded", scope: "branch", repositories: false },
+] as const)(
+  "keeps the header pickers clickable at $width px ($mode, viewport $viewport, $scope, repositories $repositories)",
+  async ({ width, viewport, mode, scope, repositories }) => {
     using context = setup("origin/orphan");
     const metadata = preview();
     const files = ["src/a.ts", "src/a.test.ts"].map((path) => ({
@@ -569,14 +569,19 @@ it.each(
       additions: 120,
       deletions: 48,
     }));
+    const source = { ...metadata.sources[0]!, headRef: "t3/fix-diff-base-picker-narrow", files };
+    state.previews.set("main", Atom.make(AsyncResult.success({ ...metadata, sources: [source] })));
     state.previews.set(
-      "main",
+      null,
       Atom.make(
-        AsyncResult.success({ ...metadata, sources: [{ ...metadata.sources[0]!, files }] }),
+        AsyncResult.success({
+          ...metadata,
+          sources: [{ ...source, kind: "working-tree" as const }],
+        }),
       ),
     );
     if (repositories) {
-      state.project = { ...state.project, trackedFolders: [{}] };
+      state.project = { ...state.project, title: "customer-portal-frontend", trackedFolders: [{}] };
       state.taskFolder = Atom.make(
         AsyncResult.success({
           taskFolder: {
@@ -587,6 +592,7 @@ it.each(
       );
     }
     useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
+    if (scope === "unstaged") useDiffPanelStore.getState().selectGitScope(context.threadRef, scope);
     const initialViewport = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(viewport, 800);
     await using _viewport = {
@@ -598,27 +604,44 @@ it.each(
           <DiffPanel
             composerDraftTarget={context.threadRef}
             workspaceMutationId={null}
-            mode="sheet"
+            mode={mode}
             visible
           />
         </div>
       </RegistryContext.Provider>,
     );
     await expect.element(screen.getByRole("button", { name: "Hide test files" })).toBeVisible();
-    const picker = screen
-      .getByRole("combobox", { name: /Change comparison target/ })
-      .element() as HTMLElement;
-    const header = picker.closest("[data-surface-subheader]")!.getBoundingClientRect();
-    const rect = picker.getBoundingClientRect();
-    expect(rect.left).toBeGreaterThanOrEqual(header.left);
-    expect(rect.right).toBeLessThanOrEqual(header.right);
-    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    expect(
-      picker.contains(hit),
-      `centre hit ${hit?.outerHTML.slice(0, 120)} at ${JSON.stringify(rect)}`,
-    ).toBe(true);
+    const pickers = [
+      screen.getByRole("button", { name: /^Diff scope/ }),
+      ...(repositories ? [screen.getByRole("button", { name: /^Repository:/ })] : []),
+      ...(scope === "branch"
+        ? [screen.getByRole("combobox", { name: /Change comparison target/ })]
+        : []),
+    ].map((locator) => locator.element() as HTMLElement);
+    const header = pickers[0]!.closest("[data-surface-subheader]")!.getBoundingClientRect();
+    for (const picker of pickers) {
+      const rect = picker.getBoundingClientRect();
+      const clip = picker.parentElement!.getBoundingClientRect();
+      expect(rect.left).toBeGreaterThanOrEqual(Math.max(header.left, clip.left));
+      expect(rect.right).toBeLessThanOrEqual(Math.min(header.right, clip.right));
+      // Both ends, so a toolbar over part of the picker fails too.
+      for (const x of [rect.left + 2, rect.right - 2]) {
+        const hit = document.elementFromPoint(x, rect.top + rect.height / 2);
+        expect(
+          picker.contains(hit),
+          `${picker.ariaLabel} at ${x}: ${hit?.outerHTML.slice(0, 100)}`,
+        ).toBe(true);
+      }
+    }
+    const fileTree = screen.getByRole("button", { name: /file tree/ });
+    if (width >= 540) {
+      // The default desktop panel has room for the whole toolbar.
+      expect((fileTree.element() as HTMLElement).getBoundingClientRect().right).toBeLessThanOrEqual(
+        header.right,
+      );
+    }
     // The controls that give way stay reachable: hovering scrolls to and hit-tests the last one.
-    await userEvent.hover(screen.getByRole("button", { name: /file tree/ }));
+    await userEvent.hover(fileTree);
   },
 );
 it("skips diff, patch, status, checkpoint, and ref queries while hidden and loads them on show", async () => {
