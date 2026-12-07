@@ -143,6 +143,8 @@ export const LoomMessageFields = Schema.Struct({
   origin: Schema.optional(LoomMessageOrigin),
   humanAuthored: Schema.optional(Schema.Boolean),
   controlPayload: Schema.optional(ControlPayload),
+  /** On a scheduled-task fire: the thread whose agent wrote the task's prompt. */
+  promptAuthorThreadId: Schema.optional(ThreadId),
 });
 export type LoomMessageFields = typeof LoomMessageFields.Type;
 

@@ -266,6 +266,8 @@ export const ScheduledTask = Schema.Struct({
   interactionMode: ProviderInteractionMode,
   createdBy: OrchestrationV2Actor,
   creationSource: OrchestrationV2CreationSource,
+  /** The thread whose agent last wrote `prompt`; absent when a person did, or before it was recorded. */
+  promptAuthorThreadId: Schema.optional(ThreadId), // loom: named in the fire's author label
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
   nextRunAt: Schema.NullOr(IsoDateTime),
