@@ -312,12 +312,15 @@ export function selectHistory(input: {
 
 export function handoffCoverage(input: {
   readonly threadId: string;
+  /** loom: another thread whose session holds the omitted items; absent, none does. */
+  readonly sourceThreadId?: string | undefined;
   readonly coveredRunOrdinals: OrchestrationV2ContextHandoff["coveredRunOrdinals"];
   readonly items: ReadonlyArray<{ readonly id: string }>;
 }): string {
   return [
     `Provider context handoff. Thread: ${input.threadId}. Covered app runs: ${input.coveredRunOrdinals.from}-${input.coveredRunOrdinals.to}.`,
     `Source item range: ${input.items.at(0)?.id ?? "none"} through ${input.items.at(-1)?.id ?? "none"}.`,
-    `Recover an omitted item only when the request needs it, with t3_thread_read({threadId:"${input.threadId}",view:"activity",itemId:"<omitted item ID>",maxCharsPerItem:4000}); continue long text with textOffset=nextTextOffset until null. Items included below need no read. Run/item IDs identify historical activity; no foreign tool calls are replayed.`,
+    // loom: Loom threads lack t3_thread_read; only another thread's session can be consulted.
+    `${input.sourceThreadId === undefined ? "" : `Recover an omitted item only when the request needs it, by asking thread ${input.sourceThreadId} with mcp__t3-code__consult_thread; it holds the full history. Items included below need no lookup. `}Run/item IDs identify historical activity; no foreign tool calls are replayed.`,
   ].join("\n");
 }

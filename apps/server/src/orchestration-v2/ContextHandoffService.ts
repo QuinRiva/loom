@@ -283,7 +283,8 @@ export function makeSideChatContext(input: {
     "You are in a side chat beside the main thread. The main thread may still be running in the same worktree. Answer the user's questions; do not continue or redo the main thread's task.";
   const header = "Main thread activity since this side chat's starting point:";
   const truncated = "- Earlier items truncated.";
-  const footer = `Use t3_thread_read on thread ${input.parentThreadId} to see the main thread's live state.`;
+  // loom: Loom threads lack t3_thread_read; a consult of the main thread reads its session as it stands.
+  const footer = `For the main thread's live state, ask it with mcp__t3-code__consult_thread (threadId ${input.parentThreadId}).`;
   const kept: Array<string> = [];
   let omitted = false;
   // The cap covers the whole block, so the fixed lines are reserved before any digest line.
@@ -472,6 +473,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
           );
         const coverage = handoffCoverage({
           threadId: input.sourceThreadId,
+          sourceThreadId: input.sourceThreadId, // loom: the fork holds the omitted items
           coveredRunOrdinals: input.coveredRunOrdinals,
           items: input.deltaItems,
         });
