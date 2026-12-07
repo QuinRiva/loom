@@ -1,8 +1,7 @@
 /**
  * loom: the `$(git rev-parse --git-dir)/t3code-setup-state.json` breadcrumb worktree agents poll:
- * `pending` before the command is typed, `failed` if it cannot be, then the settled outcome on the
- * completion sentinel or terminal exit, or at `SETUP_STATE_TIMEOUT`, since nothing upstream settles
- * a hanging script and a `pending` poller would wait forever.
+ * `pending`, then `ready`, `failed` or `skipped` (below Full access). It also settles at
+ * `SETUP_STATE_TIMEOUT`: nothing upstream settles a hanging script, so a poller would wait forever.
  */
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Cause from "effect/Cause";
@@ -18,7 +17,7 @@ import * as Schema from "effect/Schema";
 export const WORKTREE_SETUP_STATE_FILE = "t3code-setup-state.json";
 
 export const WorktreeSetupState = Schema.Struct({
-  status: Schema.Literals(["pending", "ready", "failed"]),
+  status: Schema.Literals(["pending", "ready", "failed", "skipped"]),
   scriptId: Schema.String,
   scriptName: Schema.String,
   updatedAt: Schema.String,
@@ -82,19 +81,25 @@ export const writeWorktreeSetupState = Effect.fn(
 
 /** The breadcrumb for a settled run, or `None` when `SETUP_STATE_TIMEOUT` elapsed first. */
 export const settledWorktreeSetupState = (
-  result: Option.Option<{ readonly exitCode: number | null }>,
+  result: Option.Option<{ readonly exitCode: number | null; readonly skipped?: true }>,
 ): Pick<WorktreeSetupState, "status" | "exitCode" | "detail"> =>
   Option.match(result, {
     onNone: () => ({ status: "failed", detail: "Setup script timed out after 30 minutes." }),
-    onSome: ({ exitCode }) =>
-      exitCode === 0
-        ? { status: "ready", exitCode }
-        : exitCode === null
-          ? {
-              status: "failed",
-              detail: "Setup terminal exited before the setup command completed.",
-            }
-          : { status: "failed", exitCode, detail: `Setup script exited with code ${exitCode}.` },
+    onSome: ({ exitCode, skipped }) =>
+      skipped
+        ? {
+            status: "skipped",
+            detail:
+              "Setup did not run: the thread or link that asked for this worktree is below Full access.",
+          }
+        : exitCode === 0
+          ? { status: "ready", exitCode }
+          : exitCode === null
+            ? {
+                status: "failed",
+                detail: "Setup terminal exited before the setup command completed.",
+              }
+            : { status: "failed", exitCode, detail: `Setup script exited with code ${exitCode}.` },
   });
 
 /** A `bun install` setup script in a pnpm checkout runs pnpm's frozen install instead. */
