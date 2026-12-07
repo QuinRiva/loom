@@ -1,6 +1,7 @@
 import {
   EnvironmentId,
   type ExecutionEnvironmentDescriptor,
+  GoalId, // loom:
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ShellStreamItem,
@@ -380,6 +381,42 @@ describe("environment shell synchronization", () => {
         [4, v2Project.title],
         [4, "Changed at same sequence"],
       ]);
+    }),
+  );
+
+  // loom: a resume resends no goals, so a goal edit must be saved even when no row changed
+  it.effect("persists a goal-only change", () =>
+    Effect.gen(function* () {
+      const saved = yield* SubscriptionRef.make<ReadonlyArray<OrchestrationV2ShellSnapshot>>([]);
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const h = yield* makePersistenceHarness((_id, snapshot) =>
+            SubscriptionRef.update(saved, (values) => [...values, snapshot]),
+          );
+          yield* TestClock.adjust("10 seconds");
+          yield* h.send(
+            {
+              kind: "goal.updated",
+              goal: {
+                id: GoalId.make("goal-1"),
+                projectId: v2Project.id,
+                slug: "goal",
+                title: "Edited goal",
+                description: "",
+                tasks: [],
+                createdAt: "2026-10-05T00:00:00.000Z",
+                updatedAt: "2026-10-05T00:00:01.000Z",
+                archivedAt: null,
+              },
+            },
+            (snapshot) => snapshot.goals?.length === 1,
+          );
+          yield* TestClock.adjust("10 seconds");
+        }),
+      );
+      expect(
+        (yield* SubscriptionRef.get(saved)).map((snapshot) => snapshot.goals?.[0]?.title ?? null),
+      ).toEqual([null, "Edited goal"]);
     }),
   );
 

@@ -319,7 +319,8 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         snapshot.schemaVersion === lastPersisted.snapshot.schemaVersion &&
         snapshot.projects === lastPersisted.snapshot.projects &&
         snapshot.threads === lastPersisted.snapshot.threads &&
-        snapshot.archivedThreads === lastPersisted.snapshot.archivedThreads
+        snapshot.archivedThreads === lastPersisted.snapshot.archivedThreads &&
+        snapshot.goals === lastPersisted.snapshot.goals // loom: a resume resends no goals, so a goal edit must reach the cache
       ) {
         // Keep the live cursor without rewriting the rows. Remember it here too so a
         // later authoritative reset to a lower sequence still reaches the cache.
