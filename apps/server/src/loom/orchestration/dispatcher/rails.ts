@@ -39,6 +39,7 @@ import {
   controlMessage,
   deadlockCommandId,
   digestCommandId,
+  type WakeTier,
   notifyCommandId,
   notifyExpireCommandId,
   notifyMarkCommandId,
@@ -47,6 +48,7 @@ import {
   wedgeHealCommandId,
   yieldCommandId,
 } from "./controlMessage.ts";
+import { inFlightTool } from "../liveness/inFlightTool.ts";
 import { isWedgeFlagged } from "../wedgeFlag.ts";
 import { buildDeadlockMessage, deadlockEpisode } from "./deadlock.ts";
 import {
@@ -70,6 +72,7 @@ import {
 } from "./wakes.ts";
 import {
   type DeliveredItem,
+  deliveredItems,
   landed,
   type PassContext,
   type PassStep,
@@ -178,83 +181,116 @@ const childItem = (
 });
 
 /**
- * Terminal deltas → FYI items: a child with a recorded submit whose outcome the parent has not
- * heard since, held while it is party to an unresolved gate (a resolved pair reports as one
- * `gate-resolved` item), or `recovered` when the parent last heard of it via an `error` notice;
- * plus dead episodes and liveness advisories. Imported rows (null stamps) never qualify.
+ * A finished child's FYI item for its parent, or null: no recorded submit (imported rows carry
+ * null stamps), the parent has heard of this outcome, it is party to an unresolved gate, or it
+ * resolved a gate whose other member is not done yet (the pair reports as one `gate-resolved`
+ * item). `recovered` when the parent last heard of it via an `error` notice.
+ */
+const terminalItem = Effect.fn("loom.dispatcher.terminalItem")(function* (
+  child: LoomThreadWorkstream,
+  siblings: ReadonlyArray<WorkstreamNode>,
+  nodesById: ReadonlyMap<ThreadId, WorkstreamNode>,
+  delivered: ReadonlyArray<DeliveredItem>,
+) {
+  const { lastOutcome, outcome } = child;
+  if (
+    outcome === null ||
+    lastOutcome?.eventId == null ||
+    isMemberOfUnresolvedGate(nodesById.get(child.threadId)!, siblings)
+  )
+    return null;
+  const sinceMs = Date.parse(lastOutcome.at);
+  if (toldAbout(delivered, child.threadId, sinceMs)) return null;
+  // V1's `recovered`: when the parent's last word on this child was its `error`
+  // notice, a `done` supersedes that alarm instead of reporting one more completion.
+  const lastWord = delivered.findLast(
+    (word) => word.item.threadId === child.threadId && word.atMs < sinceMs && isStatusWord(word),
+  );
+  if (
+    outcome === "done" &&
+    lastWord?.payload.notice === "attention" &&
+    lastWord.item.status === "error"
+  )
+    return {
+      key: terminalEpisodeKey(child),
+      eventAtMs: sinceMs,
+      extra: {
+        kind: "recovered",
+        line: renderRecoveredDigestLine({ ...child, id: child.threadId, eventAt: lastOutcome.at }),
+        childId: child.threadId,
+        role: child.role,
+      },
+    } satisfies PendingDigestItem;
+  const resolvedRoutes =
+    lastOutcome.decision === "resolve" && child.lastRoutes[0]?.kind === "resolve"
+      ? child.lastRoutes
+      : [];
+  // A resolved gate reports once every member is done, as one item.
+  if (resolvedRoutes.some((route) => nodesById.get(route.to)?.outcome === null)) return null;
+  return {
+    key: resolvedRoutes[0]?.eventId ?? terminalEpisodeKey(child),
+    eventAtMs: sinceMs,
+    member: {
+      id: child.threadId,
+      role: child.role,
+      outcome,
+      attention: child.attention,
+      reportPath: child.reportPath,
+      report: yield* readReport(child.reportPath),
+      lastOutcome,
+      gateRounds: child.gateRounds,
+      routes: child.routes,
+      eventAt: lastOutcome.at,
+      releasedDependents:
+        outcome === "done"
+          ? siblings
+              .filter((other) => other.blockedBy.includes(child.threadId))
+              .map((other) => ({ id: other.id, role: other.role }))
+          : [],
+      anchor: yield* anchorOf(child),
+    },
+  } satisfies PendingDigestItem;
+});
+
+/**
+ * The FYI items about `parentId`'s finished children it has not been told of, read from
+ * `tree` (its live workstream rows) and its stored control messages, for a completing
+ * `mcp__t3-code__workstream_submit`: once its outcome is set the digest no longer reaches it.
+ */
+export const untoldTerminalItems = Effect.fn("loom.dispatcher.untoldTerminalItems")(function* (
+  parentId: ThreadId,
+  tree: ReadonlyArray<LoomThreadWorkstream>,
+) {
+  const nodesById = new Map(tree.map((row) => [row.threadId, { ...row, id: row.threadId }]));
+  const siblings = [...nodesById.values()].filter((node) => node.parentThreadId === parentId);
+  const delivered = yield* deliveredItems(parentId);
+  const items = yield* Effect.forEach(siblings, (child) =>
+    terminalItem(child, siblings, nodesById, delivered),
+  );
+  return items.filter((item) => item !== null);
+});
+
+/**
+ * Terminal deltas → FYI items (`terminalItem`) for every parent that can take one, plus dead
+ * episodes and liveness advisories.
  */
 export const terminalDeltas: PassStep = {
   name: "terminalDeltas",
   run: Effect.fn("loom.dispatcher.terminalDeltas")(function* (ctx: PassContext) {
     for (const child of ctx.rows) {
-      const { parentThreadId: parentId, lastOutcome, outcome } = child;
-      if (parentId === null || outcome === null || lastOutcome?.eventId == null) continue;
-      if (!fyiParent(ctx, parentId)) continue;
-      const siblings = siblingNodes(ctx, parentId);
-      if (isMemberOfUnresolvedGate(nodeOf(ctx, child), siblings)) continue;
+      const parentId = child.parentThreadId;
+      if (parentId === null || child.outcome === null || !fyiParent(ctx, parentId)) continue;
       yield* perThread(
         "terminalDeltas",
         child.threadId,
         Effect.gen(function* () {
-          const sinceMs = Date.parse(lastOutcome.at);
-          const delivered = yield* ctx.delivered(parentId);
-          if (toldAbout(delivered, child.threadId, sinceMs)) return;
-          // V1's `recovered`: when the parent's last word on this child was its `error`
-          // notice, a `done` supersedes that alarm instead of reporting one more completion.
-          const lastWord = delivered.findLast(
-            (word) =>
-              word.item.threadId === child.threadId && word.atMs < sinceMs && isStatusWord(word),
+          const item = yield* terminalItem(
+            child,
+            siblingNodes(ctx, parentId),
+            ctx.nodesById,
+            yield* ctx.delivered(parentId),
           );
-          if (
-            outcome === "done" &&
-            lastWord?.payload.notice === "attention" &&
-            lastWord.item.status === "error"
-          ) {
-            stash(ctx, parentId, {
-              key: terminalEpisodeKey(child),
-              eventAtMs: sinceMs,
-              extra: {
-                kind: "recovered",
-                line: renderRecoveredDigestLine({
-                  ...child,
-                  id: child.threadId,
-                  eventAt: lastOutcome.at,
-                }),
-                childId: child.threadId,
-                role: child.role,
-              },
-            });
-            return;
-          }
-          const resolvedRoutes =
-            lastOutcome.decision === "resolve" && child.lastRoutes[0]?.kind === "resolve"
-              ? child.lastRoutes
-              : [];
-          // A resolved gate reports once every member is done, as one item.
-          if (resolvedRoutes.some((route) => ctx.nodesById.get(route.to)?.outcome === null)) return;
-          stash(ctx, parentId, {
-            key: resolvedRoutes[0]?.eventId ?? terminalEpisodeKey(child),
-            eventAtMs: sinceMs,
-            member: {
-              id: child.threadId,
-              role: child.role,
-              outcome,
-              attention: child.attention,
-              reportPath: child.reportPath,
-              report: yield* readReport(child.reportPath),
-              lastOutcome,
-              gateRounds: child.gateRounds,
-              routes: child.routes,
-              eventAt: lastOutcome.at,
-              releasedDependents:
-                outcome === "done"
-                  ? siblings
-                      .filter((other) => other.blockedBy.includes(child.threadId))
-                      .map((other) => ({ id: other.id, role: other.role }))
-                  : [],
-              anchor: yield* anchorOf(child),
-            },
-          });
+          if (item !== null) stash(ctx, parentId, item);
         }),
       );
     }
@@ -669,11 +705,31 @@ export const deadlockRail: PassStep = {
   }),
 };
 
+/** The standalone digest of `items` to `parentId`, under the id their episode keys hash to. */
+export const digestMessage = (
+  parentId: ThreadId,
+  items: ReadonlyArray<PendingDigestItem>,
+  tier: WakeTier,
+) => {
+  const { members, extras } = splitPending(items);
+  return controlMessage({
+    threadId: parentId,
+    id: digestCommandId(parentId, digestEpisodeHash(items.map((item) => item.key))),
+    tier,
+    origin: "control_notice",
+    text: buildStandaloneDigest(members, extras),
+    payload: buildDigestPayload(members, extras),
+    notification: wakeNotification(
+      `FYI: ${items.length} workstream update${items.length === 1 ? "" : "s"}`,
+    ),
+  });
+};
+
 /**
- * The FYI digest: each parent's withheld items as ONE `start_if_idle` message
- * once its workstream is quiet or the oldest item is `FYI_DIGEST_FLUSH_MS` old.
- * A busy parent defers it (no receipt, recorded in `deferredWakes`); the next
- * pass recomputes the same items, so it lands once, coalesced, when idle.
+ * The FYI digest: each parent's withheld items as ONE `start_if_idle` message once its workstream
+ * is quiet or the oldest item is `FYI_DIGEST_FLUSH_MS` old. A busy parent defers it (no receipt,
+ * recorded in `deferredWakes`) until idle, the next pass recomputing the same items; one waiting in
+ * `bg_wait` is steered it instead, since a message ends that wait by design.
  */
 export const digestFlush: PassStep = {
   name: "digestFlush",
@@ -694,23 +750,21 @@ export const digestFlush: PassStep = {
         })
       )
         continue;
-      const { members, extras } = splitPending(items);
-      const outcome = yield* ctx.dispatch(
-        "digest",
-        controlMessage({
-          threadId: parentId,
-          id: digestCommandId(parentId, digestEpisodeHash(items.map((item) => item.key))),
-          tier: "fyi",
-          origin: "control_notice",
-          text: buildStandaloneDigest(members, extras),
-          payload: buildDigestPayload(members, extras),
-          notification: wakeNotification(
-            `FYI: ${items.length} workstream update${items.length === 1 ? "" : "s"}`,
-          ),
+      yield* perThread(
+        "digestFlush",
+        parentId,
+        Effect.gen(function* () {
+          const waiting =
+            ctx.shells.get(parentId)?.activityRunStatus === "running" &&
+            (yield* inFlightTool(parentId))?.toolName === "bg_wait";
+          const outcome = yield* ctx.dispatch(
+            "digest",
+            digestMessage(parentId, items, waiting ? "steered" : "fyi"),
+            items.length,
+          );
+          if (landed(outcome)) settle(ctx, parentId, items);
         }),
-        items.length,
       );
-      if (landed(outcome)) settle(ctx, parentId, items);
     }
   }),
 };
