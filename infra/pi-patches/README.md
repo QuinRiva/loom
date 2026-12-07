@@ -170,8 +170,9 @@ with only 0004 reverted → repro no ping, `REPRO=off` one ping at +54.0.
 **0001 retired (December 2026, on 1.6.1).** Loom stopped using it, not because
 stock pi gained it: since upstream pull 16 a moved worktree's pi session is
 resumed with stock `pi --fork` (DL-2070 and DL-2241 in the pull 16 decision
-log), and nothing passes `--cwd` or `cwdOverride`. Carl ruled to retire it in DL-2416 (card 12 of
-`recaps/pull16-rulings/recap.mdx`); the 1.6.1 bump re-derived it anyway, so it
+log), and nothing passes `--cwd` or `cwdOverride`. Carl accepted card 12's recommendation (DL-2416,
+`recaps/pull16-rulings/recap.mdx`), whose option said 0001 would then be retired at the next
+platform update; the 1.6.1 bump re-derived it anyway, so it
 was dropped on 1.6.1 without a version bump. Stock 1.6.1 still has neither, so
 `pi --cwd` is again an unknown option. The diff and its contract test are in
 git history (`git log -- infra/pi-patches/0001-pi-cwd-override-rpc-resume.patch`).
