@@ -193,6 +193,9 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
             )
           `;
           // loom: no drifted 069 index to seed or check after; 1065 drops it.
+          // loom: SQLite keeps an indexed table's rowids through VACUUM, so leave the thread-search
+          // row on another rowid by hand, as a renumbering VACUUM would.
+          yield* sql`UPDATE loom_thread_search SET rowid = rowid + 8 WHERE loom_thread_search MATCH 'needle'`;
           yield* sql`PRAGMA wal_checkpoint(TRUNCATE)`;
           yield* sql`INSERT INTO orchestration_v2_legacy_imports (
             thread_id, source_updated_at, shell_imported_at, transcript_imported_at, imported_message_count
@@ -203,6 +206,16 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
             command_id, aggregate_kind, aggregate_id, accepted_at, result_sequence, status, command_type
           ) SELECT 'legacy-' || n, 'thread', 'imported', '2026-10-17', 0, 'accepted', 'legacy' FROM history`;
         }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath })));
+
+        // loom: a hit resolves to its message by rowid, as ThreadSearch.loom.ts reads it.
+        const searchNeedle = Effect.flatMap(
+          SqlClient.SqlClient,
+          (sql) => sql`SELECT m.message_id AS "messageId", m.thread_id AS "threadId"
+            FROM loom_thread_search f
+            JOIN orchestration_v2_projection_messages m ON m.rowid = f.rowid / 8
+            WHERE loom_thread_search MATCH 'needle' AND f.rowid % 8 IN (3, 4, 5)`,
+        ).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath, readonly: true })));
+        assert.deepEqual(yield* searchNeedle, []);
 
         const sizeBefore = (yield* fs.stat(dbPath)).size;
         const refused = yield* Effect.gen(function* () {
@@ -239,6 +252,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
           assert.deepEqual(yield* sql`PRAGMA auto_vacuum`, [{ auto_vacuum: 2 }]);
           assert.deepEqual(yield* sql`SELECT value FROM retained_data`, [{ value: "keep" }]);
         }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath, readonly: true })));
+        assert.deepEqual(yield* searchNeedle, [{ messageId: "message-1", threadId: "thread-1" }]); // loom
       }),
     );
 

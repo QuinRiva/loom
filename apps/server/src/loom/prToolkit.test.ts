@@ -251,8 +251,8 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
   );
 
   it.effect(
-    // Upstream's rule (pull 16 §6.5, taken): a child is a settlement candidate only once its
-    // parent has settled, so a merge settles neither the done shipper nor its busy root.
+    // Upstream settles a finished child once its own run ends; Loom's guard keeps a child with no
+    // outcome from settling, and a root with unfinished children stays unsettled.
     "a done shipper settles once its run ends under an active root; a usage-limited child without an outcome and its root do not",
     () =>
       Effect.gen(function* () {
