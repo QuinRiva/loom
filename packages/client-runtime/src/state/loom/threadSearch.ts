@@ -5,7 +5,7 @@ import {
   type OrchestrationSearchThreadsInput,
   type OrchestrationThreadSearchSource,
   type OrchestrationThreadSearchSubThreadMatch,
-  type ProjectId,
+  ProjectId,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
@@ -105,14 +105,16 @@ export const ThreadSearchFilterScopeFields = {
   subThreads: Schema.optionalKey(Schema.Boolean),
   archived: Schema.optionalKey(Schema.Boolean),
   rootThreadId: Schema.optionalKey(ThreadId),
+  /** The project chip: sent to every environment, it replaces the surface's `projectIdsByEnvironment` picks. */
+  projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
 };
 
-/** What a search request carries for a scope's switches; upstream's request line carries its projects. */
+/** What a search request carries for a scope's switches and project chip; spread after upstream's project line. */
 export function threadSearchFilterInput(
   scope: ThreadSearchScope,
 ): Pick<
   OrchestrationSearchThreadsInput,
-  "includeArchived" | "scope" | "subThreadRows" | "rootThreadId"
+  "includeArchived" | "scope" | "subThreadRows" | "rootThreadId" | "projectIds"
 > {
   const subThreads = scope.subThreads === true || scope.rootThreadId !== undefined;
   const switched = scope.subThreads !== undefined || scope.archived !== undefined || subThreads;
@@ -125,6 +127,7 @@ export function threadSearchFilterInput(
         }
       : {}),
     ...(scope.rootThreadId === undefined ? {} : { rootThreadId: scope.rootThreadId }),
+    ...(scope.projectIds === undefined ? {} : { projectIds: scope.projectIds }),
   };
 }
 

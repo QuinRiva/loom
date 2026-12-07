@@ -34,7 +34,7 @@ import { resolveFileDiffPath } from "../../lib/diffRendering";
 import { buildDiffReviewComment } from "../../reviewCommentContext";
 import { waitForThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
-import { revisionedQuery } from "../../state/revisionedQuery";
+import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";

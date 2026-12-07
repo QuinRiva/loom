@@ -109,10 +109,10 @@ runner actually chose) and, a few seconds later, the server's pairing line:
 
 ```
 [dev-runner] ... serverPort=13950 webPort=5733 baseDir=/tmp/t3verify/dev-instances/13950
-[dev-runner] web: http://localhost:5733 | server: http://localhost:13950 | pairing URL is printed below ...
+[dev-runner] web: http://127.0.0.1:5733 | server: http://127.0.0.1:13950 | pairing URL is printed below ...
   ➜  Local:   http://127.0.0.1:5733/
 Listening on http://127.0.0.1:13950
-  pairingUrl: http://localhost:5733/pair#token=DDX6VN6NV8BX
+  pairingUrl: http://127.0.0.1:5733/pair#token=DDX6VN6NV8BX
 ```
 
 Verify `serverPort` equals your `$PORT` (i.e. the port was free). If the banner
@@ -121,17 +121,17 @@ restart — the scanned port's home is unseeded.
 
 ## 4. Pair in the browser
 
-Open the **pairingUrl exactly as printed, using `localhost`** (not
-`127.0.0.1`). The token rides the URL hash and auto-fills + submits.
+Open the **pairingUrl exactly as printed, using `127.0.0.1`** (not
+`localhost`). The token rides the URL hash and auto-fills + submits.
 
 ```
-http://localhost:5733/pair#token=<TOKEN>
+http://127.0.0.1:5733/pair#token=<TOKEN>
 ```
 
 **Origin gotcha:** the web app and the server API must agree on host. The runner
-sets `VITE_DEV_SERVER_URL`/`VITE_HTTP_URL` to `localhost`, so opening the app on
-`127.0.0.1` makes every API call cross-origin and pairing fails with an HTTP 500
-(`Primary environment request failed`). Always use `localhost`.
+sets `VITE_DEV_SERVER_URL` to `127.0.0.1`, so opening the app on `localhost`
+makes every API call cross-origin and pairing fails with an HTTP 500
+(`Primary environment request failed`). Always use `127.0.0.1`.
 
 **Single-use token gotcha:** each pairing token is one-time. Any `node --watch`
 restart (e.g. you edit a watched source file) mints a **new** token and logs a

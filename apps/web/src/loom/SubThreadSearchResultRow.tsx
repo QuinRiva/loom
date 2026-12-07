@@ -21,6 +21,8 @@ const scrollIntoView = (node: HTMLLIElement | null) => node?.scrollIntoView({ bl
 export function SubThreadSearchResultRow(props: {
   row: ThreadSearchSubRow;
   isHighlighted: boolean;
+  /** Arrow keys and a new query scroll the row in; a pointer landing on it does not. */
+  scrollIntoView: boolean;
   resultId: string;
   searchQuery: string;
   onHighlight: () => void;
@@ -32,7 +34,7 @@ export function SubThreadSearchResultRow(props: {
     <li
       role="presentation"
       className="list-none"
-      ref={props.isHighlighted ? scrollIntoView : undefined}
+      ref={props.scrollIntoView ? scrollIntoView : undefined}
     >
       <button
         id={props.resultId}

@@ -9,7 +9,7 @@ import { attentionLabel, rowAttentionOf } from "@t3tools/client-runtime/state/lo
 import type { EnvironmentId, GoalId, ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 
-import { resolveSidebarThreadStatus } from "../components/Sidebar.logic";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { Badge } from "../components/ui/badge";
 import { COLUMN_LABELS } from "@t3tools/client-runtime/state/loom/workstreamNodes";
 import { ATTENTION_COLORS, COLUMN_STYLES, type StatusShape } from "../lib/workstreamPresentation";
@@ -24,7 +24,7 @@ type Chip = { label: string; color: string; shape?: StatusShape };
 function resolveChip(thread: EnvironmentThreadShell): Chip {
   const reason = rowAttentionOf(thread);
   if (reason !== null) return { label: attentionLabel(reason), color: ATTENTION_COLORS[reason] };
-  const status = resolveSidebarThreadStatus(thread);
+  const status = resolveThreadListStatus(thread);
   if (status === "approval" || status === "input")
     return {
       label: status === "approval" ? "Approval" : "Input",

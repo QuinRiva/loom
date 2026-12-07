@@ -160,6 +160,7 @@ export const EDITORS = [
     launchStyle: "direct-path",
     clientLaunch: "zed-ssh",
   },
+  { id: "devin", label: "Devin", commands: ["devin-desktop"], launchStyle: "goto" },
 ] as const satisfies ReadonlyArray<EditorDefinition>;
 
 /** loom: editor ids the client launches itself; the server must never spawn these. */
@@ -189,7 +190,8 @@ export const FileManagerRevealKind = Schema.Literals(["finder", "file-explorer",
 export type FileManagerRevealKind = typeof FileManagerRevealKind.Type;
 
 export const LaunchEditorInput = Schema.Struct({
-  cwd: TrimmedNonEmptyString,
+  /** Untrimmed: file names may start or end with spaces. */
+  cwd: Schema.NonEmptyString,
   editor: EditorId,
   /** When present, cwd is an exact path; {} opens it without a position. Omit for diagnostic suffix parsing. */
   position: Schema.optional(

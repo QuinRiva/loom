@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-import type { ThreadFeedEntry } from "../../lib/threadActivity";
+import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import type { ThreadFeedHistoryControls } from "../threads/ThreadFeed";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import {

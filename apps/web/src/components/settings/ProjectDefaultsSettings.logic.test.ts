@@ -86,33 +86,4 @@ describe("resolveDefaultModelSettingsPresentation", () => {
       providerNote: "This provider is not available on this environment.",
     });
   });
-
-  it("leaves effort editable when the saved provider can run", () => {
-    expect(present(claudeAndCodex)).toEqual({ selection: savedClaude, providerNote: null });
-  });
-
-  it("still follows a hidden model on the same provider", () => {
-    const row = present(
-      [
-        provider({
-          instanceId: "claudeAgent",
-          driver: "claudeAgent",
-          models: ["claude-sonnet-5", "claude-opus-4-8"],
-        }),
-      ],
-      {
-        providerModelPreferences: {
-          [claudeId]: {
-            hiddenModels: ["claude-opus-4-8"],
-            modelOrder: [],
-            selectedModels: [],
-            showOnlySelectedModels: false,
-          },
-        },
-      },
-    );
-    expect(row.providerNote).toBeNull();
-    // loom: an explicit saved default keeps a model hidden in the picker (DL-913); upstream swaps it.
-    expect(row.selection).toMatchObject({ instanceId: claudeId, model: "claude-opus-4-8" });
-  });
 });

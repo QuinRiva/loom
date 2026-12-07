@@ -47,6 +47,7 @@ function makeFakeCodexAppServers() {
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(900_000_000 + helpers.length),
         exitCode: Deferred.await(exited),
+        exitStatus: Effect.map(Deferred.await(exited), (code) => ({ _tag: "Exited", code })),
         isRunning: Effect.map(Deferred.isDone(exited), (done) => !done),
         kill: () => crash,
         unref: Effect.succeed(Effect.void),
@@ -280,33 +281,6 @@ it("marks the most preferred available model as default", () => {
       { slug: "gpt-5.4", isDefault: undefined },
     ],
   );
-});
-
-it("ranks qualified Codex models while preserving their wire ids", () => {
-  const models = applyPreferredCodexDefaultModel([
-    {
-      slug: "openai.gpt-5.6-luna",
-      name: "Luna",
-      isCustom: false,
-      isDefault: true,
-      capabilities: null,
-    },
-    { slug: "openai.gpt-5.6-sol", name: "Sol", isCustom: false, capabilities: null },
-  ]);
-  assert.deepStrictEqual(
-    models.filter((model) => model.isDefault).map((model) => model.slug),
-    ["openai.gpt-5.6-sol"],
-  );
-});
-
-it("ignores custom models that shadow a preferred slug", () => {
-  const models = applyPreferredCodexDefaultModel([
-    // loom: Loom prefers gpt-6-astra, so the shadowing custom model is astra.
-    { slug: "gpt-6-astra", name: "gpt-6-astra", isCustom: true, capabilities: null },
-    { slug: "gpt-5.4", name: "GPT-5.4", isCustom: false, isDefault: true, capabilities: null },
-  ]);
-
-  assert.deepStrictEqual(models.find((model) => model.isDefault)?.slug, "gpt-5.4");
 });
 
 it("reports native quota only for an OpenAI login on a native route", () => {

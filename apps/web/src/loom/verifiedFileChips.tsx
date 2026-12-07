@@ -43,7 +43,7 @@ import {
 export type FileLinkChipRenderer = (
   fileLinkMeta: MarkdownFileLinkMeta,
   copyMarkdown: string,
-  className?: string,
+  spoken: boolean,
   mediaSource?: string,
 ) => ReactNode;
 
@@ -55,7 +55,6 @@ function MissingFileChip(props: {
   environmentId: EnvironmentId | null;
   meta: MarkdownFileLinkMeta;
   copyMarkdown: string;
-  className?: string | undefined;
 }) {
   const { resolvedTheme } = useTheme();
   const { environmentId, meta } = props;
@@ -70,7 +69,7 @@ function MissingFileChip(props: {
         render={
           <ContextChip
             kind="mention"
-            className={cn(MISSING_CHIP_CLASS_NAME, "select-text", props.className)}
+            className={cn(MISSING_CHIP_CLASS_NAME, "select-text")}
             data-markdown-copy={props.copyMarkdown}
             data-file-missing="true"
             aria-label={`${props.meta.basename}: ${MISSING_CHIP_TITLE}`}
@@ -137,7 +136,7 @@ function VerifiedFileChip(props: {
   cwd: string | undefined;
   meta: MarkdownFileLinkMeta;
   copyMarkdown: string;
-  className?: string | undefined;
+  spoken: boolean;
   mediaSource?: string | undefined;
   renderChip: FileLinkChipRenderer;
 }) {
@@ -148,10 +147,9 @@ function VerifiedFileChip(props: {
       environmentId={props.environmentId}
       meta={props.meta}
       copyMarkdown={props.copyMarkdown}
-      className={props.className}
     />
   ) : (
-    props.renderChip(props.meta, props.copyMarkdown, props.className, props.mediaSource)
+    props.renderChip(props.meta, props.copyMarkdown, props.spoken, props.mediaSource)
   );
 }
 
@@ -165,13 +163,13 @@ export function makeVerifiedFileLinkChip(input: {
   renderChip: FileLinkChipRenderer;
 }): FileLinkChipRenderer {
   const { environmentId, cwd, renderChip } = input;
-  return (fileLinkMeta, copyMarkdown, className, mediaSource) => (
+  return (fileLinkMeta, copyMarkdown, spoken, mediaSource) => (
     <VerifiedFileChip
       environmentId={environmentId}
       cwd={cwd}
       meta={fileLinkMeta}
       copyMarkdown={copyMarkdown}
-      className={className}
+      spoken={spoken}
       mediaSource={mediaSource}
       renderChip={renderChip}
     />
@@ -216,7 +214,7 @@ function UnanchoredFileChip(props: {
     environmentId === null
       ? rootMeta
       : selectUnanchoredBinding({ candidates, lookupExistence, located, span, cwd });
-  return meta ? props.renderChip(meta, `\`${span}\``, undefined, meta.filePath) : props.fallback;
+  return meta ? props.renderChip(meta, `\`${span}\``, true, meta.filePath) : props.fallback;
 }
 
 /**

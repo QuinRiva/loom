@@ -4,7 +4,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import type { LoomCacheRetention } from "@t3tools/contracts";
+import { LOOM_CACHE_HORIZON_MS, type LoomCacheRetention } from "@t3tools/contracts";
 
 /**
  * Per-thread Anthropic prompt-cache retention: pi marks breakpoints `ttl: "1h"` when its env has
@@ -23,6 +23,12 @@ export const cacheRetentionForThread = (
 
 /** A 1-hour root's process outlives its one ping; past ≈ 114 min its cache is dead anyway. */
 export const LONG_ROOT_IDLE_TIMEOUT_MS = 2 * 60 * 60_000;
+
+/**
+ * Every other pi thread keeps its process for pi's 30-minute idle-warming horizon. Pi resumes
+ * after a restart, so upstream's own default would release it after 2 minutes, before its first ping.
+ */
+export const SHORT_IDLE_TIMEOUT_MS = LOOM_CACHE_HORIZON_MS.short;
 
 /**
  * Append the retention a pi launch actually got, and the share in force, to

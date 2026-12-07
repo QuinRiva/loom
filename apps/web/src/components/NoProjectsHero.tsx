@@ -16,7 +16,7 @@ import { WorkspacePageHeader } from "./WorkspacePageHeader";
 /** `header` renders inside the inset, above the hero — loom's routes put the thread-tabs strip there. */
 export function NoProjectsHero({ header }: { header?: ReactNode }) {
   const gt = useGT();
-  const contentArea = workspaceAreaProps("home", 1, gt("Home"));
+  const contentArea = workspaceAreaProps("home", 1, gt`Home`);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const { scratchEnvironmentId, startScratchThread } = useScratchProject();
   const scratchTargetEnvironmentId = scratchEnvironmentId(primaryEnvironmentId);
@@ -39,8 +39,8 @@ export function NoProjectsHero({ header }: { header?: ReactNode }) {
               </EmptyTitle>
               <EmptyDescription>
                 {scratchTargetEnvironmentId === null
-                  ? gt("Add a project to start your first thread.")
-                  : gt("Add a project, or start without one.")}
+                  ? gt`Add a project to start your first thread.`
+                  : gt`Add a project, or start without one.`}
               </EmptyDescription>
               <div className="mt-6 flex justify-center gap-2">
                 <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>

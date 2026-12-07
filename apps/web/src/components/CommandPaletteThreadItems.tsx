@@ -23,7 +23,7 @@ import {
   deriveProviderInstanceEntries,
   type ProviderInstanceEntry,
 } from "../providerInstances";
-import { useDelegatedUnderParent, useVisibleThreadShells } from "../state/entities";
+import { useVisibleThreadShells } from "../state/entities";
 import {
   useEnvironmentProviders,
   useEnvironments,
@@ -123,7 +123,10 @@ function useConnectedThreadSearch(query: string, filters: ThreadSearchFilters /*
   });
 }
 
-type PaletteActiveThread = { readonly environmentId: EnvironmentId; readonly id: ThreadId };
+type PaletteActiveThread = {
+  readonly environmentId: EnvironmentId;
+  readonly id: ThreadId;
+};
 
 /**
  * Every visible thread as a palette item. Its own hook, so the rows are cached on the
@@ -138,7 +141,6 @@ function useThreadActionItems(input: {
   const messages = useMessages();
   const gt = useGT();
   const threads = useVisibleThreadShells();
-  const delegatedUnderParent = useDelegatedUnderParent();
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const providerEntryByEnvironmentAndInstanceId = useProviderEntryByEnvironmentAndInstanceId();
@@ -149,7 +151,6 @@ function useThreadActionItems(input: {
         projectIds === undefined // loom: project chip
           ? threads
           : threads.filter((thread) => projectIds.includes(thread.projectId)),
-      delegatedUnderParent,
       ...(environments.length > 1
         ? {
             environmentLabelOf: (thread: (typeof threads)[number]) =>
@@ -184,7 +185,7 @@ function useThreadActionItems(input: {
             projectTitle={projectTitle ?? null}
             environmentLabel={
               projectEnvironmentLocationById.get(thread.environmentId)?.label ??
-              gt("Remote", { $context: "machine location" })
+              gt({ context: "machine location" })`Remote`
             }
             branch={thread.branch}
             worktreePath={thread.worktreePath}
@@ -213,9 +214,15 @@ function useThreadActionItems(input: {
 export function useCommandPaletteThreadItems(input: {
   readonly activeThread: PaletteActiveThread | null;
   readonly threadSearchQuery: string;
+  readonly hasInteractedWithResults?: boolean;
   readonly searchSwitches: ReturnType<typeof useThreadSearchSwitches>; // loom
 }) {
-  const { activeThread, threadSearchQuery, searchSwitches } = input; // loom: searchSwitches
+  const {
+    activeThread,
+    threadSearchQuery,
+    hasInteractedWithResults = false,
+    searchSwitches,
+  } = input; // loom: searchSwitches
   const messages = useMessages();
   const gt = useGT(); // loom: rows for roots with no shell
   const { projectByKey } = useProjectLookups(); // loom: rows for roots with no shell
@@ -281,7 +288,7 @@ export function useCommandPaletteThreadItems(input: {
           projectTitle: projectTitle ?? null,
           activityAt: Date.parse(match.updatedAt),
         },
-        title: match.title || gt("Untitled thread"),
+        title: match.title || gt`Untitled thread`,
         ...(projectTitle ? { description: projectTitle } : {}),
         timestamp: formatRelativeTimeLabel(match.updatedAt, undefined, messages),
         icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
@@ -326,6 +333,7 @@ export function useCommandPaletteThreadItems(input: {
           source: match.source,
           snippet: match.snippet,
           query: messageSearch.query,
+          quality: match.quality,
           matchedThreadId: match.matchedThreadId, // loom
           matchedThreadTitle: match.matchedThreadTitle, // loom
         },
@@ -352,6 +360,7 @@ export function useCommandPaletteThreadItems(input: {
     messageSearch.key, // loom: a flipped switch starts a fresh order
     rankedMessageItems.map((item) => item.value),
     PALETTE_MESSAGE_LIMIT,
+    { locked: hasInteractedWithResults || messageSearch.isSettled },
   );
   if (order !== shownOrder) setShownOrder(order);
   const messageItemByValue = new Map(rankedMessageItems.map((item) => [item.value, item]));

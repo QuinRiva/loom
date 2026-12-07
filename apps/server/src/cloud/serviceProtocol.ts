@@ -243,6 +243,7 @@ export function compareExactServiceVersions(left: string, right: string): number
   return 0;
 }
 
+// loom: exported; loom-deploy reads the launcher state file
 export function decodeServiceState(value: unknown): ServiceState | undefined {
   if (!isRecord(value)) return undefined;
   const update = value.update === undefined ? undefined : decodeServiceUpdate(value.update);

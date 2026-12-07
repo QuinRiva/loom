@@ -32,6 +32,7 @@ import {
   cacheRetentionForThread,
   LONG_ROOT_IDLE_TIMEOUT_MS,
   recordCacheRetentionLaunch,
+  SHORT_IDLE_TIMEOUT_MS,
 } from "../../provider/cacheRetention.loom.ts";
 import {
   LoomExtensionPath,
@@ -320,7 +321,7 @@ export const makeLoomSessionComposer = Effect.gen(function* () {
           }),
         },
         pathPrepend: gitShimDir,
-        ...(retention === "long" && { idleTimeoutMs: LONG_ROOT_IDLE_TIMEOUT_MS }),
+        idleTimeoutMs: retention === "long" ? LONG_ROOT_IDLE_TIMEOUT_MS : SHORT_IDLE_TIMEOUT_MS,
       } satisfies LoomOpenSessionFields;
     },
     (effect, threadId) =>

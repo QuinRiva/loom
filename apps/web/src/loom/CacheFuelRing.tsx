@@ -22,7 +22,7 @@ import type { LoomThreadCache } from "@t3tools/contracts";
 import { SnowflakeIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
-import { resolveSidebarThreadStatus } from "../components/Sidebar.logic";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { cn } from "../lib/utils";
@@ -189,7 +189,7 @@ function ConnectedFuelRing({
 }) {
   const view = useCacheView(thread, cache);
   const now = minuteIso(useNowMinute());
-  const status = resolveSidebarThreadStatus(thread);
+  const status = resolveThreadListStatus(thread);
   const subThreadsUnsettled = useLoomSubThreadsUnsettled(
     scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
   );

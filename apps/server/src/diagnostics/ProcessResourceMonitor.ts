@@ -176,6 +176,7 @@ export const make = Effect.fn("makeProcessResourceMonitor")(function* () {
               message,
             })),
           ),
+          ...(history.incremental === true ? { incremental: true } : {}),
         };
       }),
     );
