@@ -179,21 +179,28 @@ it.layer(LoomOrchestratorTestLayer)("Loom re-drive", (it) => {
         }
         assert.deepEqual(yield* interruptEffectThreads, [B, C]);
         assert.deepEqual(yield* rejectedReceipts, []);
+        assert.deepEqual(lockLog.nested, []);
 
         yield* dispatch({
           type: "thread.delete",
           commandId: CommandId.make("lock-delete-a"),
           threadId: A,
         });
+        // Upstream's delete now takes its subagent threads with it (Loom children included), so the
+        // re-drive finds nothing left to cascade.
         const third = yield* pass;
-        assert.lengthOf(third.accepted, 2);
+        assert.lengthOf(third.accepted, 0);
         assert.isNotNull((yield* store.getWorkstream(B))?.deletedAt);
         assert.isNotNull((yield* store.getWorkstream(C))?.deletedAt);
         assert.deepEqual(yield* pass, { accepted: [], deferred: [], dead: [] });
         assert.deepEqual(yield* rejectedReceipts, []);
 
         assert.isAbove(lockLog.taken, 0);
-        assert.deepEqual(lockLog.nested, []);
+        // Upstream's own delete cascade nests, ancestors first, so two deletes cannot deadlock.
+        assert.deepEqual(lockLog.nested, [
+          { held: [A], key: B },
+          { held: [A, B], key: C },
+        ]);
       }),
   );
 });

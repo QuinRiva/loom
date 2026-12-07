@@ -1222,6 +1222,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         repositoryRoot: () => Effect.succeed(BENCH_WORKSPACE_ROOT),
         currentBranch: () => Effect.sync(() => currentVcsLocalStatus.refName),
         readStatusRefreshRefs: () => Effect.sync(() => vcsRefStamp),
+        resolveRemoteStatusRepository: () => Effect.succeed(null), // loom: no repository batch
         readStatusPoll: (_cwd, branch) =>
           Effect.sync(() => ({
             inputStamp: vcsRefStamp,
@@ -1435,8 +1436,11 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         ProviderInstallationGate.layer,
         FetchHttpClient.layer,
         FeatureFlags.layerTest(),
-        // loom: Ws.layer serves Loom's methods too; the config read overlays provider health only.
-        Layer.succeed(LoomStoreV2, {} as never),
+        // loom: Ws.layer serves Loom's methods too; the HTTP shell snapshot reads the live goals
+        // of its threads (none here) and the config read overlays provider health.
+        Layer.succeed(LoomStoreV2, {
+          goals: { listLive: () => Effect.succeed([]) },
+        } as never),
         Layer.succeed(LoomGoalBroadcast, {} as never),
         Layer.succeed(LoomThreadConsult, {} as never),
         Layer.succeed(LoomCacheBroadcast, {} as never),

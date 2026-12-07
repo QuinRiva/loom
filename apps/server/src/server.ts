@@ -235,7 +235,7 @@ import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
-import * as RuntimePerformanceMonitor from "./diagnostics/RuntimePerformanceMonitor.ts";
+import * as RuntimePerformanceMonitor from "./diagnostics/RuntimePerformanceMonitor.ts"; // loom:
 import * as TraceDiagnostics from "./diagnostics/TraceDiagnostics.ts";
 import {
   LoomAgentHttpLive,

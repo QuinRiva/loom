@@ -213,6 +213,23 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 connect request cancel",
   "t3 connect status",
   "t3 connect unlink",
+  // loom: Loom's own commands (goal, loom-migrate, doctor reclaim-tool-images)
+  "t3 goal",
+  "t3 goal list",
+  "t3 goal show",
+  "t3 goal create",
+  "t3 goal update",
+  "t3 goal task",
+  "t3 goal task add",
+  "t3 goal task done",
+  "t3 goal task open",
+  "t3 goal task rename",
+  "t3 goal task rewrite",
+  "t3 loom-migrate",
+  "t3 loom-migrate export",
+  "t3 loom-migrate import",
+  "t3 loom-migrate verify",
+  "t3 doctor reclaim-tool-images",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;

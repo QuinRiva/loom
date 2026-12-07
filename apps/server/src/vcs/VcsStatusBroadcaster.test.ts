@@ -352,17 +352,18 @@ describe("VcsStatusBroadcaster", () => {
       assert.deepStrictEqual(Option.getOrThrow(snapshot), {
         _tag: "snapshot",
         local: baseLocalStatus,
-        remote: { ...remoteStatusWithPr, refsRevision: 1 },
+        // loom: Loom's repository batch sets no refsRevision yet (pull 18 follow-ups row 13)
+        remote: remoteStatusWithPr,
       });
       assert.equal(state.localStatusCalls, localCalls);
       assert.equal(state.remoteStatusCalls, remoteCalls);
       // Turn completion skips a cwd it has no snapshot for.
       const turnEndRemote = { ...remoteStatusWithPr, aheadCount: 1 };
       state.currentRemoteStatus = turnEndRemote;
-      assert.deepStrictEqual(yield* broadcaster.refreshPullRequestStatus("/active-repo"), {
-        ...turnEndRemote,
-        refsRevision: 1,
-      });
+      assert.deepStrictEqual(
+        yield* broadcaster.refreshPullRequestStatus("/active-repo"),
+        turnEndRemote, // loom: no refsRevision to carry forward from the batch (follow-ups row 13)
+      );
 
       yield* Scope.close(subscription, Exit.void);
       for (let index = 1_000; index < 2_000; index += 1) {

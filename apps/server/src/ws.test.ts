@@ -1430,7 +1430,8 @@ it.effect("shell enrichment loads only projects at refreshed workspace roots", (
         payload: {
           projectId,
           title: projectId,
-          workspaceRoot: index < 2 ? workspaceRoot : `${workspaceRoot}/${index}`,
+          // loom: one active project per root (1018), so only the first sits at the refreshed root
+          workspaceRoot: index < 1 ? workspaceRoot : `${workspaceRoot}/${index}`,
           defaultModelSelection: null,
           scripts: [],
           createdAt: at,
@@ -1485,10 +1486,10 @@ it.effect("shell enrichment loads only projects at refreshed workspace roots", (
     assert.isDefined(refresh);
     assert.deepEqual(
       refresh.snapshot.projects.map((project) => project.id),
-      ids.slice(0, 2),
+      ids.slice(0, 1), // loom: one project per root
     );
     assert.deepEqual(refresh.resolvedRepositoryIdentityRoots, [workspaceRoot]);
-    assert.deepEqual(rowsRead, [64, 2], "startup and refresh project rows read");
+    assert.deepEqual(rowsRead, [64, 1], "startup and refresh project rows read"); // loom:
     // loom: the shell stream's requirements include Loom's services
   }).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)),
 );
@@ -2206,7 +2207,10 @@ it.effect(
           getProviders: Effect.succeed([]),
           streamChanges: Stream.never,
         }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
+        Layer.mock(UsageLimitSources.UsageLimitSources)({
+          current: Effect.succeed([]), // loom: the provider-status fold seeds from it
+          streamChanges: Stream.make([]),
+        }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Deferred.await(finishRemote).pipe(Effect.as(targets)),
           resolveSettledTargets: () => Deferred.await(finishRemote).pipe(Effect.as(targets)),
@@ -5541,7 +5545,10 @@ it.effect(
             ),
           ),
         }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
+        Layer.mock(UsageLimitSources.UsageLimitSources)({
+          current: Effect.succeed([]), // loom: the provider-status fold seeds from it
+          streamChanges: Stream.make([]),
+        }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Effect.succeed([]),
           resolveSettledTargets: () => Effect.succeed([]),
@@ -5912,7 +5919,10 @@ it.effect(
           getProviders: Effect.succeed(providers),
           streamChanges: Stream.never,
         }),
-        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
+        Layer.mock(UsageLimitSources.UsageLimitSources)({
+          current: Effect.succeed([]), // loom: the provider-status fold seeds from it
+          streamChanges: Stream.make([]),
+        }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Effect.succeed([]),
           resolveSettledTargets: () => Effect.succeed([]),

@@ -197,6 +197,14 @@ function normalizeReplayFrame(value: unknown): unknown {
     }
   }
 
+  // loom: Loom's message ids are `message:<uuid>`; upstream's recordings scope the uuid by thread.
+  if (typeof normalized.clientUserMessageId === "string") {
+    normalized.clientUserMessageId = normalized.clientUserMessageId.replace(
+      /^message:.*:([0-9a-f-]{36})$/u,
+      "message:$1",
+    );
+  }
+
   if (
     normalized.method === "turn/start" &&
     typeof normalized.params === "object" &&
