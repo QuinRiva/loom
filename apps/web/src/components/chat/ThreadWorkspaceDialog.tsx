@@ -45,7 +45,7 @@ export function MissingWorkspaceWarning({
   readonly path: string;
   readonly changeProject: boolean;
   readonly canMove: boolean;
-  /** loom: its sub-threads only follow a project-folder repair, so it cannot move alone. */
+  /** loom: a workstream root cannot leave its project without its sub-threads. */
   readonly workstreamRoot: boolean;
   readonly checking: boolean;
   readonly onCheck: () => void;
@@ -63,19 +63,17 @@ export function MissingWorkspaceWarning({
           <div className="flex flex-wrap gap-1.5">
             {canMove ? (
               <>
-                {changeProject || !workstreamRoot ? ( // loom: a root stays with its sub-threads
-                  <Button
-                    size="xs"
-                    onClick={() =>
-                      openThreadWorkspaceDialog(
-                        thread,
-                        changeProject ? "project-directory" : "directory",
-                      )
-                    }
-                  >
-                    {changeProject ? <T>Change project folder</T> : <T>Choose folder</T>}
-                  </Button>
-                ) : null}
+                <Button
+                  size="xs"
+                  onClick={() =>
+                    openThreadWorkspaceDialog(
+                      thread,
+                      changeProject ? "project-directory" : "directory",
+                    )
+                  }
+                >
+                  {changeProject ? <T>Change project folder</T> : <T>Choose folder</T>}
+                </Button>
                 {workstreamRoot ? null : ( // loom
                   <Button
                     size="xs"
