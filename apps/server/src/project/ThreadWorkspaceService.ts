@@ -208,9 +208,9 @@ const make = Effect.gen(function* () {
           reason: "This thread cannot change workspace.",
         });
       }
-      // loom: a workstream root's sub-threads and goal would stay behind; a project-folder repair moves them all.
+      // loom: a workstream root leaving its project would leave its sub-threads and goal behind.
       if (
-        target.type !== "project-directory" &&
+        (target.type === "project" || target.type === "scratch") &&
         (yield* loomStore
           .listChildren(threadId, { includeArchived: true })
           .pipe(Effect.mapError(fail("Could not read the thread's sub-threads.")))).length > 0

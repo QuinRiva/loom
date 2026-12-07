@@ -40,7 +40,7 @@ export function MissingWorkspaceCard({
   const workstreamRoot = useHasLoomChildren({
     environmentId: thread.environmentId,
     threadId: thread.id,
-  }); // loom: its sub-threads only follow a project-folder repair
+  }); // loom: a root cannot leave its project without its sub-threads
   const canMove =
     permitted &&
     thread.archivedAt === null &&
@@ -61,20 +61,18 @@ export function MissingWorkspaceCard({
       <Text className="font-mono text-xs text-warning-foreground">{workspace.path}</Text>
       {canMove ? (
         <View className="gap-2">
-          {workspace.changeProject || !workstreamRoot ? ( // loom
-            <Button
-              label={workspace.changeProject ? gt`Change project folder` : gt`Choose folder`}
-              onPress={() =>
-                navigation.dispatch(
-                  StackActions.push("ThreadWorkspaceFolder", {
-                    environmentId: thread.environmentId,
-                    threadId: thread.id,
-                    mode: workspace.changeProject ? "project-directory" : "directory",
-                  }),
-                )
-              }
-            />
-          ) : null}
+          <Button
+            label={workspace.changeProject ? gt`Change project folder` : gt`Choose folder`}
+            onPress={() =>
+              navigation.dispatch(
+                StackActions.push("ThreadWorkspaceFolder", {
+                  environmentId: thread.environmentId,
+                  threadId: thread.id,
+                  mode: workspace.changeProject ? "project-directory" : "directory",
+                }),
+              )
+            }
+          />
           {workstreamRoot ? null : ( // loom
             <Button label={gt`Continue without project`} onPress={() => open("scratch")} />
           )}
