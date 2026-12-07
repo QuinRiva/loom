@@ -359,6 +359,11 @@ export interface LoomStoreV2Shape {
     ) => Op<ReadonlyArray<LoomGoal>>;
     /** The undeleted goals among `goalIds`, tasks live only. */
     readonly listLive: (goalIds: ReadonlyArray<GoalId>) => Op<ReadonlyArray<LoomGoal>>;
+    /**
+     * Goals in any state written since a minute before the event at `sequence` (or the nearest
+     * earlier one); none when no such event remains. The minute absorbs commit and publish lag.
+     */
+    readonly listChangedSinceEvent: (sequence: number) => Op<ReadonlyArray<LoomGoal>>;
     readonly upsert: (goal: LoomGoalInput) => Op<LoomGoal>;
     readonly softDelete: (goalId: GoalId) => Op<LoomGoal | null>;
     /** Returns the goals this call deleted. */
@@ -854,6 +859,12 @@ const make = Effect.gen(function* () {
               Effect.flatMap(withTasks),
               run("goals.listLive"),
             ),
+      listChangedSinceEvent: (sequence) =>
+        selectGoals(
+          sql`updated_at >= (SELECT strftime('%Y-%m-%dT%H:%M:%fZ', occurred_at, '-1 minute')
+            FROM orchestration_events WHERE sequence <= ${sequence}
+            ORDER BY sequence DESC LIMIT 1)`,
+        ).pipe(Effect.flatMap(withTasks), run("goals.listChangedSinceEvent")),
       upsert: Effect.fn("LoomStore.service.goals.upsert")(
         function* (goal) {
           const at = yield* now;
