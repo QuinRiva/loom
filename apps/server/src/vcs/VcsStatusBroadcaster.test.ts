@@ -82,6 +82,8 @@ function layerTestFor(state: {
   worktreeStamp?: string | null;
   recheckPollStamp?: Effect.Effect<string | null>;
   refsGeneration?: number;
+  /** loom: poll through the repository batch, as every git checkout does live. */
+  repositoryBatch?: boolean;
   digestReads?: Array<string | undefined>;
   remoteStatusError?: GitManagerError;
   backgroundWorkEnabled?: boolean;
@@ -99,6 +101,26 @@ function layerTestFor(state: {
   failLocalStatus?: boolean;
   onLocalStatusFailure?: Effect.Effect<void>;
 }) {
+  // loom: shared by the single-checkout read and the repository batch mock
+  const remoteStatus: GitWorkflowService.GitWorkflowService["Service"]["remoteStatus"] = (
+    _input,
+    options,
+  ) =>
+    Effect.suspend(() => {
+      return (state.beforeRemoteStatus ?? Effect.void).pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            state.remoteStatusCalls += 1;
+            state.remoteStatusRefreshUpstreamValues?.push(options?.refreshUpstream);
+            state.remoteStatusReusedDetails?.push(options?.statusDetails !== undefined);
+            return state.currentRemoteStatus;
+          }),
+        ),
+        Effect.tap(() =>
+          state.remoteStatusError ? Effect.fail(state.remoteStatusError) : Effect.void,
+        ),
+      );
+    });
   return VcsStatusBroadcaster.layer.pipe(
     Layer.provideMerge(
       state.fileSystem
@@ -114,7 +136,14 @@ function layerTestFor(state: {
     ),
     Layer.provide(
       Layer.mock(GitWorkflowService.GitWorkflowService)({
-        resolveRemoteStatusRepository: () => Effect.succeed(null), // loom: repository batch
+        // loom: the repository batch
+        resolveRemoteStatusRepository: () =>
+          Effect.succeed(
+            state.repositoryBatch ? { gitCommonDir: "/repo/.git", repositoryCwd: "/repo" } : null,
+          ),
+        remoteStatuses: (input, options) =>
+          Effect.forEach(input.entries, ({ cwd }) => remoteStatus({ cwd }, options)),
+        refsGeneration: () => Effect.sync(() => state.refsGeneration ?? 1),
         localStatus: (_input, options) =>
           Effect.suspend(() => {
             state.localStatusCalls += 1;
@@ -204,22 +233,7 @@ function layerTestFor(state: {
               },
             };
           }),
-        remoteStatus: (_input, options) =>
-          Effect.suspend(() => {
-            return (state.beforeRemoteStatus ?? Effect.void).pipe(
-              Effect.andThen(
-                Effect.sync(() => {
-                  state.remoteStatusCalls += 1;
-                  state.remoteStatusRefreshUpstreamValues?.push(options?.refreshUpstream);
-                  state.remoteStatusReusedDetails?.push(options?.statusDetails !== undefined);
-                  return state.currentRemoteStatus;
-                }),
-              ),
-              Effect.tap(() =>
-                state.remoteStatusError ? Effect.fail(state.remoteStatusError) : Effect.void,
-              ),
-            );
-          }),
+        remoteStatus,
         invalidateLocalStatus: () =>
           Effect.sync(() => {
             state.localInvalidationCalls += 1;
@@ -331,6 +345,7 @@ describe("VcsStatusBroadcaster", () => {
       remoteInvalidationCalls: 0,
       backgroundWorkEnabled: false,
       automaticFetchInterval: Effect.succeed(Duration.zero),
+      repositoryBatch: true, // loom
     };
 
     return Effect.gen(function* () {
@@ -352,18 +367,17 @@ describe("VcsStatusBroadcaster", () => {
       assert.deepStrictEqual(Option.getOrThrow(snapshot), {
         _tag: "snapshot",
         local: baseLocalStatus,
-        // loom: Loom's repository batch sets no refsRevision yet (pull 18 follow-ups row 13)
-        remote: remoteStatusWithPr,
+        remote: { ...remoteStatusWithPr, refsRevision: 1 },
       });
       assert.equal(state.localStatusCalls, localCalls);
       assert.equal(state.remoteStatusCalls, remoteCalls);
       // Turn completion skips a cwd it has no snapshot for.
       const turnEndRemote = { ...remoteStatusWithPr, aheadCount: 1 };
       state.currentRemoteStatus = turnEndRemote;
-      assert.deepStrictEqual(
-        yield* broadcaster.refreshPullRequestStatus("/active-repo"),
-        turnEndRemote, // loom: no refsRevision to carry forward from the batch (follow-ups row 13)
-      );
+      assert.deepStrictEqual(yield* broadcaster.refreshPullRequestStatus("/active-repo"), {
+        ...turnEndRemote,
+        refsRevision: 1,
+      });
 
       yield* Scope.close(subscription, Exit.void);
       for (let index = 1_000; index < 2_000; index += 1) {
@@ -979,6 +993,38 @@ describe("VcsStatusBroadcaster", () => {
       yield* Deferred.succeed(releaseRemote, undefined);
       assert.deepStrictEqual(yield* Deferred.await(remotePublished), remoteStatusWithPr);
       assert.equal((yield* broadcaster.getStatus({ cwd: "/repo" })).pr?.number, 2978);
+    }).pipe(Effect.provide(layerTestFor(state)), Effect.scoped);
+  });
+
+  // loom: Loom's repository batch carries the revision upstream's single-checkout poll stamps.
+  it.effect("a fetch that moves refs moves the repository batch's refs revision", () => {
+    const state: Parameters<typeof layerTestFor>[0] = {
+      currentLocalStatus: baseLocalStatus,
+      currentRemoteStatus: baseRemoteStatus,
+      localStatusCalls: 0,
+      remoteStatusCalls: 0,
+      localInvalidationCalls: 0,
+      remoteInvalidationCalls: 0,
+      repositoryBatch: true,
+      refsGeneration: 1,
+    };
+
+    return Effect.gen(function* () {
+      const broadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
+      const remotes = yield* Queue.unbounded<VcsStatusRemoteResult | null>();
+      yield* broadcaster.streamStatus({ cwd: "/repo" }).pipe(
+        Stream.runForEach((event) =>
+          event._tag === "remoteUpdated" || (event._tag === "snapshot" && event.remote)
+            ? Queue.offer(remotes, event.remote)
+            : Effect.void,
+        ),
+        Effect.forkScoped,
+      );
+      assert.equal((yield* Queue.take(remotes))?.refsRevision, 1);
+
+      state.refsGeneration = 2;
+      yield* TestClock.adjust("36 seconds"); // past the poll jitter (up to 20%)
+      assert.equal((yield* Queue.take(remotes))?.refsRevision, 2);
     }).pipe(Effect.provide(layerTestFor(state)), Effect.scoped);
   });
 

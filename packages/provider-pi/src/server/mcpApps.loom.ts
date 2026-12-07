@@ -212,16 +212,17 @@ export const makePiMcpAppBridge = (deps: {
 };
 
 /**
- * Panel notes for Pi's one-string prompt, as `<external_KEY>` blocks ahead of the message, the form
- * Claude and Codex send. Only notes this provider thread has not been sent, and none ahead of a
- * slash command, whose expansion a prefix would stop. `accept` records them once Pi takes the prompt.
+ * Panel notes for Pi's one-string prompt, as `<external_KEY updated_at="…">` blocks ahead of the
+ * message, the form Claude sends. Only notes this provider thread has not been sent, and none ahead
+ * of a slash command, whose expansion a prefix would stop. `accept` records them once Pi takes the
+ * prompt.
  */
 export const makePiMcpAppNotes = () => {
   const delivered = new Map<string, Map<string, string>>();
   return (
     providerThreadId: string,
     message: string,
-    appContext: ReadonlyArray<{ readonly key: string; readonly text: string }> | undefined,
+    appContext: ProviderAdapter.ProviderAdapterV2TurnInput["appContext"],
   ) => {
     const seen = delivered.get(providerThreadId);
     const unsent = message.startsWith("/")
@@ -232,7 +233,10 @@ export const makePiMcpAppNotes = () => {
         unsent.length === 0
           ? message
           : [
-              ...unsent.map(({ key, text }) => `<external_${key}>${text}</external_${key}>`),
+              ...unsent.map(({ key, text, updatedAt }) => {
+                const stamp = updatedAt === undefined ? "" : ` updated_at="${updatedAt}"`;
+                return `<external_${key}${stamp}>${text}</external_${key}>`;
+              }),
               message,
             ].join("\n\n"),
       accept: () => {

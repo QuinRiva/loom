@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Logger from "effect/Logger";
+import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
 
 import { makeCoalescingWorker, makeDrainableWorker } from "./DrainableWorker.ts";
@@ -295,6 +296,22 @@ describe("makeCoalescingWorker", () => {
         yield* worker.enqueue();
         yield* worker.drain;
         expect(passes).toBe(2);
+      }),
+    ),
+  );
+
+  it.effect("each pass starts its own trace, not under the span the worker was made in", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const parented: Array<boolean> = [];
+        const worker = yield* makeCoalescingWorker(
+          Effect.option(Effect.currentParentSpan).pipe(
+            Effect.map((span) => void parented.push(Option.isSome(span))),
+          ),
+        ).pipe(Effect.withSpan("owner"));
+        yield* worker.enqueue();
+        yield* worker.drain;
+        expect(parented).toEqual([false]);
       }),
     ),
   );

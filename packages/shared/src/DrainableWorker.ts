@@ -109,7 +109,13 @@ export const makeCoalescingWorker = Effect.fn("DrainableWorker.makeCoalescingWor
   yield* claimPass.pipe(
     Effect.andThen(
       Effect.ensuring(
-        process,
+        // loom: as makeDrainableWorker's items, each pass starts its own trace.
+        process.pipe(
+          Effect.updateContext(
+            (context: Context.Context<R>) =>
+              Context.omit(Tracer.ParentSpan)(context) as Context.Context<R>,
+          ),
+        ),
         TxRef.update(state, (current) => ({ ...current, running: false })),
       ),
     ),
