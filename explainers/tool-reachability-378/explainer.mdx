@@ -25,7 +25,7 @@ Eleven tools from Carl's pi packages are still unreachable in Loom sessions whos
 />
 
 <Callout focus title="What it means now">
-**Recommendation: add `sign_document` to the coder, researcher and reviewer role lists, leave every other third-party tool unreachable on purpose, and close #378 without a pi patch.** The fix is three one-word edits in Loom's own `roles/` files, costs about 200 tokens of tool schema per session in those roles, and needs no pi upkeep. The researcher role is the sharpest case: its one skill, `mdx-visual-explainer`, tells it to sign what it writes, and its tool list does not let it. The rest of the gap costs nothing measurable, and several of those tools would do harm in a headless Loom session. One alternative is yours to weigh: register `sign_document` as searchable where it is defined, in pi-craft, which avoids the 200 tokens but also puts it behind a search in your terminal pi (§4).
+**Recommendation: add `sign_document` to the coder, researcher and reviewer role lists, leave every other third-party tool unreachable on purpose, and close #378 without a pi patch.** The PR carrying this explainer already makes that change: three one-word edits in Loom's own `roles/` files that cost about 200 tokens of tool schema per session in those roles and need no pi upkeep. The researcher role is the sharpest case: its one skill, `mdx-visual-explainer`, tells it to sign what it writes, and its tool list does not let it. The rest of the gap costs nothing measurable, and several of those tools would do harm in a headless Loom session. One alternative is yours to weigh: register `sign_document` as searchable where it is defined, in pi-craft, which avoids the 200 tokens but also puts it behind a search in your terminal pi (§4).
 </Callout>
 
 ## 1. Which tools are out of reach
@@ -125,8 +125,8 @@ The reason to reject it is not upkeep. It serves no measured need beyond `sign_d
 
 ## 4. What this means for you
 
-- **Decide A or B for `sign_document`.** A is the recommendation: three one-word edits to `roles/coder.md`, `roles/researcher.md` and `roles/reviewer.md`, live at the next deploy, nothing else to own. B moves the same fix into pi-craft's consult-manager extension, as pi-browser did: no resident tokens in Loom, but your terminal sessions would find `sign_document` only through `tool_search`. Both cost the agent nothing at the moment it needs to sign, since the skills already name the tool.
-- **Close #378** once A or B lands. The generic question it asks no longer has a customer: the session-search tools have a Loom replacement and the others should stay off.
+- **Keep A or swap to B for `sign_document`.** A is the recommendation and is already in this PR: three one-word edits to `roles/coder.md`, `roles/researcher.md` and `roles/reviewer.md`, live at the next deploy, nothing else to own. B moves the same fix into pi-craft's consult-manager extension, as pi-browser did: no resident tokens in Loom, but every session that does not list `sign_document`, your terminal ones included, reaches it only through `tool_search`. That costs one search, which lands first time because the skills name the tool; to take B, drop the three role lines from this PR.
+- **Close #378** once this PR (or B) lands. The generic question it asks no longer has a customer: the session-search tools have a Loom replacement and the others should stay off.
 - **Nothing to watch in pi.** If pi ever adds a per-tool or per-package exposure setting, revisit; the one request for it so far went unanswered.
 
 ## 5. Open edges
