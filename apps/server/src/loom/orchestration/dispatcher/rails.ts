@@ -262,7 +262,11 @@ export const terminalDeltas: PassStep = {
     for (const dead of ctx.deadEpisodes) {
       const owner = ctx.nodesById.get(dead.threadId);
       const forget = () => ctx.deadEpisodes.delete(dead);
-      if (owner?.parentThreadId == null) {
+      // A flag refused because its thread finished after the pass planned it is moot, not news.
+      const moot =
+        dead.commandType === "thread.attention.raise" &&
+        ((yield* (yield* LoomStoreV2).getWorkstream(dead.threadId))?.outcome ?? null) !== null;
+      if (owner?.parentThreadId == null || moot) {
         forget();
         continue;
       }

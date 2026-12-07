@@ -1193,6 +1193,80 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
   );
 });
 
+/**
+ * The dispatcher on an orchestrator that lands `cancel` just ahead of each wedged-dependents raise:
+ * the parent's own cancel of the flagged thread racing a pass that planned from the row before it.
+ */
+const racingDispatcher = (cancel: ThreadId) =>
+  Layer.fresh(WorkstreamDispatcherLive).pipe(
+    Layer.provide(
+      Layer.effect(
+        Orchestrator.OrchestratorV2,
+        Effect.map(Orchestrator.OrchestratorV2, (orchestrator) => ({
+          ...orchestrator,
+          dispatch: (command: Parameters<typeof orchestrator.dispatch>[0]) =>
+            command.commandId.startsWith("server:loom:wedged:")
+              ? orchestrator
+                  .dispatch({
+                    type: "thread.outcome.set",
+                    commandId: CommandId.make(`race-cancel:${cancel}`),
+                    threadId: cancel,
+                    createdAt,
+                    outcome: "cancelled",
+                  })
+                  .pipe(Effect.ignore, Effect.andThen(orchestrator.dispatch(command)))
+              : orchestrator.dispatch(command),
+        })),
+      ),
+    ),
+  );
+
+it.layer(TestLayer)("wedged dependents (issue #577)", (it) => {
+  it.effect("a flag refused because its gate was cancelled meanwhile is not news", () =>
+    Effect.gen(function* () {
+      const [parent, coder, gate] = ["race-parent", "race-coder", "race-gate"].map((id) =>
+        ThreadId.make(id),
+      );
+      yield* seedThread({ threadId: parent! });
+      yield* spawnChild({ parentThreadId: parent!, threadId: coder!, graphKey: "coder" });
+      yield* spawnChild({
+        parentThreadId: parent!,
+        threadId: gate!,
+        graphKey: "gate",
+        role: "reviewer",
+        blockedBy: [coder!],
+        routes: [
+          { on: ["needs_rework"], kind: "loop", to: coder! },
+          { on: ["clean"], kind: "resolve" },
+        ],
+      });
+      // The parent drops scope in the natural order: the rework sibling first, then its gate.
+      yield* dispatch({
+        type: "thread.outcome.set",
+        commandId: CommandId.make("race-cancel-coder"),
+        threadId: coder!,
+        createdAt,
+        outcome: "cancelled",
+      });
+      const wedgedId = `server:loom:wedged:${(yield* row(coder!)).outcomeEventId}:${gate!}`;
+      yield* Effect.scoped(
+        Effect.flatMap(
+          Layer.build(racingDispatcher(gate!)),
+          (context) => Context.get(context, WorkstreamDispatcher).runPass,
+        ),
+      );
+      yield* runPass;
+
+      assert.equal((yield* receipt(wedgedId))?.status, "rejected");
+      assert.equal((yield* row(gate!)).outcome, "cancelled");
+      const items = (yield* messages(parent!)).flatMap(
+        (message) => message.loom?.controlPayload?.items ?? [],
+      );
+      assert.isEmpty(items.filter((item) => item.kind === "dead-episode"));
+    }),
+  );
+});
+
 /** A finished Pi `bash` call on the seeded run: a heartbeat with no visible message and nothing left running. */
 const finishedToolCall = (threadId: ThreadId, ordinal: number) =>
   Effect.map(DateTime.now, (now) => {
