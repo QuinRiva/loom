@@ -439,7 +439,9 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
       return cached?.stamp === stamp
         ? Effect.succeed(cached.items)
         : deliveredItems(threadId).pipe(
-            Effect.tap((items) => Effect.sync(() => memory.deliveredCache.set(threadId, { stamp, items }))),
+            Effect.tap((items) =>
+              Effect.sync(() => memory.deliveredCache.set(threadId, { stamp, items })),
+            ),
           );
     },
     sent: (id) => Effect.map(receipts.getByCommandId(CommandId.make(id)), Option.isSome),
