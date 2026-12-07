@@ -2013,6 +2013,8 @@ export const layer: Layer.Layer<
           const createdAt = yield* DateTime.now;
           const handoff = yield* contextHandoffService.prepareProviderHandoff({
             threadId: projection.thread.id,
+            // loom: the omitted items live in the source thread's session, so coverage names it for consult_thread
+            sourceThreadId: sourceProjection.thread.id,
             targetRunId: run.id,
             transferId: nativeForkTransfer.id,
             fromProviderThreadIds: [sourceProviderThread.id],
