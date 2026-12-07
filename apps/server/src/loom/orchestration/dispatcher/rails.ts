@@ -87,7 +87,7 @@ const ATTENTION_NOTICE_REASONS = [
 ] as const satisfies ReadonlyArray<LoomAttentionReason>;
 
 /**
- * Brief-needed and deadlock wait this long for a BUSY parent (V1 deferred them
+ * Brief-needed and the blocked-child alarms wait this long for a BUSY parent (V1 deferred them
  * until idle): the parent is usually mid-scaffold or mid-replan, and a steer
  * then is noise; an idle parent hears at once.
  */
