@@ -70,9 +70,10 @@ to this repo's issues (GitHub redirects a PR number to the PR).
 
 ## The gate
 
-`vp check` and `vp run typecheck` must pass on the rebased branch; native mobile
-changes also need `vp run lint:mobile`. "Checks passed" on a stale base proves
-nothing, which is why the script runs the gate after the rebase. The script
+`vp check` and `vp run typecheck` must pass on the branch caught up with
+`origin/main`; native mobile changes also need `vp run lint:mobile`. "Checks
+passed" on a stale base proves nothing, which is why the script runs the gate
+after the catch-up. The script
 also runs the unmarked-delta sweep
 ([`unmarkedsweep.sh`](../upstream-sync/pull7-tools/unmarkedsweep.sh)): a loom
 hunk in an upstream-owned file without a `// loom:` marker fails the ship,
@@ -95,7 +96,10 @@ files too (above). In order, the script:
    upstream fork parent (see the gotcha below).
 2. Commits any pending changes with your commit message (skipped when the
    tree is clean).
-3. Fetches and rebases onto current `origin/main` (skipped with `--merge-only`).
+3. Fetches current `origin/main` and catches up with it (skipped with
+   `--merge-only`): nothing when the branch already contains it, a merge when
+   the branch carries a merge commit (a rebase would drop that merge and
+   re-raise the conflicts it resolved), otherwise a rebase.
 4. Runs the gate: the agent-context limits against `origin/main`'s, `vp check`,
    `vp run typecheck`, the unmarked-delta sweep, the agent-context tests.
 5. Pushes the branch with `git push --force-with-lease -u origin HEAD` (the
@@ -142,7 +146,7 @@ files too (above). In order, the script:
 - **`gh pr merge` prints nothing on success in a piped shell**: silence is
   success, errors go to stderr. Confirm with `gh pr view --json state` before
   deleting the branch (the script does this).
-- **Ahead/behind counts.** The script never needs them; the rebase settles the
+- **Ahead/behind counts.** The script never needs them; the catch-up settles the
   question. If you report them, use the one-sided ranges after a fetch:
   `git rev-list --count origin/main..HEAD` is commits ahead and
   `git rev-list --count HEAD..origin/main` commits behind (`X..Y` reads "in Y,
@@ -158,20 +162,22 @@ files too (above). In order, the script:
   prose, and check the posted body for mid-sentence breaks.
 - **Upstream-sync branches are merge-only.** A branch that carries a
   `git merge upstream/main` commit must not be rebased or squash-merged. Ship
-  it with `--merge-only` so the rebase step is skipped, and say so in your
+  it with `--merge-only` so the catch-up step is skipped, and say so in your
   report. Detecting one is a judgement call: look for a
   `Merge remote-tracking branch 'upstream/main'` commit in the branch's history.
-- **Merge conflicts escalate.** The script handles a clean rebase automatically; on
-  a real conflict it runs `git rebase --abort`, names the conflicting files and
+- **Merge conflicts escalate.** The script handles a clean merge or rebase
+  automatically; on a real conflict it runs `git merge --abort` or
+  `git rebase --abort`, names the conflicting files and
   exits non-zero rather than guessing. Resolving it needs the goal context the
   script does not have, so escalate to the orchestrator / human with the
   conflicting files and what each side is trying to do. In a delegated shipper
   thread that is a `mcp__t3-code__workstream_submit` with outcome
   `merge_conflict`, a yield to the orchestrator, which finishes the ship itself.
-- **Resolving a conflict by hand.** Rebase again (`git fetch origin main && git
-  rebase origin/main`), edit each conflicted file, stage those files by
-  explicit path (never `git add -A`/`-u` mid-rebase: a wildcard marks every
-  conflicted file resolved, markers and all), and `git rebase --continue`.
+- **Resolving a conflict by hand.** Fetch (`git fetch origin main`) and repeat
+  the `git merge origin/main` or `git rebase origin/main` the script reported,
+  edit each conflicted file, stage those files by explicit path (never
+  `git add -A`/`-u` mid-merge or mid-rebase: a wildcard marks every conflicted
+  file resolved, markers and all), and `git commit` or `git rebase --continue`.
   Re-stage any file you edit after staging; `git commit` records the index,
   not the working tree. Confirm `git status` is clean, then run `pnpm ship`
-  again; its rebase is now a no-op.
+  again; the branch now contains `origin/main`, so its catch-up does nothing.

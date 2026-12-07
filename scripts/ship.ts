@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Mechanical ship sequence: rebase onto origin/main, gate on checks, push, open the PR,
+// Mechanical ship sequence: catch up with origin/main, gate on checks, push, open the PR,
 // merge, and delete the remote branch. The judgment parts (when to ship, PR framing,
 // upstream-sync detection, real conflicts) live in docs/operations/shipping.md; this
 // script encodes the steps and the footgun guards.
@@ -33,7 +33,7 @@ export type ShipStepKind =
   | "set-default"
   | "commit"
   | "fetch"
-  | "rebase"
+  | "catch-up"
   | "check"
   | "context-limits"
   | "push"
@@ -146,9 +146,10 @@ export class ShipStepExitError extends Schema.TaggedError<ShipStepExitError>()(
   }
 }
 
-export class ShipRebaseConflictError extends Schema.TaggedError<ShipRebaseConflictError>()(
-  "ShipRebaseConflictError",
+export class ShipCatchUpConflictError extends Schema.TaggedError<ShipCatchUpConflictError>()(
+  "ShipCatchUpConflictError",
   {
+    operation: Schema.Literals(["merge", "rebase"]),
     conflictingFiles: Schema.Array(Schema.String),
   },
 ) {
@@ -156,7 +157,7 @@ export class ShipRebaseConflictError extends Schema.TaggedError<ShipRebaseConfli
     const files =
       this.conflictingFiles.length > 0 ? this.conflictingFiles.join(", ") : "(none reported)";
     return [
-      "Rebase onto origin/main hit a real merge conflict; aborted without guessing.",
+      `Catching up with origin/main (git ${this.operation} origin/main) hit a real merge conflict; aborted without guessing.`,
       `Conflicting files: ${files}.`,
       "Escalate to the orchestrator/human — resolving this needs goal context the ship",
       "script does not have. See docs/operations/shipping.md.",
@@ -187,7 +188,7 @@ export class ShipMergeNotConfirmedError extends Schema.TaggedError<ShipMergeNotC
 /**
  * Build the ordered mechanical ship sequence as data. Pure so the footgun guards
  * (never push main, never `--delete-branch`, always set-default, upstream-sync
- * branches skip the rebase) are unit-testable without touching git/gh.
+ * branches skip the catch-up) are unit-testable without touching git/gh.
  */
 export function planShipSteps(options: ShipPlanOptions): ReadonlyArray<ShipStep> {
   const title = options.openPrTitle ?? options.title ?? options.message.split("\n")[0] ?? "";
@@ -210,7 +211,7 @@ export function planShipSteps(options: ShipPlanOptions): ReadonlyArray<ShipStep>
       args: ["commit", "-m", options.message],
     },
     // Upstream-sync branches carry a `git merge upstream/main` commit and must be
-    // merge-only — skip the rebase entirely when --merge-only is set.
+    // merge-only — skip the catch-up entirely when --merge-only is set.
     ...(options.mergeOnly
       ? []
       : ([
@@ -221,10 +222,12 @@ export function planShipSteps(options: ShipPlanOptions): ReadonlyArray<ShipStep>
             args: ["fetch", "origin", "main"],
           },
           {
-            kind: "rebase",
-            title: "Rebase onto origin/main before pushing",
+            // The first command catchUpWithMain runs; the step decides merge, rebase or nothing.
+            kind: "catch-up",
+            title:
+              "Catch up with origin/main: skip if already contained, merge if the branch carries a merge commit, else rebase",
             executable: "git",
-            args: ["rebase", "origin/main"],
+            args: ["merge-base", "--is-ancestor", "origin/main", "HEAD"],
           },
         ] satisfies ReadonlyArray<ShipStep>)),
     {
@@ -255,7 +258,7 @@ export function planShipSteps(options: ShipPlanOptions): ReadonlyArray<ShipStep>
       args: [],
     },
     {
-      // Measured here so the recorded figures are the rebased tree's, the one that merges.
+      // Measured here so the recorded figures are the caught-up tree's, the one that merges.
       kind: "check",
       title: "Gate: agent context (upstream's budget, Loom's limits)",
       executable: "vp",
@@ -265,7 +268,7 @@ export function planShipSteps(options: ShipPlanOptions): ReadonlyArray<ShipStep>
       kind: "push",
       title: "Push branch and set upstream",
       executable: "git",
-      // A re-ship of an already-pushed branch (an open PR) has just been rebased.
+      // A re-ship of an already-pushed branch (an open PR) may have just been rebased.
       args: ["push", "--force-with-lease", "-u", "origin", "HEAD"],
     },
     {
@@ -395,11 +398,13 @@ const runProcess = Effect.fn("runProcess")(function* (
   executable: string,
   args: ReadonlyArray<string>,
   capture: boolean,
+  cwd?: string,
 ) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const command = capture
-    ? ChildProcess.make(executable, args)
+    ? ChildProcess.make(executable, args, { cwd })
     : ChildProcess.make(executable, args, {
+        cwd,
         stdin: "inherit",
         stdout: "inherit",
         stderr: "inherit",
@@ -504,7 +509,7 @@ const findOpenPr = Effect.fn("findOpenPr")(function* (branch: string) {
     });
   }
   const [pr] = yield* decodeOpenPrs(result.stdout);
-  // gh pr merge merges into the PR's own base, but ship rebased and gated against main.
+  // gh pr merge merges into the PR's own base, but ship caught up and gated against main.
   if (pr !== undefined && pr.baseRefName !== "main") {
     return yield* new ShipPrBaseError({ number: pr.number, base: pr.baseRefName });
   }
@@ -525,28 +530,50 @@ const runCommitStep = Effect.fn("runCommitStep")(function* (step: ShipStep) {
   yield* runInherited(step);
 });
 
-const runRebaseStep = Effect.fn("runRebaseStep")(function* (step: ShipStep) {
-  yield* Console.log(`\n▸ ${step.title}\n  ${commandLine(step)}`);
-  const result = yield* runProcess(step.kind, step.executable, step.args, false).pipe(
-    Effect.scoped,
-  );
-  if (result.exitCode === 0) {
+/**
+ * Bring origin/main into the branch so the gate runs on a tree that contains it. A rebase drops
+ * merge commits and replays the branch's own commits, re-raising every conflict a merge of main
+ * already resolved, even when main is already an ancestor (git only no-ops a linear rebase). So:
+ * nothing when main is contained, a merge when the branch carries a merge commit, else a rebase.
+ */
+export const catchUpWithMain = Effect.fn("catchUpWithMain")(function* (cwd?: string) {
+  const git = (args: ReadonlyArray<string>, capture: boolean) =>
+    runProcess("catch-up", "git", args, capture, cwd).pipe(Effect.scoped);
+  const exitError = (args: ReadonlyArray<string>, exitCode: number) =>
+    new ShipStepExitError({
+      kind: "catch-up",
+      executable: "git",
+      argumentCount: args.length,
+      exitCode,
+    });
+
+  const ancestorArgs = ["merge-base", "--is-ancestor", "origin/main", "HEAD"];
+  const ancestor = yield* git(ancestorArgs, true);
+  if (ancestor.exitCode === 0) {
+    yield* Console.log("  origin/main is already in the branch; nothing to catch up.");
     return;
   }
-  // Anything beyond a trivially clean rebase: do not guess. Record the
-  // conflicting files, abort, and escalate.
-  const conflicted = yield* captureGit(["diff", "--name-only", "--diff-filter=U"]);
+  if (ancestor.exitCode !== 1) return yield* exitError(ancestorArgs, ancestor.exitCode);
+
+  const mergesArgs = ["rev-list", "--merges", "origin/main..HEAD"];
+  const merges = yield* git(mergesArgs, true);
+  if (merges.exitCode !== 0) return yield* exitError(mergesArgs, merges.exitCode);
+  const operation = merges.stdout.trim().length > 0 ? "merge" : "rebase";
+  const args =
+    operation === "merge" ? ["merge", "--no-edit", "origin/main"] : ["rebase", "origin/main"];
+  yield* Console.log(`  git ${args.join(" ")}`);
+  if ((yield* git(args, false)).exitCode === 0) return;
+
+  // Anything beyond a clean merge or rebase: do not guess. Record the conflicting files,
+  // abort, and escalate.
+  const conflicted = yield* git(["diff", "--name-only", "--diff-filter=U"], true);
   const conflictingFiles = conflicted.stdout
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
-  yield* runInherited({
-    kind: "rebase",
-    title: "Abort the conflicted rebase",
-    executable: "git",
-    args: ["rebase", "--abort"],
-  });
-  return yield* new ShipRebaseConflictError({ conflictingFiles });
+  yield* Console.log(`  git ${operation} --abort`);
+  yield* git([operation, "--abort"], false);
+  return yield* new ShipCatchUpConflictError({ operation, conflictingFiles });
 });
 
 const runContextLimitsStep = Effect.fn("runContextLimitsStep")(function* (
@@ -601,8 +628,9 @@ const runShipStep = Effect.fn("runShipStep")(function* (
       return yield* runContextLimitsStep(step, allowContextIncrease);
     case "commit":
       return yield* runCommitStep(step);
-    case "rebase":
-      return yield* runRebaseStep(step);
+    case "catch-up":
+      yield* Console.log(`\n▸ ${step.title}\n  ${commandLine(step)}`);
+      return yield* catchUpWithMain();
     case "pr-confirm":
       return yield* runConfirmStep(step);
     default:
@@ -699,7 +727,7 @@ export const shipCommand = Command.make(
     ),
     mergeOnly: Flag.Boolean("merge-only").pipe(
       Flag.withDescription(
-        "Skip the rebase for an upstream-sync branch (a branch carrying a merge upstream/main commit must be merge-only).",
+        "Skip the fetch and catch-up with origin/main for an upstream-sync branch (a branch carrying a merge upstream/main commit must be merge-only).",
       ),
       Flag.withDefault(false),
     ),
@@ -753,7 +781,7 @@ export const shipCommand = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    "Land approved work on main (rebase → gate → push → PR → merge → delete). See docs/operations/shipping.md.",
+    "Land approved work on main (catch up → gate → push → PR → merge → delete). See docs/operations/shipping.md.",
   ),
 );
 
