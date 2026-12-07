@@ -73,7 +73,7 @@ import { LoomThreadConsult } from "../../../loom/workstream/consult.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import { ProviderHealthRegistry } from "../../../provider/ProviderHealthRegistry.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
-import type { McpCapability } from "../../McpInvocationContext.ts";
+import type { McpCapability, McpInvocationScope } from "../../McpInvocationContext.ts";
 import * as McpSessionRegistry from "../../McpSessionRegistry.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
 
@@ -195,19 +195,32 @@ export interface McpListedTool {
 
 /**
  * Serves `/mcp` and issues a credential for `threadId` through the real
- * registry with the given capabilities (undefined = upstream's default set).
+ * registry with the given capabilities (undefined = upstream's default set),
+ * or signs in as an outside client (e.g. MCP OAuth) with the given scope.
  */
 export const serveMcp = Effect.fn("serveMcp")(function* (
   stubs: McpServiceStubs,
-  credential: {
-    readonly threadId: ThreadId;
-    readonly capabilities?: ReadonlyArray<McpCapability>;
-  },
+  credential:
+    | {
+        readonly threadId: ThreadId;
+        readonly capabilities?: ReadonlyArray<McpCapability>;
+      }
+    | { readonly outsideClient: McpInvocationScope },
 ) {
-  yield* HttpRouter.serve(McpHttpServer.layer.pipe(Layer.provide(McpSessionRegistry.layer)), {
-    disableListenLog: true,
-    disableLogger: true,
-  }).pipe(
+  const outsideClient = "outsideClient" in credential ? credential.outsideClient : undefined;
+  yield* HttpRouter.serve(
+    McpHttpServer.layer.pipe(
+      Layer.provide(McpSessionRegistry.layer),
+      Layer.provide(
+        outsideClient === undefined
+          ? Layer.empty
+          : Layer.succeed(McpHttpServer.McpClientAuthenticator)({
+              authenticate: () => Effect.succeed(outsideClient),
+            }),
+      ),
+    ),
+    { disableListenLog: true, disableLogger: true },
+  ).pipe(
     Layer.provide(
       Layer.mock(ServerEnvironment.ServerEnvironment)({
         getEnvironmentId: Effect.succeed("environment-loom-mcp" as never),
@@ -219,14 +232,16 @@ export const serveMcp = Effect.fn("serveMcp")(function* (
     Layer.provide(stubServices(stubs)),
     Layer.build,
   );
-  const issued = yield* McpSessionRegistry.issueActiveMcpCredential({
-    threadId: credential.threadId,
-    providerInstanceId: ProviderInstanceId.make("pi"),
-    ...(credential.capabilities === undefined
-      ? {}
-      : { capabilities: new Set(credential.capabilities) }),
-  });
-  const authorization = issued!.config.authorizationHeader;
+  const authorization =
+    "threadId" in credential
+      ? (yield* McpSessionRegistry.issueActiveMcpCredential({
+          threadId: credential.threadId,
+          providerInstanceId: ProviderInstanceId.make("pi"),
+          ...(credential.capabilities === undefined
+            ? {}
+            : { capabilities: new Set(credential.capabilities) }),
+        }))!.config.authorizationHeader
+      : "Bearer outside-client-token";
   const httpClient = yield* HttpClient.HttpClient;
   let nextId = 1;
   const post = (method: string, params: unknown, sessionId?: string) =>
