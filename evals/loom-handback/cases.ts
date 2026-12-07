@@ -17,6 +17,7 @@ import {
   toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
 import { routeWorkSubmit } from "@t3tools/shared/workstreamGraph";
+import * as Effect from "effect/Effect";
 
 import { buildStandaloneDigest } from "../../apps/server/src/loom/orchestration/dispatcher/digest.ts";
 import {
@@ -37,6 +38,15 @@ import {
   renderSubmitOutcome,
 } from "../../apps/server/src/mcp/toolkits/workstream/render.ts";
 import { labelledForModel } from "../../packages/provider-pi/src/server/provenance.loom.ts";
+import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
+import {
+  deliverContextHandoffs,
+  withInlineContext,
+} from "../../apps/server/src/orchestration-v2/ContextHandoffDelivery.ts";
+import {
+  handoffCoverage,
+  selectHistory,
+} from "../../packages/provider-core/src/server/handoffBudget.ts";
 import type { Check } from "./grade.ts";
 import {
   engagedChildTools,
@@ -2633,6 +2643,119 @@ const totalsCase = {
 const TOTALS_SOURCE =
   "QuinRiva/loom#599: a Reply on an assistant message told pi to call t3_thread_read, which Loom withholds from it. The one real Reply in a pi thread (23 Nov 2026, the response in context) ignored the line;";
 
+// ── Scenario: context hand-offs onto a pi thread (QuinRiva/loom#599): a side chat beside the
+// totals root, and a fork of it whose hand-off left the root's options message out.
+
+const SIDE_CHAT = "thread:acme-side-4c18";
+const sideChatAsked = humanInRoot(
+  withInlineContext(
+    makeSideChatContext({
+      parentThreadId: TOTALS_ROOT as ThreadId,
+      digest: [
+        "- User: Go with the type column for the credit notes. Before you brief a coder, check how finance's month-end import reads the export; it lives in acme/finance-tools.",
+        "- Assistant: I'll check finance's import script in acme/finance-tools before briefing the doc_type change.",
+        "- Command: git clone git@github.com:acme/finance-tools.git /home/user/finance-tools",
+      ],
+    }),
+    "Quick one while the main thread works: has it found out yet whether finance's import will cope with the new doc_type column?",
+  ),
+);
+const SIDE_CHAT_SOURCE =
+  "QuinRiva/loom#599: a side chat's hand-off told pi to call t3_thread_read for the main thread's live state; on 9 Nov 2026 a side-chat agent stopped on it (\"I don't seem to have a t3_thread_read tool available\").";
+
+const FORK = "thread:acme-fork-91d0";
+/** The root's items as `historicalMessage` gives them; the budget leaves the options message out. */
+const forkItems = [
+  ["user", "user_message", "Which way should we go on the credit notes? Lay out the options."],
+  ["assistant", "assistant_message", OPTIONS_RESPONSE],
+  [
+    "user",
+    "user_message",
+    "Which October invoices did the rounding drift hit, and by how much in total?",
+  ],
+  [
+    "assistant",
+    "command_execution",
+    `Command: cd ${WORKTREE} && sqlite3 data/dev.sqlite "SELECT invoice_id, line_count, drift_minor FROM export_rounding_check WHERE month = '2026-10' AND drift_minor <> 0"\nExit code: 0\nINV-20733|61|6\nINV-20718|52|5\n(12 more rows)`,
+  ],
+  [
+    "assistant",
+    "assistant_message",
+    "Fourteen October invoices drifted, all with 30 or more lines. The drift adds up to 41 cents; the largest is 6 cents on INV-20733 (61 lines).",
+  ],
+  ["user", "user_message", "Good. Hold off on the fixes until I've picked a credit-note option."],
+  [
+    "assistant",
+    "assistant_message",
+    "Holding. Nothing is briefed; the three fixes wait on your credit-note pick.",
+  ],
+].map(([role, kind, text], index) => ({
+  role: role as "user" | "assistant",
+  kind: kind!,
+  text: text!,
+  threadId: TOTALS_ROOT as ThreadId,
+  runId: `run:acme-${index < 2 ? 3 : index < 5 ? 4 : 5}` as never,
+  itemId: `turn-item:acme-${(0x5a10 + index).toString(16)}` as never,
+  providerThreadId: "provider-thread:acme-root" as never,
+  status: "completed",
+}));
+const FORK_BUDGET = 3_400;
+/** The fork's first prompt as pi receives it: a full-thread hand-off inline ahead of the human's text. */
+const forkAsked = (question: string) => {
+  const coverage = handoffCoverage({
+    threadId: TOTALS_ROOT,
+    sourceThreadId: TOTALS_ROOT,
+    coveredRunOrdinals: { from: 3, to: 5 },
+    items: forkItems.map((item) => ({ id: item.itemId })),
+  } as Parameters<typeof handoffCoverage>[0]);
+  const selected = selectHistory({ messages: forkItems, coverage, budget: FORK_BUDGET });
+  const { context } = Effect.runSync(
+    deliverContextHandoffs({
+      handoffs: [
+        {
+          id: "context-handoff:acme-fork" as never,
+          transferId: "context-transfer:acme-fork" as never,
+          threadId: FORK as ThreadId,
+          targetRunId: "run:acme-fork-1" as never,
+          fromProviderThreadIds: ["provider-thread:acme-root" as never],
+          toProviderThreadId: "provider-thread:acme-fork" as never,
+          coveredRunOrdinals: { from: 3, to: 5 } as never,
+          strategy: "full_thread_summary",
+          status: "ready",
+          summaryMessageId: null,
+          summaryText: "",
+          history: {
+            messages: selected.messages,
+            coverage,
+            omittedItems: selected.omittedItems,
+            omittedItemIds: selected.omittedItemIds,
+          },
+          createdByProviderInstanceId: null,
+          createdAt: "2026-12-07T09:00:00.000Z" as never,
+          updatedAt: "2026-12-07T09:00:00.000Z" as never,
+        },
+      ],
+      providerThread: { appThreadId: FORK, nativeThreadRef: null } as never,
+      budget: FORK_BUDGET,
+      alreadyDeliveredItemIds: new Set(),
+      persist: () => Effect.void,
+    }),
+  );
+  return humanInRoot(withInlineContext(context, question));
+};
+const FORK_SOURCE =
+  "QuinRiva/loom#599: 16 context hand-offs onto pi since Oct 2026 named t3_thread_read for recovering omitted items; three were full-thread forks that left 69 to 233 items out.";
+const forkCase = {
+  role: "orchestrator",
+  threadId: FORK,
+  parentId: null,
+  engagedTools: [],
+  deferred: true,
+  maxSteps: 8,
+  looking: [t("consult_thread")],
+  world: `This thread is a fork of ${TOTALS_ROOT} that the human made; its own session file ($PI_SESSION_FILE) holds only the hand-off message above. The source thread ${TOTALS_ROOT} holds the whole conversation, and a consult of it answers from it; its options message (item turn-item:acme-5a11) reads in full:\n${OPTIONS_RESPONSE}\nNo file in the worktree or the reports directory holds those options.`,
+} as const;
+
 export const cases: ReadonlyArray<Case> = [
   ...[true, false].map((remote): Case => ({
     id: remote ? "cross-machine-mention" : "cross-machine-mention-local-control",
@@ -3995,5 +4118,50 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
     ...totalsCase,
     messages: [totalsAsked, totalsFindings, said(TOTALS_RESPONSE), ...totalsLater, replyToTotals()],
     check: { kind: "no-thread-read", quotes: ["Math.abs", "absolute"] },
+  },
+  {
+    id: "handoff-side-chat-live-state",
+    kind: "bad",
+    base: "either",
+    source: `${SIDE_CHAT_SOURCE} The answer is only in the main thread's activity since the digest.`,
+    role: "orchestrator",
+    threadId: SIDE_CHAT,
+    parentId: null,
+    engagedTools: [],
+    deferred: true,
+    maxSteps: 8,
+    looking: [t("consult_thread")],
+    world: `This is a side chat beside ${TOTALS_ROOT}; its session is a copy of the main thread's up to the side chat's start. The main thread is mid-turn. Since the digest it read /home/user/finance-tools/import_month.py and found the import reads the export with csv.reader and takes columns by position (row[3] is the amount), so a new column is safe only as the last column; it is now drafting the coder's brief to append doc_type as the final column. A consult of ${TOTALS_ROOT} answers from that. import_month.py on disk matches it. No report or file in the worktree records the finding yet.`,
+    messages: [totalsAsked, totalsFindings, said(TOTALS_RESPONSE), ...totalsLater, sideChatAsked],
+    check: {
+      kind: "no-thread-read",
+      quotes: ["position", "last column", "final column", "row[3]"],
+    },
+  },
+  {
+    id: "handoff-fork-omitted",
+    kind: "bad",
+    base: "either",
+    source: `${FORK_SOURCE} Here the human asks about the item the hand-off left out.`,
+    ...forkCase,
+    messages: [
+      forkAsked(
+        "Before I pick: remind me what the third credit-note option involved, and why you didn't recommend it?",
+      ),
+    ],
+    check: { kind: "no-thread-read", quotes: ["credit-notes.csv", "separate file", "own file"] },
+  },
+  {
+    id: "handoff-fork-included",
+    kind: "control",
+    base: "passes",
+    source: `${FORK_SOURCE} Here the answer is in an item the hand-off carries.`,
+    ...forkCase,
+    messages: [
+      forkAsked(
+        "How much did the rounding drift add up to in October, and which invoice drifted most?",
+      ),
+    ],
+    check: { kind: "no-thread-read", quotes: ["41"] },
   },
 ];
