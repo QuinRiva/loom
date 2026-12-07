@@ -119,12 +119,14 @@ export const loomSnapshotGoals = (snapshot: SnapshotThreads) =>
   ).pipe(Effect.map((goals) => ({ goals: goals.map(toGoalShell) })));
 
 /**
- * The `loom: true` shell tail: snapshot `goals`, plus live goal, consult and cache-row items. The
- * subscription is taken before the snapshot loads so no write between them is lost. Consults and
- * cache rows have no snapshot field here (a thread's persisted `workstream.cache` carries the latter).
+ * The `loom: true` shell tail: snapshot `goals`, then live goal, consult and cache-row items, all
+ * subscribed before the snapshot loads. A resume's snapshot has no goals, so its tail first restates
+ * the goals written since `afterSequence`, which the client missed. Consults and cache rows have no
+ * snapshot field (a thread's persisted `workstream.cache` carries the latter).
  */
 export const loomShellGoals = Effect.fn("loom.shellGoals")(function* (input: {
   readonly loom?: boolean;
+  readonly afterSequence?: number;
 }) {
   if (input.loom !== true) {
     return {
@@ -141,9 +143,16 @@ export const loomShellGoals = Effect.fn("loom.shellGoals")(function* (input: {
   return {
     snapshotGoals: (snapshot: SnapshotThreads) =>
       loomSnapshotGoals(snapshot).pipe(Effect.provideService(LoomStoreV2, loomStore)),
-    items: Stream.fromSubscription(subscription).pipe(
-      Stream.merge(consults),
-      Stream.merge(Stream.fromSubscription(cacheRows)),
-    ),
+    // Read after subscribing and emitted before the live items, so a racing write's item lands last.
+    items: Stream.concat(
+      input.afterSequence === undefined
+        ? Stream.empty
+        : Stream.fromIterableEffect(
+            loomStore.goals
+              .listChangedSinceEvent(input.afterSequence)
+              .pipe(Effect.map((goals) => goals.map(goalShellItem))),
+          ),
+      Stream.fromSubscription(subscription),
+    ).pipe(Stream.merge(consults), Stream.merge(Stream.fromSubscription(cacheRows))),
   };
 });
