@@ -1,7 +1,7 @@
 /**
- * A review snapshot covers the worktree repo, nested repos (found via git, never a disk walk) and the
- * declared artefact folders in `.t3code/review.json` (default `.artifacts/`); ignored dirs also hold
- * logs and `.env`, so nothing undeclared. Every root must resolve inside the worktree.
+ * A review snapshot covers the worktree repo, nested repos (found via git, never a disk walk) and only
+ * the artefact folders declared in `.t3code/review.json`; ignored dirs also hold logs, `.env` and
+ * private data, so nothing undeclared, not even `.artifacts/`. Every root must resolve inside the worktree.
  */
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -32,7 +32,6 @@ const ReviewConfig = Schema.Struct({
 });
 const decodeReviewConfig = Schema.decodeUnknownEffect(Schema.fromJsonString(ReviewConfig));
 
-const DEFAULT_ARTIFACT_PATH = ".artifacts";
 // Skipped before the stat: a dependency or state tree is never a source of authored work.
 const HEAVY_NAMES = new Set(["node_modules", ".venv", "venv", "__pycache__", ".t3", ".git"]);
 const LISTING_MAX_BYTES = 4 * 1024 * 1024;
@@ -98,7 +97,7 @@ export const enumerateReviewSources = Effect.fn("loom.review.enumerateSources")(
       return space === -1 ? [] : [line.slice(space + 1)];
     });
 
-  // An absent file means the default; an invalid one declares nothing (and says so).
+  // An absent file declares nothing; an invalid one declares nothing and says so.
   const configPath = path.join(worktree, ".t3code", "review.json");
   const declaredSources = (yield* fs.exists(configPath))
     ? yield* fs.readFileString(configPath).pipe(
@@ -109,7 +108,7 @@ export const enumerateReviewSources = Effect.fn("loom.review.enumerateSources")(
         ),
         Effect.orElseSucceed(() => []),
       )
-    : [{ path: DEFAULT_ARTIFACT_PATH, kind: "artifact_path" as const }];
+    : [];
 
   const nested = new Set<string>();
   for (const candidate of [
