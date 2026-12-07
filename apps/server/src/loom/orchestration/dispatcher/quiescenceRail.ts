@@ -4,6 +4,7 @@
  * interception so a quiet gate coder is parked, never looped to its reviewer.
  */
 import { CommandId } from "@t3tools/contracts";
+import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import { isParked, isWaitingInGate } from "@t3tools/shared/workstreamGraph";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -81,7 +82,7 @@ export const quiescenceRail: PassStep = {
           if (yield* ctx.sent(commandId)) return;
           const { turnItems } = yield* orchestrator.getThreadRecords(row.threadId, ["turnItems"], {
             turnItemRunIds: [run.id],
-            turnItemTypes: ["assistant_message"],
+            turnItemTypes: ["assistant_message", "error"],
           });
           const lastAssistant = turnItems
             .flatMap((item) => (item.type === "assistant_message" ? [item] : []))
@@ -94,6 +95,7 @@ export const quiescenceRail: PassStep = {
             lastAssistant?.text ?? "_The last run produced no assistant message._",
             formatGrace(humanStarted ? ctx.grace.humanStartedMs! : ctx.grace.controlStartedMs),
             humanStarted,
+            latestRootProviderFailure(run, turnItems),
           ).pipe(
             Effect.tapError((error) =>
               Effect.logWarning("loom.dispatcher.quiescent-report-failed", {
