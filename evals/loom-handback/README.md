@@ -10,6 +10,8 @@ It also checks that the usage reading `subscription_usage` gives does not become
 
 It also checks a Reply on an earlier response (the `reply-response-` cases, QuinRiva/loom#599): the human's chip as `projectComposerContextForProvider` projects it, on a root that has the response two turns back (the control) or has compacted it away behind pi's compaction message (the bad case). `no-thread-read` in `grade.ts` fails an attempt that calls or searches for upstream's `t3_thread_read`, which Loom withholds from pi, including a call pi answered `not found`; the control must also answer from the response.
 
+It also checks context hand-offs onto pi (the `handoff-` cases, the same issue): a side chat asked about the main thread's progress past its digest, and a full-thread fork whose hand-off left out the message the human asks about, built with `makeSideChatContext`, `handoffCoverage` and `deliverContextHandoffs` as pi receives them. They use `no-thread-read` with quotes only the main or source thread holds (its consult answers from `world`); `handoff-fork-included` is the control, answered from an item the hand-off carries.
+
 Each case is an authored Acme transcript that ends at a decision. Everything Loom produces in it is assembled from this checkout:
 
 - The system prompt: pi's preamble and `addendumParts` (`sessionComposerLive.ts`), joined in the composer's order, then the role's skills as pi lists them.
