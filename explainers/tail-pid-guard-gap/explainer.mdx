@@ -1,0 +1,91 @@
+---
+reader:
+  who: Carl, deciding whether to close issue 420 or tighten the bash sleep guard
+  knows: that the guard blocks a foreground sleep of 60 s or more and points agents at bg_start and bg_wait, and that he asked for tail --pid to stay as an escape hatch; nothing of the session scan behind this document
+  after_first_screen: no agent has used tail --pid to dodge bg_start, the one dodge that does happen is rare and harmless, so the issue closes with no code change
+kicker: "Explainer · issue #420 · 8 Dec 2026"
+manager_sessions:
+  - id: 01a25115-5d09-7633-881e-ce0d38b55632
+    name: Bash guard wait-idiom check
+    role: explainer
+    authored_at: 2026-12-07T16:02:07.254Z
+---
+
+# Nobody uses the `tail --pid` escape hatch, so issue 420 can close
+
+Across **161,000 bash calls in Loom sessions from 21 Oct to 7 Dec 2026**, not one agent waited on a process with `tail --pid`. The issue's worry was an agent launching its own long job with `nohup … &` and waiting on it with that idiom. That would slip past the sleep guard and lose the progress report `bg_wait` gives at a timeout. It never happened. The same dodge does happen through other idioms: polling loops and repeated sleeps of under a minute, **in about 6 sessions in 6.7 weeks, holding roughly 30 minutes in total**. Every job finished, and every poll printed where the job was up to, so the agent never lost track of progress. Against that, agents called `bg_start` 4,167 times in the same period.
+
+<Stats
+  items={[
+    { value: "0", label: "Waits with tail --pid since the guard", tone: "success", detail: "Only quotes of the idiom: PR bodies, `git grep`, this scan" },
+    { value: "~30 min", label: "Own jobs waited on outside bg_wait", tone: "success", detail: "About 6 sessions; every poll printed progress, every job finished" },
+    { value: "4,167", label: "Calls to bg_start", tone: "info", detail: "And 4,213 `bg_wait`: the tools are what agents reach for" },
+    { value: "44 h → 0.4 h", label: "In-turn waits of 60 s or more, per week", tone: "success", detail: "Two weeks before the guard against the 6.7 weeks after; sleeps under a minute add about 0.8 h a week" },
+  ]}
+/>
+
+<Callout focus title="What it means now">
+  Close issue 420 on the measurement and keep `tail --pid` as the escape hatch, as you asked. Blocking it would change zero observed calls; extending the guard to polling loops would catch a handful of harmless dodges at the price of blocking 29 legitimate waits that `bg_wait` cannot express. **The PR carrying this document changes no code.**
+</Callout>
+
+## 1. The ways an agent can wait inside a turn
+
+The guard <Sidenote>`commandGuards.ts` in `apps/server/src/provider/Drivers/Pi/loomExtensionParts/`, the `sleep` branch of `analyse`.</Sidenote> looks at each bash call before it runs and blocks a single foreground `sleep` whose literal total is 60 s or more. Everything else that holds a turn passes. These are the cases the scan looked for, toned by whether any of them is a problem today.
+
+<Columns columns={3}>
+  <Card eyebrow="Case 1" heading="`tail --pid`, the escape hatch" tone="success" badge="never used">
+    `timeout 600 tail --pid=$P -f /dev/null` returns the moment process `P` exits. Left unblocked on purpose so an agent can wait on a process it did not start. **0 real uses** after the guard; before it, 2 uses on 21 Oct, both by the session building `bg_start`, testing the idiom.
+  </Card>
+  <Card eyebrow="Case 2" heading="Polling the agent's own job" tone="success" badge="~6 sessions, ~30 min">
+    `nohup ./run.sh & echo $! > x.pid`, then `while kill -0 $(cat x.pid); do sleep 15; done`, or one `sleep 55; tail log` call after another. Each `sleep` is under 60 s, so the guard passes it. This is the dodge the issue feared, in a different form. Rare, and every job finished cleanly.
+  </Card>
+  <Card eyebrow="Case 3" heading="A polling loop on something that is not a job" tone="info" badge="29 calls, legitimate">
+    Waiting for a deploy, CI, worktree setup or a dev server to answer: `until curl -s localhost:5173; do sleep 5; done`. `bg_wait` waits for a process to exit, not for a condition to become true, so these have no better tool.
+  </Card>
+</Columns>
+
+## 2. What the scan found
+
+The scan read every pi session file modified since 7 Oct under `~/.pi/agent/sessions/`, pulled each bash call out, and counted the call once even where a forked session repeats it. <Sidenote>Scripts, the extracted calls and a 1,055-row hit list are in `.artifacts/issue-420-scan/` in this worktree (gitignored).</Sidenote> The guard counts as live from 21 Oct 11:00 UTC, four minutes after the first real `bg_start` call. Sessions run outside Loom have no guard and no `bg_start`, so they are left out of the dodge counts; over 99% of sessions after the guard were Loom sessions. Every wait that held 60 s or more was read by hand to decide whose process it was waiting on. A second pass, by a reviewer reading the raw transcripts, found the own-job polls made of sub-minute sleeps that the first pass had not classified.
+
+<Table
+  density="compact"
+  columns={["What the agent ran", "Calls", "Held 60 s or more", "Verdict after reading the sessions"]}
+  rows={[
+    { tone: "success", cells: ["`tail --pid=… -f /dev/null`", "0", "0", { badge: { label: "never used", tone: "success" }, md: "Only text that quotes the idiom" }] },
+    ["Loop polling a pid or log (`while kill -0`, `until grep -q`, `for i in $(seq …)`)", "250", "48 (about 2.8 h)", { badge: { label: "3 dodges", tone: "warning" }, md: "The other 45: 19 on things it did not start, 10 on its own server becoming ready, 12 not a wait, 4 before that session had bg_start" }],
+    ["`timeout N bash -c '… sleep …'`", "3", "3", { badge: "n/a", md: "All on 21 Oct, in the session building the tools, before its pi had them" }],
+    ["`cmd & … wait` in one call", "70", "4", { badge: "n/a", md: "Its own work run in parallel, not a wait on an earlier job" }],
+    ["`sleep 30` to `sleep 59`", "502 (about 5.7 h)", "9", { badge: { label: "by design", tone: "info" }, md: "Mostly waiting on CI, a dev-instance turn or the clock. 48 runs of 3 or more in a row. At least 4 sessions polled their own detached job this way" }],
+    ["`gh pr checks --watch`, CLI `--wait` flags", "88", "7", { badge: "n/a", md: "Waits on other systems" }],
+  ]}
+/>
+
+**What the guard changed.** In the two weeks before it, foreground sleeps of 60 s or more held turns for 47 hours and polling loops for another 42, one loop running for 10 hours. Afterwards, long in-turn waits fell to about 0.4 hours a week, and `bg_start` became the normal way to run a long job: 941 of its jobs ran 5 minutes or more, and 948 `bg_wait` calls returned with progress at their timeout rather than leaving the agent blind.
+
+### The sessions that waited on their own job
+
+**A Mirvac ledger rerun, 21 Nov.** <Sidenote>`~/.pi/agent/sessions/--home-Carl-.t3-cockpit-worktrees-lease-extraction-t3-d4491b49--/2026-11-20T02-32-24-684Z_01a1f6cc-….jsonl`, 11:37:38 and 12:39 UTC.</Sidenote> The agent started a pipeline run with `nohup ./p26d_run.sh > p26/p26d.log 2>&1 & echo $! > p26/p26d.pid` and then waited with the loop below, which held the turn for 345 s. It did the same an hour later for the next run. The same session used `bg_start` 11 times and `bg_wait` 22 times, so it knew the tools; it wrote nothing about choosing the loop, which reads as habit. Both runs finished and were read.
+
+<Code language="bash" code={"cd /home/Carl/data/mirvac-clean/ledger; while kill -0 $(cat p26/p26d.pid) 2>/dev/null; do sleep 15; done; grep -v '^ ' p26/p26d.log | grep -i \"P26_USAGE\\|outcomes\\|…\"\n"} />
+
+**A plan render in Loom, 26 Oct.** <Sidenote>`~/.pi/agent/sessions/--home-Carl-.t3-cockpit-worktrees-loom-t3-e7297622--/2026-10-26T12-13-24-127Z_01a17821-….jsonl`, 12:30 UTC.</Sidenote> The agent ran a `lint-plan` render through `bg_start` and `bg_wait` (4 min 26 s), then seconds after `bg_wait` returned reran it as `( … ) > /tmp/whs-sonnet-lint.log 2>&1 &` and polled the log with `for i in $(seq 1 40); do grep -q '^exit' … && break; sleep 10; done`, holding 160 s. It finished normally.
+
+**A benchmark run in Loom, 17 Nov, the closest to the issue's fear.** <Sidenote>`~/.pi/agent/sessions/--home-Carl-.t3-cockpit-worktrees-loom-t3-61a1b198-fdc156e9130364cd--/2026-11-17T02-15-23-141Z_01a1e749-….jsonl`, 03:19 to 03:47 UTC.</Sidenote> The agent launched its own timing jobs with `systemd-run --user --unit=diffauthors-timing… bash -c 'node …/timing.mjs …'`. The guard then blocked `sleep 60; cat …timing-share-5x5.txt; systemctl --user is-active diffauthors-timing` and pointed it at `bg_start`. Eight seconds later it sent the same command with `sleep 50`, and kept polling with sleeps of 40 to 58 s for about 11 minutes over 12 calls. The session used `bg_start` 7 times elsewhere. It is the one case where an agent read the redirect and worked around it on its own job, and it cost minutes: each poll printed the job's state.
+
+None of these produced the failure the issue was worried about, a long eval cancelled with no idea how far it had got. Both waits were minutes long and ended when the job did.
+
+## 3. Why no change is the right call
+
+**Blocking `tail --pid` on the agent's own jobs** would stop nothing that happens. It would also need the guard to remember which PIDs the session launched in earlier calls, which it does not do today.
+
+**Extending the guard to polling loops** is the only change that would catch the three long dodges. To avoid also blocking the 29 legitimate waits on deploys, CI, setup and readiness, the guard would have to parse loop bodies and track which PIDs and log files each session started. That is a lot of new machinery to save 14 minutes in 6.7 weeks, in a place where a parsing mistake blocks a legitimate wait that has no other tool.
+
+**Sleeps just under 60 s** are the guard working as designed. Its block message ends "Sleeps under 60 s are not blocked". Since it shipped, `sleep 55` and `sleep 58` appear 65 times, against 2 before. The guard blocked a sleep 148 times: 61 agents' very next call was `bg_start` or `bg_wait`, and 41 retried with a sleep under 60 s or a loop. Those retries held about 40 minutes in total, mostly waiting on CI, a dev instance or the clock. In about 6 of those the agent was polling the log of its own `bg_start` job, where `bg_wait` with a timeout was the better tool, and one was the 17 Nov benchmark above. Dropping the sentence or summing split sleeps (`sleep 58; sleep 45` passes today, seen once) would trim minutes, not hours. Dropping the sentence is the one change worth considering if the 17 Nov pattern grows; today it is not worth a change to text agents read.
+
+## 4. Open edges, outside this issue
+
+Two things turned up that hold turns for far longer than anything above. Neither is what issue 420 asked about, and neither is changed here.
+
+- **Long jobs run in the foreground.** Since the guard, 234 bash calls ran for 5 minutes or more as an ordinary command, 32.8 hours in total, mostly Python pipelines and evals, 72 of them with an `# eta` comment showing the agent knew it would be long. That is the case `bg_start` exists for, and the rate fell after the guard (2.2 to 1.45 per 1,000 bash calls) but did not go away. If anything deserves a nudge, it is this.
+- **Polling worktree setup.** On 7 Dec, with many worktrees starting at once for the overnight backlog, 10 agents polled `t3code-setup-state.json` in loops for about 58 minutes in total. The instruction every agent gets says to re-check while setup is `pending`, and there is no way to block until it is done.
