@@ -51,13 +51,16 @@ export const linkFailure = {
  * Upstream's wording for each failure, as `PeerMcpClient` and `PeerLinks.resolve` report it only as
  * a code and a sentence. `crossing.test.ts` pins each one, so a rewording fails CI.
  */
-const UPSTREAM_STOPPED_ANSWERING = "The linked environment stopped answering.";
+const UPSTREAM_TRANSPORT_LOST = new Set([
+  PeerMcpClient.transportFailure.sessionNotStarted.message,
+  PeerMcpClient.transportFailure.replyLost.message,
+]);
 const UPSTREAM_NO_LONGER_ACCEPTS = "The linked environment no longer accepts this link.";
 const UPSTREAM_OFF_THERE = "The linked environment has Linked environments turned off.";
 const UPSTREAM_UNREACHABLE = / did not answer at /;
-// A machine shutting down, or a relay whose machine is away (T3 Connect), answers 502 to 504.
-const UPSTREAM_UNAVAILABLE =
-  /^The linked environment (answered HTTP|refused to start an MCP session \(HTTP) 50[234]\b/;
+// A 5xx from the address: a machine shutting down, a tunnel timing out, or a relay whose machine is away.
+const UPSTREAM_GATEWAY =
+  /^The linked environment's address answered HTTP 5\d\d instead of T3 Code\./;
 
 /**
  * What the agent reads for an upstream failure calling `tool` on `machine`. Any other failure, such
@@ -68,9 +71,9 @@ export const describeLinkFailure = (
   tool: string,
   failure: Pick<OrchestratorMcpFailure, "code" | "message">,
 ): string =>
-  failure.message === UPSTREAM_STOPPED_ANSWERING ||
+  UPSTREAM_TRANSPORT_LOST.has(failure.message) ||
   UPSTREAM_UNREACHABLE.test(failure.message) ||
-  UPSTREAM_UNAVAILABLE.test(failure.message)
+  UPSTREAM_GATEWAY.test(failure.message)
     ? linkFailure.didNotAnswer(machine, tool)
     : failure.message.startsWith(UPSTREAM_NO_LONGER_ACCEPTS)
       ? linkFailure.noLongerAccepts(machine)

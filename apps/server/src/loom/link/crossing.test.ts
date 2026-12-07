@@ -762,8 +762,8 @@ it.effect("upstream's failure wordings still read as the §5.2 sentences", () =>
     );
     yield* Scope.close(scope, Exit.void);
 
-    // The address resolved, then the request failed (stopped answering), or the machine
-    // answered 503 mid-call or at the handshake (shutting down, or its relay has no machine).
+    // The address resolved, then the handshake or the reply was lost, or the address answered a
+    // 5xx at the handshake or mid-call (shutting down, a tunnel timing out, a relay with no machine).
     const failCall = Effect.fn("test.failCall")(function* (client: HttpClient.HttpClient) {
       const peer = yield* Layer.build(
         PeerMcpClient.layer.pipe(
@@ -822,6 +822,27 @@ it.effect("upstream's failure wordings still read as the §5.2 sentences", () =>
         ),
       );
     };
+    // Answers the handshake, then drops the connection once the tool request has left.
+    const droppingAfterHandshake = () => {
+      let next = 0;
+      return HttpClient.make((request) =>
+        next++ < 2
+          ? Effect.succeed(
+              HttpClientResponse.fromWeb(
+                request,
+                new Response(null, {
+                  status: next === 1 ? 200 : 202,
+                  headers: { "mcp-session-id": "fixture" },
+                }),
+              ),
+            )
+          : Effect.fail(
+              new HttpClientError.HttpClientError({
+                reason: new HttpClientError.TransportError({ request }),
+              }),
+            ),
+      );
+    };
     for (const client of [
       HttpClient.make((request) =>
         Effect.fail(
@@ -831,7 +852,8 @@ it.effect("upstream's failure wordings still read as the §5.2 sentences", () =>
         ),
       ),
       answering(503),
-      answering(200, 202, 503),
+      answering(200, 202, 524),
+      droppingAfterHandshake(),
     ])
       assert.equal(
         yield* failCall(client),
