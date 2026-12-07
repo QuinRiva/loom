@@ -39,6 +39,7 @@ interface MdastNode {
   type: string;
   name?: string;
   value?: string;
+  lang?: string | null;
   children?: MdastNode[];
   attributes?: JsxAttrNode[];
   position?: { start: Point; end?: Point };
@@ -336,7 +337,7 @@ export async function lintPlanSource(source: string): Promise<PlanLintFinding[]>
   const authoredIds = new Map<string, Point | undefined>();
   const reviewChoiceIds = new Map<string, Point | undefined>();
   const boardStack: BoardScope[] = [];
-  const mermaidChecks: Array<{ source: string; node: MdastNode }> = [];
+  const mermaidChecks: Array<{ source: string; node: MdastNode; label: string }> = [];
 
   const visit = (node: MdastNode, jsxAncestors: MdastNode[]) => {
     if (
@@ -349,6 +350,10 @@ export async function lintPlanSource(source: string): Promise<PlanLintFinding[]>
         ...at(node),
         message: `Disallowed MDX construct (${node.type}): imports/exports and raw {expressions} are rejected. The whole document fails to render. Escape a literal brace as \\{.`,
       });
+    }
+
+    if (node.type === "code" && node.lang === "mermaid") {
+      checkMermaid(node.value ?? "", node, "```mermaid fence");
     }
 
     const isJsx = node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement";
@@ -415,6 +420,38 @@ export async function lintPlanSource(source: string): Promise<PlanLintFinding[]>
           });
         }
       }
+    }
+  };
+
+  // A ```mermaid fence renders through the same block as <Mermaid source>, so it gets the same checks.
+  const checkMermaid = (mermaidSource: string, node: MdastNode, label: string) => {
+    if (!mermaidSource.trim()) {
+      findings.push({
+        severity: "warning",
+        ...at(node),
+        message: `${label} has an empty source. It renders an "Empty diagram" note.`,
+      });
+    } else {
+      mermaidChecks.push({ source: mermaidSource, node, label });
+    }
+    // vocabulary v2: mermaid — a `tone-*` node class or edge colour
+    // (`linkStyle N stroke:tone-risk`) outside the palette (and not the
+    // author's own `classDef`) silently styles nothing.
+    const defined = new Set(
+      [...mermaidSource.matchAll(/^\s*classDef\s+([\w,-]+)/gm)].flatMap((m) => m[1]!.split(",")),
+    );
+    const used = [
+      ...mermaidSource.matchAll(/:::(tone-\w+(?:-\w+)*)/g),
+      ...mermaidSource.matchAll(/^\s*class\s+\S+\s+(tone-\w+(?:-\w+)*)/gm),
+      ...mermaidSource.matchAll(/(?:stroke|fill|color):(tone-\w+(?:-\w+)*)/g),
+    ].map((m) => m[1]!);
+    for (const name of new Set(used)) {
+      if (defined.has(name) || toneSchema.safeParse(name.slice(5)).success) continue;
+      findings.push({
+        severity: "warning",
+        ...at(node),
+        message: `${label} "${name}" is not a palette tone, so it styles nothing. Tones: ${toneSchema.options.map((tone) => `tone-${tone}`).join(", ")}.`,
+      });
     }
   };
 
@@ -638,34 +675,7 @@ export async function lintPlanSource(source: string): Promise<PlanLintFinding[]>
       }
     }
     if (tag === "Mermaid" && typeof data.source === "string") {
-      if (!data.source.trim()) {
-        findings.push({
-          severity: "warning",
-          ...at(node),
-          message: `<Mermaid> has an empty source. It renders an "Empty diagram" note.`,
-        });
-      } else {
-        mermaidChecks.push({ source: data.source, node });
-      }
-      // vocabulary v2: mermaid — a `tone-*` node class or edge colour
-      // (`linkStyle N stroke:tone-risk`) outside the palette (and not the
-      // author's own `classDef`) silently styles nothing.
-      const defined = new Set(
-        [...data.source.matchAll(/^\s*classDef\s+([\w,-]+)/gm)].flatMap((m) => m[1]!.split(",")),
-      );
-      const used = [
-        ...data.source.matchAll(/:::(tone-\w+(?:-\w+)*)/g),
-        ...data.source.matchAll(/^\s*class\s+\S+\s+(tone-\w+(?:-\w+)*)/gm),
-        ...data.source.matchAll(/(?:stroke|fill|color):(tone-\w+(?:-\w+)*)/g),
-      ].map((m) => m[1]!);
-      for (const name of new Set(used)) {
-        if (defined.has(name) || toneSchema.safeParse(name.slice(5)).success) continue;
-        findings.push({
-          severity: "warning",
-          ...at(node),
-          message: `<Mermaid> "${name}" is not a palette tone, so it styles nothing. Tones: ${toneSchema.options.map((tone) => `tone-${tone}`).join(", ")}.`,
-        });
-      }
+      checkMermaid(data.source, node, "<Mermaid>");
     }
     // vocabulary v2: table — rows may be `{ tone, cells }`; cells may be objects.
     if (tag === "Table") {
@@ -731,7 +741,7 @@ export async function lintPlanSource(source: string): Promise<PlanLintFinding[]>
   // per-block error card otherwise).
   if (mermaidChecks.length) {
     const pele = await import("pele/lazy");
-    for (const { source: mermaidSource, node } of mermaidChecks) {
+    for (const { source: mermaidSource, node, label } of mermaidChecks) {
       try {
         const type = pele.detectType(mermaidSource);
         await pele.load(type);
@@ -741,7 +751,7 @@ export async function lintPlanSource(source: string): Promise<PlanLintFinding[]>
           findings.push({
             severity: "error",
             ...at(node),
-            message: `<Mermaid> state diagram has a ";" on source line ${lines.join(", ")}. Pele ends a state diagram statement at any ";", even in a quoted label, and draws what follows (a trailing ";" included) as stray states. #59; renders a literal semicolon.`,
+            message: `${label} state diagram has a ";" on source line ${lines.join(", ")}. Pele ends a state diagram statement at any ";", even in a quoted label, and draws what follows (a trailing ";" included) as stray states. #59; renders a literal semicolon.`,
           });
         }
       } catch (cause) {
@@ -751,7 +761,7 @@ export async function lintPlanSource(source: string): Promise<PlanLintFinding[]>
         findings.push({
           severity: "error",
           ...at(node),
-          message: `<Mermaid> source failed to parse (renders an error card):\n  ${message.replace(/\n/g, "\n  ")}`,
+          message: `${label} source failed to parse (renders an error card):\n  ${message.replace(/\n/g, "\n  ")}`,
         });
       }
     }
