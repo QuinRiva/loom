@@ -1923,9 +1923,8 @@ export const make = Effect.fn("WorkspaceSearchIndex.make")(function* (
     Effect.forEach(references, (reference) =>
       LOCATE_UNSAFE_REFERENCE.test(reference)
         ? Effect.succeed({ reference, relativePath: null })
-        : // loom: fff has no globAsync, so this path can still wait on the watcher's lock.
-          runSearch(reference, 2, "glob", () =>
-            Promise.resolve(finder.glob(`**/${reference}`, { pageSize: 2 })),
+        : runSearch(reference, 2, "glob", () =>
+            finder.globAsync(`**/${reference}`, { pageSize: 2 }),
           ).pipe(
             Effect.map((result) => ({
               reference,
