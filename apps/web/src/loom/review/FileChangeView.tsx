@@ -44,7 +44,7 @@ import {
   buildFileDiffContentVersion,
   fnv1a32,
   getRenderablePatch,
-  resolveDiffThemeName,
+  useDiffThemeName,
 } from "../../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../../lib/syntaxHighlighting";
 import { isEditableFocused } from "../../lib/editableFocus";
@@ -271,6 +271,7 @@ export function FileChangeView({
   editTarget = null,
 }: FileChangeViewProps) {
   const resolvedTheme = useRenderedAppearance(); // the diff worker pool resolves only this theme
+  const diffThemeName = useDiffThemeName(resolvedTheme);
   const layout = useReviewBaselineStore((state) => state.fileChangeLayout);
   const wordWrap = useClientSettings((settings) => settings.wordWrap);
   const { path, previousPath, status } = file;
@@ -690,7 +691,7 @@ export function FileChangeView({
             lineDiffType: "word-alt",
             maxLineDiffLength: 10_000,
             overflow: wordWrap ? "wrap" : "scroll",
-            theme: resolveDiffThemeName(resolvedTheme),
+            theme: diffThemeName,
             preferredHighlighter: PREFERRED_HIGHLIGHTER,
             themeType: resolvedTheme,
             ...(mode === "patch" ? { loadDiffFiles } : {}),
