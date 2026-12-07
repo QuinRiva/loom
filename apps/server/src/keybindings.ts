@@ -583,8 +583,18 @@ const make = Effect.gen(function* () {
           commands: skippedDefaults.map((rule) => rule.command),
         });
       }
-      if (defaultsToAppend.length > 0) {
-        yield* writeConfigAtomically([...defaultsToAppend, ...customConfig]);
+      // loom: a default persisted by an older build is not a custom rule, so every default keeps
+      // DEFAULT_KEYBINDINGS' order (later wins) and custom rules follow in file order.
+      const defaultOrder = new Map(
+        DEFAULT_KEYBINDINGS.map((rule, index) => [keybindingRuleIdentity(rule), index]),
+      );
+      const rank = (rule: KeybindingRule) =>
+        defaultOrder.get(keybindingRuleIdentity(rule)) ?? DEFAULT_KEYBINDINGS.length;
+      const nextConfig = [...defaultsToAppend, ...customConfig].toSorted(
+        (left, right) => rank(left) - rank(right),
+      );
+      if (nextConfig.some((rule, index) => rule !== customConfig[index])) {
+        yield* writeConfigAtomically(nextConfig);
       }
       const settledLateDefaults = pendingLateDefaults.filter(
         (late) => !skippedDefaults.includes(late.rule),
