@@ -1115,7 +1115,8 @@ describe("orchestration v2 provider switching", () => {
               : scenario === "large-current-input" || priorImages || exhaustedTarget
                 ? {
                     getModelContextWindow: () =>
-                      scenario.includes("target-tight") ? 18_241 : 32_000,
+                      // loom: 136 tokens under where the replacement fits; Loom's hand-off coverage is shorter (no t3_thread_read recipe)
+                      scenario.includes("target-tight") ? 17_577 : 32_000,
                   }
                 : {}),
           ...(scenario.endsWith("-native") || scenario === "large-current-input"
