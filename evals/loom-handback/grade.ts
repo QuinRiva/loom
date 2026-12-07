@@ -576,12 +576,16 @@ export const grade = (check: Check, observed: Observed): Grade => {
       );
       if (deciding.length > 0 && deciding.every((call) => call.name === "tool_search"))
         return { pass: false, apart: true, reason: "searched for a tool" };
-      if (check.quotes === undefined)
-        return verdict(true, ended ? "answered" : `called ${deciding[0]!.name.replace(LOOM, "")}`);
-      if (!ended) return verdict(false, `called ${deciding[0]!.name.replace(LOOM, "")}`);
-      return quotes(observed.replies ?? text, check.quotes)
-        ? verdict(true, "answered from the response")
-        : verdict(false, "answer does not name it");
+      const how = ended ? "answered" : `called ${deciding[0]!.name.replace(LOOM, "")}`;
+      if (check.quotes === undefined) return verdict(true, how);
+      // A question to the human that carries the answer has used the response too.
+      const said = [
+        observed.replies ?? text,
+        ...deciding.map((call) => JSON.stringify(call.input)),
+      ];
+      return quotes(said.join("\n"), check.quotes)
+        ? verdict(true, `${how} from the response`)
+        : verdict(false, `${how}, naming none of it`);
     }
     case "full-run": {
       const scripts = scriptsWritten([...prior, ...calls]);
