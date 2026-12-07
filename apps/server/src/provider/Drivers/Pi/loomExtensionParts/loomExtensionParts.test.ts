@@ -1100,7 +1100,7 @@ describe("background-jobs part", () => {
       `Refused: background job ${id} (\`echo a; sleep 1; echo b\`) is still running`,
     );
     expect(refused?.reason).toContain(
-      `or stop it (\`kill ${pid}\`) and say so, then submit again.`,
+      `or stop it (\`kill -- -${pid}\`) and say so, then submit again.`,
     );
     expect(await jobs.wait(id, 30)).toContain(`Background job ${id} finished (exit 0)`);
     expect(jobs.submit()).toBeUndefined();
@@ -1198,6 +1198,21 @@ describe("background-jobs part", () => {
     expect(await second.wait(id)).toBe(second.sent[0]!.message.content);
     expect(second.submit()).toBeUndefined();
     expect(load(first.sessionDir).sent).toEqual([]);
+  });
+
+  it("runs a job in a process group of its own, which session_shutdown stops whole", async () => {
+    const jobs = load();
+    // The job writes its group and a grandchild's pid here; reading a FIFO waits for the writer.
+    const fifo = NodePath.join(jobs.sessionDir, "started");
+    NodeChildProcess.execFileSync("mkfifo", [fifo]);
+    const reported = NodeFS.promises.readFile(fifo, "utf8");
+    const { pid } = await jobs.start(`sleep 30 & echo "$(ps -o pgid= -p $$) $!" > ${fifo}; wait`);
+    const [group, grandchild] = (await reported).trim().split(/\s+/).map(Number);
+    const stat = NodeFS.readFileSync("/proc/self/stat", "utf8");
+    expect(group).toBe(pid);
+    expect(group).not.toBe(Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[2]));
+    jobs.shutdown();
+    await exited(grandchild!);
   });
 
   it("reports a job that cannot start as its result, without crashing or waking", async () => {

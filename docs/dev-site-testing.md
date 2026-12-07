@@ -188,8 +188,8 @@ rm -rf "$HOME_ROOT"                                 # scratch state
 Then confirm the ports are free again. `node --watch` children are the usual
 culprit for a port that stays busy — kill the whole group, not just the parent.
 Signal its members by PID rather than the group itself (`kill -- -$PGID`): the
-pi command guard blocks a process-group kill, because a `bg_start` job shares
-pi's group and signalling that group kills pi mid-turn.
+pi command guard blocks a group given as a variable, since it cannot check that
+the group is not pi's own, and signalling pi's group kills pi mid-turn.
 
 ## Verifying against a copy of the cockpit database
 
