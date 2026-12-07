@@ -74,7 +74,7 @@ export function MissingWorkspaceWarning({
                 >
                   {changeProject ? <T>Change project folder</T> : <T>Choose folder</T>}
                 </Button>
-                {workstreamRoot ? null : ( // loom
+                {workstreamRoot ? null : ( // loom: a root cannot leave its project
                   <Button
                     size="xs"
                     variant="outline"

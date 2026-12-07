@@ -73,7 +73,7 @@ export function MissingWorkspaceCard({
               )
             }
           />
-          {workstreamRoot ? null : ( // loom
+          {workstreamRoot ? null : ( // loom: a root cannot leave its project
             <Button label={gt`Continue without project`} onPress={() => open("scratch")} />
           )}
         </View>

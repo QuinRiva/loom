@@ -13,6 +13,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import type { ProjectSetupScriptCompletion } from "./ProjectSetupScriptRunner.ts";
+
 /** Lives in the worktree's private git dir so it never shows up as a source change. */
 export const WORKTREE_SETUP_STATE_FILE = "t3code-setup-state.json";
 
@@ -81,7 +83,7 @@ export const writeWorktreeSetupState = Effect.fn(
 
 /** The breadcrumb for a settled run, or `None` when `SETUP_STATE_TIMEOUT` elapsed first. */
 export const settledWorktreeSetupState = (
-  result: Option.Option<{ readonly exitCode: number | null; readonly skipped?: true }>,
+  result: Option.Option<Pick<ProjectSetupScriptCompletion, "exitCode" | "skipped">>,
 ): Pick<WorktreeSetupState, "status" | "exitCode" | "detail"> =>
   Option.match(result, {
     onNone: () => ({ status: "failed", detail: "Setup script timed out after 30 minutes." }),
