@@ -77,8 +77,10 @@ describe("document viewer page", () => {
     using _app = app;
     await using _screen = screen;
     app.init(sqlitePlan);
-    await vi.waitFor(() =>
-      expect(app.received).toContainEqual({ type: "rendered", token: TOKEN, ok: true }),
+    // A full plan's first render outlasts waitFor's 1 s default on a loaded host.
+    await vi.waitFor(
+      () => expect(app.received).toContainEqual({ type: "rendered", token: TOKEN, ok: true }),
+      { timeout: 10_000 },
     );
     const root = document.querySelector("[data-plan-root]")!;
     // The sixth table sits in a collapsed <Details>.

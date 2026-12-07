@@ -52,6 +52,8 @@ describe("shouldBundleCliDependency", () => {
 
 it.layer(NodeServices.layer)("external package dependency closure", (it) => {
   // Read the pnpm store directly: isolation hides transitive names and exports maps can block package.json.
+  // loom: names come from the store's directory names and a manifest is read only when a closure
+  // reaches it; reading all 2,300 up front took minutes on a cold cache on a loaded host.
   const readInstalledPackages = Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -60,33 +62,30 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
       "../../node_modules/.pnpm",
     );
 
-    // Paths under store files such as lock.yaml raise ENOTDIR, not absence.
-    const isPresent = (candidate: string) =>
-      fileSystem.exists(candidate).pipe(Effect.orElseSucceed(() => false));
-
-    const installed = new Map<string, PackageManifest>();
-    if (!(yield* isPresent(storeDir))) return installed;
-
-    for (const entry of yield* fileSystem.readDirectory(storeDir)) {
-      const modulesDir = path.join(storeDir, entry, "node_modules");
-      if (!(yield* isPresent(modulesDir))) continue;
-
-      for (const owner of yield* fileSystem.readDirectory(modulesDir)) {
-        const names = owner.startsWith("@")
-          ? (yield* fileSystem.readDirectory(path.join(modulesDir, owner))).map(
-              (scoped) => `${owner}/${scoped}`,
-            )
-          : [owner];
-
-        for (const name of names) {
-          if (installed.has(name)) continue;
-          const manifestPath = path.join(modulesDir, name, "package.json");
-          if (!(yield* isPresent(manifestPath))) continue;
-          installed.set(name, decodeManifest(yield* fileSystem.readFileString(manifestPath)));
-        }
+    // `@scope+name@1.0.0_peer@2.0.0`: the name runs to the first `@` past the start, `/` spelt `+`.
+    const manifestPaths = new Map<string, string>();
+    for (const entry of yield* fileSystem
+      .readDirectory(storeDir)
+      .pipe(Effect.orElseSucceed((): ReadonlyArray<string> => []))) {
+      const at = entry.indexOf("@", 1);
+      const name = entry.slice(0, at).replace("+", "/");
+      if (at > 0 && !manifestPaths.has(name)) {
+        manifestPaths.set(name, path.join(storeDir, entry, "node_modules", name, "package.json"));
       }
     }
-    return installed;
+
+    const get = (name: string) => {
+      const manifestPath = manifestPaths.get(name);
+      return manifestPath === undefined
+        ? Effect.undefined
+        : fileSystem
+            .readFileString(manifestPath)
+            .pipe(
+              Effect.map(decodeManifest),
+              Effect.catchTags({ PlatformError: () => Effect.undefined }),
+            );
+    };
+    return { names: [...manifestPaths.keys()], get };
   }).pipe(Effect.cached, Effect.runSync);
 
   const isRuntimeExternal = isRuntimeExternalCliDependency;
@@ -96,7 +95,7 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
       const installed = yield* readInstalledPackages;
       const violations: string[] = [];
       const seen = new Set<string>();
-      const queue = [...installed.keys()].filter(isRuntimeExternal);
+      const queue = installed.names.filter(isRuntimeExternal);
       // loom: the CLI archive and desktop stages run a production install of the
       // selected server roots, which brings each root's whole dependency closure
       // (onnxruntime's, sharp's, …). Only a dependency outside every selected
@@ -108,7 +107,7 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
       for (const name of rootQueue) {
         if (installedWithRoots.has(name)) continue;
         installedWithRoots.add(name);
-        const manifest = installed.get(name);
+        const manifest = yield* installed.get(name);
         rootQueue.push(
           ...Object.keys({ ...manifest?.dependencies, ...manifest?.optionalDependencies }),
         );
@@ -118,7 +117,7 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
         if (seen.has(name)) continue;
         seen.add(name);
 
-        const manifest = installed.get(name);
+        const manifest = yield* installed.get(name);
         if (!manifest) continue;
 
         const declared = {
@@ -162,18 +161,21 @@ it.layer(NodeServices.layer)("external package dependency closure", (it) => {
       for (const name of queue) {
         if (staged.has(name)) continue;
         staged.add(name);
-        const manifest = installed.get(name);
+        const manifest = yield* installed.get(name);
         queue.push(
           ...Object.keys({ ...manifest?.dependencies, ...manifest?.optionalDependencies }),
         );
       }
 
-      const missing = [...staged].flatMap((name) => {
-        const manifest = installed.get(name);
-        return Object.keys(manifest?.peerDependencies ?? {})
-          .filter((peer) => !manifest?.peerDependenciesMeta?.[peer]?.optional && !staged.has(peer))
-          .map((peer) => `${name} -> ${peer}`);
-      });
+      const missing: string[] = [];
+      for (const name of staged) {
+        const manifest = yield* installed.get(name);
+        for (const peer of Object.keys(manifest?.peerDependencies ?? {})) {
+          if (!manifest?.peerDependenciesMeta?.[peer]?.optional && !staged.has(peer)) {
+            missing.push(`${name} -> ${peer}`);
+          }
+        }
+      }
 
       assert.deepStrictEqual(
         missing,
