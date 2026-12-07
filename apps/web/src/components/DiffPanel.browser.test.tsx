@@ -38,6 +38,7 @@ const state = vi.hoisted(() => ({
   project: { workspaceRoot: "/project", repositoryIdentity: null } as {
     workspaceRoot: string;
     repositoryIdentity: { rootPath: string } | null;
+    title?: string;
     trackedFolders?: ReadonlyArray<unknown>;
   },
   toolCallItem: null as unknown,
@@ -546,6 +547,139 @@ it("selects the first matching base ref on Enter after searching", async () => {
     expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe("origin/orphan");
   });
 });
+
+// loom: the header's toolbar must never cover the pickers; it scrolls instead, and only when
+// the pickers leave it too little room. A phone viewport renders the larger touch sizes.
+const longBase = "origin/feature/a-really-quite-long-branch-name-here";
+it.each([
+  { width: 320, viewport: 320, mode: "sheet", scope: "branch", repositories: false, base: "main" },
+  { width: 320, viewport: 320, mode: "sheet", scope: "branch", repositories: true, base: "main" },
+  { width: 320, viewport: 320, mode: "sheet", scope: "unstaged", repositories: true, base: "main" },
+  { width: 414, viewport: 414, mode: "sheet", scope: "branch", repositories: true, base: "main" },
+  {
+    width: 360,
+    viewport: 1280,
+    mode: "embedded",
+    scope: "branch",
+    repositories: true,
+    base: "main",
+  },
+  {
+    width: 540,
+    viewport: 1280,
+    mode: "embedded",
+    scope: "branch",
+    repositories: false,
+    base: "main",
+  },
+  { width: 320, viewport: 320, mode: "sheet", scope: "branch", repositories: true, base: longBase },
+  {
+    width: 540,
+    viewport: 1280,
+    mode: "embedded",
+    scope: "branch",
+    repositories: false,
+    base: longBase,
+  },
+  {
+    width: 700,
+    viewport: 1280,
+    mode: "embedded",
+    scope: "branch",
+    repositories: false,
+    base: "main",
+  },
+] as const)(
+  "keeps the header pickers clickable at $width px ($mode, viewport $viewport, $scope, repositories $repositories, base $base)",
+  async ({ width, viewport, mode, scope, repositories, base }) => {
+    using context = setup("origin/orphan");
+    const metadata = preview();
+    const files = ["src/a.ts", "src/a.test.ts"].map((path) => ({
+      path,
+      previousPath: null,
+      additions: 120,
+      deletions: 48,
+    }));
+    const source = {
+      ...metadata.sources[0]!,
+      baseRef: base,
+      headRef: "t3/fix-diff-base-picker-narrow",
+      files,
+    };
+    state.previews.set(base, Atom.make(AsyncResult.success({ ...metadata, sources: [source] })));
+    state.previews.set(
+      null,
+      Atom.make(
+        AsyncResult.success({
+          ...metadata,
+          sources: [{ ...source, kind: "working-tree" as const }],
+        }),
+      ),
+    );
+    if (repositories) {
+      state.project = { ...state.project, title: "customer-portal-frontend", trackedFolders: [{}] };
+      state.taskFolder = Atom.make(
+        AsyncResult.success({
+          taskFolder: {
+            root: cwd,
+            repositories: [{ repositoryPath: `${cwd}/api`, name: "api", worktreePath: null }],
+          },
+        }),
+      );
+    }
+    useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, base);
+    if (scope === "unstaged") useDiffPanelStore.getState().selectGitScope(context.threadRef, scope);
+    const initialViewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(viewport, 800);
+    await using _viewport = {
+      [Symbol.asyncDispose]: () => page.viewport(initialViewport.width, initialViewport.height),
+    };
+    await using screen = await render(
+      <RegistryContext.Provider value={context.registry}>
+        <div style={{ width, height: 600, display: "flex", flexDirection: "column" }}>
+          <DiffPanel
+            composerDraftTarget={context.threadRef}
+            workspaceMutationId={null}
+            mode={mode}
+            visible
+          />
+        </div>
+      </RegistryContext.Provider>,
+    );
+    await expect.element(screen.getByRole("button", { name: "Hide test files" })).toBeVisible();
+    const pickers = [
+      screen.getByRole("button", { name: /^Diff scope/ }),
+      ...(repositories ? [screen.getByRole("button", { name: /^Repository:/ })] : []),
+      ...(scope === "branch"
+        ? [screen.getByRole("combobox", { name: /Change comparison target/ })]
+        : []),
+    ].map((locator) => locator.element() as HTMLElement);
+    const header = pickers[0]!.closest("[data-surface-subheader]")!.getBoundingClientRect();
+    for (const picker of pickers) {
+      const rect = picker.getBoundingClientRect();
+      const clip = picker.parentElement!.getBoundingClientRect();
+      expect(rect.left).toBeGreaterThanOrEqual(Math.max(header.left, clip.left));
+      expect(rect.right).toBeLessThanOrEqual(Math.min(header.right, clip.right));
+      // Both ends, so a toolbar over part of the picker fails too.
+      for (const x of [rect.left + 2, rect.right - 2]) {
+        const hit = document.elementFromPoint(x, rect.top + rect.height / 2);
+        expect(
+          picker.contains(hit),
+          `${picker.ariaLabel} at ${x}: ${hit?.outerHTML.slice(0, 100)}`,
+        ).toBe(true);
+      }
+    }
+    const fileTree = screen.getByRole("button", { name: /file tree/ });
+    if (width >= 540) {
+      // The default desktop panel has room for the whole toolbar.
+      expect((fileTree.element() as HTMLElement).getBoundingClientRect().right).toBeLessThanOrEqual(
+        header.right,
+      );
+    }
+    // The controls that give way stay reachable: hovering scrolls to and hit-tests the last one.
+    await userEvent.hover(fileTree);
+  },
+);
 it("skips diff, patch, status, checkpoint, and ref queries while hidden and loads them on show", async () => {
   using context = setup("origin/orphan");
   const path = "changed.ts";

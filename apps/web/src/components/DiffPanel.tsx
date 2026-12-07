@@ -1332,23 +1332,34 @@ export default function DiffPanel({
   };
 
   // Two pickers leave no room for these in a phone-width panel, where a split view cannot fit anyway.
-  const narrowHeaderHidden =
-    repositorySections.length > 0 ? "@max-[30rem]/diff-header:hidden" : undefined;
+  const narrowHeaderHidden = "@max-[30rem]/diff-header:hidden"; // loom: with one picker too
+  // loom: a label may only wrap-clamp where its dropdown may shrink; it sets the row's minimum.
+  const loomScopeShrinks =
+    headerCommitSha !== null ||
+    repositorySections.length > 0 ||
+    (isGitSelection && gitRepositories.length > 0);
   const headerRow = (
     <>
-      <div className="@container/diff-refs flex min-w-0 flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
+      {/* loom: sized by its content, so the toolbar gives way instead of covering the pickers */}
+      <div className="flex flex-1 items-center gap-3 [-webkit-app-region:no-drag]">
         <DropdownMenu>
           <DropdownMenuTrigger
             render={<Button size="xs" variant="secondary" />}
             className={cn(
               "max-w-full",
               headerCommitSha !== null && "min-w-0 shrink",
-              repositorySections.length > 0 && "min-w-14 shrink",
+              (repositorySections.length > 0 || (isGitSelection && gitRepositories.length > 0)) && // loom: or the Git repository picker
+                "min-w-14 shrink",
             )}
             aria-label={gt`Diff scope: ${{ scope: selectedScopeLabel }}`}
             data-workspace-focus-default
           >
-            <span className="truncate">{selectedScopeLabel}</span>
+            {/* loom: clamped rather than truncated so it can shrink in a content-sized row */}
+            <span
+              className={loomScopeShrinks ? "line-clamp-1 break-all whitespace-normal" : "truncate"}
+            >
+              {selectedScopeLabel}
+            </span>
             <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
           </DropdownMenuTrigger>
           {headerCommitSha !== null ? (
@@ -1546,7 +1557,10 @@ export default function DiffPanel({
               className="min-w-14 max-w-48 shrink"
               aria-label={gt`Repository: ${{ name: gitRepository?.name ?? threadFolderName }}`}
             >
-              <span className="truncate">{gitRepository?.name ?? threadFolderName}</span>
+              {/* loom: clamped rather than truncated so it can shrink in a content-sized row */}
+              <span className="line-clamp-1 break-all whitespace-normal">
+                {gitRepository?.name ?? threadFolderName}
+              </span>
               <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-80 max-w-72">
@@ -1579,7 +1593,10 @@ export default function DiffPanel({
               className="min-w-14 max-w-48 shrink"
               aria-label={gt`Repository: ${{ name: selectedSection?.name ?? gt`All repositories` }}`}
             >
-              <span className="truncate">{selectedSection?.name ?? gt`All repositories`}</span>
+              {/* loom: clamped rather than truncated so it can shrink in a content-sized row */}
+              <span className="line-clamp-1 break-all whitespace-normal">
+                {selectedSection?.name ?? gt`All repositories`}
+              </span>
               <ChevronDownIcon className="size-3.5 shrink-0 opacity-70" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-h-80 max-w-72">
@@ -1610,7 +1627,7 @@ export default function DiffPanel({
         )}
         {canSelectBranchBase && (
           <div
-            className="flex min-w-0 max-w-full items-center gap-2 overflow-hidden text-xs text-muted-foreground"
+            className="flex min-w-min max-w-full shrink-[100] items-center gap-2 overflow-hidden text-xs text-muted-foreground" // loom: gives way first (the head ref), never below the base picker
             aria-label={gt`Comparing ${{ head: comparisonHeadRef }} against ${{ base: comparisonBaseRef }}`}
           >
             <Tooltip>
@@ -1618,10 +1635,13 @@ export default function DiffPanel({
                 render={
                   // Too narrow for both refs, keep the target readable and drop the head, which
                   // is the thread's own branch.
-                  <span className="flex min-w-[min(3rem,calc(100%-2.75rem))] items-center gap-2 overflow-hidden @max-[20rem]/diff-refs:hidden" />
+                  <span className="flex min-w-0 items-center gap-2 overflow-hidden @max-[42rem]/diff-header:hidden" /> // loom: the header is the size container; a rem floor here clipped the picker
                 }
               >
-                <span className="min-w-0 max-w-48 truncate">{comparisonHeadRef}</span>
+                {/* loom: clamped rather than truncated so it can shrink in a content-sized row */}
+                <span className="max-w-48 line-clamp-1 break-all whitespace-normal">
+                  {comparisonHeadRef}
+                </span>
                 <ArrowRightIcon className="size-3.5 shrink-0 opacity-70" />
               </TooltipTrigger>
               <TooltipPopup side="top">
@@ -1629,7 +1649,7 @@ export default function DiffPanel({
               </TooltipPopup>
             </Tooltip>
             <SharedTooltipTrigger
-              render={<span aria-hidden className="hidden @max-[20rem]/diff-refs:inline" />}
+              render={<span aria-hidden className="hidden @max-[42rem]/diff-header:inline" />} // loom: the header is the size container
               label={`${comparisonHeadRef} → ${comparisonBaseRef}`}
             >
               <T>vs</T>
@@ -1650,7 +1670,7 @@ export default function DiffPanel({
             >
               <ComboboxTrigger
                 render={<Button variant="ghost-muted" size="xs" />}
-                className="min-w-9 max-w-48 shrink-0"
+                className="min-w-9 max-w-48 shrink-0 @max-[42rem]/diff-header:max-w-24" // loom: a long base must not push the toolbar out
                 aria-label={gt`Change comparison target. Currently ${{ base: comparisonBaseRef }}`}
               >
                 <span className="min-w-0 truncate">{comparisonBaseRef}</span>
@@ -1754,12 +1774,20 @@ export default function DiffPanel({
       </div>
       <div
         className={cn(
-          "flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]",
+          // loom: scrolls rather than covering the pickers when the header is too narrow
+          "flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden [-webkit-app-region:no-drag] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           headerCommitSha !== null && "gap-0",
         )}
       >
         {codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length) ? (
-          <span className={cn("contents", narrowHeaderHidden)}>
+          // loom: with the base picker, the first to give way so a default-width panel fits the toolbar
+          <span
+            className={cn(
+              "contents",
+              narrowHeaderHidden,
+              canSelectBranchBase && "@max-[38rem]/diff-header:hidden",
+            )}
+          >
             <DiffStatLabel
               additions={diffLineStat.additions}
               deletions={diffLineStat.deletions}
