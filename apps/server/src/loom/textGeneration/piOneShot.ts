@@ -15,10 +15,11 @@ import { ServerConfig } from "../../config.ts";
 import {
   makePiRpcConnection,
   piRecordField,
+  piRecordString,
   resolvePiModelSlug,
 } from "@t3tools/provider-pi/server/rpc";
 import { buildPiRpcLaunch, resolvePiLaunchArgs } from "@t3tools/provider-pi/server/mcpInjection";
-import { resolveLoomPiBinaryPath } from "@t3tools/provider-pi/server/loom";
+import { piTurnErrorDetail, resolveLoomPiBinaryPath } from "@t3tools/provider-pi/server/loom";
 import { deriveProviderInstanceConfigMap } from "../../provider/ProviderInstanceRegistryHydration.ts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { ServerSettingsService } from "../../serverSettings.ts";
@@ -81,9 +82,19 @@ export const makePiOneShot = Effect.gen(function* () {
         yield* connection.request({ type: "set_model", ...parsed });
       }
       yield* connection.request({ type: "prompt", message: input.prompt });
+      // As PiTextGeneration: a failure arrives on the assistant `message_end`, and only the
+      // latest counts, since pi can retry and still answer.
+      let turnError: string | undefined;
       while (true) {
         const event = yield* Queue.take(connection.events);
         if (event["type"] === "agent_settled") break;
+        const message = event["message"];
+        if (event["type"] === "message_end" && piRecordString(message, "role") === "assistant") {
+          turnError =
+            piRecordString(message, "stopReason") === "error"
+              ? piTurnErrorDetail(piRecordString(message, "errorMessage"))
+              : undefined;
+        }
         // No user is present: cancel extension dialogs rather than wait for the timeout.
         if (
           event["type"] === "extension_ui_request" &&
@@ -96,6 +107,7 @@ export const makePiOneShot = Effect.gen(function* () {
           });
         }
       }
+      if (turnError !== undefined) return yield* fail(turnError);
       const data = yield* connection.request({ type: "get_last_assistant_text" });
       const text = (data as { text?: unknown } | null)?.text;
       if (typeof text !== "string" || text.trim() === "")
