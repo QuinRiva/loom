@@ -22,6 +22,13 @@ const isBeat = (event: OrchestrationV2DomainEvent) =>
   event.type === "provider-turn.updated" ||
   event.type === "run-attempt.updated";
 
+/** The events that can create a thread's sidecar row (`loomProjection`): each re-reads membership. */
+const CREATES_ROW: ReadonlySet<string> = new Set([
+  "thread.workstream-created",
+  "thread.goal-set",
+  "thread.handoff-recorded",
+]);
+
 export interface LoomHeartbeatShape {
   /** The thread's last beat (ms), floored at process start: an unseen thread reads as seen then. */
   readonly lastHeartbeatMs: (threadId: ThreadId) => number;
@@ -38,7 +45,7 @@ const make = Effect.gen(function* () {
   const loomStore = yield* LoomStoreV2;
   const floorMs = DateTime.toEpochMillis(yield* DateTime.now);
   const beats = new Map<ThreadId, number>();
-  // Sidecar membership per thread, read once; a later `workstream-created` re-reads it.
+  // Sidecar membership per thread, read once; a later row-creating event re-reads it.
   const isLoom = new Map<ThreadId, boolean>();
   const waiters = new Set<{
     readonly threadId: ThreadId;
@@ -50,7 +57,7 @@ const make = Effect.gen(function* () {
   const observe = Effect.fn("loom.heartbeat.observe")(function* (
     event: OrchestrationV2DomainEvent,
   ) {
-    if (event.type === "thread.workstream-created") isLoom.delete(event.threadId);
+    if (CREATES_ROW.has(event.type)) isLoom.delete(event.threadId);
     if (!isBeat(event)) return;
     let loom = isLoom.get(event.threadId);
     if (loom === undefined) {
