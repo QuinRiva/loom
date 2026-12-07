@@ -6,7 +6,7 @@ Last read 7 Dec 2026, about 15:40 UTC, on release `20261207-134953-714a00d` (pul
 
 | # | Check | Outcome | Evidence |
 | --- | --- | --- | --- |
-| 1 | `pr-limits.yml` scheduled runs (row 9) | **Pass** | Daily scheduled runs from 24 Nov all succeed, each logging `DRY_RUN: true` and "Dry run. 0 PRs read: nothing to do." (latest read: run 46469757872, 30 Nov). Its `pull_request_target` runs are dry too. No labels, comments or closes. Read at pull 17's read-back |
+| 1 | `pr-limits.yml` scheduled runs (row 9) | **Pass** | Daily scheduled runs from 24 Nov all succeed, each logging `DRY_RUN: true` and "Dry run. 0 PRs read: nothing to do." (latest read: run 46469757872, 30 Nov). Its `pull_request_target` runs were dry too until 3 Dec; since then every one has ended in `startup_failure` (29 runs to 7 Dec), so on PRs it does not run at all. No labels, comments or closes. Read at pull 17's read-back |
 | 2 | The next one-time scheduled task (`deploy.md` item 7) | **Pass, on time** | The task due 24 Nov 23:00 UTC created its run at 23:00:02 UTC and its row left `scheduled_tasks`. The 4-minute delay on 23 Nov did not recur, so it reads as a one-off of that restart. Read at pull 17's read-back |
 | 3 | Root settlement on live data (row 54) | **Pass, both cases** | 37 roots without a PR auto-settled between 23 Nov and 1 Dec (command ids `server:auto-settle:…`), 17 of them at the next sweep. The root that opened #633 stayed unsettled for 12.5 h with the PR open and auto-settled 15 s after #633 merged. Read at pull 17's read-back |
 | 4 | APK download token kept out of logs (row 7) | **Open: no real download yet** | See below |
