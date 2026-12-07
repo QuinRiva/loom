@@ -1,0 +1,192 @@
+---
+reader:
+  who: Carl, deciding what Loom does about the cost of consults once PR #666 (the small cache bug) is merged
+  knows: Loom and consult_thread as a daily user; at most the summary of PR #666; not the consult transcripts, the validator's recount or the code
+  after_first_screen: most of the consult cost is the fair price of asking an old thread with its full memory, the report redirect that looked biggest would have saved about $3 in two weeks, and the recommendation is to close #643 after #666 and keep a cheaper-model route on the shelf for when quota gets tight
+kicker: "Intent brief · issue #643 · draft for your corrections · 8 Dec 2026"
+status: draft
+manager_sessions:
+  - id: 01a25193-5d29-720f-9ce9-f15409bd2915
+    name: Cold consult cost intent brief
+    role: intent
+    authored_at: 2026-12-07T17:45:41.120Z
+---
+
+# Consults of quiet threads are worth what they cost: keep paying it
+
+**Recommendation: build nothing more. Merge PR #666, close #643, and accept that asking a thread that has gone quiet costs $1 to $5 a question.** Over the two measured weeks that came to $419: a $302 week, then a $117 one. It buys what nothing cheaper gives: the exact commands a thread ran, a ruling in the words it was given, why a choice was made. Two fifths of it was one workstream of researchers collecting weeks of Mirvac work across dozens of old threads, as it was asked to. Reading those transcripts itself would have cost as much.
+
+The remedy the validator measured as the largest, pointing the asker at the target's report, would have saved about $3 in two weeks. Of the 96 consults it counted, 80 asked threads that never wrote a report. Where a report did exist, the asker had usually read it and was asking for what it left out.
+
+If quota gets tight, one remedy actually saves money: answer consults of threads quiet for over a day on Sonnet, about $80 a week. A trial on a dozen real consults, about $15, should come first.
+
+<Stats
+  items={[
+    { value: "$419", label: "Consults of quiet threads, 23 Nov to 7 Dec", detail: "155 of the 337 consults; the other 182 read from cache at a median $0.12", tone: "warning" },
+    { value: "$3", label: "What redirecting to the report would have saved", detail: "3 of the 13 consults it could have caught; 2 of those 3 were test probes", tone: "risk" },
+    { value: "$81 a week", label: "Sonnet for threads quiet over a day", detail: "at the two weeks' average volume; $117 if the cut-off is an hour", tone: "info" },
+    { value: "62% · 80%", label: "Weekly and Fable windows used, 2 hours before reset", detail: "the middle of the last 9 weeks; the windows end with room", tone: "success" },
+  ]}
+/>
+
+<Callout focus tone="decision" title="Your decision">
+Whether to accept the cost (recommended) or have the cheaper-model route trialled and built. The other three remedies are dropped below with what they would have saved. The form at the bottom has both questions.
+</Callout>
+
+## The brief
+
+**Goal.** The issue, filed by an agent: "The user pays roughly $50 a day for consults, more on days when an agent sweeps old threads with them, and sees none of it on any thread." Decide whether that cost should come down, and if so how, without making agents' answers from old threads worse than they need to be. "A consult of a quiet thread" here means one whose target has been idle past its prompt cache (5 minutes, or an hour for some roots), so its whole context is paid for again; PR #666 calls these cold consults.
+
+**You'll know it works when**, under the recommendation:
+
+- PR #666 is merged and #643 is closed with a link to this brief.
+- Consults answer exactly as they do today: a thread still in cache costs a median $0.12 a question, a quiet one a median $2.33 (90th percentile $5).
+- Each consult's cost shows on the asking thread once stage 2 of the Usage page work lands (already planned there: one row per consult, on the asker). That covers the issue's "sees none of it".
+
+If you choose the cheaper model instead:
+
+- An agent that consults a thread quiet for more than a day gets its answer from Sonnet 5.5, and the answer says so in its first line. Every other consult runs as today.
+- In a fortnight, the median cost of those consults has dropped from about $2.30 to about $1. The share of answers that say the session cannot answer stays near today's 14 in 155. Repeat consults of the same quiet thread by the same asker stay near today's 9 a fortnight; a rise means answers were not good enough the first time.
+- **Must not:** change consults of a thread that is still in cache. Must not fail a consult that Sonnet cannot serve; that one runs on the target's model as today.
+
+**Approaches in play.**
+
+- **Accept the cost.** Wins while the weekly windows keep ending with room, as they do now (weekly 62%, Fable 80% two hours before reset, the middle of the last 9 weeks). _Recommended._
+- **Sonnet 5.5 for consults of threads quiet over a day**, after a trial. Wins if quota tightens or consults keep growing: about 30 a week in early October, 150 to 190 a week in late November. It saves about $81 a week at the two weeks' volume; most of what moves is researchers' sweeps of old threads, which are summaries and lookups. What gets worse is a question about why the target did something ("was dropping that edge deliberate?", "what was the random first line guarding against?"). A fork on another model cannot see the target's own reasoning, which pi drops when the model changes, and a smaller model reads a 380k-token median context. About one question in five that I read was of that kind, and most of those came within a day of the target going quiet, which is why the cut-off is a day.
+- **Opus instead of Fable** for consults of quiet Fable threads only. Wins if Fable's window is the one that runs short. It saves about $50 a week, with less loss than Sonnet.
+- Dropped: **point the asker at the report** when the target has been idle over a day. Measured on real consults, it would have saved about $3 in two weeks and turned away 10 questions the report did not answer (§2).
+- Dropped: **consult a compacted copy** of a quiet thread. Making the copy sends the whole context once, so the first consult of each thread saves nothing; the validator puts the ceiling at $80 to $100 a week. A summary loses exactly what askers come for: exact commands, verbatim rulings, file paths.
+- Dropped: **a cost line in the consult_thread description.** The one habit it could change, spreading questions to one thread over several consults, cost $38 in two weeks. Model-facing text needs an eval round, and about $19 a week does not pay for one.
+
+**Decided.** Nothing from you yet.
+_Assumed:_ the dollar figures are subscription quota priced at pi's list rates, not cash; they matter only when a window would otherwise run out. Redirect if you count them as real spend.
+_Assumed:_ showing consult cost on the asking thread belongs to the Usage page work, not here.
+
+**Not doing.** Anything about consults of threads still in cache; they read from cache already. Keeping quiet threads warm longer, or giving them the 1-hour cache: the validator measured both as costing more than they save.
+
+**Questions for you** are in the form at the end.
+
+**Still unknown**, and only if you choose Sonnet:
+
+- Do Sonnet's answers hold up against the original model's on contexts of 380k to 724k tokens, especially on why-questions? The trial in §3 settles it, and also settles between the one-day and one-hour cut-offs.
+- Does the proxy serve Sonnet 5.5 at those context sizes on every account? The same trial shows it.
+
+## 1. Where the $419 went
+
+I matched all 155 consults of quiet threads (23 Nov to 7 Dec) to their target thread through the target's session file, and to the asking thread through the consult's own header. The money follows a few kinds of asker, not a fault.
+
+<Table
+  columns={["Who asked", "Consults", "Cost", "Target idle over a day"]}
+  rows={[
+    ["Researchers", "82", "$207", "61"],
+    ["Plain and root threads", "40", "$111", "24"],
+    ["Planners", "17", "$53", "6"],
+    ["Coders", "13", "$37", "4"],
+    ["Reviewers and other", "3", "$12", "1"],
+  ]}
+  align={["left", "right", "right", "right"]}
+  density="compact"
+/>
+
+Four researchers in one workstream, collecting two weeks of Mirvac work for Jacob and drafting prior art for the audit's target design, made 65 of these consults for $165. One of their questions, typical of the sweep: "Jacob has lost track of two weeks of Mirvac work and wants every idea collected so he can review it… Answer from this thread's own history: purpose and end state, timeline, ideas register." That workstream is most of why the first week cost $302 and the second $117. The answers were substantive (median 3,900 characters). Only 14 of the 155 opened with some form of "this session does not resolve that".
+
+<Table
+  columns={["Target thread", "Consults", "Cost", "Had a report at the time"]}
+  rows={[
+    ["Long-running goal roots", "38", "$135", "1"],
+    ["Roots started by a hand-off", "53", "$112", "11"],
+    ["Plain threads", "42", "$114", "2"],
+    ["Children of a workstream", "22", "$58", "22"],
+  ]}
+  align={["left", "right", "right", "right"]}
+  density="compact"
+/>
+
+Roots and plain threads rarely write a report, and they are what gets consulted when quiet. That is why a report redirect has so little to work on.
+
+## 2. Would the report have answered? I read the consults it could catch
+
+Only 36 of the 155 consults asked a thread that had a report when the question was put ($76), and 13 of those came after more than a day of idleness ($23), the redirect's own rule. I read every one of the 36 questions beside the target's report and the answer the consult gave. Across the 36: the report answered 7, answered part of 9, and did not answer 20. Askers who had read the report said so ("Four things your frames draw but your report does not state…", "Your report says six calls were traced… I need the exact evidence").
+
+<Details summary="The 13 consults the redirect rule would have caught, one by one">
+
+<Table
+  columns={["Target, idle", "What was asked", "Cost", "Report answers it?"]}
+  rows={[
+    ["Mirvac Pilot v2 readability with Jacob, 10 days", "The question put to Jacob about exclusion zones and his reply, verbatim", "$4.01", { "badge": { "label": "No", "tone": "risk" } }],
+    ["Develop-platform tenant audit with --previous, 114 days", "How --previous worked and what it saved (the answer corrected the asker: nothing is carried over)", "$4.19", { "badge": { "label": "Partly", "tone": "warning" } }],
+    ["Mirvac Pilot 2026: CSVs and a fresh full run, 4 days", "Purpose, timeline and every idea raised", "$3.71", { "badge": { "label": "Partly", "tone": "warning" } }],
+    ["Loom hand-back eval and base runs, 22 days", "What the random first line in the eval prompt was guarding against", "$2.64", { "badge": { "label": "No", "tone": "risk" } }],
+    ["Tree extraction harness vs the Investa audit, 24 days", "What was compared and found (the answer corrected the asker's premise)", "$1.46", { "badge": { "label": "Partly", "tone": "warning" } }],
+    ["Demo script vs live screen, 50 days", "One sentence: what was this thread's assignment? (a probe testing consult itself)", "$1.42", { "badge": { "label": "Yes", "tone": "success" } }],
+    ["Pull 17 post-deploy, 5 days", "Which runbook instructions were wrong or caused friction", "$1.12", { "badge": { "label": "No", "tone": "risk" } }],
+    ["Preview audit run, Halyard + Lantern, 50 days", "One sentence: what was this thread's assignment? (a probe testing consult itself)", "$1.12", { "badge": { "label": "Yes", "tone": "success" } }],
+    ["Which documents form a tenancy's deal, 1 day", "Whether any of its three open decisions was taken", "$0.82", { "badge": { "label": "Partly", "tone": "warning" } }],
+    ["Which documents form a tenancy's deal, 2 days", "The model, its four rules, file paths, code version", "$0.77", { "badge": { "label": "Partly", "tone": "warning" } }],
+    ["Explainer density eval, 30 days", "Same question as the hand-back eval", "$0.76", { "badge": { "label": "No", "tone": "risk" } }],
+    ["Which documents form a tenancy's deal, 2 days", "Prior-art findings with measured numbers", "$0.68", { "badge": { "label": "Partly", "tone": "warning" } }],
+    ["Mirvac markdown cost miss: why, 22 days", "What the miss was, its cause, numbers and fix", "$0.34", { "badge": { "label": "Yes", "tone": "success" } }],
+  ]}
+  density="compact"
+/>
+
+The three it answers cost $2.88 together, and two of them were probes written to test the consult tool, not real questions. The validator's figure (96 consults, $256) counted how long the target had been idle, not whether it had a report.
+
+</Details>
+
+## 3. If you choose Sonnet: the trial before the build
+
+The trial replays a dozen real consults of quiet threads on Sonnet 5.5: the same frozen copy of the thread and the same question, beside the answer the original model gave. The twelve are four of each kind of question seen in the sample I read (54 questions):
+
+<Table
+  columns={["Kind of question", "Share of those read", "Example", "Expected on Sonnet"]}
+  rows={[
+    ["Summary of the thread's work", "about 2 in 5", "Purpose, timeline and open ideas of a Mirvac run", { "badge": { "label": "Holds", "tone": "success" } }],
+    ["Look-up of a fact", "about 2 in 5", "The exact commands used to start two linked dev servers", { "badge": { "label": "Holds", "tone": "success" } }],
+    ["Why the thread did something", "about 1 in 5", "Was dropping the copy edge's source deliberate?", { "badge": { "label": "At risk", "tone": "warning" } }],
+  ]}
+  density="compact"
+/>
+
+It costs about $15 in quota. It passes if a reader who does not know which model answered prefers neither on summaries and look-ups. The why-questions decide the cut-off: if Sonnet matches there too, consults of threads quiet over an hour move as well (about $117 a week rather than $81).
+
+The build after a pass is small: the consult picks its model from how long the target has been quiet, and labels the answer. Nothing changes in the consult_thread tool that agents see.
+
+<QuestionForm
+  questions={[
+    {
+      id: "quiet-consult-remedy",
+      title: "What should Loom do about the cost of consulting a thread that has gone quiet?",
+      subtitle: "About $210 a week of quota over the last two weeks, priced at pi's rates. PR #666 fixes the small real bug either way.",
+      mode: "single",
+      options: [
+        { id: "accept", label: "Nothing more: merge #666, close #643 and accept the cost", detail: "Consults keep full-memory answers; revisit if the weekly windows start running out", recommended: true },
+        { id: "sonnet", label: "Trial Sonnet on a dozen real consults, then answer consults of quiet threads on Sonnet if it holds up", detail: "About $15 for the trial; saves about $81 a week; why-questions may get weaker answers" },
+        { id: "fable-to-opus", label: "Consult quiet Fable threads on Opus only", detail: "Saves about $50 a week, mostly Fable quota, with less loss than Sonnet" },
+        { id: "redirect", label: "Point the asker at the target's report instead", detail: "Not recommended: would have saved about $3 in two weeks and turned away 10 questions the report did not answer" },
+      ],
+    },
+    {
+      id: "quiet-cutoff",
+      title: "If a cheaper model answers, how long must a thread have been quiet first?",
+      subtitle: "Only matters if you chose a cheaper model above. The trial can move this.",
+      mode: "single",
+      options: [
+        { id: "day", label: "More than a day", detail: "Saves about $81 a week on Sonnet; same-day questions about a thread's choices keep its own model", recommended: true },
+        { id: "hour", label: "More than an hour", detail: "Saves about $117 a week; same-day design questions from planners and coders move too" },
+      ],
+    },
+  ]}
+/>
+
+<Details summary="How the figures were made">
+
+- **Consults and cost:** the 337 consult transcripts in `/home/Carl/.t3/cockpit/userdata/workstream-consults/` from 23 Nov to 7 Dec. Each one's state, idle time and cost come from the PR #666 builder's table, which the validator recounted independently: `/home/Carl/scratch/consult-fork-cache/forks.tsv`. Cost is pi's own figure; the proxy's rates run about 9% higher.
+- **Target thread:** the consult's recorded target session file matched to the thread that owns it in the live database (read-only); the asker and question come from the consult's own question turn.
+- **Report at the time:** a report file for the target under `/home/Carl/.t3/cockpit/userdata/workstream-reports/` created before the consult.
+- **Model savings:** each consult's cost scaled by the ratio of cache-write prices (Sonnet 5.5 $2.50 per million tokens, Opus 5.5 $5, Fable 5.2 $10), which is how most of a quiet consult's cost is charged.
+- **Quota:** Loom's subscription usage reading at 4:43 am on Tue 8 Dec, two hours before the weekly reset.
+- **Why other models lose the reasoning:** pi drops thinking blocks written by a different model when it replays a session (`transform-messages.js` in pi-ai 1.6.1).
+- **Weekly volume:** consult events in the live database, 30 a week in early October to 194 in the week of 23 November.
+
+</Details>
