@@ -2611,20 +2611,18 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   );
 
   const resolveGitCommonDir = Effect.fn("resolveGitCommonDir")(function* (cwd: string) {
-    const gitCommonDir = yield* runGitStdout("GitVcsDriver.resolveGitCommonDir", cwd, [
-      "rev-parse",
-      "--git-common-dir",
-    ]).pipe(Effect.map((stdout) => stdout.trim()));
-    const absoluteGitCommonDir = path.isAbsolute(gitCommonDir)
-      ? gitCommonDir
-      : path.resolve(cwd, gitCommonDir);
-    // Canonicalise via realpath so the dedup cache key ({gitCommonDir, remoteName})
-    // collapses to a single entry per physical repo. Without this, two worktrees
-    // reaching the same repo through different symlinked/relative paths produce
-    // distinct keys and slip past single-flight, spawning concurrent fetches.
-    return yield* fileSystem
-      .realPath(absoluteGitCommonDir)
-      .pipe(Effect.orElseSucceed(() => absoluteGitCommonDir));
+    const repositoryPaths = yield* resolveRepositoryPaths(cwd);
+    if (repositoryPaths !== null) {
+      return repositoryPaths.gitCommonDir;
+    }
+    return yield* new GitCommandError({
+      ...gitCommandContext({
+        operation: "GitVcsDriver.resolveGitCommonDir",
+        cwd,
+        args: ["rev-parse", "--git-common-dir"],
+      }),
+      detail: "Cannot resolve a Git common directory outside a repository.",
+    });
   });
 
   const statusRemoteRefreshFailures = new Map<string, { count: number; retryAt: number }>();
