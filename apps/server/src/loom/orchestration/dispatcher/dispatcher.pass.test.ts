@@ -7,14 +7,7 @@
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  EventId,
-  MessageId,
-  type OrchestrationV2DomainEvent,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import { CommandId, EventId, MessageId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import { dependenciesSatisfied } from "@t3tools/shared/workstreamStart.loom";
@@ -44,7 +37,6 @@ import {
   completeSeededRun,
   dispatch,
   LoomOrchestratorTestLayer,
-  seededRunIds,
   seedRunningRun,
   seedThread,
   spawnChild,
@@ -59,11 +51,8 @@ import {
   notifyCommandId,
   notifyExpireCommandId,
   notifyMarkCommandId,
-  wakeDeferredCommandId,
-  wedgeHealCommandId,
   yieldCommandId,
 } from "./controlMessage.ts";
-import { LoomHeartbeat } from "../liveness/heartbeat.ts";
 import { WorkstreamDispatcher, WorkstreamDispatcherLive } from "./WorkstreamDispatcher.ts";
 
 const TestLayer = WorkstreamDispatcherLive.pipe(
@@ -622,8 +611,6 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
 
       yield* runPass;
       assert.isEmpty(yield* withPayload(root!, "digest"));
-      const deferred = yield* Effect.flatMap(WorkstreamDispatcher, (d) => d.deferredWakes);
-      assert.equal(deferred.get(root!)?.get("digest"), 2);
 
       yield* completeSeededRun({ threadId: root! });
       yield* runPass;
@@ -1420,110 +1407,6 @@ it.layer(TestLayer)("a child that can never start (issues #577, follow-up A)", (
         (message) => message.loom?.controlPayload?.items ?? [],
       );
       assert.isEmpty(items.filter((item) => item.kind === "dead-episode"));
-    }),
-  );
-});
-
-/** A finished Pi `bash` call on the seeded run: a heartbeat with no visible message and nothing left running. */
-const finishedToolCall = (threadId: ThreadId, ordinal: number) =>
-  Effect.map(DateTime.now, (now) => {
-    const ids = seededRunIds(threadId);
-    return {
-      id: EventId.make(`event:tool-call:${threadId}:${ordinal}`),
-      type: "turn-item.updated",
-      threadId,
-      runId: ids.runId,
-      occurredAt: now,
-      payload: {
-        id: TurnItemId.make(`turn-item:${threadId}:${ordinal}`),
-        threadId,
-        runId: ids.runId,
-        nodeId: ids.nodeId,
-        providerThreadId: ids.providerThreadId,
-        providerTurnId: ids.providerTurnId,
-        nativeItemRef: null,
-        parentItemId: null,
-        ordinal,
-        status: "completed",
-        title: "bash",
-        startedAt: now,
-        completedAt: now,
-        updatedAt: now,
-        type: "command_execution",
-        input: "ls",
-      },
-    } as unknown as OrchestrationV2DomainEvent;
-  });
-
-it.layer(TestLayer)("deferred-wake rail (issue #392)", (it) => {
-  it.effect(
-    "a thread working through tool calls is never flagged; a silent one is, and heals on its next beat",
-    () =>
-      Effect.gen(function* () {
-        const [root, child] = ["wedge-root", "wedge-child"].map((id) => ThreadId.make(id));
-        yield* seedThread({ threadId: root! });
-        yield* spawnChild({ parentThreadId: root!, threadId: child!, graphKey: "c" });
-        yield* seedRunningRun({ threadId: root!, live: true });
-        yield* submit(child!);
-        const heartbeat = yield* LoomHeartbeat;
-        let ordinal = 1;
-        const beat = Effect.gen(function* () {
-          yield* writeEvents([yield* finishedToolCall(root!, ++ordinal)]);
-          yield* heartbeat.awaitBeat(root!, DateTime.toEpochMillis(yield* DateTime.now));
-        });
-
-        // Busy past the silence window with the digest waiting, but beating: no flag.
-        for (let minute = 1; minute <= 12; minute++) {
-          yield* TestClock.adjust("1 minute");
-          yield* beat;
-          yield* runPass;
-          assert.deepEqual((yield* row(root!)).attention, [], `minute ${minute}`);
-        }
-        const deferred = yield* Effect.flatMap(WorkstreamDispatcher, (d) => d.deferredWakes);
-        assert.equal(deferred.get(root!)?.get("digest"), 1);
-
-        // Silent for the window: flagged, keyed on its last beat.
-        const lastBeat = yield* DateTime.now;
-        yield* TestClock.adjust("10 minutes");
-        yield* runPass;
-        const flagged = yield* row(root!);
-        assert.deepEqual(flagged.attention, ["needs_guidance"]);
-        assert.equal(
-          (yield* receipt(wakeDeferredCommandId(root!, DateTime.formatIso(lastBeat))))?.status,
-          "accepted",
-        );
-        yield* runPass;
-        assert.deepEqual((yield* row(root!)).attention, ["needs_guidance"]);
-
-        // Its next beat heals the flag.
-        yield* TestClock.adjust("1 minute");
-        yield* beat;
-        yield* runPass;
-        assert.deepEqual((yield* row(root!)).attention, []);
-        const episode = flagged.attentionEpisodes.needs_guidance!;
-        assert.equal((yield* receipt(wedgeHealCommandId(root!, episode)))?.status, "accepted");
-      }),
-  );
-
-  it.effect("a needs_guidance the rail did not raise does not heal on a beat", () =>
-    Effect.gen(function* () {
-      const [root, child] = ["unhealed-root", "unhealed-child"].map((id) => ThreadId.make(id));
-      yield* seedThread({ threadId: root! });
-      yield* spawnChild({ parentThreadId: root!, threadId: child!, graphKey: "c" });
-      yield* seedRunningRun({ threadId: root!, live: true });
-      yield* dispatch({
-        type: "thread.attention.raise",
-        commandId: CommandId.make(`mcp:request-attention:${root!}`),
-        threadId: root!,
-        createdAt,
-        reason: "needs_guidance",
-      });
-      const heartbeat = yield* LoomHeartbeat;
-      yield* TestClock.adjust("1 minute");
-      yield* writeEvents([yield* finishedToolCall(root!, 2)]);
-      yield* heartbeat.awaitBeat(root!, DateTime.toEpochMillis(yield* DateTime.now));
-      yield* runPass;
-      assert.deepEqual((yield* row(root!)).attention, ["needs_guidance"]);
     }),
   );
 });
