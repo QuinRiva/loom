@@ -10321,6 +10321,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     statusDetailsLocal,
     statusDetailsRemote,
     statusDetailsRemoteBatch,
+    refsGeneration: Effect.fn("GitVcsDriver.refsGeneration")((gitCommonDir: string) =>
+      Effect.sync(() => currentListRefsGeneration(gitCommonDir)),
+    ), // loom
     readStatusPoll,
     readStatusRefreshRefs: readBranchPickerRefs,
     readRefSnapshot,

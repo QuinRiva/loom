@@ -5740,7 +5740,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         yield* writeTextFile(updater, "remote.txt", "remote\n");
         yield* git(updater, ["add", "remote.txt"]);
         yield* git(updater, ["commit", "-m", "remote commit"]);
-        yield* git(updater, ["push", "origin", initialBranch]);
+        yield* git(updater, ["push", "origin", initialBranch, `${initialBranch}:new-remote`]); // loom
 
         const rawCommonDir = yield* git(cwd, ["rev-parse", "--git-common-dir"]);
         const batchInput = {
@@ -5752,10 +5752,13 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         const cached = yield* driver.statusDetailsRemoteBatch(batchInput, {
           refreshUpstream: false,
         });
+        const generation = yield* driver.refsGeneration(batchInput.gitCommonDir); // loom
         const refreshed = yield* driver.statusDetailsRemoteBatch(batchInput);
 
         assert.equal(cached[0]?.behindCount, 0);
         assert.equal(refreshed[0]?.behindCount, 1);
+        // loom: the revision open branch pickers reload on moves with the batch's fetch.
+        assert.notEqual(yield* driver.refsGeneration(batchInput.gitCommonDir), generation);
       }),
     );
 

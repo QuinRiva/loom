@@ -889,6 +889,10 @@ export const make = Effect.gen(function* () {
             workflow.remoteStatus({ cwd: entry.cwd }, options),
           );
         });
+    // loom: upstream's poll stamp, so open branch pickers reload once the batch's fetch moves refs.
+    const refsRevision = poller.repository
+      ? yield* workflow.refsGeneration(poller.repository.gitCommonDir)
+      : undefined;
     yield* Effect.forEach(
       entries,
       (entry, index) =>
@@ -896,7 +900,8 @@ export const make = Effect.gen(function* () {
         // re-read per entry; its callers hold every entry's remote write lock
         // (withRemoteWriteLocks in the poller, the single cwd's in refreshStatus).
         Effect.gen(function* () {
-          const remote = remotes[index] ?? null;
+          const read = remotes[index] ?? null;
+          const remote = read && refsRevision !== undefined ? { ...read, refsRevision } : read; // loom
           // loom: the batch read the entry's cached branch; the cache drops it if the branch moved
           const remoteRead = {
             branch: entry.branch,
