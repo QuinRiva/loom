@@ -174,6 +174,13 @@ const gateLegCommands = (
   ];
 };
 
+/**
+ * How long a cancelled dependency must stay cancelled before its dependent is flagged: a parent
+ * batch-cancelling a chain lands the gate's own cancel up to ~25 s after its sibling's, and
+ * the pass tick picks a gate genuinely left live up one tick later.
+ */
+const WEDGE_GRACE = Duration.minutes(1);
+
 /** One episode-keyed command per affected thread. Pure: the graph snapshot, the clock and the gate-leg text come in; commands come out. */
 export const planReDrive = (input: {
   readonly rows: ReadonlyArray<LoomThreadWorkstream>; // readPassInput
@@ -190,6 +197,9 @@ export const planReDrive = (input: {
   // and only episodes with a stamp (imported rows carry none — they are history, not news).
   const under = (root: LoomThreadWorkstream, at: IsoDateTime) =>
     descendants(root.threadId).filter((d) => d.deletedAt === null && d.createdAt <= at);
+  const wedgedBefore = DateTime.formatIso(
+    DateTime.subtractDuration(DateTime.makeUnsafe(now), WEDGE_GRACE),
+  );
   return [
     // cancel cascade
     ...rows
@@ -206,7 +216,7 @@ export const planReDrive = (input: {
             ),
           ),
       ),
-    // wedged dependents: a live, unstarted node blocked on a cancelled same-parent sibling
+    // wedged dependents: a live, unstarted node blocked on a same-parent sibling cancelled a grace ago
     ...rows
       .filter(
         (r) =>
@@ -217,6 +227,7 @@ export const planReDrive = (input: {
           const dep = byId.get(depId);
           return dep?.outcome === "cancelled" &&
             dep.outcomeEventId !== null &&
+            dep.outcomeAt! <= wedgedBefore &&
             dep.parentThreadId === r.parentThreadId
             ? [
                 attentionRaise(

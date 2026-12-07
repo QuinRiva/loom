@@ -7,6 +7,7 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
+  GoalId,
   MessageId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ProviderFailureClass,
@@ -511,6 +512,43 @@ it.effect("the heartbeat tracks Loom threads only and ignores incoming user mess
       yield* heartbeat.awaitBeat(other, 2 * MIN); // events are consumed in order
       assert.equal(heartbeat.lastHeartbeatMs(child), MIN);
       assert.equal(heartbeat.lastHeartbeatMs(upstream), 0);
+    }),
+  ),
+);
+
+it.effect("a root whose first goal-set creates its row beats from then on", () =>
+  withSweep(
+    Effect.gen(function* () {
+      const root = ThreadId.make("beat-goal-root");
+      const { projectId } = yield* seedThread({ threadId: root });
+      const { child: other } = yield* seedRunningChild("beat-goal-other", false);
+      const heartbeat = yield* LoomHeartbeat;
+      yield* minutes(1);
+      // Its first turn beats before its emergent goal lands, while it has no row.
+      yield* writeEvents([
+        yield* bashItem(root, { key: "a", status: "completed", command: "ls", ordinal: 1 }),
+      ]);
+      const goal = yield* (yield* LoomStoreV2).goals.upsert({
+        id: GoalId.make("goal:beat-goal-root"),
+        projectId,
+        slug: "beat-goal-root",
+        title: "Root goal",
+        description: "",
+      });
+      yield* dispatch({
+        type: "thread.goal.set",
+        commandId: CommandId.make("goal-set:beat-goal-root"),
+        threadId: root,
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+        goalId: goal.id,
+      });
+      yield* minutes(1);
+      yield* writeEvents([
+        yield* bashItem(root, { key: "b", status: "completed", command: "ls", ordinal: 2 }),
+        yield* bashItem(other, { key: "o", status: "completed", command: "ls", ordinal: 1 }),
+      ]);
+      yield* heartbeat.awaitBeat(other, 2 * MIN); // events are consumed in order
+      assert.equal(heartbeat.lastHeartbeatMs(root), 2 * MIN);
     }),
   ),
 );
