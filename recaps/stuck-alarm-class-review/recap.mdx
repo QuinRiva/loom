@@ -1,0 +1,413 @@
+---
+kicker: "Review · PR #656 and the false stuck alarms · read against the live record, 7 Oct to 8 Dec 2026"
+reader:
+  who: Carl, Loom's maintainer, with PR #656 open, deciding whether to merge it and whether the recurring false alarms need a larger fix
+  knows: Loom as a user (threads, children, gates, orchestrators, the notices as they read on screen); none of the control-plane code, the validators' reports or the earlier fixes
+  after_first_screen: merge #656; it does not remove the cause, which is that each check decides on its own when it may speak; the largest part was already fixed on 1 December, three gaps remain, and two small follow-ups (about a day and a half together) close them
+---
+
+# Merge #656. The cause is still there, and it is small to remove
+
+**Merge #656 as it stands.** Its three changes are correct, and replayed against the record they silence all **13** notices they target. **It does not solve the class, and its line "Shared cause? No" is wrong.** Since 7 October the control plane has raised **101 false "stuck" alarms**, every one from a check that skips a step the reliable checks take. Each fix so far, #656 included, added one step to one check after it had misfired. **Three such gaps are still open.** Closing them in one place is about a day and a half of agent work.
+
+<Stats
+  items={[
+    {
+      value: "101",
+      label: "False stuck alarms, 7 Oct to 30 Nov",
+      tone: "risk",
+      detail: "72 looks wedged · 13 blocked child · 13 went quiet · 3 deadlocked",
+    },
+    {
+      value: "0",
+      label: "Since #392 went live on 1 Dec",
+      tone: "success",
+      detail: "One week. Looks wedged ran at 9 a week; the rarer kinds may just not have come up yet",
+    },
+    {
+      value: "3",
+      label: "Gaps still open after #656",
+      tone: "warning",
+      detail: "The deadlock notice, the blocked-child flag, and looks wedged itself",
+    },
+    {
+      value: "~1.5 days",
+      label: "To close them in one place",
+      tone: "info",
+      detail: "Two follow-ups, half a day and a day. More code out than in",
+    },
+  ]}
+/>
+
+<Callout tone="decision" title="What it means now" focus>
+  This is not urgent. #392 removed 72 of the 101 a week ago and nothing false has fired since. What is left is that nothing stops the next check, or the next edit to one of these, from skipping the same steps. **Three decisions are at the end (§7):** merge #656, and commission each of two follow-ups. A card left unmarked takes its recommendation, except that nothing merges without your word.
+</Callout>
+
+## 1. The record: seven checks can say "stuck", and four of them are reliable
+
+Every flag and notice the control plane has raised since 7 October is in the live database, with what happened to the thread afterwards. I read all of them. A check counts as right when the thread really had stopped and someone had to act. It counts as wrong when the thread was working, or the orchestrator was already dealing with it.
+
+<Table
+  density="compact"
+  columns={["The notice you see", "What the check looks at", "Fired", "Right", "The wrong ones"]}
+  rows={[
+    {
+      tone: "success",
+      cells: [
+        "**Stalled mid-turn.** The child is asked to continue; if it stays silent the parent gets *raised an `error` attention flag*",
+        "No output for 10 minutes while a turn is running and no tool call is in flight",
+        "5",
+        { badge: { label: "5 of 5", tone: "success" } },
+        "None. 2 resumed when asked. 3 reached the parent, and each child finished within 8 minutes of the parent's prompt.",
+      ],
+    },
+    {
+      tone: "success",
+      cells: [
+        "**Run failed.** The same `error` notice",
+        "The latest run ended on a provider error, after one automatic retry",
+        "8 on children",
+        { badge: { label: "8 of 8", tone: "success" } },
+        "None. A further 12 were board flags on top-level threads; the two I doubted were real.",
+      ],
+    },
+    {
+      tone: "success",
+      cells: [
+        "**Waiting for a kickoff brief**",
+        "A child that could start has had no brief for an hour",
+        "101 notices, 125 children",
+        { badge: { label: "116 of 125", tone: "success" } },
+        "The parent wrote the brief within 30 minutes for 116. 5 were ignored and 4 closed instead.",
+      ],
+    },
+    {
+      tone: "success",
+      cells: [
+        "**Went quiet**",
+        "A child's turn ended without a hand-back and 10 minutes passed",
+        "51",
+        { badge: { label: "38 of 51", tone: "success" } },
+        "13: the parent had stopped the child itself ten minutes earlier. Fixed 5 Nov.",
+      ],
+    },
+    {
+      tone: "risk",
+      cells: [
+        "**Looks wedged.** *It is not working ... cancel it*",
+        "Until 1 Dec: no message for 10 minutes while a turn is running and a notice waits on the thread",
+        "72 flags, 56 notices",
+        { badge: { label: "0 of 72", tone: "risk" } },
+        "All of them. Each flagged thread had produced output within 28 seconds before its flag (median 2 seconds).",
+      ],
+    },
+    {
+      tone: "risk",
+      cells: [
+        "**Blocked child flagged.** *Is paused and needs attention (needs_guidance)*, or *was rejected and will not be retried*",
+        "A child that has not started and depends on a sibling that is now cancelled",
+        "13",
+        { badge: { label: "0 of 13", tone: "risk" } },
+        "The orchestrator was part-way through cancelling the chain. Its own cancel of the flagged child landed 0 to 23 seconds later. One of the 13 is arguable.",
+      ],
+    },
+    {
+      tone: "risk",
+      cells: [
+        "**Your workstream is deadlocked**",
+        "Every unfinished child is unable to start",
+        "4",
+        { badge: { label: "1 of 4", tone: "risk" } },
+        "3, the same way: the orchestrator's next cancel landed 0.1 to 7.5 seconds after the one that triggered the notice.",
+      ],
+    },
+  ]}
+/>
+
+The four reliable checks were right in 167 of 189 cases, and 13 of the 22 misses were one fault that is fixed. The three unreliable ones were right once in 89. So the alarms are not uniformly noisy. That is the useful fact: the reliable four show what a check has to do, and the other three show what happens when it does not.
+
+The false ones ran at about 12 a week through October and November, 23 in the worst week. They stopped on 1 December when #392 went live.
+
+## 2. The shared cause: each check decides for itself when it may speak
+
+The reliable checks all do three things before they say anything. The unreliable ones each skip at least one. Nothing in the code makes a check do them; each was written separately, and each got a step only after it had been caught misfiring without it.
+
+<Columns columns={3}>
+  <Card eyebrow="STEP 1" heading="Look at the thread itself, not at a by-product." tone="info">
+    The stall check reads the thread's own output stream and whether a tool call is running. *Looks wedged* read message timestamps, which do not move while an agent works through tool calls.
+
+    > A planner started at 06:05:52 on 30 Nov. At 06:36:17 it was flagged *no activity since 06:05*, 0.7 seconds after one of its bash calls finished. In between it had logged 287 tool and output events.
+  </Card>
+  <Card eyebrow="STEP 2" heading="Wait, and count the wait from the event that caused the state." tone="info">
+    *Went quiet* waits ten minutes from the end of the turn. The blocked-child flag did not wait at all, and the deadlock notice counts its wait from the wrong moment.
+
+    > On 19 Oct an orchestrator cancelled a planner at 04:05:39.8. *Your workstream is deadlocked* arrived at 04:05:41.0. Its own cancel of the planner's gate landed at 04:05:47.3.
+  </Card>
+  <Card eyebrow="STEP 3" heading="Do not interrupt the orchestrator that caused it while it is still acting." tone="info">
+    *Waiting for a brief* holds back while the parent's turn is running. Until 5 Nov *went quiet* did not ask who had ended the child's turn.
+
+    > At 02:19:12 on 5 Nov an orchestrator stopped three coders. At 02:29:51 it was told each had *gone quiet*. At 02:32:12 it cancelled all three.
+  </Card>
+</Columns>
+
+The stall check takes a fourth step, which is why it has never troubled an orchestrator for nothing. It asks the thread to continue, and tells the parent only if two more minutes pass in silence.
+
+Here is each check against the three steps, as the code stands on `main` and with #656 applied.
+
+<Table
+  density="compact"
+  columns={["Check", "1 · Looks at the thread", "2 · Waits, from the cause", "3 · Respects the parent's turn", "What is missing"]}
+  rows={[
+    ["Stalled mid-turn", { badge: { label: "yes", tone: "success" } }, { badge: { label: "yes", tone: "success" } }, { badge: { label: "yes", tone: "success" } }, "Nothing. It asks the child before it tells anyone."],
+    ["Run failed", { badge: { label: "yes", tone: "success" } }, { badge: { label: "yes", tone: "success" } }, "Does not arise", "Nothing."],
+    ["Waiting for a brief", { badge: { label: "yes", tone: "success" } }, { badge: { label: "yes", tone: "success" } }, { badge: { label: "yes", tone: "success" } }, "Nothing. It waits until the parent is idle, or ten minutes."],
+    ["Went quiet", { badge: { label: "yes", tone: "success" } }, { badge: { label: "yes", tone: "success" } }, { badge: { label: "added in Nov", tone: "success" } }, "One case, in §4."],
+    ["Looks wedged", { badge: { label: "added 1 Dec", tone: "success" } }, { badge: { label: "yes", tone: "success" } }, { badge: { label: "no", tone: "warning" } }, "Never asks the thread. The parent is told at once."],
+    ["Blocked child flagged", { badge: { label: "yes", tone: "success" } }, { badge: { label: "added by #656", tone: "success" } }, { badge: { label: "no", tone: "warning" } }, "The parent is told mid-turn. The one minute is a guess at how long a batch of cancels takes."],
+    ["Deadlocked", { badge: { label: "yes", tone: "success" } }, { badge: { label: "no", tone: "warning" } }, { badge: { label: "in name only", tone: "warning" } }, "Its ten-minute wait counts from when the dependency was declared, so it has usually passed already."],
+  ]}
+/>
+
+**Each fix so far added one step to one check.** That is the pattern you are pointing at, laid out:
+
+<Table
+  density="compact"
+  columns={["When", "Fix", "Check", "Step it added"]}
+  rows={[
+    ["6 Oct", "Finds a pi thread's running tool call", "Stalled", "1"],
+    ["7 Oct", "The ten minutes restart when a child is reopened", "Went quiet", "2"],
+    ["20 Oct", "The automatic retry skips a failure someone already followed up", "Run failed", "3"],
+    ["26 Oct", "Waits until the parent has heard how the dependencies ended (three commits)", "Waiting for a brief", "3"],
+    ["5 Nov", "Not after a stop, nor while the child's own news is on its way", "Went quiet", "3"],
+    ["11 Nov", "Never for a child a human is driving", "Went quiet", "3"],
+    ["1 Dec", "#392: counts tool activity, not only messages", "Looks wedged", "1"],
+    ["8 Dec", "#656: a top-level thread started from the composer is counted too", "Looks wedged", "1"],
+    ["8 Dec", "#656: one minute after the sibling's cancel", "Blocked child", "2"],
+    ["8 Dec", "#656: a flag refused on a thread that has finished is dropped", "Blocked child, looks wedged", "3"],
+  ]}
+/>
+
+Ten fixes in nine weeks, each correct, none of them making the step shared. That is why the next one needed its own issue.
+
+**Why the three unreliable checks lack the steps.** None was designed as a detector. *Looks wedged* began in the first days of October as a way to make one thing visible: notices piling up behind a thread that read busy. One had sat that way for 16.8 hours. The blocked-child flag and the deadlock notice are by-products of dependency planning.
+
+When the engine was replaced on 6 and 7 October, the stall check and *looks wedged* were rebuilt on the same day by two parallel tracks. Each had its own idea of "silent". The design log's entry for the stall check's signal ends with a note that the other track "could read it later". <Sidenote>`docs/upstream-sync/31-cadence-pull-9-phase3.md`, row DL-379.</Sidenote> It did, eight weeks and 72 false alarms later. The thread that made that fix wrote: "This is a regression from the V2 port. The original V1 rail did read the heartbeat and in-flight tool; the port dropped both."
+
+## 3. PR #656, change by change
+
+Nothing in it must change before merge. Each change adds a missing step and each holds against the record.
+
+<Card eyebrow="CHANGE 1 · STEP 1" heading="A top-level thread started from the composer has its activity counted." tone="success" badge="right, and the right size" meta={["apps/server/src/loom/orchestration/liveness/heartbeat.ts", "+9 lines"]}>
+  The activity signal remembered, per thread, whether the thread was a Loom thread. A thread started from the composer becomes one about 8 seconds into its first run. By then the answer "no" had been remembered, so its activity was ignored until the next server restart. #392's fix therefore did not reach those threads.
+
+  16 of the 72 false flags were on top-level threads, 5 of them started this way. 11 more have started that way since 1 December and none has been flagged, so the hole is real and rare. The new test fails without the change.
+
+  **A smaller version exists.** The PR keeps the remembered answer and lists the three events that should refresh it. That list now has to be kept in step with another file by hand. Nothing ever reads the activity of a thread that is not a Loom thread, so the question need not be asked at all. That would be about ten lines out instead of nine in. Not worth holding the merge for; the second follow-up in §5 touches this file anyway.
+</Card>
+
+<Card eyebrow="CHANGE 2 · STEP 2" heading="A child is flagged as blocked only once its cancelled sibling has stayed cancelled for a minute." tone="success" badge="right; the minute is fitted" meta={["apps/server/src/loom/orchestration/redrive.ts", "+12 lines"]}>
+  The flag used to go up on the first pass after the sibling's cancel, about a second later, while the orchestrator's batch still had the child's own cancel to send. In the 8 recorded cases where the flag landed first, the child's own cancel followed the sibling's by 2.8 to 23.2 seconds. All 13 recorded cases go silent.
+
+  The minute is counted from the stored time of the cancel, so it survives a restart. A child really left behind is still flagged, one to two minutes later than before. On the record no child has been left behind.
+
+  What it does not have is step 3. The minute is sized to the longest batch seen so far. An orchestrator that cancels a sibling and returns to the gate later in the same long turn is still interrupted about it. The first follow-up replaces the guess with the rule *waiting for a brief* already uses.
+</Card>
+
+<Card eyebrow="CHANGE 3 · STEP 3" heading="A flag refused because its thread has since finished is no longer reported to the parent." tone="success" badge="right, and wider than it claims" meta={["apps/server/src/loom/orchestration/dispatcher/rails.ts", "+5 lines"]}>
+  Six *was rejected and will not be retried* notices have ever been sent. All six were this: a flag planned from a snapshot, refused because the thread finished in the half second before it was sent. Five were blocked-child flags. The sixth was a *looks wedged* flag on 17 November, aimed at a thread that had handed in its final report 0.65 seconds earlier. The change drops all six, so it is not only a backstop for change 2.
+
+  Refusals of any other kind, and a refused flag on a thread still running, are reported as before.
+</Card>
+
+<Callout tone="info" title="Two corrections to the PR's own description">
+  **"Shared cause? No."** The two issues do go through different code. They are still the same omission, as §2 shows, and the same situation (an orchestrator cancelling a chain) also produces the deadlock notice, which the PR does not mention.
+
+  **"None was ever left running."** True of the outcome. In one of the 13, on 1 December, the orchestrator's reasoning shows it cancelled the gate because the notice reminded it to.
+</Callout>
+
+## 4. What is still open after #656
+
+<Card eyebrow="GAP 1 · NO ISSUE COVERS IT" heading="*Your workstream is deadlocked* still fires the second an orchestrator cancels the last blocker." tone="warning" badge="3 of the 4 ever sent" meta={["untouched by #656", "last seen 5 Nov"]}>
+  This check has a ten-minute wait for a parent that is mid-turn. It counts those ten minutes from when the stuck child's dependencies were declared, not from the cancel that made it stuck. In a workstream more than ten minutes old the wait has always already passed.
+
+  <Steps>
+    <Step at="02:20:44" title="The orchestrator scaffolds a reviewer and a shipper that waits on it.">
+      The deadlock check's ten minutes start here.
+    </Step>
+    <Step at="02:32:17.65" title="The orchestrator, mid-turn, cancels the reviewer.">
+      It is dropping this part of the work. The shipper is next in the same batch.
+    </Step>
+    <Step at="02:32:18.46" tone="risk" title="The control plane interrupts it." badge="false alarm">
+      > **Orchestrator receives:** Your workstream is deadlocked: your one unfinished sub-thread is unheld but none can start, and only re-planning the graph can change that.
+
+      Eleven and a half minutes have passed since 02:20:44, so the check treats the orchestrator as having had its ten minutes.
+    </Step>
+    <Step at="02:32:18.87" tone="risk" title="A second notice about the same shipper." badge="false alarm">
+      The blocked-child flag: *is paused and needs attention (needs_guidance)*. #656 silences this one.
+    </Step>
+    <Step at="02:32:21.90" title="The orchestrator's own cancel of the shipper lands.">
+      4.3 seconds after it began. Nothing was ever stuck.
+    </Step>
+  </Steps>
+
+  The same happened on 14 October (three reviewers named as deadlocked 1.3 seconds after they had themselves been cancelled) and 19 October. The validators counted two of these; the 14 October one makes three. The one true deadlock, on 26 October, was sent 11 seconds after a child was archived unfinished, to an orchestrator that had been idle for ten days.
+
+  The blocked-child flag and this notice are two checks for one condition, a child that can never start. They overlap whenever the blocked child is the only one left, which is why two notices arrived above.
+</Card>
+
+<Card eyebrow="GAP 2" heading="The blocked-child flag waits a fixed minute instead of waiting for the orchestrator's turn." tone="warning" badge="narrowed by #656, not closed" meta={["0 expected on the record", "one long turn away from recurring"]}>
+  Covered under change 2. In 12 of the 13 recorded cases the child's own cancel landed inside the same orchestrator turn as its sibling's. The turn is the natural boundary: while it is running, the graph is still being edited.
+</Card>
+
+<Card eyebrow="GAP 3" heading="*Looks wedged* now duplicates the stall check, speaks first, and has never been right." tone="warning" badge="silent since 1 Dec" meta={["0 of 72 since 7 Oct", "tells orchestrators to cancel"]}>
+  Since #392 both checks read the same signal with the same ten minutes. Three things differ. *Looks wedged* does not ask the thread first. It also covers top-level threads and runs that have not started properly. And it tells the parent *it is not working ... cancel it*. A thread it has flagged is then skipped by the stall check, so the cruder of the two usually wins.
+
+  Three special cases elsewhere exist only for it. The flag clears itself when the thread next produces output. It is exempt from the rule that a flagged thread cannot hand in. And it has its own notice text.
+
+  The failure it was built for is a thread stuck reading busy for hours. That was fixed at its source at the start of October and has not been seen under the new engine. None of the 72 flags was one. Your own messages agree: you typed "bump" or "continue" 16 times since 7 October, mostly after a failed run and never after a silent turn.
+
+  So it is quiet, and the argument for acting is not noise. Any future gap in the shared signal, like the one change 1 closes, would show up as a false *cancel it* instead of a nudge to the thread.
+</Card>
+
+<Card eyebrow="GAP 4 · ALREADY NOTED BY THE VALIDATORS" heading="*Went quiet* and the automatic resume after a usage limit can both act on the same stopped child." tone="neutral" badge="smaller; noted on #689" meta={["no recorded case yet"]}>
+  When a child stops on a usage limit, the parent is told it went quiet and may start a replacement. The resume job then restarts the original once the limit lifts. This is step 3 for the one check where it is still incomplete. The validator's note on #689 has the conditions; it needs all three to coincide and has not happened.
+</Card>
+
+**The neighbours from the same night are the same gap seen from the delivery side.** #671 is the parent that was never told its children had finished. News is delivered when the parent is not busy, and a parent that was only waiting counted as busy. Its fix adds a special case for one waiting tool. #658 makes *went quiet* say why the child stopped, which the check already knew. Both are fine to merge, and nothing proposed here changes either.
+
+## 5. The fix at the level of the class
+
+Make the three steps something a check gets by construction, in the two places they are missing, and delete what then duplicates. Two pieces, independent of each other.
+
+<Card eyebrow="FOLLOW-UP A · STEPS 2 AND 3" heading="One rule for when a 'this child can never start' alarm may speak." tone="accent" badge="about half a day" meta={["fixes gap 1 and gap 2", "no model-facing text changes"]}>
+  The rule has two parts. The block has lasted a minute since the event that caused it: a cancel, an archive, or a change of dependencies. And the parent is idle, or has stayed busy for ten minutes since that event. It is the rule *waiting for a brief* already uses, with the clock started in the right place.
+
+  The deadlock notice and the blocked-child flag both go through it. The deadlock notice's clock moves from "when the dependencies were declared" to "when the block arose". The blocked-child flag gives up its own one-minute constant. Whoever builds it can also decide whether two checks for one condition are still needed; the record has no case that needs both.
+</Card>
+
+<Card eyebrow="FOLLOW-UP B · STEP 1 AND ASK FIRST" heading="One check for 'busy but silent': the stall check, extended to cover what *looks wedged* covers, and *looks wedged* deleted." tone="accent" badge="about a day" meta={["fixes gap 3", "roughly 150 to 200 lines out", "one sentence of notice text moves"]}>
+  The stall check learns the two things it does not cover today: top-level threads, and a run stuck before it has properly started. *Looks wedged* then has nothing left to detect, and goes, with its self-clearing flag, its hand-in exemption and its *cancel it* wording. One useful sentence from that wording survives: that a prompt alone only queues behind a stuck turn, so stop the turn first. It moves to the stall notice, which is model-facing text and needs the usual eval run.
+
+  **One case to protect.** A top-level thread waiting on your answer to a question must not be nudged. Children are already judged this way and rarely ask; your own threads ask often. Whoever builds this checks how a pending question reads to the stall check before extending it.
+</Card>
+
+Replayed against the record:
+
+<Table
+  density="compact"
+  columns={["On the record", "With #656", "With both follow-ups"]}
+  rows={[
+    ["**72** false *looks wedged*", "None since #392; the composer-thread hole is closed", "Check deleted. The stall check's condition was not met in any of the 72."],
+    ["**13** false blocked-child flags", { badge: { label: "silent", tone: "success" } }, { badge: { label: "silent", tone: "success" } }],
+    ["**3** false *deadlocked*", { badge: { label: "still sent", tone: "warning" } }, { badge: { label: "silent", tone: "success" }, md: "the next cancel landed within 8 seconds, inside the same turn" }],
+    ["**5** real stalls", "Unchanged", "Unchanged, and top-level threads are covered too"],
+    ["**8** real failed runs on children", "Unchanged", "Unchanged"],
+    ["**38** real *went quiet*", "Unchanged", "Unchanged"],
+    ["**1** true deadlock (26 Oct, parent idle)", "Sent", "Sent a minute after the archive that caused it"],
+    ["A gate really left behind (0 of 13 so far)", "Flagged 1 to 2 minutes later, mid-turn", "Flagged when the parent's turn ends, or after 10 minutes"],
+    ["**116** briefs prompted", "Unchanged", "Unchanged"],
+  ]}
+/>
+
+**Why the recurrence would stop.** After A, one place decides whether an alarm about the shape of the graph may speak. A future check of that kind cannot skip the wait or the parent's turn. After B there is one definition of "this thread is silent", so there is no second copy to drift. A short paragraph in `docs/internals` stating the three steps is part of the work, because the next check will be written by an agent reading that.
+
+**What I am not proposing.** No new state machine and no change to thresholds. *Went quiet*, *waiting for a brief* and the two `error` paths stay exactly as they are, because the record says they work.
+
+**If you would rather not commission either.** The instance-by-instance route is defensible from here, because the set is small and nearly enumerated. Fix the deadlock clock on its own, which is a few lines and the same kind of fix as #656's change 2. Leave *looks wedged* in place, silent. The cost is that two checks for a blocked child and two for a silent thread stay as separate copies, which is how the first 101 happened.
+
+## 6. Also found: 297 orchestrator turns spent on "still executing"
+
+Not a false alarm, and no decision is asked for here. When a child's tool call has run for five minutes, the stall check sends its parent an informational line: *still executing ... informational, not a hang*.
+
+Since 7 October **297 digests carried nothing else**. Each one started a turn on an idle orchestrator, median 6 seconds long. In 9 of the 297 the child was stopped or closed within the next 15 minutes. That is about 34 turns a week whose only content is that a child is running a long command. It is why briefs now tell children to mark long commands with an estimate.
+
+The line could stay on the board and in the thread list, and reach the parent only when a call overruns its own estimate. I have added it to the task tree as a separate item.
+
+## 7. The three decisions
+
+<Card id="d-merge" eyebrow="DECISION 1" heading="Merge PR #656 as it stands?" tone="success" badge="recommend: yes" meta={["+156 / −4, 130 of it tests", "conflicts with #692 in one line"]}>
+  **Yes.** All three changes are correct, each adds a step that was missing, and together they silence every notice of the two kinds they target.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["Blocked-child notices it would have silenced", "13 of 13", "Live receipts, replayed by the validator and again by me"],
+      ["*Was rejected* notices it would have dropped", "6 of 6 ever sent", "Live messages, 5 to 17 Nov"],
+      ["False *looks wedged* flags since #392", "0 in a week, 275 new workstream threads", "Validator's count; my query agrees on the zero"],
+      ["Tests fail without each change", "Yes, all three", "Validator and the PR's reviewer; I did not rerun them"],
+      ["Right alarms it removes", "None", "§5 replay"],
+    ]}
+  />
+
+  **If accepted:** it merges on your word through the usual ship step. The one-line conflict with #692 in `redrive.ts` keeps #692's line and adds this PR's three lines below it. `Fixes #410` and `Fixes #577` are both justified. **If rejected or left:** one or two noise notices a week keep arriving when an orchestrator drops a gated chain. Top-level threads started from the composer keep the #410 hole.
+
+  <ReviewChoice itemId="merge-656" label="Merge #656" placeholder="Why, if not merging as it stands…" />
+</Card>
+
+<Card id="d-graph" eyebrow="DECISION 2" heading="Commission follow-up A: one rule for when a 'this child can never start' alarm may speak?" tone="accent" badge="recommend: yes" meta={["about half a day", "fixes the deadlock notice", "server only"]}>
+  **Yes.** It closes the one gap that is still producing false notices in the same situation #577 describes, and it replaces #656's fitted minute with a rule that needs no fitting.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["False *deadlocked* notices", "3 of the 4 ever sent (14 Oct, 19 Oct, 5 Nov)", "Live messages and receipts"],
+      ["How soon the orchestrator's next cancel followed the first", "0.1 s, 7.5 s, 4.3 s", "Live receipts"],
+      ["Why its ten-minute wait did not hold", "Counted from the dependency declaration: 10 min 9 s, 33 min and 11.5 min earlier", "`rails.ts`, the deadlock step; design log DL-369"],
+      ["Rate from here", "Low: none since 5 Nov", "Live messages"],
+    ]}
+  />
+
+  **If accepted:** one coder and a reviewer, one PR after #656, no migration and no notice text changed. **If rejected or left:** the alternative in §5 applies, and the deadlock clock is worth fixing on its own regardless.
+
+  <ReviewChoice itemId="follow-up-graph-rule" label="Follow-up A" placeholder="Scope it differently, or not at all…" />
+</Card>
+
+<Card id="d-wedge" eyebrow="DECISION 3" heading="Commission follow-up B: fold *looks wedged* into the stall check and delete it?" tone="accent" badge="recommend: yes, no hurry" meta={["about a day", "net deletion", "needs an eval run for one sentence"]}>
+  **Yes, with no urgency.** The check is silent now, so this buys no fewer notices this month. It removes a detector with no correct alarm on record, and the special cases that exist only because of it.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["Correct *looks wedged* alarms since 7 Oct", "0 of 72", "Live flags against each thread's output times"],
+      ["Times an orchestrator obeyed one", "At least once: two working children stopped on 19 Nov", "Issue #410, comment of 19 Nov"],
+      ["Correct stall alarms in the same period", "5 of 5", "Live notices and what followed"],
+      ["The failure it was built for, since 7 Oct", "Not seen", "No flag without recent output; none of your 16 bumps followed a silent turn"],
+      ["What it covers that the stall check does not", "Top-level threads; runs stuck before starting", "The #392 fix thread's report"],
+    ]}
+  />
+
+  **If accepted:** one coder and a reviewer, plus the eval run the notice text needs. **If rejected or left:** nothing breaks. *Looks wedged* stays as a second, cruder copy of the stall check, and the next gap in the shared activity signal reaches orchestrators as *cancel it*.
+
+  <ReviewChoice itemId="follow-up-fold-wedge" label="Follow-up B" placeholder="Keep it, or change what replaces it…" />
+</Card>
+
+## 8. How this was checked
+
+<Details summary="Method, sources and what I did not do">
+  **The record.** The live cockpit database, opened read-only in place. All times in this document are UTC. Flags come from the attention history table, `loom_thread_history`. It stores the command that raised each flag, so a flag's origin is exact. That gives 72 from the *looks wedged* check and 13 planned by the blocked-child check, 8 accepted and 5 refused. The two `error` paths raised 20 and 3. There are 51 synthesised *went quiet* hand-backs; a 52nd is seeded test data.
+
+  Notices come from the stored control messages, by kind. What followed each one comes from the thread's runs, its later messages by author, and its outcome.
+
+  **How each was judged.**
+
+  - *Looks wedged*: the time of the thread's latest tool or output item before the flag. All 72 were within 28.1 seconds (median 2.3). The event stream itself is not kept, so this uses item timestamps as the stand-in for the activity signal. The validator and the #392 fix thread reached the same result from the same data.
+  - Blocked child and deadlocked: the times of the sibling's cancel, the notice, and the flagged child's own cancel, and whether the parent's turn was still running across all three.
+  - *Went quiet*: how the child's last run ended. 13 ended `interrupted`, each by a stop the orchestrator had issued about ten minutes earlier. 26 ended on a provider failure, 8 ended normally without a hand-back, and 4 were cut by a server restart. In all 38 the parent then prompted, cancelled or closed the child.
+  - Stalled: the output items around each of the 5 nudges show ten to eleven minutes with none.
+  - Waiting for a brief: whether a brief was written for each named child within 30 minutes.
+
+  **Weekly counts of the false ones**, by week beginning:
+
+  <Table
+    density="compact"
+    columns={["5 Oct", "12 Oct", "19 Oct", "26 Oct", "2 Nov", "9 Nov", "16 Nov", "23 Nov", "30 Nov"]}
+    rows={[["2", "15", "11", "11", "14", "13", "23", "9", "3, all before the 1 Dec deploy"]]}
+  />
+
+  **The code** was read on the branch that merges every PR from the night (`origin/t3/overnight-union-20261208` at `cf107cca307`), and #656's own diff against `origin/main`.
+
+  **What I did not do.** I ran no tests; the validator ran #656's with and without each change. I changed no code. The time estimates in §5 are judgement from reading the code, not measured. The claim that nothing reads the activity of a non-Loom thread is from reading the three places that consume it, not from a test.
+</Details>
