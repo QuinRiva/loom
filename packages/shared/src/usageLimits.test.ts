@@ -1203,6 +1203,7 @@ describe("/usage-limits", () => {
   });
 });
 
+// loom: pi reaches a usage hub per model, by its own endpoint
 describe("pi through a hub", () => {
   const limits = { checkedAt: "2026-09-03T11:00:00.000Z", windows: [window] };
   const pi = provider({

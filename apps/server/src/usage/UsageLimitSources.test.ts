@@ -704,6 +704,7 @@ it.effect("the reset fallback refreshes its hub, and a stalled hub cannot hold t
   }),
 );
 
+// loom: pi reaches a usage hub per model, by its own endpoint
 it.effect("the reset fallback reaches a pi hub model at a loopback alias of the hub", () =>
   Effect.gen(function* () {
     yield* TestClock.setTime(NOW);

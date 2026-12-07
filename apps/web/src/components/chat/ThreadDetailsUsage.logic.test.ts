@@ -125,6 +125,7 @@ describe("resolveThreadDetailsLimits", () => {
     });
   });
 
+  // loom: pi reaches a usage hub per model, by its own endpoint
   it("pools a pi hub model by its own endpoint, though pi reads no limits of its own", () => {
     const pi: ServerProvider = {
       ...claudeInstance(unsupported),
