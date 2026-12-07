@@ -3869,8 +3869,23 @@ describe("PiAdapterV2", () => {
     {
       name: "fails a compact Pi rejects before starting",
       compactionEnd: null,
-      error: "Nothing to compact (session too small)",
+      error: "No model selected",
       status: "failed",
+    },
+    {
+      name: "completes a compact Pi refuses as too small",
+      compactionEnd: {
+        aborted: false,
+        errorMessage: "Compaction failed: Nothing to compact (session too small)",
+      },
+      error: "Nothing to compact (session too small)",
+      status: "completed",
+    },
+    {
+      name: "completes a compact Pi refuses as already compacted",
+      compactionEnd: { aborted: false, errorMessage: "Compaction failed: Already compacted" },
+      error: "Already compacted",
+      status: "completed",
     },
     {
       name: "fails a compact after compaction starts",

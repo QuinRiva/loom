@@ -2897,6 +2897,22 @@ export default function ChatView(props: ChatViewProps) {
     pendingUserInputs.length > 0;
   // A typed /compact queues behind a running turn, so only the immediate compaction waits for idle.
   const compactDisabled = compactThreadUnavailable || isWorking || missingWorkspace !== null;
+  // loom: the meter's Compact button says why it is disabled
+  const compactDisabledReason = !canOperateThread
+    ? gt`This connection cannot change threads`
+    : isWorking
+      ? gt`Compact once the current turn finishes`
+      : pendingApprovals.length > 0 || pendingUserInputs.length > 0
+        ? gt`Answer the pending request before compacting`
+        : isRevertingCheckpoint
+          ? gt`Compact once the checkpoint revert finishes`
+          : missingWorkspace !== null
+            ? gt`The workspace folder is missing`
+            : !manualCompactionProviderAvailable
+              ? gt`Compaction is unavailable for this provider`
+              : !activeThreadHasCompactableConversation
+                ? gt`Nothing to compact yet`
+                : gt`Compacting is unavailable right now`;
   const freshSessionAvailable =
     activeMessageCount > 0 && serverConfig?.environment.capabilities.freshContext === true;
   const freshSessionArmed = useFreshSessionArmed(routeThreadKey);
@@ -4363,6 +4379,7 @@ export default function ChatView(props: ChatViewProps) {
                                 projectName={activeProject?.title}
                                 compactThreadUnavailable={compactThreadUnavailable}
                                 compactDisabled={compactDisabled}
+                                compactDisabledReason={compactDisabledReason} // loom:
                                 // loom: the composer context meter (runbook 41 §6.1)
                                 activeContextWindow={activeContextWindow}
                                 reserveContextWindowMeter={shouldReserveContextWindowMeter({

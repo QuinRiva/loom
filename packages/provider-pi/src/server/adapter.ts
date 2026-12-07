@@ -361,6 +361,10 @@ interface PiProviderRetryState {
   readonly itemOrdinal: number;
 }
 
+// loom: pi's AgentSession.compact() refuses with these messages, not a code (agent-session.js, prepareCompaction).
+const isPiCompactRefusal = (error: string | undefined) =>
+  error === "Already compacted" || error === "Nothing to compact (session too small)";
+
 function compactionTitle(status: PiCompactionStatus): string {
   switch (status) {
     case "running":
@@ -2830,10 +2834,13 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 return;
               }
               if (!compactTurn.compactionCancelled) {
-                compactTurn.failure = makeProviderFailure({
-                  message: recordString(event, "error") ?? "Pi compact failed.",
-                  class: "provider_error",
-                });
+                const error = recordString(event, "error");
+                // loom: a refusal (nothing to compact) ends the turn as a no-op, not a provider error.
+                if (!isPiCompactRefusal(error))
+                  compactTurn.failure = makeProviderFailure({
+                    message: error ?? "Pi compact failed.",
+                    class: "provider_error",
+                  });
                 if (state !== null) yield* finalizeTurn(state);
                 return;
               }
