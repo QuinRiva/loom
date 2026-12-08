@@ -17,6 +17,9 @@ import { useCodeQuestions } from "./codeQueryMarks";
 import { useReviewBaselineStore } from "./reviewBaselineStore";
 import { loomReviewQueries } from "./reviewQueries";
 
+/** The filter key for files no group holds: lines only removed, or nothing blame could read. */
+export const NO_AUTHOR = "none";
+
 export function useLoomAuthorship({
   threadRef,
   baseRef,
@@ -134,7 +137,9 @@ export function useLoomAuthorship({
         ? filter === ownKey && !query.error
           ? filter
           : null
-        : filter === ownKey || latest.groups.some((group) => group.key === filter)
+        : filter === ownKey ||
+            filter === NO_AUTHOR ||
+            latest.groups.some((group) => group.key === filter)
           ? filter
           : null;
   // A layout effect, so stale marks are cleared in the commit that draws new rows, before paint.
@@ -175,7 +180,10 @@ export function useLoomAuthorship({
     /** A file is shown under the filter when the filtered author has a line in it. */
     isFileShown: (path: string) =>
       activeFilter === null ||
-      latest?.groups.some((group) => group.key === activeFilter && group.files.has(path)) === true,
+      (activeFilter === NO_AUTHOR
+        ? latest?.groups.every((group) => !group.files.has(path)) === true
+        : latest?.groups.some((group) => group.key === activeFilter && group.files.has(path)) ===
+          true),
     onPostRender: stamps.onPostRender,
     // Always appended: it paints only stamped rows, and a CSS change would re-render the viewer.
     css: AUTHORSHIP_CSS,

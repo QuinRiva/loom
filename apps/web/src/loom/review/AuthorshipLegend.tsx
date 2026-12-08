@@ -13,7 +13,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/toolt
 import { useEnvironmentQuery } from "../../state/query";
 import { AUTHOR_COLOURS, NEUTRAL_AUTHOR_COLOUR, type AuthorGroup } from "./authorship";
 import { loomReviewQueries } from "./reviewQueries";
-import type { useLoomAuthorship } from "./useLoomAuthorship";
+import { NO_AUTHOR, type useLoomAuthorship } from "./useLoomAuthorship";
 
 type LoomAuthorship = ReturnType<typeof useLoomAuthorship>;
 
@@ -121,11 +121,23 @@ export function AuthorshipLegend({
             </Toggle>
           ))
         )}
+        {authors.filter === NO_AUTHOR ? (
+          <Toggle
+            variant="pill"
+            size="xs"
+            pressed
+            onPressedChange={() => authors.setFilter(null)}
+            aria-label="Show every author's changes"
+          >
+            <span>author not known</span>
+          </Toggle>
+        ) : null}
         {authorship?.incomplete ? (
           <span className="shrink-0 ps-1">· partial: some files were not checked</span>
         ) : null}
       </div>
       <UncommittedApart authors={authors} paths={paths} />
+      <UnattributedApart authors={authors} paths={paths} />
     </>
   );
 }
@@ -194,6 +206,40 @@ function UncommittedApart({
       })}
       {files.length > 4 ? <span className="shrink-0">+{files.length - 4}</span> : null}
       <InlineButton onClick={() => authors.setFilter(group.key)}>Show</InlineButton>
+    </div>
+  );
+}
+
+/**
+ * Under a thread's filter, the shown files no author holds: blame names who wrote a line, so a file
+ * whose change only removes lines (a deletion, a clean-up) or that blame skipped has none. Listed
+ * so the narrowed view never silently drops a child's deletions, and never claimed as its own.
+ */
+function UnattributedApart({
+  authors,
+  paths,
+}: {
+  authors: LoomAuthorship;
+  paths: ReadonlySet<string>;
+}) {
+  const groups = authors.authorship?.groups;
+  if (groups === undefined || authors.filter?.startsWith("thread:") !== true) return null;
+  const files = [...paths].filter((path) => groups.every((group) => !group.files.has(path)));
+  if (files.length === 0) return null;
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-b border-border/70 px-3 text-2xs text-muted-foreground">
+      <span className="shrink-0">Only lines removed (or binary), author not known</span>
+      {files.slice(0, 4).map((path) => (
+        <SharedTooltipTrigger
+          key={path}
+          render={<span className="max-w-40 shrink-0 truncate" />}
+          label={path}
+        >
+          {path.split("/").at(-1)}
+        </SharedTooltipTrigger>
+      ))}
+      {files.length > 4 ? <span className="shrink-0">+{files.length - 4}</span> : null}
+      <InlineButton onClick={() => authors.setFilter(NO_AUTHOR)}>Show</InlineButton>
     </div>
   );
 }

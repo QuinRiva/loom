@@ -101,6 +101,8 @@ const SEED_CONSULT_ANSWER = "The loader owns `paths.*` and `limits.*`; the CLI k
 
 /** `[seed-edit:<path>]` appends a line to the file with a recorded edit-tool call. */
 const SEED_EDIT = /\[seed-edit:([^\]]+)\]/g;
+/** `[seed-delete:<path>]` deletes the file, so a branch holds a change with no added line. */
+const SEED_DELETE = /\[seed-delete:([^\]]+)\]/g;
 /** `[seed-commit]` commits the turn's edits under the thread's `Loom-Thread` trailer. */
 const SEED_COMMIT = "[seed-commit]";
 
@@ -176,7 +178,9 @@ const seedAdapter: ProviderAdapterV2["Service"] = {
           );
         }
         const edited = [...turn.message.text.matchAll(SEED_EDIT)].map(([, file]) => file!);
+        const deleted = [...turn.message.text.matchAll(SEED_DELETE)].map(([, file]) => file!);
         if (cwd !== null) {
+          for (const file of deleted) NodeFS.rmSync(NodePath.join(cwd, file), { force: true });
           for (const file of edited) {
             NodeFS.mkdirSync(NodePath.dirname(NodePath.join(cwd, file)), { recursive: true });
             NodeFS.appendFileSync(
@@ -184,8 +188,8 @@ const seedAdapter: ProviderAdapterV2["Service"] = {
               `// ${turn.threadId} run ${turn.runOrdinal}\n`,
             );
           }
-          if (edited.length > 0 && turn.message.text.includes(SEED_COMMIT)) {
-            runGit(cwd, ["add", "--", ...edited]);
+          if (edited.length + deleted.length > 0 && turn.message.text.includes(SEED_COMMIT)) {
+            runGit(cwd, ["add", "-A", "--", ...edited, ...deleted]);
             runGit(cwd, [
               "commit",
               "-m",
@@ -611,7 +615,7 @@ const seedProgram = Effect.gen(function* () {
   yield* message(
     SEED.gateSibling,
     "seed:lexer:write",
-    "[seed-edit:src/lexer.ts] [seed-commit] Write the lexer.",
+    "[seed-edit:src/lexer.ts] [seed-delete:src/legacy-lexer.ts] [seed-commit] Write the lexer.",
   );
   const parserHold = {
     started: yield* Deferred.make<void>(),
@@ -935,7 +939,10 @@ const main = Effect.gen(function* () {
     runGit(workspaceRoot, ["config", "user.email", "seed@example.com"]);
     runGit(workspaceRoot, ["config", "user.name", "Seed"]);
     NodeFS.writeFileSync(NodePath.join(workspaceRoot, "README.md"), "# Seed Fixture Project\n");
-    runGit(workspaceRoot, ["add", "README.md"]);
+    // The lexer deletes this on the branch: a change no line can be attributed to.
+    NodeFS.mkdirSync(NodePath.join(workspaceRoot, "src"), { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(workspaceRoot, "src", "legacy-lexer.ts"), "export {};\n");
+    runGit(workspaceRoot, ["add", "README.md", "src/legacy-lexer.ts"]);
     runGit(workspaceRoot, ["commit", "-m", "Initial"]);
     // A workstream's branch, so the whole-branch diff has commits to attribute.
     runGit(workspaceRoot, ["checkout", "-b", "seed/fixture"]);

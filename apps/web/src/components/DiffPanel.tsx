@@ -2035,14 +2035,17 @@ export default function DiffPanel({
                   </p>
                 </div>
               )
-            ) : shownFileEntries.length === 0 && loomAuthors.filter !== null && !hideTestFiles ? (
-              // loom: per-child diffs — the author filter left no file (a child with no commits yet)
+            ) : renderableFiles.length > 0 &&
+              renderableFiles.every(
+                (file) => !loomAuthors.isFileShown(resolveFileDiffPath(file)),
+              ) ? (
+              // loom: per-child diffs — the author filter alone left no file (a child with no commits yet)
               <div className="flex h-full items-center justify-center px-3 py-2 text-xs text-muted-foreground/70">
                 <p>
                   {loomAuthors.authorship === null
                     ? gt`Finding who wrote these lines…`
                     : loomAuthors.filter === loomAuthors.own?.key
-                      ? gt`No lines on this branch come from this thread's commits yet.`
+                      ? gt`No added lines on this branch come from this thread's commits yet.`
                       : gt`No lines here from the author picked under Written by.`}
                 </p>
               </div>
