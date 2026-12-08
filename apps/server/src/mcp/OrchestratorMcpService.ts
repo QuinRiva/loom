@@ -58,7 +58,6 @@ import {
   ProviderRequestKind,
   type RuntimeMode,
   type ScheduledTask,
-  type ScheduledTaskUpsertInput,
   scheduledTaskThreadMode,
   type ServerProvider,
   type ServerProviderModel,
@@ -2631,7 +2630,8 @@ const make = Effect.gen(function* () {
               requestKey: input.clientRequestId,
               operation: "schedule-task",
             });
-      const upsertInput: ScheduledTaskUpsertInput = {
+      // loom: the service type that carries the prompt author thread
+      const upsertInput: ScheduledTaskService.ScheduledTaskUpsertWithAuthor = {
         title,
         prompt: input.prompt,
         enabled: input.enabled ?? true,
@@ -2649,6 +2649,7 @@ const make = Effect.gen(function* () {
         interactionMode: limits.interactionMode,
         createdBy: "agent",
         creationSource: "mcp",
+        promptAuthorThreadId: parent?.thread.id, // loom: named in the fire's author label
         ...(commandId === undefined ? {} : { commandId }),
       };
       // A replayed key rewrites the task it created, which its user may since have raised or
@@ -2735,7 +2736,8 @@ const make = Effect.gen(function* () {
           (threadId === null) === (existing.threadId === null)
             ? existing.workspaceStrategy
             : yield* scheduledTaskWorkspaceStrategy(threadId !== null, existing.projectId);
-        const upsertInput: ScheduledTaskUpsertInput = {
+        // loom: the service type that carries the prompt author thread
+        const upsertInput: ScheduledTaskService.ScheduledTaskUpsertWithAuthor = {
           id: existing.id,
           requireExisting: true,
           title: firstLineTitle(input.title) ?? existing.title,
@@ -2762,6 +2764,7 @@ const make = Effect.gen(function* () {
           interactionMode: existing.interactionMode,
           createdBy: existing.createdBy,
           creationSource: existing.creationSource,
+          promptAuthorThreadId: parent?.thread.id, // loom: kept unless this call changes the prompt
         };
         const { task } = yield* scheduledTasks
           .upsert(upsertInput)

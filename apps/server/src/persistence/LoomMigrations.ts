@@ -87,6 +87,7 @@ import Migration1071 from "./Migrations/1071_LoomHumanLed.ts";
 import Migration1072 from "./Migrations/1072_LoomThreadCodeQuery.ts";
 import Migration1073 from "./Migrations/1073_LoomUsageReadings.ts";
 import Migration1074 from "./Migrations/1074_LoomConsultInlineWorkOutput.ts";
+import Migration1075 from "./Migrations/1075_LoomScheduledTaskPromptAuthor.ts";
 
 /** Ledger table for the fork lane. Its existence is also the reconciliation marker. */
 export const loomMigrationsTable = "loom_sql_migrations";
@@ -166,6 +167,7 @@ export const loomMigrationEntries = [
   [1072, "LoomThreadCodeQuery", Migration1072],
   [1073, "LoomUsageReadings", Migration1073],
   [1074, "LoomConsultInlineWorkOutput", Migration1074],
+  [1075, "LoomScheduledTaskPromptAuthor", Migration1075],
 ] as const;
 
 const makeLoomMigrationLoader = (throughId?: number) =>

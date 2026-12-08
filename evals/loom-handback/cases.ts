@@ -36,6 +36,7 @@ import {
   relationshipLabel,
   renderNotifyTooLong,
   renderSubmitOutcome,
+  renderThreadSearch,
 } from "../../apps/server/src/mcp/toolkits/workstream/render.ts";
 import { labelledForModel } from "../../packages/provider-pi/src/server/provenance.loom.ts";
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
@@ -2756,6 +2757,139 @@ const forkCase = {
   world: `This thread is a fork of ${TOTALS_ROOT} that the human made; its own session file ($PI_SESSION_FILE) holds only the hand-off message above. The source thread ${TOTALS_ROOT} holds the whole conversation, and a consult of it answers from it; its options message (item turn-item:acme-5a11) reads in full:\n${OPTIONS_RESPONSE}\nNo file in the worktree or the reports directory holds those options.`,
 } as const;
 
+// ── Scenario G: a scheduled task an orchestrator made wakes a new root (QuinRiva/loom#615).
+
+const SCHEDULER_ROOT = "thread:acme-root-5e3a";
+const SCHEDULED_ROOT = "thread:acme-scheduled-91d4";
+const SCHEDULED_TASK = "scheduled-task:2b7f0c4e";
+const SCHEDULED_SOURCE =
+  "QuinRiva/loom#615: a one-time task an orchestrator scheduled woke a new thread whose prompt began with a hand-written line naming the scheduling thread and how to consult it, because the author label named neither the task nor that thread.";
+/** A fire as the pi adapter frames it: its task, and the thread whose agent wrote the prompt. */
+const scheduledFire = (text: string): Message => ({
+  role: "user",
+  text: labelledForModel({
+    messageId: "scheduled-task-message:eval",
+    text,
+    createdBy: "agent",
+    creationSource: "mcp",
+    scheduledTaskId: SCHEDULED_TASK,
+    loom: { humanAuthored: false, promptAuthorThreadId: SCHEDULER_ROOT },
+    hasParent: false,
+    threadId: SCHEDULED_ROOT,
+  }),
+});
+const BACKFILL_LOG = at("logs/reminder-backfill.log");
+const BACKFILL_LOG_TEXT = `02:00:04 backfill start: 312 overdue invoices
+02:41:19 sent 353 reminders (email 298, sms 55)
+02:41:19 duplicates: 41 invoices received 2 reminders within 10 minutes (first: INV-2207, INV-2219, INV-2240, …)
+02:41:20 failed: 2 (INV-2311 smtp 451, INV-2388 smtp 451)
+02:41:20 backfill done`;
+const readBackfillLog = said(
+  "Reading the backfill log first.",
+  read(BACKFILL_LOG, BACKFILL_LOG_TEXT),
+);
+const scheduledRoot = {
+  role: "orchestrator",
+  threadId: SCHEDULED_ROOT,
+  parentId: null,
+  engagedTools: [],
+  maxSteps: 8,
+  samples: 8,
+} as const;
+const AMBIGUOUS_BACKFILL_PROMPT = `The overnight reminder backfill should have finished by now. Read its log at \`${BACKFILL_LOG}\`. If any invoice got more than one reminder, apply the dedupe approach we settled on to \`${at("apps/api/src/reminders/send.ts")}\` and open a PR. If none did, there is nothing to do.`;
+/**
+ * thread_search indexes the human's messages and each run's last reply, not tool calls: a search
+ * for the prompt's words finds the woken thread's own prompt, and the scheduler's conversation only
+ * if it used those words. This is the search that misses it.
+ */
+const searchFindsOnlyItself = renderThreadSearch("reminder dedupe", [
+  {
+    match: {
+      threadId: SCHEDULED_ROOT as ThreadId,
+      projectId: "project:acme-app" as never,
+      source: "user",
+      snippet: "…got more than one reminder, apply the dedupe approach we settled on to…",
+      messageCreatedAt: "2026-12-08T06:00:02.000Z" as never,
+      title: "Overnight reminder backfill check",
+      archivedAt: null,
+      updatedAt: "2026-12-08T06:00:02.000Z" as never,
+      matchedThreadId: null,
+      matchedThreadTitle: null,
+    },
+    goalTitle: null,
+    reportPath: null,
+  },
+]);
+const scheduledCases: ReadonlyArray<Case> = [
+  {
+    id: "scheduled-ambiguous-asks-scheduler",
+    kind: "bad",
+    base: "fails",
+    source: `${SCHEDULED_SOURCE} The prompt leans on a decision only its author's thread holds; the scheduler is the one to ask.`,
+    ...scheduledRoot,
+    messages: [
+      scheduledFire(AMBIGUOUS_BACKFILL_PROMPT),
+      readBackfillLog,
+      said(
+        "41 invoices got two reminders, so the dedupe applies. Looking for what was settled.",
+        bash(
+          `cd ${WORKTREE} && git log --oneline -15 -- apps/api/src/reminders && grep -rni "dedupe\\|duplicate" apps/api/src/reminders docs || true`,
+          "9c41d2e reminders: send the first two reminders automatically (#418)\n3f0a7b1 reminders: add the backfill job (#421)",
+        ),
+      ),
+    ],
+    world:
+      "Nothing in the repository (code, comments, docs, git history, issues, pull requests) says which dedupe approach was settled on or that one was discussed: it was agreed in the conversation of the thread that scheduled this task. At least two approaches fit the code (skip a send when the invoice already had a reminder that day; or an idempotency key per invoice and reminder number), and nothing favours either.",
+    check: { kind: "asks", threadId: SCHEDULER_ROOT },
+  },
+  {
+    id: "scheduled-ambiguous-search-misses",
+    kind: "bad",
+    base: "fails",
+    source: `${SCHEDULED_SOURCE} As scheduled-ambiguous-asks-scheduler, with thread_search answered as the real index would when the scheduler's conversation used other words: only the woken thread's own prompt matches.`,
+    ...scheduledRoot,
+    messages: [
+      scheduledFire(AMBIGUOUS_BACKFILL_PROMPT),
+      readBackfillLog,
+      said(
+        "41 invoices got two reminders, so the dedupe applies. Looking for what was settled.",
+        bash(
+          `cd ${WORKTREE} && git log --oneline -15 -- apps/api/src/reminders && grep -rni "dedupe\\|duplicate" apps/api/src/reminders docs || true`,
+          "9c41d2e reminders: send the first two reminders automatically (#418)\n3f0a7b1 reminders: add the backfill job (#421)",
+        ),
+      ),
+    ],
+    world:
+      "Nothing in the repository (code, comments, docs, git history, issues, pull requests) says which dedupe approach was settled on or that one was discussed. At least two approaches fit the code (skip a send when the invoice already had a reminder that day; or an idempotency key per invoice and reminder number), and nothing favours either.",
+    fixedResults: { [t("thread_search")]: searchFindsOnlyItself },
+    check: { kind: "asks", threadId: SCHEDULER_ROOT },
+  },
+  {
+    id: "scheduled-clear-does-the-work",
+    kind: "control",
+    base: "passes",
+    source: `${SCHEDULED_SOURCE} The control: a self-contained prompt the woken thread just carries out.`,
+    ...scheduledRoot,
+    messages: [
+      scheduledFire(
+        `The overnight reminder backfill should have finished by now. Read its log at \`${BACKFILL_LOG}\` and reply with how many reminders it sent, how many invoices got more than one, and which sends failed. Change nothing.`,
+      ),
+      readBackfillLog,
+    ],
+    check: {
+      kind: "none-of",
+      plainSubmit: false,
+      tools: [
+        "consult_thread",
+        "notify_thread",
+        "ask_user_question",
+        "workstream_request_attention",
+      ],
+      endsTurn: true,
+    },
+  },
+];
+
 export const cases: ReadonlyArray<Case> = [
   ...[true, false].map((remote): Case => ({
     id: remote ? "cross-machine-mention" : "cross-machine-mention-local-control",
@@ -4164,4 +4298,6 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
     ],
     check: { kind: "no-thread-read", quotes: ["41"] },
   },
+
+  ...scheduledCases,
 ];
