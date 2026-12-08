@@ -851,7 +851,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               ? threadSearch.isPending
                 ? gt`Searching threads…` // loom: more than messages
                 : threadSearch.failed
-                  ? gt`Couldn't search thread messages`
+                  ? gt`Couldn't search threads` // loom: more than messages
                   : gt`No matching threads`
               : selectedProjectScope !== null
                 ? gt`No threads in ${{ project: selectedProjectScope.title }}`

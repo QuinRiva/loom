@@ -753,9 +753,8 @@ interface ResolveRequestedPortInput<R = NetService.NetService> {
   readonly checkPortAvailability?: PortAvailabilityCheck<R>;
 }
 
-// loom: discard a busy `--port`/ambient `T3CODE_PORT` instead of binding it. The value may be
-// the live cockpit's own port leaking into an agent shell, so honour it only when it is free;
-// otherwise the caller falls back to offset scanning.
+// loom: discard a busy explicit `--port` instead of binding it; the caller falls back to offset
+// scanning. An ambient `T3CODE_PORT` never reaches here: upstream ignores it.
 export const resolveRequestedPort = Effect.fn("dev-runner.resolveRequestedPort")(function* <
   R = NetService.NetService,
 >({
@@ -827,7 +826,7 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
     worktreePath,
   });
 
-  // loom: a busy requested/ambient port falls back to offset scanning.
+  // loom: a busy `--port` falls back to offset scanning.
   const { effectivePort, requestedPortBusy } = yield* resolveRequestedPort({
     port: input.port,
   });
