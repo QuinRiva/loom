@@ -15,11 +15,8 @@ import { isEditableFocused } from "~/lib/editableFocus";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
-// loom: 3d-4 — DT-36 addition (the body's one-line summary).
-import {
-  PendingQuestionAge, // loom: S4
-  questionSummary,
-} from "~/loom/pendingUserInputLoom";
+import { PendingQuestionAge } from "~/loom/pendingUserInputLoom"; // loom: S4
+import { markdownPlainText } from "./timelineMinimapItems"; // loom: DT-36, the body's one-line summary
 
 interface PendingUserInputPanelProps {
   pendingUserInputs: PendingUserInput[];
@@ -243,7 +240,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 className={cn("min-w-0 flex-1 truncate text-secondary-label", questionTextAlign)}
                 dir={markdownProseDirection(activeQuestion.question)}
               >
-                {questionSummary(activeQuestion.question) /* loom: the body is markdown (DT-36) */}
+                {markdownPlainText(activeQuestion.question) /* loom: markdown body (DT-36) */}
               </span>
             </>
           ) : null}
