@@ -48,6 +48,7 @@ import {
   type ThreadRowItemContent,
 } from "../threads/thread-list-v2-items";
 import { resolveThreadProviderInstance } from "../threads/thread-provider-instance";
+import { sampleLoomRowPills } from "../threads/WorkstreamBadge.loom"; // loom: chips for the two pills
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
 import { ThreadRowLayoutLanes } from "./ThreadRowLayoutLanes";
@@ -112,6 +113,11 @@ function useSampleChipContent(): ThreadRowItemContent {
       nameLabel: null,
     },
     subagents: 2,
+    // loom: the Sub-threads and Goal tasks chips
+    loom: sampleLoomRowPills({
+      mutedTextClassName: "text-foreground-tertiary",
+      mutedTintClassName: "accent-foreground-tertiary",
+    }),
     timeLabel: relativeTime(new Date(SAMPLE_NOW - 3 * HOUR).toISOString(), SAMPLE_NOW, m),
     metrics,
     tone: {
