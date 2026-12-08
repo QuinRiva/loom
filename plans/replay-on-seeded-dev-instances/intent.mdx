@@ -3,8 +3,8 @@ reader:
   who: Carl, deciding how issue 677 is fixed before anything is built
   knows: Loom as a daily user (threads, dev servers, the Replay (dev) provider in outline); not the code, the guard's history or tonight's validator findings
   after_first_screen: the free Replay turn fails on every default dev server because the copied-data guard refuses all providers; the recommendation is to let Replay alone through, since it cannot write anything; he says yes or picks another way
-kicker: "Intent brief · issue #677 · draft for your corrections · 8 Dec 2026"
-status: draft
+kicker: "Intent brief · issue #677 · approved 8 Dec 2026"
+status: approved
 manager_sessions:
   - id: 01a25192-e887-7648-8936-d95315b49f97
     name: Issue 677 intent brief
@@ -41,7 +41,7 @@ How the default dev server should treat turns. The recommended answer lets Repla
 
 **Approaches in play.**
 
-- **Let Replay alone through the guard.** Wins if Replay is what agents need on a seeded instance and real turns can stay on an unseeded one. _Recommended._
+- **Let Replay alone through the guard.** Wins if Replay is what agents need on a seeded instance and real turns can stay on an unseeded one. _Chosen._
 - **Make the guard judge each target** (let any provider run where the folder is safe). Wins if you want real paid turns on a seeded instance too, and is a separate piece of work from the free turn. Its weak point: the copy deliberately leaves out every thread still running, so the checkouts agents are editing right now are the ones it knows nothing about. Judging a folder by "not in the copied data" would let a real turn into one of them. Judging by "inside this dev server's own worktrees folder" is safe, but then real turns run only in worktrees the dev server creates, and creating one from a copied project writes a branch into your live repository. Either way the Replay picker still needs more: it starts in the current project's folder, which on a seeded instance is your real checkout, such as `/home/Carl/loom`.
 - **Only change the docs**: a seeded instance is read-only, so restart with `--no-seed` for a turn. Wins if a free turn on realistic data is rarely needed. Each agent that needs one pays a restart and loses the real sidebar it was checking against.
 - Dropped: **strip the recorded worktree folders when copying your data.** The guard decides "copied" from those folders, so this switches it off completely: a pi turn on the copied `loom` project would then run in `/home/Carl/loom`, and the boot auto-pull would `git pull` your real project folders.
@@ -49,6 +49,7 @@ How the default dev server should treat turns. The recommended answer lets Repla
 
 **Decided.**
 
+- Carl chose "Replay only; real providers stay blocked and the refusal says how to get one". Real turns on copied data are a separate issue if he needs them.
 - _Assumed:_ "Replay (dev)" means the provider the dev server registers itself: id `devReplay`, running the repository's own replay script. Picking that over a general "this provider is safe" setting, because a setting would let any provider claim it. Redirect if wrong.
 - _Assumed:_ the refusal a real provider gets on a seeded dev server names the way out (`--no-seed` or `dev:seed`). The agent that hits it then needs no issue to find the fix.
 - _Assumed:_ this lands after #661, which is what makes Replay run on a dev server at all.
