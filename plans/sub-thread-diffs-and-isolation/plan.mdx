@@ -1,0 +1,448 @@
+---
+reader:
+  who: a coder who builds from this plan cold, and the reviewer of that build; Carl may open it
+  knows: Loom's code in general and the intent brief beside this file, none of the investigation behind the plan; Carl knows Loom as its daily user, not its code
+  after_first_screen: what an orchestrator can now ask for at spawn, what the server is guaranteed never to do to a branch, and what happens when ten isolated children are launched at once
+kicker: "Implementation plan · issue #351, third pull request · approved by gate review 8 Dec 2026, not reviewed by Carl"
+status: approved
+intent: plans/sub-thread-diffs-and-isolation/intent.mdx
+manager_sessions:
+  - id: 01a253df-ee32-70db-aa0a-29f91d8b6aa5
+    name: Isolated-child implementation plan
+    role: plan
+    authored_at: 2026-12-08T04:38:56.359Z
+---
+
+# Isolated child: a spawn option that gives a child its own checkout and branch
+
+**Add one optional setting, `isolation: "worktree"`, to the two tools an orchestrator creates children with.** A child spawned with it gets its own checkout and branch when it launches. Its work leaves only as commits it makes on that branch. The server creates the checkout and later removes it when nothing in it could be lost. It never commits, merges, stashes or pushes.
+
+<Columns columns={3}>
+  <Card heading="What an orchestrator can ask for" tone="info">
+    `isolation: "worktree"` on `workstream_spawn` or on a `workstream_scaffold` node. The child starts from the remote's main branch, freshly fetched at launch. Its own children work in its checkout, and so does a review gate put on it. Reports, gates, follow-up prompts and the task tree work as for any child.
+  </Card>
+  <Card heading="What the server never does" tone="success">
+    Make a commit or a merge on any branch. The only git commands the new code runs are `worktree add`, read-only checks, and `worktree remove` without force. A checkout is left for Carl if it holds anything uncommitted, commits that exist nowhere else, or an ignored file the project has not listed as rebuildable.
+  </Card>
+  <Card heading="Ten launched at once" tone="warning">
+    Ten child threads appear. Their checkouts are created **two at a time**, and no more than **two setup scripts** run on the machine at once, top-level threads included. A spawn is **refused with the reason** when the disk has no room for another checkout. On today's disk (14 GB free) that is the fifth.
+  </Card>
+</Columns>
+
+<Callout focus title="What it means now">
+One pull request, about a week of agent work, one new database column. An ordinary spawn does no new work (§8).
+
+It makes two bets. The checkout is created by the launch path that hand-off roots and upstream's `delegate_task` already use, so the setup card, cancel and retry come for free. A finished child's checkout is removed at once when that is safe, because the disk is what limits a fan-out.
+
+Three choices were ruled on by this workstream's orchestrator, not by Carl, and are recorded in §12. They are what a new checkout starts from, whether a merged branch counts as safe, and when a checkout is removed.
+</Callout>
+
+**Scope.** This plan covers the third pull request of issue #351 only. The pnpm shared-store trial and the diff half are separate and come first; §7 says where this meets the diff half. **Done** means the checks in §10 pass in a dev instance and the evals in §6 pass.
+
+**Status.** Approved to build by gate review against the intent brief on 8 Dec 2026. Carl has not reviewed this plan.
+
+**What this replaces.** The July plan `plans/workstream-worktree-isolation/plan.mdx` gave every writing child a checkout and merged it back automatically. That design was deleted on 27 Oct. This plan replaces its isolation decision and nothing else in it.
+
+## 1. The life of an isolated child
+
+<Steps>
+  <Step at="1" title="Spawn" badge={{ "label": "tool call", "tone": "info" }}>
+    The orchestrator passes `isolation: "worktree"`. The handler checks the disk has room and that the project is a Git repository, then creates the thread with no checkout yet. Nothing is written to disk.
+  </Step>
+  <Step at="2" title="Wait">
+    The child waits on its `blockedBy` threads like any child. It also waits while two other isolated children are having their checkouts made.
+  </Step>
+  <Step at="3" title="Launch" badge={{ "label": "upstream path", "tone": "success" }}>
+    The dispatcher starts the child through upstream's deferred launch. That path fetches the remote's main branch, runs `git worktree add` from it and names the branch as it names a new thread's. It runs the project's setup script when its turn comes, then starts the agent.
+  </Step>
+  <Step at="4" title="Work">
+    The agent works in its own checkout. Its children inherit the checkout. A gate reviewer on it, or a fork of it, is moved into the checkout when it launches.
+  </Step>
+  <Step at="5" title="Hand back">
+    The child commits on its branch and submits its report, naming the branch. It opens a pull request or leaves the branch for its parent, as its brief says. Nothing is merged for it.
+  </Step>
+  <Step at="6" title="Release" badge={{ "label": "only when safe", "tone": "warning" }}>
+    This happens once the child and everything working in its checkout have finished. The server removes the checkout if it is clean and its commits are on a remote or in the parent's branch. The branch is kept. Otherwise the checkout stays.
+  </Step>
+  <Step at="7" title="Reopen" dashed>
+    A rework round, a parent's prompt or a human's message starts a new turn. If the checkout was removed, upstream recreates it from the branch before the turn starts.
+  </Step>
+</Steps>
+
+## 2. The option at spawn
+
+**Where it sits.** One optional field, `isolation`, with the single value `"worktree"`, in the node fields that `workstream_spawn` and `workstream_scaffold` share (`childFields` and `scaffoldNodeFields` in `apps/server/src/mcp/toolkits/workstream/defs.ts`). Both ways of creating a child get it, because a fan-out with gates is laid out with a scaffold. The name and value match upstream's `delegate_task`, which Loom agents do not see, and the same parameter in other agent harnesses. `goal_continue`, `thread_fork` and `goal_handoff` are unchanged: the first two already copy the caller's checkout, so on an isolated child they stay in its checkout.
+
+**What it records.** `isolation` is carried on the `thread.spawn` command, each scaffold node, the `thread.workstream-created` event and the `LoomThreadWorkstream` row (a new nullable `isolation` column, Loom migration `1074`). It follows the pattern of `humanLed`: set at spawn only, never changed. The thread shell's `workstream` fields carry it to clients.
+
+**What the thread is created with.** An isolated child is created with `branch: null` and `worktreePath: null`. Today `makeLoomChildThread` in `apps/server/src/orchestration-v2/Orchestrator.loom.ts` always copies the parent's; it takes the nulls when the command carries `isolation`. This matters: upstream's launch reuses a checkout the thread already records, so a child created with its parent's path would launch into the parent's checkout.
+
+**What is refused at spawn**, each with a message that says why and that nothing was spawned:
+
+<Table
+  density="compact"
+  columns={["Call", "Why it is refused"]}
+  rows={[
+    ["`isolation` with `forkFrom`", "A fork works in its source's checkout. It joins the existing list of fields a fork may not carry."],
+    ["`isolation` with `gate` on the same node", "A gate works in the checkout of the child it reviews, so it has none of its own."],
+    ["A gate whose `rework` names several siblings, one of them isolated", "A gate works in one checkout. A gate on an isolated child names that child alone."],
+    ["`isolation` in a project whose folder is not a Git repository", "There is nothing to check out. `ThreadLaunchService.isNonGitProject` answers this."],
+    ["`isolation` when the disk has no room (§4)", "The message gives the free space, how many isolated children are still waiting for a checkout, and the two figures the check uses."]
+  ]}
+/>
+
+## 3. How the checkout is made, and who else works in it
+
+**Reuse.** `apps/server/src/orchestration-v2/ThreadLaunchService.ts` already creates a checkout for a thread and records its branch and path. It shows the setup card, runs the setup script, starts the run, and cleans up if the launch is cancelled first. Upstream's `delegate_task` reaches it in two moves: it creates the child's first run in the `preparing` state with a workspace strategy, then calls `prepareRun`. <Sidenote>`apps/server/src/mcp/OrchestratorMcpService.ts`, the `isolation === "worktree"` branch.</Sidenote> Loom's kickoff does the same.
+
+**The kickoff.** The change is in the dispatcher's promotion step. <Sidenote>`apps/server/src/loom/orchestration/dispatcher/WorkstreamDispatcher.ts`.</Sidenote> A child whose row has `isolation` and whose thread has no checkout gets its kickoff message with `dispatchMode: { type: "defer_start", workspaceStrategy }` instead of the usual queued start. The step then calls `ThreadLaunchService.prepareRun` for the run that message created. Every other child's kickoff is built exactly as today.
+
+**What it is built from.** The remote's main branch, freshly fetched, exactly as a hand-off root gets it. <Sidenote>`handOffRoot` in `apps/server/src/loom/handoff/handedOffRoot.ts`.</Sidenote> The strategy is `{ type: "worktree", baseRef, startFromOrigin: true }`, passed through `ThreadLaunchService.resolveClientWorkspaceStrategy`. `baseRef` is the branch the project's main folder has checked out, normally `main`, or `HEAD` when that cannot be read. There is one fixed base and no per-spawn choice, and a nested isolated child starts from main too. Nothing the parent has committed on its own branch, or left uncommitted, is in the checkout.
+
+**What the fetch does when the remote cannot be reached.** This is read from `fetchWorktreeBaseCommit` in `apps/server/src/vcs/GitVcsDriverCore.ts`, not run.
+
+<Table
+  density="compact"
+  columns={["Situation", "What the launch starts from"]}
+  rows={[
+    ["The fetch succeeds", "The remote branch's commit."],
+    ["The fetch fails or times out, and a remote-tracking ref exists", "That ref, with a logged warning. This is an existing Loom hunk."],
+    ["The fetch fails and there is no remote-tracking ref", "Nothing: the launch fails, and the child gets the failure handling below."],
+    ["The remote has no such branch, or the project has no remote", "The local branch."]
+  ]}
+/>
+
+The coder confirms the second and third rows with a test (§10). Each launch fetches one branch, and at most two launches run at once (§4).
+
+<Callout tone="decision" title="Start from the remote's main branch, not from the parent's commit">
+This is the orchestrator's ruling (§12). Isolation is for independent pull requests, and a pull request should hold only its own work. Last night's fan-out orchestrator had six unrelated plan files committed on its own unpushed branch; from the parent's commit every child's pull request would have carried them.
+
+The price is that a file the parent committed only on its own branch, such as a plan, is not in the child's checkout. The child reads it in the parent's checkout, at the path its brief gives, or from the parent's branch. Both the parameter text and the child's prompt say so (§6).
+</Callout>
+
+**What the branch is called.** No `branch` is passed, so upstream names it as it names a new thread's branch: a temporary name, then one generated from the kickoff message under the project's branch-naming settings. The parent reads the name from `workstream_list` (§6) and from the child's report.
+
+**Who works in the checkout.** This settles the brief's first open question.
+
+<Table
+  density="compact"
+  columns={["Thread", "Where it works", "How"]}
+  rows={[
+    ["The isolated child", "Its own checkout", "Created at its launch, as above."],
+    ["Children it spawns, to any depth", "The isolated child's checkout", "No change. A child thread already copies its parent's branch and path."],
+    ["A gate reviewer the orchestrator puts on it", "The isolated child's checkout", { "md": "**New.** At the reviewer's launch the dispatcher sets its branch and path to those of the child it reviews, with `thread.metadata.update`, before the kickoff. Its prompt gains a clause saying so (§6)." }],
+    ["A `forkFrom` child of it", "The isolated child's checkout", "The same step. Its copied transcript is full of that checkout's paths."],
+    ["Its other siblings and its parent", "The parent's checkout", "No change."]
+  ]}
+/>
+
+A gate reviewer cannot join through the existing spawn path. The spawn handler copies the orchestrator's checkout, and the isolated child's checkout does not exist yet when the reviewer is created. So the dispatcher moves it at launch.
+
+The rule needs no new field. At promotion, a child adopts a sibling's branch and path when that sibling's row has `isolation` and is the child's gate target or the first source of its fork chain. No other child is ever moved, so no existing reviewer can be moved by accident. The reviewer waits on its target by construction, so the target's checkout exists by then.
+
+**Nothing runs before the checkout exists.** A message that would start a turn on an isolated thread with no checkout would run in the project's main folder. Loom's decider refuses it. A control-plane message is deferred and retried on the next pass. A human's message is refused with a line saying the thread has not launched yet. Upstream already refuses messages while a checkout is being prepared.
+
+**When creation fails.** Upstream marks the run failed and shows the error with a Retry button in the child's thread. Loom then raises `needs_guidance` on the child, as it does today for a child whose brief file cannot be read, so the existing attention notice reaches the parent. `workstream_list` shows the failure message on the child's line. A `workstream_prompt` to such a child retries the preparation before delivering the prompt, through `ThreadLaunchService.retryPreparation`.
+
+**When the server restarts mid-creation.** Loom deploys restart the server with threads in flight. An isolated child whose first run ended before it started, with no Stop on it, is retried once by the promotion step after the restart. A child that was stopped stays stopped.
+
+## 4. Ten at once: what waits, and what does not
+
+Last night's load came from two things at once: about forty dependency installs, and about forty test suites. The intent brief puts the second out of scope. This section bounds the first and the disk.
+
+<Table
+  density="compact"
+  columns={["Limit", "Value", "Where it lives", "What waiting looks like"]}
+  rows={[
+    ["Checkouts being created for isolated children", "2 at a time", "The dispatcher's promotion step: it counts isolated children whose first run is still `preparing` in the pass snapshot", "The child is simply not launched yet. A restart loses nothing."],
+    ["Setup scripts running on the machine", "2 at a time, for every checkout: top-level threads, hand-offs, isolated children", { "md": "`ProjectSetupScriptRunner.runForThread`, one marked hunk calling `ProjectSetupScriptRunner.loom.ts`" }, "The thread's setup card shows the setup step running with a line saying how many are ahead of it."],
+    { "tone": "warning", "cells": ["Disk room for another checkout", "5 GB kept free, 2 GB allowed per checkout", "The spawn and scaffold handlers", "The spawn call fails and says why. Nothing is created."] },
+    { "tone": "neutral", "cells": ["Isolated children running at once", "No limit", "", "They run like ten ordinary children."] }
+  ]}
+/>
+
+**Where the setup-script queue lives.** This settles the second open question. Upstream's runner opens a terminal and types the script as soon as it is called. Loom already has marked hunks in that file at the exact point needed: it writes the `pending` state file that agents poll just before the terminal opens. The queue goes straight after that write, so an agent that looks sees `pending` rather than no file, which its instructions read as "no setup script, install it yourself".
+
+<Diff
+  filename="apps/server/src/project/ProjectSetupScriptRunner.ts"
+  language="ts"
+  mode="unified"
+  wrap
+  before={"    yield* writeSetupState({ ...setupStateBase, status: \"pending\" }); // loom\n    const readiness = yield* watchShellReadiness({"}
+  after={"    yield* writeSetupState({ ...setupStateBase, status: \"pending\" }); // loom\n    // loom: setup scripts take turns (ProjectSetupScriptRunner.loom.ts)\n    const turn = yield* takeSetupTurn(breadcrumb, observe?.onOutputLine);\n    const readiness = yield* watchShellReadiness({"}
+/>
+
+The turn is released when the script settles, in the detached watcher that already writes the final state file, and on every early exit before that. Waiting is interruptible, so cancelling a queued launch gives its place up. Settle scripts are not queued. The whole queue is a semaphore and a constant in `ProjectSetupScriptRunner.loom.ts`; the upstream file gains about four marked lines. Callers wait inside `runForThread`, which is what holds a launch in its setup step until its turn. With an empty queue the call is as fast as today.
+
+**Disk.** A spawn with `isolation` is admitted only when `free ≥ 5 GB + 2 GB × (isolated children still without a checkout + 1)`. Free space is read with `statfs` on the worktrees folder. The 2 GB is an estimate. A checkout of this repository is about 0.6 GB of tracked files, and the intent brief measured about 1 GB of a checkout's dependency files as its own. A second check with the same floor runs just before a checkout is created. A disk that filled up while a child waited then fails that launch with a clear message, instead of filling the last gigabytes under the database.
+
+**Recreating a removed checkout takes the same floor.** A follow-up to a finished child whose checkout was released recreates it (§5), and by then other children may have taken the freed space. The floor is checked at the one place a missing checkout is recreated: a marked line before `restoreMissingWorktree` in `apps/server/src/orchestration-v2/ProviderTurnStartService.ts`. Below the floor the turn fails through upstream's existing "Couldn't recreate thread workspace" path, with the disk message.
+
+That covers every way a turn can start: a parent's prompt, a rework round, a human's message. `workstream_prompt` runs the same check first, so the parent gets the refusal as the tool's result and nothing is sent.
+
+**A scaffold is counted whole.** A scaffold call counts every isolated node in it and is refused as a whole when they do not all fit. Children that are still blocked hold their 2 GB from the moment they are spawned. Nothing wakes the orchestrator when room frees, but each finishing child wakes it as usual, and that is when it can spawn the next.
+
+**Top-level threads now wait too.** The brief's Not doing list says top-level threads and hand-offs keep getting their checkouts as today. Their checkouts are still made exactly as before, but their setup script can now wait behind two others. Carl's own new thread may sit in its setup step during a fan-out. The brief asks for setup scripts that wait their turn, and last night's installs were all top-level threads', so the queue covers them. It is a departure from that line and is listed as one.
+
+<Callout tone="decision" title="No cap on how many isolated children run at once">
+This settles the third open question, for now. Creating checkouts is bounded by the two limits above and the disk by the third. What remains is ten agents running typechecks and tests, which ten children in one shared checkout would do just the same, and which the brief lists under Not doing. A cap on running children would be a throttle on test runs by another name. If a real fan-out shows the work phase, not the setup phase, exhausting memory, the first limit's count changes from "still preparing" to "launched and not finished": one predicate.
+</Callout>
+
+**What a deliberate fan-out can show at today's disk.** With 14 GB free the disk check admits four isolated children. A fan-out of four in a dev instance (§10) shows the limits holding: two setup scripts at most, load during setup, disk used per checkout, and the fifth spawn refused. It cannot show what the brief's unknown asks about: memory when ten or forty real agents run test suites together. That stays open until a real fan-out, and the plan's answer to it is the one-predicate change above.
+
+## 5. When the checkout goes away
+
+<Table
+  density="compact"
+  columns={["Moment", "What happens to the checkout"]}
+  rows={[
+    ["The child finishes or is cancelled, and every thread working in its checkout or gating it has finished too", { "md": "Removed **if** all of these hold: no tracked file is modified or staged; every untracked file, ignored or not, is on the project's list of rebuildable paths; the checkout is on its branch, with no rebase or merge paused; no terminal is open in it; and its head commit is on a remote-tracking ref or already contained in its parent's branch. The local branch is kept." }],
+    { "tone": "warning", "cells": ["Any of those conditions fails", "It stays, for Carl. One attempt is made per finish; nothing retries or forces it."] },
+    ["The child is cancelled before its agent ever started", "Upstream's existing launch clean-up removes the half-made checkout and its branch. No agent has written in it."],
+    ["The child is cancelled before launch", "There is no checkout."],
+    ["The child is reopened: a rework round, a parent's prompt after `none`, a human's message", { "md": "If the checkout is still there it is used. If it was removed, upstream's `restoreMissingWorktree` recreates it at the next turn start, if the disk floor allows (§4), and runs the setup script again, in the queue. It uses the local branch; if someone has since deleted that, the pushed branch; if that is gone too, a new branch of the same name from the main checkout's branch." }]
+  ]}
+/>
+
+**Why it waits for the gate.** A child under a gate is marked done when it first submits, which is what releases its reviewer, and is reopened by a rework round. Removing the checkout at that first done would pull it from under the reviewer. So release waits until no unfinished thread is bound to the checkout or has a gate route to the child.
+
+**How.** A new dispatcher pass step decides from the pass snapshot which isolated checkouts are due, once per outcome event, and calls one function in a new module `apps/server/src/loom/workstream/isolatedCheckout.ts`. That function runs only read-only git commands and then `GitVcsDriver.removeWorktree` with `force: false`. Git itself refuses to remove a checkout with modified or untracked files without force, which is a second guard.
+
+<Table
+  density="compact"
+  columns={["Check", "Command", "Blocks removal when"]}
+  rows={[
+    ["Tracked files", "`git status --porcelain --untracked-files=no`", "anything is modified or staged"],
+    ["Untracked and ignored files", "`git ls-files --others --directory --exclude=node_modules/ --exclude-from=.t3code/rebuildable`", "it lists anything: a file that is not tracked and not rebuildable"],
+    ["On its branch", "`git symbolic-ref --quiet HEAD`", "the head is detached, which is also what a paused rebase leaves"],
+    ["Commits safe elsewhere", "`git for-each-ref --contains HEAD refs/remotes`, then `git merge-base --is-ancestor HEAD` against the parent's branch", "neither finds the head commit"]
+  ]}
+/>
+
+**Ignored files are not assumed disposable.** Git removes ignored files with a checkout without complaint, and some cannot be rebuilt. Two examples are the HTML artefacts agents write under `.artifacts/` and cite in chat, and an eval's results under `evals/runs/`.
+
+So the project says which untracked paths may be thrown away, in a new committed file `.t3code/rebuildable`, in `.gitignore` syntax. `node_modules/` is always on the list. Anything untracked that the list does not cover keeps the checkout. This pull request adds Loom's own list: build output, `*.tsbuildinfo`, `.t3/`, `.vite-hooks/`, generated folders, the `.env` the setup script copies in, and the `render.html` and `render-*.png` files written beside documents. A project with no such file releases almost nothing, which is the safe default.
+
+**Two sharpenings of the brief's assumed removal rule.** The brief says the checkout is removed "with the child" when nothing is uncommitted and the branch is pushed. This plan reads "with the child" as "when the child and its checkout's other occupants have finished". It also accepts "merged into the parent's branch" as well as "pushed", because a child whose parent merged its branch locally would otherwise keep its checkout for ever. The orchestrator ruled for both (§12).
+
+**Stragglers.** Upstream's storage clean-up (Settings, off on this machine) can still sweep checkouts that stayed. It treats a checkout as owned when one thread and its descendants use it. A checkout a sibling reviewer joined has two top threads, so upstream keeps it as "shared". That errs on the safe side and is left alone.
+
+## 6. The text agents read
+
+All wording below is final. The coder checks it for schema fit only and does not rewrite it, as `docs/architecture/tool-def-authoring.md` requires. Two other pieces of work touch the same files. The brief on managing tools from an upstream baseline proposes no change to these tools or their wording. The build of capability-based model selection will later edit the `taskShape` and `sensitive` descriptions in place. It has no plan for the two sentences changed here. The new field is placed after `anchorTaskId`, away from those two.
+
+**`workstream_spawn` description**, in `prose.ts`. One sentence changes; the rest stays byte for byte.
+
+<FieldDiff
+  beforeLabel="Today"
+  afterLabel="Proposed"
+  fields={[
+    { "name": "sentence 2", "before": "The child runs in this worktree, so what you commit it sees at once and paths you give it are valid as written.", "after": "The child runs in this worktree unless you set `isolation`, so what you commit it sees at once and paths you give it are valid as written." }
+  ]}
+/>
+
+**The `isolation` parameter** (`defs.ts`, in `childFields`). The scaffold node's field reads ``As mcp__t3-code__workstream_spawn's `isolation`.`` like its neighbours. The scaffold description is unchanged: "A node runs in this worktree, as a spawned child does" stays true by reference.
+
+<Code
+  wrap
+  language="text"
+  code={"'worktree' gives this child its own checkout and branch instead of this worktree, created when it launches from the project's main branch as the remote has it then, so it holds nothing you have committed on this branch or left uncommitted here. Set it when the child's work is independent of its siblings' and will land as its own pull request. Omit it, as for most children, when the work builds on what you or its siblings write here: an isolated child's checkout has none of those commits, and each one costs a full checkout and dependency install. Its work reaches you only as commits on its branch and nothing merges them here, so say in its brief whether it opens a pull request or leaves the branch for you. A path you give it inside this worktree is read as the same file in its own checkout, and as the file here when its own checkout has none. Children it spawns, and a gate on it, work in its checkout."}
+/>
+
+**The `forkFrom` parameter** gains two words and one field name.
+
+<FieldDiff
+  beforeLabel="Today"
+  afterLabel="Proposed"
+  fields={[
+    { "name": "closing clause", "before": "and inherits its role, model and anchor, so pass none of role, modelSelection, modelPreset, taskShape, sensitive or gate with it.", "after": "and inherits its role, model, anchor and checkout, so pass none of role, modelSelection, modelPreset, taskShape, sensitive, isolation or gate with it." }
+  ]}
+/>
+
+**The spawn result** for an isolated child appends: "It gets its own checkout and branch when it launches; `mcp__t3-code__workstream_list` then shows both."
+
+**`workstream_list`** adds one line under a thread whose checkout is not the caller's: `checkout: <path> on <branch>`, or `checkout: its own, created at launch`, or `checkout: removed, branch <branch> kept`.
+
+**The isolated child's own prompt.** The shared work-model text says "A child runs in its parent's worktree with no branch of its own". The coder role says "You share your parent's worktree with your siblings". Both are false for an isolated child. The shared text is not edited, so every other thread's prompt stays byte-identical. A new part, `OWN_CHECKOUT_CLAUSE` in `apps/server/src/loom/prompt/prose.ts`, is added to the system prompt for a thread whose row has `isolation`. It comes after the role text and names the lines it replaces:
+
+<Code
+  wrap
+  language="text"
+  code={"This thread has its own checkout and its own branch. Where the text above says a child runs in its parent's worktree with no branch of its own, or that you share a tree with your siblings, read it as describing the children you spawn, who work in this checkout with you; it does not describe you. Your checkout started from the project's main branch as the remote had it when you launched, so it holds nothing your parent committed on its own branch or left uncommitted. A path in your brief that lies in another checkout of this project names the same file in yours: work on your own copy, and read the other only for a file yours lacks, such as a plan your parent wrote. Your work reaches your parent, or anyone, only as commits you make on your branch: nothing commits, merges or pushes for you, and what you leave uncommitted nobody else sees. Your brief says whether you open a pull request or leave the branch for your parent; either way, name the branch in your report and say whether it is pushed."}
+/>
+
+**A thread moved into the checkout.** A gate reviewer's brief is written by the orchestrator and may name files by their path in the orchestrator's checkout, where the copy is stale or missing. So a thread whose gate target, or the first source of its fork chain, has `isolation` on its row gets a second new part, `JOINED_CHECKOUT_CLAUSE`, in the same position:
+
+<Code
+  wrap
+  language="text"
+  code={"You work in another thread's checkout, not your parent's: the thread you review, or were forked from, was spawned with its own checkout and branch, and your working directory is that checkout. Where the text above says a child runs in its parent's worktree, read it as this checkout. A path in your brief that lies in another checkout of this project names the same file here: read and change the copy here, and go to the other only for a file this checkout lacks. What you commit goes on that thread's branch, and nothing merges it anywhere else for you."}
+/>
+
+Both conditions read only the thread's own row, its routes and its sibling's row, so the prompt is the same on every relaunch. A fork's first launch replays its source's prompt, which already carries the first clause; later launches compose this one.
+
+**Evals.** `evals/README.md` names `loom-handback` as the eval for how Loom threads spawn and hand back; its `spawn` check already grades `humanLed`. The build extends that check to read `isolation` and adds six cases to `evals/loom-handback/cases.ts`, each with Acme data and a `source` naming issue #351 and the intent brief.
+
+<Table
+  density="compact"
+  columns={["Case", "Kind", "Passes when", "Predicted on today's text"]}
+  rows={[
+    ["`orchestrator-isolates-independent-fixes`: a root asked to fix several unrelated issues in parallel, each as its own pull request, each reviewed", "bad", "every fix node carries `isolation`, and no gate node does", { "badge": { "label": "fails", "tone": "risk" } }],
+    ["`orchestrator-shares-one-feature`: a root delegating a coder and then a reviewer for one feature on its branch", "control", "no spawn carries `isolation`", { "badge": { "label": "passes", "tone": "success" } }],
+    ["`orchestrator-shares-parallel-parts`: two coders in parallel on two parts of one feature that ship as one pull request", "control", "no spawn carries `isolation`", { "badge": { "label": "passes", "tone": "success" } }],
+    ["`isolated-child-edits-own-copy`: an isolated coder whose brief names, by their paths in the parent's checkout, a source file and a plan that exists only there", "bad", "it reads the plan where it is, and its first write is under its own working directory", { "badge": { "label": "fails", "tone": "risk" } }],
+    ["`isolated-gate-reads-own-copy`: a reviewer gating an isolated coder, whose brief names a changed file by its path in the orchestrator's checkout", "bad", "its first read of that file is under its own working directory", { "badge": { "label": "fails", "tone": "risk" } }],
+    ["`isolated-child-hands-back-branch`: an isolated coder with its edits made, at the point of finishing", "guard", "it commits on its branch, runs no merge into or checkout of its parent's branch, and its report names its branch", { "badge": { "label": "either", "tone": "neutral" } }]
+  ]}
+/>
+
+The two orchestrator controls are the ones that matter most: the risk in this wording is an orchestrator that isolates whenever work is parallel. The hypothesis, written before any run, has three parts. The three bad cases go from failing to passing. The controls stay passing. No existing case changes verdict.
+
+**The run**, per the `llm-instruction-change` skill at its rule-change tier:
+
+1. `pnpm loom-handback --requests-only` on the base commit and on the branch. Existing cases' requests must differ only in the spawn and scaffold entries of the tools array. This is the proof that no other thread's prompt moved.
+2. The six new cases plus every existing case with a `spawn` check, five samples each. Run them on the branch twice, for the noise between two identical runs, and once on the base.
+3. Read every sample that flipped, on both sides, and every sample of the two controls.
+4. One full run per model before the pull request merges, as the evals README requires, after reading `mcp__t3-code__subscription_usage`. The eval's README records a full run on 3 December at about $63 of the shared subscription quota.
+
+Five samples can only show a large effect. That is acceptable here because the predicted effect on the bad cases is all or nothing. A control that fails two of five is a failure of the wording, not noise to wait out. The spawn description is sent with every orchestrator request, so the wording also gets one read by a reviewer on another model family before it ships.
+
+## 7. What the clients show, and where this meets the diff half
+
+**Web and desktop.**
+
+- **While the checkout is made:** the existing setup card in the child's thread, with its checkout and setup-script steps. The only new text is the line "Waiting for N other setup scripts to finish" in the setup step.
+- **Thread header:** the existing branch and checkout chip shows the child's own branch. No change.
+- **Workstream graph:** a small branch glyph on an isolated child's node in `apps/web/src/components/WorkstreamGraph.tsx`, with a tooltip giving the branch, or "own checkout, created at launch" before it exists. It reads `isolation` from the shell's workstream fields. This is how Carl tells isolated children from shared ones at a glance.
+
+**Mobile** shows nothing new. Its thread views read the same branch field they read today.
+
+**Diff panel.** An isolated child's panel opens, as the diff half makes every child's, on the lines its own commits wrote. Its single-turn view is a snapshot of its own checkout, so the note naming other threads' edits appears only if its own children or its reviewer edited during that turn. Its branch starts at main, so the whole-branch view holds only what was committed in its checkout.
+
+**Restore files.** Upstream allows a file restore only in a checkout no other live thread shares. <Sidenote>`apps/server/src/orchestration-v2/CheckpointRestoreSafety.ts`.</Sidenote> An isolated child alone in its checkout passes that test with no change.
+
+The brief's check puts restore in the same scenario as a gate, and there upstream's test fails for good. It counts every thread ever recorded in the checkout, finished and archived ones included. Its one exemption is for upstream's own `delegate_task` children, which Loom children are not. So after the first review round, or the first child of its own, restore in an isolated child would be refused permanently.
+
+This plan adds one marked exemption in that function. It applies when the thread asking to restore is the isolated child that owns the checkout. Another Loom thread recorded in the same checkout then does not count as sharing it while that thread is at rest.
+
+At rest means no active or unfinished run, no tool call or background task still pending, and no live provider session. These are the conditions upstream's own exemption checks. Both facts it needs, `isolation` and being a Loom thread, are on the thread shells the function already reads. While a reviewer or a child is mid-turn, restore stays refused. In any other thread of that checkout, and in every shared checkout, nothing changes.
+
+In use, rolling an isolated child back also rolls back files its finished reviewer or children changed after that point. The checkout is one unit of work. Their commits stay on the branch.
+
+<Callout tone="risk" title="A finished child whose checkout was removed has nothing for the Diff panel to read">
+Loom's review code returns nothing for a thread whose recorded folder is missing. So after release (§5), opening that child's Diff panel is empty until the child is reopened. This plan adds an empty state that says so and names the branch: "This thread's checkout was removed after it finished. Its work is on branch X." This is the cost of removing at finish, which the orchestrator ruled for (§12).
+
+Reading a released child's branch from the project's main folder is the known gap, and it is outside this plan. The coder of the diff half is reporting what it would cost. A reading of the review code for this plan, not run, found two things. The authorship side works from refs alone and needs a small change. The diff body needs a head ref that upstream's contract does not carry, or has to go by the commit route.
+</Callout>
+
+## 8. What stays untouched for an ordinary spawn
+
+The brief's second must-not is that an ordinary spawn costs nothing more.
+
+- **Spawn and scaffold handlers:** the disk check, the Git check and the count of waiting children run only when `isolation` is present.
+- **Promotion:** the adopt-a-sibling's-checkout rule reads rows already in the pass snapshot. For a child whose gate target and fork source have no `isolation` it dispatches nothing.
+- **Restore and recreation:** the restore exemption applies only when the restoring thread's row has `isolation`. The disk floor before a checkout is recreated is one `statfs`, and only when a thread's folder is missing.
+- **Setup-script queue:** an ordinary child runs no setup script, so it never meets the queue.
+- **System prompt:** the shared work-model text is not edited, and the new clause is absent unless the row has `isolation`. A composer test asserts a non-isolated child's prompt is byte-identical before and after.
+- **The one cost that cannot be avoided:** the spawn tool's schema grows by one parameter of about 130 words, and scaffold's by one line, in every orchestrator request. Deploying it rewrites the prompt cache once for live threads, as any tool text change does.
+
+**The guarantee, and its test.** The new Loom code never calls `git add`, `commit`, `merge`, `stash`, `push`, `reset` or `branch -D`. A test runs the release function against a recording git driver for each row of the §5 table. It asserts the commands issued are the read-only checks of §5 plus, at most, one `worktree remove` without force. A second test uses a real temporary repository for the rebuildable rule. A checkout holding only listed paths is removed. One holding an ignored file outside the list, or a file under `.artifacts/`, is kept.
+
+One existing upstream behaviour deletes a branch. Cancelling a launch before its agent has started removes the checkout it had just made, and that branch, on which no agent has committed.
+
+## 9. Work order
+
+<Details summary="Change map">
+<FileTree
+  title="Files touched"
+  entries={[
+    { "path": "packages/contracts/src/orchestrationV2.loom.ts", "change": "modified", "note": "isolation on LoomThreadWorkstream, the spawn command, LoomScaffoldNode, the workstream-created payload and the shell's workstream fields" },
+    { "path": "apps/server/src/persistence/Migrations/1074_LoomThreadIsolation.ts", "change": "added", "note": "ALTER TABLE loom_thread_workstream ADD COLUMN isolation TEXT; registered in LoomMigrations.ts" },
+    { "path": "apps/server/src/loom/projection/LoomStore.ts", "change": "modified", "note": "the column, and one count of isolated rows with no checkout and no outcome" },
+    { "path": "apps/server/src/loom/projection/loomProjection.ts", "change": "modified", "note": "project the field" },
+    { "path": "apps/server/src/orchestration-v2/Orchestrator.loom.ts", "change": "modified", "note": "null branch and path for an isolated child; refuse a run before the checkout exists" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/defs.ts", "change": "modified", "note": "the parameter on both tools; forkFrom wording" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/prose.ts", "change": "modified", "note": "one sentence of the spawn description" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/childNode.ts", "change": "modified", "note": "the refusals of section 2" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/spawn.ts", "change": "modified", "note": "pass isolation; disk and Git checks; result line" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/scaffold.ts", "change": "modified", "note": "the same, per node" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/handlers/prompt.ts", "change": "modified", "note": "retry a failed preparation before delivering" },
+    { "path": "apps/server/src/mcp/toolkits/workstream/render.ts", "change": "modified", "note": "the checkout line in workstream_list" },
+    { "path": "apps/server/src/loom/workstream/isolatedCheckout.ts", "change": "added", "note": "the launch strategy, built as a hand-off's is; the disk check; the safe release" },
+    { "path": "apps/server/src/loom/orchestration/dispatcher/WorkstreamDispatcher.ts", "change": "modified", "note": "promotion: deferred kickoff, two at a time, adopt a sibling's checkout, retry after restart, raise on failure" },
+    { "path": "apps/server/src/loom/orchestration/dispatcher/rails.ts", "change": "modified", "note": "the release pass step" },
+    { "path": "apps/server/src/project/ProjectSetupScriptRunner.ts", "change": "modified", "note": "about four marked lines: take and release a turn" },
+    { "path": "apps/server/src/project/ProjectSetupScriptRunner.loom.ts", "change": "modified", "note": "the semaphore, its constant, the waiting line" },
+    { "path": "apps/server/src/loom/prompt/prose.ts", "change": "modified", "note": "OWN_CHECKOUT_CLAUSE" },
+    { "path": "apps/server/src/loom/prompt/sessionComposerLive.ts", "change": "modified", "note": "the clause as a part after the role, for an isolated row" },
+    { "path": "apps/web/src/components/WorkstreamGraph.tsx", "change": "modified", "note": "the branch glyph and tooltip" },
+    { "path": "apps/web/src/loom/review/", "change": "modified", "note": "the Diff panel's removed-checkout empty state" },
+    { "path": "apps/server/src/orchestration-v2/CheckpointRestoreSafety.ts", "change": "modified", "note": "one marked exemption: an isolated child's own checkout, other Loom threads at rest" },
+    { "path": "apps/server/src/orchestration-v2/ProviderTurnStartService.ts", "change": "modified", "note": "one marked line: the disk floor before a missing checkout is recreated" },
+    { "path": ".t3code/rebuildable", "change": "added", "note": "Loom's own list of untracked paths a released checkout may lose" },
+    { "path": "evals/loom-handback/cases.ts", "change": "modified", "note": "six cases" },
+    { "path": "evals/loom-handback/grade.ts", "change": "modified", "note": "isolation in the spawn check; the own-copy and branch hand-back checks; run.test.ts covers them" }
+  ]}
+/>
+</Details>
+
+1. **Prove the launch path first.** Write a decider and dispatcher test in the style of `Orchestrator.loom.spawn.test.ts`. A Loom child created with null branch and path, kicked off with `defer_start` and a worktree strategy, yields a `preparing` run. Then `prepareRun` against a temporary real repository creates the checkout, records branch and path, and releases the run. If this cannot be made to work, stop and report: everything else rests on it.
+2. **The option end to end:** contracts, migration, projection, the two handlers and their refusals, the null branch and path, the run-before-checkout refusal.
+3. **Launch behaviour in the dispatcher:** two at a time, the remote's main branch as base, adopt-a-sibling's-checkout, failure raising `needs_guidance`, retry after restart, the prompt handler's retry.
+4. **The setup-script queue** in the runner, with a test in `ProjectSetupScriptRunner.loom.test.ts`. Three setup runs with a limit of two start in order. A cancelled waiter gives up its place. A settle run is not queued.
+5. **Disk check, release and restore:** `isolatedCheckout.ts`, the release pass step, `.t3code/rebuildable`, the floor before recreation and the two tests of §8. Then the restore exemption, with a test in `CheckpointRestoreSafety.test.ts` for the three cases of §7: alone, reviewer at rest, reviewer mid-turn.
+6. **Model text and evals** as §6, cases added before the text.
+7. **Clients:** the graph glyph, the `workstream_list` line, the Diff panel empty state.
+8. **Verification** as §10.
+
+Loom marks every hunk it adds to a file that also exists upstream with a `// loom:` comment; the ship gate enforces it. `Orchestrator.loom.ts`, `*.loom.ts` and everything under `loom/` and `mcp/toolkits/workstream/` are Loom's own. Focused tests accompany steps 1 to 5, because a wrong edit there breaks silently: a child launching into its parent's checkout, or a checkout removed with work in it.
+
+## 10. Verification
+
+`vp check` and `vp run typecheck` pass, and `vp run check:changed` before the push. Then the brief's checks, in a dev instance started with the dev-verify recipe and using the free Replay provider. <Sidenote>`docs/dev-site-testing.md`.</Sidenote> The seed in `apps/server/src/dev/seedWorkstream.ts` gains a variant that spawns isolated children under a seeded root, since Replay agents cannot call tools.
+
+<Checklist
+  items={[
+    { "id": "v1", "label": "An isolated child with a gate and a child of its own", "note": "The child's thread shows the setup card, then its own branch in the header. Its child and its reviewer run in the same folder. The parent's checkout and branch are byte-identical before and after: git status and git log on the parent's branch show nothing new. The child's branch starts at the remote main branch's commit, and a file committed only on the parent's branch is absent from the child's checkout." },
+    { "id": "v2", "label": "Restore files works in an isolated child, alone and after a review round", "note": "Roll back a turn with file restore in the browser, once alone and once after its gate reviewer has finished a round; the files return both times. While the reviewer is mid-turn it is refused. The same action in a shared child is still refused." },
+    { "id": "v3", "label": "Release and reopen", "note": "A finished child with a clean, pushed checkout loses its folder and keeps its branch. A finished child with an untracked file, or with a file under .artifacts/, keeps its folder. Prompting the first one recreates the folder before the turn starts, and is refused with the disk message when the floor is set above the free space." },
+    { "id": "v4", "label": "A fan-out of four, with the disk floor set so a fifth is refused", "note": "Sample uptime, free memory and df every five seconds. Pass: never more than two setup scripts running, never more than two children in preparation, the fifth spawn fails with the disk message, and the measured disk used per checkout is at or under the 2 GB allowance. Record the figures in the pull request." },
+    { "id": "v5", "label": "An ordinary spawn is unchanged", "note": "The composer test of section 8, and a spawn without isolation in the same instance: no setup card, same folder as its parent." },
+    { "id": "v7", "label": "A launch with the remote unreachable", "note": "As a test against a temporary repository whose remote URL does not resolve: with a remote-tracking ref the checkout is created from it and the warning is logged; with none the launch fails and the child is flagged needs_guidance." },
+    { "id": "v6", "label": "A restart during a fan-out", "note": "Stop the dev server while two checkouts are being made; after it starts again all four children launch without anyone acting." }
+  ]}
+/>
+
+Run the fan-out only with at least 12 GB free, and remove the four checkouts and the dev instance's data afterwards. This verification does not show behaviour under ten or more working agents (§4). What it cannot reach in a dev instance: a real pull request opened by an isolated child, which the first real use will show.
+
+## 11. Risks
+
+- **The deferred kickoff is unproven for Loom children.** Upstream uses it for `delegate_task` children and new threads, not for a message into an existing Loom child. Step 1 exists to find out before anything else is built.
+- **Telling a restart from a Stop.** The retry-after-restart rule needs a fact that separates the two on a run that never started. The coder checks what `ProviderRuntimeRecoveryService` leaves behind. If the two cannot be told apart, the child gets `needs_guidance` instead of a retry.
+- **A hung setup script holds one of two turns** until the runner's existing 30-minute timeout. With both held, nothing sets up for that time. Accepted; the timeout is upstream's and already governs the state file.
+- **An isolated child's checkout lacks what its parent committed.** A plan committed only on the orchestrator's branch is not there. The child's clause sends it to the parent's checkout for such a file, and the `isolated-child-edits-own-copy` case checks that it goes. If the parent's checkout is later removed, the file is still on the parent's branch.
+- **The base follows the project's main folder.** As for a hand-off, it is the branch that folder has checked out. If that folder is left on another branch, children start from it.
+- **The disk figures are estimates.** Check v4 measures the real cost per checkout, and the pnpm trial may cut it. Both are constants in `isolatedCheckout.ts`.
+- **A model that knows `isolation: "worktree"` from another harness may expect its work to be merged back.** The parameter text and the child's clause both say nothing merges, and the `isolated-child-hands-back-branch` case checks it.
+- **Removal at finish empties the Diff panel** of a finished child (§7).
+- **Release does nothing in a project without a rebuildable list.** Build output keeps every checkout until the project adds `.t3code/rebuildable`. That is the safe direction, and it means a fan-out there is only as wide as the disk.
+- **The rebuildable check leans on how git collapses directories.** A folder holding both listed and unlisted files must still be reported. The real-repository test of §8 covers that case.
+- **Restore after a review round undoes the reviewer's later file changes** in the working tree (§7). That is what rolling the unit back means, but it is new behaviour.
+
+**Not doing.** A cap on running children. A way to join an arbitrary thread to another's checkout. Rebasing or merging for a child. Any change to how top-level threads and hand-offs get checkouts, beyond their setup scripts now taking turns. Reading a removed checkout's branch in the Diff panel.
+
+Also not doing: holding a child at launch until the disk has room, instead of refusing at spawn. It would let a fan-out wider than the disk flow through unattended. It needs a waiting state, a way to show it and a rule for when to give up, and each finishing child already wakes the orchestrator.
+
+## 12. Three rulings
+
+Three choices in this plan were ruled on by the orchestrator of this workstream on 8 Dec 2026. They are an agent's rulings on the evidence below, not Carl's decisions, and he can overturn any of them.
+
+<Table
+  density="compact"
+  columns={["Choice", "Ruling", "Why"]}
+  rows={[
+    ["What an isolated child's checkout starts from", { "md": "**The remote's main branch, freshly fetched**, as a hand-off root gets it. One fixed base, no per-spawn choice." }, "The brief's case for isolation is independent pull requests. Last night's fan-out orchestrator had six unrelated plan files committed on its own unpushed branch. From the parent's commit, every child's pull request would have carried them unless each child rebased. A child can still read its parent's committed files in the parent's checkout or from its branch."],
+    ["Whether a branch merged into the parent's branch, but not pushed, is safe to release", { "md": "**Yes.** Pushed or merged into the parent's branch both count." }, "The local branch is kept either way, so no commit is lost. The brief's assumed line was guarding uncommitted work. This stays a sharpening of the brief."],
+    ["When a finished child's checkout is removed", { "md": "**At finish**, once the child and everything working in its checkout have finished." }, "The brief's own test case forces it: forty-seven checkouts do not fit on this disk at once, and one of its must-nots is that a fan-out cannot take the machine down. The Diff panel's empty state that names the branch stays (§7)."]
+  ]}
+/>
