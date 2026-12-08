@@ -1957,7 +1957,7 @@ export default function DiffPanel({
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
           <T>Select a thread to inspect turn diffs.</T>
         </div>
-      ) : removedCheckoutBranch !== null ? ( // loom: isolated children
+      ) : removedCheckoutBranch !== null && !toolCallSelection ? ( // loom: isolated children
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
           {gt`This thread's checkout was removed after it finished. Its work is on branch ${{ branch: removedCheckoutBranch }}.`}
         </div>

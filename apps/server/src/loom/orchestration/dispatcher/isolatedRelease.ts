@@ -94,7 +94,8 @@ export const isolatedRelease: PassStep = {
       yield* perThread(
         "isolatedRelease",
         row.threadId,
-        releaseOne(ctx, row, worktreePath, attempt),
+        // perThread logs a git or filesystem failure as it does a defect, and the pass moves on.
+        releaseOne(ctx, row, worktreePath, attempt).pipe(Effect.orDie),
       );
     }
   }),

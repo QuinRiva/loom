@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off - free disk space needs statfs, which FileSystem lacks.
 /**
  * The checkout of a child spawned with `isolation: "worktree"` (sub-thread-diffs-and-isolation
  * plan §3-5): made fresh at launch when the disk has room, removed when nothing in it could be
@@ -74,7 +75,10 @@ const worktreesDiskFree = Effect.fn("loom.worktreesDiskFree")(function* () {
     ) ?? worktreesDir;
   while (true) {
     const target = directory;
-    const stats = yield* Effect.tryPromise(() => NodeFSP.statfs(target)).pipe(Effect.option);
+    const stats = yield* Effect.tryPromise({
+      try: () => NodeFSP.statfs(target),
+      catch: () => undefined,
+    }).pipe(Effect.option);
     if (Option.isSome(stats)) return stats.value.bavail * stats.value.bsize;
     if (path.dirname(target) === target) return null;
     directory = path.dirname(target);

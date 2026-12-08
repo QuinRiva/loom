@@ -379,7 +379,8 @@ describe("ProjectSetupScriptRunner (loom)", () => {
       const failed = yield* run({}).pipe(Effect.flip);
       expect(failed).toBe("terminal did not open");
       // The only turn is free again, so this does not wait.
-      yield* turns.take({});
+      const release = yield* turns.take({});
+      yield* release;
     }),
   );
 
