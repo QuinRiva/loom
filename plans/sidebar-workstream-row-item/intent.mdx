@@ -2,9 +2,9 @@
 reader:
   who: Carl, the maintainer, deciding whether Loom's two sidebar pills become an item of their own in upstream's row editor, and how that item behaves
   knows: Loom as its daily user (workstreams, goals, the sidebar); not the row editor's code, and not this issue (#635) recently
-  after_first_screen: nothing is broken today; his four answers make it two hideable editor items, Sub-threads and Goal tasks, on the title line after the title, at about six more small Loom edits per upstream pull; one question left, whether the phone gets the same items
-kicker: "Intent brief · issue #635 · four of five answers in · 8 Dec 2026"
-status: draft
+  after_first_screen: nothing is broken today; his answers make it two hideable editor items, Sub-threads and Goal tasks, on the title line after the title, the same on web and phone, at about six more small Loom edits per upstream pull
+kicker: "Intent brief · issue #635 · approved · 8 Dec 2026"
+status: approved
 ---
 
 # Loom's sidebar pills as their own items in the row editor
@@ -20,8 +20,8 @@ Nothing is broken today: with the default layout every sidebar row looks right. 
   ]}
 />
 
-<Callout focus title="What I need from you">
-One call left in the form at the end (§5): **should the phone get the same two items as web** (my pick: yes). Your four answers so far are under Decided in §3.
+<Callout focus title="Approved">
+All five questions are answered: build now, two items, hideable, on the title line after the title, the same on web and phone. Your answers are under Decided in §3; an implementation plan follows under this brief.
 </Callout>
 
 ## 1. What you see today
@@ -140,6 +140,7 @@ Your pick. Each pill is its own chip; a never-edited layout draws both just afte
 - One item or two: "Two items, Sub-threads and Goal tasks, each placed and hidden on its own".
 - Hideable: "Yes, drag to Hidden like any other item".
 - Default place: "Always on the title line, after the title".
+- Phone: "Yes, the same two items on both, on the title line after the title".
 
 _Assumed:_ the chips are labelled "Sub-threads" and "Goal tasks", and the editor preview draws sample pills for them, since the preview's threads have no real workstream.
 
@@ -198,20 +199,7 @@ Upstream's editor landed on 29 November and had seven follow-up changes to its f
 
 ## 5. Questions for you
 
-<QuestionForm
-  questions={[
-    {
-      "id": "phone-same",
-      "title": "Should the phone get the same two items as web?",
-      "subtitle": "Each device already keeps its own layout; this asks whether the phone's editor offers the two items at all.",
-      "mode": "single",
-      "options": [
-        { "id": "same", "label": "Yes, the same two items on both, on the title line after the title", "recommended": true, "detail": "On the phone the title wraps onto two lines beside the time, so the pills take width from it and more titles wrap." },
-        { "id": "web-only", "label": "Web only: on the phone the pills keep riding with Pull request" }
-      ]
-    }
-  ]}
-/>
+None left: every answer is under Decided in §3. On the phone the pills take width from the title, so more phone titles wrap onto two lines; that is accepted with the answer above.
 
 ## 6. Still unknown
 
