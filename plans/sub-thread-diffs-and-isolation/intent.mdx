@@ -2,7 +2,7 @@
 reader:
   who: Carl, deciding what to do with issue 351 (per-child diffs and isolation) before anything is built
   knows: Loom as its daily user (workstreams, children, the Diff panel, goal hand-offs, tonight's overnight run); not the code, not what has shipped in this area since he filed the issue, not tonight's measurements
-  after_first_screen: the issue is two problems; the diff half is mostly solved by the Authors view shipped on 17 Nov and needs one small finish; the isolation half rarely bites, except when fanning out independent PRs like tonight, where an opt-in child with its own checkout and branch (and no automatic merge) would have kept 47 roots as one workstream; he approves both, or keeps fan-outs as separate roots
+  after_first_screen: the issue is two problems; the diff half is mostly solved by the Authors view shipped on 17 Nov and needs one small finish; the isolation half rarely bites, except when fanning out independent PRs like tonight, where an opt-in child with its own checkout and branch (and no automatic merge) would have kept 47 roots as one workstream; it stays on git worktrees, because jj and the worktree managers leave the per-checkout dependency install untouched, and that install is what to change; he approves both, or keeps fan-outs as separate roots
 kicker: "Intent brief · issue #351 · draft for your corrections · 8 Dec 2026"
 status: draft
 manager_sessions:
@@ -18,6 +18,8 @@ manager_sessions:
 
 - **Seeing what one child changed.** Since 17 Nov the whole-branch diff names the thread behind every committed line and can narrow to one thread ("Written by"). What is left is small. A child's Diff panel should open on that child's own lines. A single-turn view should say when another thread's edits are in it, which is **about one child turn in five**. About a day.
 - **Stopping siblings colliding.** This rarely does harm in a shared checkout. Where isolation pays is fanning out independent PRs, as tonight. Offer it as an **option when spawning a child**: the child gets its own checkout and branch, and its work leaves only as commits on that branch. The server never commits or merges for it, and that automatic commit-and-merge is what leaked last time. A few days, plus setup scripts that wait their turn instead of all starting at once.
+
+- **What to build it on.** Stay on git worktrees. Jujutsu and Worktrunk both still give each child a directory that needs its own dependency install, and that install is what hurt last night. Change the install instead (§4).
 
 **Your decision:** whether to build that isolated child (recommended, after the diff finish), or keep launching fan-outs as separate top-level threads.
 
@@ -87,21 +89,44 @@ Thread history shows the cost as workarounds, not lost work. One child ran its c
 - No report or wake on completion. About 44 of 47 sent a notify they were asked to send. One opened its PR silently. One never started because its checkout preparation failed under load, and was found 35 minutes later by querying the database.
 - No gating with a rework loop. A finished root cannot be prompted, so five follow-ups became five more roots pushing to another thread's branch from fresh checkouts. Once the disk was too full for more, a child was told to commit inside finished threads' checkouts.
 - 47 goals in your sidebar, no shared task tree, briefs that each listed every sibling's scope, and a dispatcher child needed only because a hand-off inherits the caller's model.
-- Machine load. Three batches of 12 to 16 launches, each with a dependency install and then typechecks and tests, drove load to about 200 on 16 cores and used all swap. Locks left by timed-out git commands blocked branch deletion in every checkout. Each checkout cost about 2 GB of disk. Checkout creation and 40 test suites arrived together and cannot be separated. The same 40 coders in one shared checkout would still have run 40 typechecks.
+- Machine load. Three batches of 12 to 16 launches, each with a dependency install and then typechecks and tests, drove load to about 200 on 16 cores and used all swap. Locks left by timed-out git commands blocked branch deletion in every checkout. Free disk fell by about 2 GB per checkout created, with another job also writing. Checkout creation and 40 test suites arrived together and cannot be separated. The same 40 coders in one shared checkout would still have run 40 typechecks.
 
 **What the isolated child would have made of tonight:** one workstream with 47 children, each with its own checkout, branch and PR. Reports and wakes as usual, gates with rework, a follow-up as one prompt to the child that holds the context, one task tree, and nothing new in the sidebar. The disk and install cost per checkout stays the same, so setup scripts would wait their turn, a few at a time.
+
+## 4. Is git with worktrees the right base?
+
+You asked on 8 Dec: "I question whether git and worktrees are the best way to solve this. Should we consider using jujitsu or one of the many new systems for worktree like management."
+
+**Git was not what cost last night.** Every alternative still gives each agent its own directory, and that directory needs its dependencies. In one of last night's checkouts the install had linked **268,563 dependency files** into place, one by one. About 1 GB of its files are its own; the rest of the 5 GB it appears to hold is shared. Forty of those installs at once is the load that git, jj and Worktrunk would all have produced alike.
+
+<Table
+  density="compact"
+  columns={["Option", "What it is", "What it changes for an isolated child here", "Verdict"]}
+  rows={[
+    { tone: "success", cells: ["pnpm's shared dependency store", "A pnpm setting. `node_modules` becomes links into one store for the whole machine", "An install in a new checkout links each package's direct dependencies only, not 268,563 files. Works on this disk; pnpm 12.14 is installed; pnpm documents it for agents in worktrees. Helps every top-level thread's checkout too", { badge: { label: "trial first", tone: "success" } }] },
+    { cells: ["Worktrunk (the Better Stack video, 31 Oct)", "A command-line manager over plain git worktrees, for a person running agents in terminals: create, list, merge, remove, hooks", "Loom's server already creates, sets up, lists and removes checkouts. Its dependency sharing needs a copy-on-write disk format; this VM's is ext4, where its docs say it copies in full. Its pi plugin only marks which checkouts have a running session", { badge: { label: "take the idea, not the tool", tone: "neutral" } }] },
+    { tone: "warning", cells: ["Jujutsu (jj) workspaces", "Another version-control front end on the same git repository. Each workspace is a git worktree underneath", "Same directory, same install, same disk. Gains: one command rebases every child onto main and records conflicts instead of stopping. Costs: jj runs no git hooks, and this repo formats and lints on commit; the thread name the Authors view reads is added by a wrapper around `git commit`; agents know git far better", { badge: { label: "not now", tone: "warning" } }] },
+    { cells: ["GitButler virtual branches", "Sorts each agent's edits into its own branch inside one shared directory, using the agent's edit hooks", "Attribution, not isolation, with the blind spot of §2: shell edits. It also takes over the repository's branches", { badge: { label: "dropped", tone: "neutral" } }] },
+    { cells: ["Copy-on-write clone tools (clove, simgit, reef, phantom)", "Clone a prepared checkout, dependencies included, sharing disk blocks", "Need btrfs, XFS or root overlay mounts. Only worth it if the worktrees folder moves to such a disk", { badge: { label: "dropped on ext4", tone: "neutral" } }] },
+  ]}
+/>
+
+**Upstream's Jujutsu work is stalled, not merged.** The maintainer merged a pluggable version-control layer in May and opened a jj driver himself. He closed it on 30 Jul because the orchestration rewrite removed what it was built on, saying "This is not a judgement on the change itself." The community ports since then were all closed in October for lacking his sign-off on direction, the last an eight-PR stack on 26 Oct. The discussion asking for that sign-off has had no maintainer reply, and nothing since 1 Nov. Today's code has the name `jj` reserved and no driver.
+
+So a Loom jj integration would be a large fork carry, built ahead of an upstream that may land its own. If upstream's driver merges, Loom inherits it in a weekly pull, and that is the moment to revisit.
 
 **Approaches in play.**
 
 - **Diff half: a child's panel opens on its own work.** It opens on the whole-branch view, narrowed to the child's lines, with its uncommitted changes listed apart. A single-turn view names any other thread whose edit-tool edits fall in that turn. _Recommended._
 - **Diff half, alternative: a list of the child's commits, newest first, each opening its diff.** Wins if "when" matters more than "which lines survive", since the blame view shows only lines no later commit replaced.
-- **Isolation: an isolated child on request**, as in §1, built on the worktree launch that hand-off roots and upstream's own `delegate_task` already use. Setup scripts run a few at a time. _Recommended._
+- **Isolation: an isolated child on request**, as in §1, built on the worktree launch that hand-off roots and upstream's own `delegate_task` already use. It stays on git worktrees (§4). Setup scripts run a few at a time, and the install itself gets cheaper if the pnpm trial passes. _Recommended._
 - **Isolation, alternative: keep fan-outs as top-level threads** and fix their gaps one by one. Wake the caller when a handed-off thread finishes, let it prompt a finished one, pick the model at hand-off. Wins if fan-outs stay as rare as they have been, twice in two months. It rebuilds parenthood piece by piece.
 - Dropped: **filter diffs by the files a thread's edit tools touched**, because 90% of turns also change files through the shell (§2).
 - Dropped: **automatic merge-back of a child's work**, in any form (§1).
+- Dropped for now: **Jujutsu workspaces, or a worktree manager such as Worktrunk, as the base.** Neither removes the per-checkout install, and both replace machinery Loom already has (§4).
 - Dropped: **a per-thread "restore files" in a shared checkout.** A whole-tree restore cannot spare a sibling's work. Undoing one thread's work there means reverting its commits, which an agent can already do when asked.
 
-**Decided.** "being able to see which/when an thread did the work" (when filing this issue). "The whole reason we use isolated worktrees for child is *exclusively* for diff tracking back to child processes" (1 Aug).
+**Decided.** "I think we should build something like this" (8 Dec, on this brief, before asking whether git worktrees are the right base). "being able to see which/when an thread did the work" (when filing this issue). "The whole reason we use isolated worktrees for child is *exclusively* for diff tracking back to child processes" (1 Aug).
 
 - _Assumed:_ a shared checkout stays the default for every role. Isolation is chosen per spawn by the orchestrator, never imposed by the server.
 - _Assumed:_ an isolated child's own children, and a review gate on it, work in its checkout. So the unit isolated is one issue's whole subtree, as each root ran tonight.
@@ -139,6 +164,18 @@ Thread history shows the cost as workarounds, not lost work. One child ran its c
         { id: "close", label: "No; the Authors chip is enough, close the diff half" },
       ],
     },
+    {
+      id: "base",
+      title: "What should an isolated child's checkout be built on?",
+      subtitle: "Every option still gives each child a directory that needs its dependencies. They differ in who manages the directory and how the dependencies get there.",
+      mode: "single",
+      refs: [{ label: "4. Is git with worktrees the right base?", anchor: "4-is-git-with-worktrees-the-right-base" }],
+      options: [
+        { id: "git-shared-deps", label: "Git worktrees as today, and trial pnpm's shared dependency store first", detail: "About an hour in one checkout. If the mobile or desktop build rejects linked packages, fall back to installs that wait their turn.", recommended: true },
+        { id: "jj-trial", label: "Trial Jujutsu workspaces on one fan-out before deciding", detail: "Needs jj installed, rules keeping agents off git writes, and replacements for the commit hooks and the thread name on commits. Gains the one-command rebase of all children." },
+        { id: "worktrunk", label: "Adopt Worktrunk to create and remove checkouts", detail: "Replaces code Loom's server already has, and its dependency sharing does a full copy on this disk." },
+      ],
+    },
   ]}
 />
 
@@ -146,4 +183,5 @@ Thread history shows the cost as workarounds, not lost work. One child ran its c
 
 - How often you open a child's diff. Nothing records it: the server keeps about half an hour of traces, and its own turn captures call the same diff code. It does not gate either answer. If it matters, a counter on the panel would settle it within a week.
 - How much of tonight's memory exhaustion came from creating checkouts rather than from 40 test suites at once. That decides whether queueing setup scripts is enough, or whether isolated children also need a cap on how many run at once. A deliberate fan-out of ten would show it.
+- Whether everything in this repo runs with pnpm's shared dependency store: typecheck, tests, the dev server, and the mobile and desktop builds, which are the likeliest to reject linked packages. One checkout and an hour settle it. The setting is not tried here yet.
 - Whether a gate reviewer can join an isolated child's checkout through the existing spawn path, or needs the gate to say so. The plan settles it against the code.
