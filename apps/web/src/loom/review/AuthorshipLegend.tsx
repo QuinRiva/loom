@@ -73,7 +73,7 @@ export function AuthorshipLegend({
     const files = [...group.files].filter((path) => paths.has(path)).length;
     return files > 0 ? [{ group, files }] : [];
   });
-  // A child narrowed to its own lines with none here still shows its chip, so the empty diff reads.
+  // A child narrowed to its own lines with none here still shows its chip, the way back to everyone.
   const ownChip =
     authorship !== null &&
     own !== null &&
@@ -84,19 +84,16 @@ export function AuthorshipLegend({
       <div className="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-border/70 px-3 text-2xs text-muted-foreground">
         <span className="shrink-0 pe-1">Written by</span>
         {ownChip ? (
-          <>
-            <Toggle
-              variant="pill"
-              size="xs"
-              pressed
-              onPressedChange={() => authors.setFilter(null)}
-              aria-label={`Show every author's changes, not only ${own.title}'s`}
-            >
-              <span className="max-w-48 truncate">{own.title}</span>
-              <span className="tabular-nums opacity-70">0</span>
-            </Toggle>
-            <span className="shrink-0 ps-1">no committed lines from this thread here</span>
-          </>
+          <Toggle
+            variant="pill"
+            size="xs"
+            pressed
+            onPressedChange={() => authors.setFilter(null)}
+            aria-label={`Show every author's changes, not only ${own.title}'s`}
+          >
+            <span className="max-w-48 truncate">{own.title}</span>
+            <span className="tabular-nums opacity-70">0</span>
+          </Toggle>
         ) : null}
         {authorship === null ? (
           <span className="truncate">
