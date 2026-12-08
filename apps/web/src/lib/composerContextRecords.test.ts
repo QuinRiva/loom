@@ -2,6 +2,7 @@ import {
   EnvironmentId,
   MessageId,
   OrchestrationMessageContext,
+  ReviewCommentContextRecord, // loom: the mdx-anchor wire case
   ThreadId,
   type PreviewAnnotationPayload,
 } from "@t3tools/contracts";
@@ -24,6 +25,7 @@ import {
 } from "./composerContextRecords";
 
 const decodeMessageContext = Schema.decodeUnknownSync(OrchestrationMessageContext);
+const decodeReviewCommentRecord = Schema.decodeUnknownSync(ReviewCommentContextRecord); // loom:
 
 const annotation: PreviewAnnotationPayload = {
   id: "ann_1",
@@ -362,6 +364,36 @@ describe("mdx-anchor review comments", () => {
     // The id is a folded producer id, as for the line variant; everything else is lossless.
     const { id: _id, ...rest } = comment;
     expect(reviewCommentFromRecord(reviewCommentContextRecord(comment))).toMatchObject(rest);
+  });
+
+  it("keeps a text anchor whole through the wire schema", () => {
+    const { id: _id, ...textComment } = {
+      ...comment,
+      anchor: {
+        anchorKind: "text" as const,
+        textQuote: "rotating secret",
+        contextBefore: "uses a ",
+        contextAfter: " for auth",
+        sectionId: "section:data-model",
+        sectionTitle: "Data model",
+        blockType: "DataModel",
+        ambiguous: true,
+        mentions: [{ email: "a@b.co", label: "Ana", role: "pm" }],
+        x: 12,
+        y: 34,
+      },
+      quotedText: "the rotating secret used by the worker",
+    };
+    const context = buildMessageContext({
+      terminalContexts: [],
+      reviewComments: [{ id: comment.id, ...textComment }],
+      previewAnnotations: [],
+    });
+    const [record] = decodeMessageContext(context).records;
+    expect(reviewCommentFromRecord(decodeReviewCommentRecord(record))).toEqual({
+      id: expect.any(String),
+      ...textComment,
+    });
   });
 });
 

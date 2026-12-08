@@ -115,30 +115,15 @@ export class WorkspacePathNotFileError extends Schema.TaggedError<WorkspacePathN
 }
 
 /**
- * Failure of an out-of-workspace absolute read. Distinct from the workspace
- * errors because there is no workspace root to report against; the failure
- * kind is carried so the RPC boundary can classify it without re-parsing.
+ * An out-of-workspace read given a relative path. Every other failure of an absolute read is
+ * the workspace read's own error, since that read serves absolute paths in place.
  */
 export class WorkspaceAbsoluteReadError extends Schema.TaggedError<WorkspaceAbsoluteReadError>()(
   "WorkspaceAbsoluteReadError",
-  {
-    absolutePath: Schema.String,
-    resolvedPath: Schema.String,
-    failure: Schema.Literals([
-      "path_not_absolute",
-      "path_not_file",
-      "binary_file",
-      "operation_failed",
-    ]),
-    operation: Schema.optional(
-      Schema.Literals(["realpath-target", "open", "stat", "read", "close"]),
-    ),
-    operationPath: Schema.optional(Schema.String),
-    cause: Schema.optional(Schema.Defect()),
-  },
+  { absolutePath: Schema.String },
 ) {
   override get message(): string {
-    return `Absolute file read '${this.failure}' failed for '${this.absolutePath}' (resolved '${this.resolvedPath}').`;
+    return `Absolute file read needs an absolute path, not '${this.absolutePath}'.`;
   }
 }
 
@@ -204,7 +189,12 @@ export class WorkspaceFileSystem extends Context.Service<
      */
     readonly readAbsoluteFile: (
       input: ProjectReadAbsoluteFileInput,
-    ) => Effect.Effect<ProjectReadFileResult, WorkspaceAbsoluteReadError>;
+    ) => Effect.Effect<
+      ProjectReadFileResult,
+      | WorkspaceAbsoluteReadError
+      | WorkspaceFileSystemError
+      | WorkspacePaths.WorkspacePathOutsideRootError
+    >;
     /**
      * List a directory addressed by absolute path, NOT constrained to a
      * workspace root. Read-only by design — a sibling of {@link readAbsoluteFile}
@@ -259,70 +249,6 @@ export const make = Effect.gen(function* () {
   const toHostPath = (requestedPath: string) =>
     toHostDrivePath(requestedPath).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-    );
-
-  type ReadOperation = "open" | "stat" | "read" | "close";
-
-  /**
-   * Open a real (symlink-resolved) path, enforce the file/size/binary invariants
-   * shared by workspace-relative and absolute reads, and decode it as UTF-8.
-   * Callers own resolving/authorising the path and constructing their own error
-   * shapes via the `errors` factories.
-   */
-  const readTextFromRealPath = <E>(
-    realTargetPath: string,
-    resultRelativePath: string,
-    maxBytes: number,
-    errors: {
-      readonly operation: (operation: ReadOperation, cause: unknown) => E;
-      readonly notFile: () => E;
-      readonly binary: () => E;
-    },
-  ): Effect.Effect<ProjectReadFileResult, E> =>
-    Effect.acquireUseRelease(
-      Effect.tryPromise({
-        // Non-blocking so a FIFO cannot hang the open; the stat below rejects
-        // it. Regular files ignore the flag. Windows lacks it.
-        try: () =>
-          NodeFSP.open(
-            realTargetPath,
-            NodeFS.constants.O_RDONLY | (NodeFS.constants.O_NONBLOCK ?? 0),
-          ),
-        catch: (cause) => errors.operation("open", cause),
-      }),
-      (handle) =>
-        Effect.gen(function* () {
-          const stat = yield* Effect.tryPromise({
-            try: () => handle.stat(),
-            catch: (cause) => errors.operation("stat", cause),
-          });
-          if (!stat.isFile()) {
-            return yield* Effect.fail(errors.notFile());
-          }
-
-          const bytesToRead = Math.min(stat.size, maxBytes);
-          const buffer = Buffer.alloc(bytesToRead);
-          const { bytesRead } = yield* Effect.tryPromise({
-            try: () => handle.read(buffer, 0, bytesToRead, 0),
-            catch: (cause) => errors.operation("read", cause),
-          });
-          const fileBytes = buffer.subarray(0, bytesRead);
-          if (fileBytes.includes(0)) {
-            return yield* Effect.fail(errors.binary());
-          }
-
-          return {
-            relativePath: resultRelativePath,
-            contents: new TextDecoder("utf-8").decode(fileBytes),
-            byteLength: stat.size,
-            truncated: stat.size > maxBytes,
-          };
-        }),
-      (handle) =>
-        Effect.tryPromise({
-          try: () => handle.close(),
-          catch: (cause) => errors.operation("close", cause),
-        }),
     );
 
   const metadataForPath = Effect.fnUntraced(function* (requestedPath: string) {
@@ -676,54 +602,14 @@ export const make = Effect.gen(function* () {
     "WorkspaceFileSystem.readAbsoluteFile",
   )(function* (input) {
     if (!path.isAbsolute(input.absolutePath)) {
-      return yield* new WorkspaceAbsoluteReadError({
-        absolutePath: input.absolutePath,
-        resolvedPath: input.absolutePath,
-        failure: "path_not_absolute",
-      });
+      return yield* new WorkspaceAbsoluteReadError({ absolutePath: input.absolutePath });
     }
-
-    const realTargetPath = yield* Effect.tryPromise({
-      try: () => NodeFSP.realpath(input.absolutePath),
-      catch: (cause) =>
-        new WorkspaceAbsoluteReadError({
-          absolutePath: input.absolutePath,
-          resolvedPath: input.absolutePath,
-          failure: "operation_failed",
-          operation: "realpath-target",
-          operationPath: input.absolutePath,
-          cause,
-        }),
+    // The workspace read serves an absolute path in place; its folder stands in for the root.
+    return yield* readFile({
+      cwd: path.dirname(input.absolutePath),
+      relativePath: input.absolutePath,
+      ...(input.maxBytes === undefined ? {} : { maxBytes: input.maxBytes }),
     });
-
-    return yield* readTextFromRealPath<WorkspaceAbsoluteReadError>(
-      realTargetPath,
-      input.absolutePath,
-      resolveReadMaxBytes(input.maxBytes),
-      {
-        operation: (operation, cause) =>
-          new WorkspaceAbsoluteReadError({
-            absolutePath: input.absolutePath,
-            resolvedPath: realTargetPath,
-            failure: "operation_failed",
-            operation,
-            operationPath: realTargetPath,
-            cause,
-          }),
-        notFile: () =>
-          new WorkspaceAbsoluteReadError({
-            absolutePath: input.absolutePath,
-            resolvedPath: realTargetPath,
-            failure: "path_not_file",
-          }),
-        binary: () =>
-          new WorkspaceAbsoluteReadError({
-            absolutePath: input.absolutePath,
-            resolvedPath: realTargetPath,
-            failure: "binary_file",
-          }),
-      },
-    );
   });
 
   const listAbsoluteDirectory: WorkspaceFileSystem["Service"]["listAbsoluteDirectory"] = Effect.fn(

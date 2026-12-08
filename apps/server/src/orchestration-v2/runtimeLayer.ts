@@ -368,6 +368,7 @@ const layerThreadWorkspaceServiceProvided = ThreadWorkspaceService.layer.pipe(
       layerManagedProjectFoldersProvided,
       layerThreadManagementProvided,
       layerScheduledTaskProvided,
+      LoomStore.layer, // loom: a workstream root's move is refused
     ).pipe(Layer.provideMerge(layerProjectService)),
   ),
 );

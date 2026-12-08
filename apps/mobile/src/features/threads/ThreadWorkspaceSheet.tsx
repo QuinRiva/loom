@@ -19,6 +19,7 @@ import { useProject, useProjects, useThreadShell } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useCanMoveThreadWorkspace, type useMissingWorkspace } from "./useThreadWorkspace";
+import { useHasLoomChildren } from "../workstream/workstreamView.loom"; // loom
 
 type WorkspaceTarget = {
   readonly environmentId: EnvironmentId;
@@ -36,6 +37,10 @@ export function MissingWorkspaceCard({
   const gt = useGT();
   const navigation = useNavigation();
   const permitted = useCanMoveThreadWorkspace(thread.environmentId);
+  const workstreamRoot = useHasLoomChildren({
+    environmentId: thread.environmentId,
+    threadId: thread.id,
+  }); // loom: a root cannot leave its project without its sub-threads
   const canMove =
     permitted &&
     thread.archivedAt === null &&
@@ -68,7 +73,9 @@ export function MissingWorkspaceCard({
               )
             }
           />
-          <Button label={gt`Continue without project`} onPress={() => open("scratch")} />
+          {workstreamRoot ? null : ( // loom: a root cannot leave its project
+            <Button label={gt`Continue without project`} onPress={() => open("scratch")} />
+          )}
         </View>
       ) : null}
       <Button

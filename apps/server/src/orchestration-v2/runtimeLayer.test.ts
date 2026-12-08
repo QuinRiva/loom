@@ -70,6 +70,8 @@ import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom
+import { spawnChild } from "../loom/testkit/loomOrchestratorLayer.ts"; // loom
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -11108,6 +11110,8 @@ const layerScratchPromotionTest = ThreadWorkspaceService.layer.pipe(
     }),
   ),
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+  // loom: the same memoized in-memory database the orchestrator writes sidecars to
+  Layer.provide(LoomStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory))),
   Layer.provideMerge(layerProjectDeletionTest),
 );
 
@@ -11256,6 +11260,38 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
 
       const error = yield* workspace.moveWorkspace({ threadId, target }).pipe(Effect.flip);
       assert.match(error.message, /Finish or stop/);
+    }).pipe(Effect.scoped),
+  );
+
+  // loom: moving only the root would leave its sub-threads and goal in the old project
+  it.effect("refuses to move a workstream root but moves a thread without sub-threads", () =>
+    Effect.gen(function* () {
+      const workspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
+      const projects = yield* ProjectService.ProjectService;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const destination = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-root-move-" });
+      const newProjectId = ProjectId.make("move-root-destination");
+      yield* projects.create({
+        commandId: CommandId.make("move-root-project"),
+        projectId: newProjectId,
+        title: "Destination",
+        workspaceRoot: destination,
+      });
+      const { folder, createThread } = yield* setup("workstream-root");
+      const rootId = yield* createThread("root", folder);
+      const plainId = yield* createThread("plain", `${folder}-plain`);
+      yield* spawnChild({
+        parentThreadId: rootId,
+        threadId: ThreadId.make("move-root-child"),
+        projectId: SCRATCH_PROJECT_ID,
+      });
+      const target = { type: "project", projectId: newProjectId } as const;
+
+      const error = yield* workspace.moveWorkspace({ threadId: rootId, target }).pipe(Effect.flip);
+      assert.match(error.message, /sub-threads/);
+      assert.equal((yield* shellOf(rootId))?.projectId, SCRATCH_PROJECT_ID);
+      const moved = yield* workspace.moveWorkspace({ threadId: plainId, target });
+      assert.equal(moved.projectId, newProjectId);
     }).pipe(Effect.scoped),
   );
 

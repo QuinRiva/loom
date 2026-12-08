@@ -46,6 +46,7 @@ import {
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
 import { readLoomGoal } from "../loom/loomGoalState"; // loom: goal submenu
+import { readHasLoomChildren } from "../loom/loomChildren"; // loom
 import { showWithLoomGoalMenu, useLoomGoalActions } from "../loom/sidebarGoalActions"; // loom
 import { shareOrigin } from "../loom/shareOrigin"; // loom: copied links open on this server
 import {
@@ -166,6 +167,7 @@ export function useThreadActionMenu(input: {
       canShareWithGuest,
       canMoveWorkspace:
         thread.lineage.relationshipToParent !== "subagent" &&
+        !readHasLoomChildren(threadRef) && // loom: a root's sub-threads cannot follow it
         threadCanStartHandoff(thread.handoff) &&
         readCanMoveThreadWorkspace(threadRef.environmentId),
       canContinueElsewhere:

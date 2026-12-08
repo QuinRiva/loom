@@ -5,7 +5,6 @@ import {
   type PullRequestReviewPosition,
 } from "@t3tools/contracts";
 import type { FileDiffMetadata, SelectedLineRange, SelectionSide } from "@pierre/diffs";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
   type DiffExcerptLine,
@@ -14,7 +13,6 @@ import {
 } from "@t3tools/shared/diffExcerpt";
 
 import { isLineInFileDiff } from "./components/pullRequest/pullRequestDiff.logic";
-import { planCommentAnchorDetails } from "@t3tools/shared/planCommentAnchor.loom";
 
 // loom: MDX plan-comment anchors alongside line/diff review comments.
 /**
@@ -66,186 +64,6 @@ export const ReviewCommentContextSchema = Schema.Union([
 export type LineReviewCommentContext = typeof LineReviewCommentContextSchema.Type;
 export type MdxAnchorReviewCommentContext = typeof MdxAnchorReviewCommentContextSchema.Type;
 export type ReviewCommentContext = typeof ReviewCommentContextSchema.Type;
-export type ReviewCommentMessageSegment =
-  | {
-      readonly kind: "text";
-      readonly id: string;
-      readonly text: string;
-    }
-  | {
-      readonly kind: "review-comment";
-      readonly comment: ReviewCommentContext;
-    };
-
-const REVIEW_COMMENT_BLOCK_PATTERN = /<review_comment\b([^>]*)>\s*([\s\S]*?)<\/review_comment>/g;
-const REVIEW_COMMENT_ATTRIBUTE_PATTERN = /([a-zA-Z][a-zA-Z0-9_-]*)="([^"]*)"/g;
-const REVIEW_COMMENT_FENCE_PATTERN = /(`{3,})([^\s`]*)[^\n]*\n([\s\S]*?)\n\1/g;
-
-function escapeReviewCommentAttribute(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-function unescapeReviewCommentAttribute(value: string): string {
-  return value
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&");
-}
-
-function readReviewCommentAttributes(rawAttributes: string): Record<string, string> {
-  const attributes: Record<string, string> = {};
-  for (const match of rawAttributes.matchAll(REVIEW_COMMENT_ATTRIBUTE_PATTERN)) {
-    attributes[match[1]!] = unescapeReviewCommentAttribute(match[2] ?? "");
-  }
-  return attributes;
-}
-
-function readNonNegativeInteger(value: string | undefined): number | null {
-  if (value === undefined || !/^\d+$/.test(value)) {
-    return null;
-  }
-  return Number(value);
-}
-
-function extractReviewCommentBody(rawBody: string): {
-  text: string;
-  language: string;
-  contents: string;
-} {
-  const matches = Array.from(rawBody.matchAll(REVIEW_COMMENT_FENCE_PATTERN));
-  const match = matches.at(-1);
-  const fenceIndex = match?.index;
-  return {
-    text: rawBody.slice(0, fenceIndex ?? rawBody.length).trim(),
-    language: match?.[2]?.trim() || "diff",
-    contents: match?.[3] ?? "",
-  };
-}
-
-const decodePlanCommentAnchor = Schema.decodeUnknownOption(PlanCommentAnchor);
-
-function parseMdxAnchorReviewComment(
-  attributes: Record<string, string>,
-  rawBody: string,
-  index: number,
-): MdxAnchorReviewCommentContext | null {
-  const filePath = attributes.filePath?.trim();
-  const sectionId = attributes.sectionId?.trim();
-  const rawAnchor = attributes.anchor;
-  if (!filePath || !sectionId || !rawAnchor) {
-    return null;
-  }
-  let parsedAnchor: unknown;
-  try {
-    parsedAnchor = JSON.parse(rawAnchor);
-  } catch {
-    return null;
-  }
-  const decoded = decodePlanCommentAnchor(parsedAnchor);
-  if (Option.isNone(decoded)) {
-    return null;
-  }
-  // The agent-facing detail block is rendered after the quoted-passage fence and
-  // is derived from the anchor, so we recover the reviewer's text (before the
-  // fence) and the quoted passage (fence contents) and drop the trailing prose.
-  const body = extractReviewCommentBody(rawBody);
-  return {
-    kind: "mdx-anchor",
-    id: attributes.id?.trim() || `review-comment:${index}:${sectionId}:${filePath}`,
-    sectionId,
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- loom: a section label in the agent's context, not UI copy
-    sectionTitle: attributes.sectionTitle?.trim() || "Review",
-    filePath,
-    rangeLabel: attributes.rangeLabel?.trim() || "annotation",
-    text: body.text,
-    anchor: decoded.value,
-    quotedText: body.contents,
-  };
-}
-
-function parseReviewCommentContext(
-  rawAttributes: string,
-  rawBody: string,
-  index: number,
-): ReviewCommentContext | null {
-  const attributes = readReviewCommentAttributes(rawAttributes);
-  if (attributes.kind === "mdx-anchor") {
-    return parseMdxAnchorReviewComment(attributes, rawBody, index);
-  }
-  const startIndex = readNonNegativeInteger(attributes.startIndex);
-  const endIndex = readNonNegativeInteger(attributes.endIndex);
-  const filePath = attributes.filePath?.trim();
-  const sectionId = attributes.sectionId?.trim();
-  if (!filePath || !sectionId || startIndex === null || endIndex === null) {
-    return null;
-  }
-  const body = extractReviewCommentBody(rawBody);
-
-  return {
-    kind: "line",
-    id: `review-comment:${index}:${sectionId}:${filePath}:${startIndex}:${endIndex}`,
-    sectionId,
-    // oxlint-disable-next-line t3code/no-untranslated-copy -- loom: a section label in the agent's context, not UI copy
-    sectionTitle: attributes.sectionTitle?.trim() || "Review",
-    filePath,
-    startIndex: Math.min(startIndex, endIndex),
-    endIndex: Math.max(startIndex, endIndex),
-    rangeLabel: attributes.rangeLabel?.trim() || "line",
-    text: body.text,
-    diff: body.contents,
-    fenceLanguage: body.language,
-  };
-}
-
-export function parseReviewCommentMessageSegments(
-  value: string,
-): ReadonlyArray<ReviewCommentMessageSegment> {
-  const segments: ReviewCommentMessageSegment[] = [];
-  let cursor = 0;
-  let parsedCommentIndex = 0;
-
-  for (const match of value.matchAll(REVIEW_COMMENT_BLOCK_PATTERN)) {
-    const matchIndex = match.index ?? 0;
-    const beforeText = value.slice(cursor, matchIndex);
-    if (beforeText.length > 0) {
-      segments.push({
-        kind: "text",
-        id: `review-comment-text:${cursor}`,
-        text: beforeText,
-      });
-    }
-
-    const comment = parseReviewCommentContext(match[1] ?? "", match[2] ?? "", parsedCommentIndex);
-    if (comment) {
-      segments.push({ kind: "review-comment", comment });
-      parsedCommentIndex += 1;
-    } else {
-      segments.push({
-        kind: "text",
-        id: `review-comment-invalid:${matchIndex}`,
-        text: match[0],
-      });
-    }
-
-    cursor = matchIndex + match[0].length;
-  }
-
-  const rest = value.slice(cursor);
-  if (rest.length > 0) {
-    segments.push({
-      kind: "text",
-      id: `review-comment-text:${cursor}`,
-      text: rest,
-    });
-  }
-
-  return segments;
-}
 
 export function formatReviewCommentFence(language: string, contents: string): string {
   const longestBacktickRun = Math.max(
@@ -254,68 +72,6 @@ export function formatReviewCommentFence(language: string, contents: string): st
   );
   const fence = "`".repeat(Math.max(3, longestBacktickRun + 1));
   return [`${fence}${language}`, contents.trimEnd(), fence].join("\n");
-}
-
-/**
- * loom: laid out like the line variant (attributes, reviewer text, fenced evidence). The
- * escaped-JSON `anchor="…"` attribute is the lossless round-trip truth; the anchor detail
- * block after the fence is agent-facing prose derived from it and ignored on parse.
- */
-function formatMdxAnchorReviewComment(comment: MdxAnchorReviewCommentContext): string {
-  const details = planCommentAnchorDetails(comment.anchor);
-  const fenceLanguage = inferReviewCommentFenceLanguage(comment.filePath);
-  const body = [
-    comment.text.trim(),
-    formatReviewCommentFence(fenceLanguage, comment.quotedText),
-    details.length > 0 ? details.join("\n") : "",
-  ]
-    .filter((part) => part.length > 0)
-    .join("\n\n");
-  return [
-    [
-      "<review_comment",
-      ` kind="mdx-anchor"`,
-      ` id="${escapeReviewCommentAttribute(comment.id)}"`,
-      ` sectionId="${escapeReviewCommentAttribute(comment.sectionId)}"`,
-      ` sectionTitle="${escapeReviewCommentAttribute(comment.sectionTitle)}"`,
-      ` filePath="${escapeReviewCommentAttribute(comment.filePath)}"`,
-      ` rangeLabel="${escapeReviewCommentAttribute(comment.rangeLabel)}"`,
-      ` anchor="${escapeReviewCommentAttribute(JSON.stringify(comment.anchor))}"`,
-      ">",
-    ].join(""),
-    body,
-    "</review_comment>",
-  ].join("\n");
-}
-
-/**
- * loom: the parser ends an attachment at the first `</review_comment>`, so a comment carrying
- * one would spill into the prompt and could forge an attachment naming any file. Pull request
- * review bodies come from whoever wrote them, not just the local reader.
- */
-function neutralizeReviewCommentTags(text: string): string {
-  return text.replace(/<(?=\/?review_comment\b)/giu, "&lt;");
-}
-
-export function formatReviewCommentContext(comment: ReviewCommentContext): string {
-  if (comment.kind === "mdx-anchor") {
-    return formatMdxAnchorReviewComment(comment);
-  }
-  return [
-    [
-      "<review_comment",
-      ` sectionId="${escapeReviewCommentAttribute(comment.sectionId)}"`,
-      ` sectionTitle="${escapeReviewCommentAttribute(comment.sectionTitle)}"`,
-      ` filePath="${escapeReviewCommentAttribute(comment.filePath)}"`,
-      ` startIndex="${comment.startIndex}"`,
-      ` endIndex="${comment.endIndex}"`,
-      ` rangeLabel="${escapeReviewCommentAttribute(comment.rangeLabel)}"`,
-      ">",
-    ].join(""),
-    neutralizeReviewCommentTags(comment.text.trim()),
-    formatReviewCommentFence(comment.fenceLanguage ?? "diff", comment.diff),
-    "</review_comment>",
-  ].join("\n");
 }
 
 export function buildFileReviewComment(input: {
