@@ -17,7 +17,7 @@ import {
 import * as Effect from "effect/Effect";
 
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";
-import { diskRoomRefusal } from "../../../../loom/workstream/isolatedCheckout.ts";
+import { diskRoomRefusal } from "../../../../loom/workstream/diskFloor.ts";
 import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
 import {
   findGoalTask,

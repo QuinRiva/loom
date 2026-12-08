@@ -21,7 +21,8 @@ import { OrchestratorV2 } from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
 import { WorktreeSetupTracker } from "../../../project/WorktreeSetupTracker.ts";
-import { diskRoomRefusal, freshWorktreeStrategy } from "../../workstream/isolatedCheckout.ts";
+import { diskRoomRefusal } from "../../workstream/diskFloor.ts";
+import { freshWorktreeStrategy } from "../../workstream/isolatedCheckout.ts";
 import { landed, type PassContext } from "./WorkstreamDispatcher.ts";
 
 /** Isolated children whose checkouts are being made at once; the rest wait unlaunched. */

@@ -14,12 +14,8 @@ import * as ServerConfig from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../../vcs/VcsProcess.ts";
-import {
-  checkRecreationRoom,
-  DiskFloorBytes,
-  diskRoomRefusal,
-  releaseIsolatedCheckout,
-} from "./isolatedCheckout.ts";
+import { checkRecreationRoom, DiskFloorBytes, diskRoomRefusal } from "./diskFloor.ts";
+import { releaseIsolatedCheckout } from "./isolatedCheckout.ts";
 
 const Platform = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const ConfigLayer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-loom-release-" }).pipe(

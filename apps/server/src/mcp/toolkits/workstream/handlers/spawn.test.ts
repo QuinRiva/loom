@@ -21,7 +21,7 @@ import * as Orchestrator from "../../../../orchestration-v2/Orchestrator.ts";
 import * as GitWorkflowService from "../../../../git/GitWorkflowService.ts";
 import { HandoffDuplicateJudge } from "../../../../loom/handoff/handoffDuplicates.ts";
 import { LoomThreadConsult } from "../../../../loom/workstream/consult.ts";
-import { DiskFloorBytes } from "../../../../loom/workstream/isolatedCheckout.ts";
+import { DiskFloorBytes } from "../../../../loom/workstream/diskFloor.ts";
 import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
 import { callAs, HandlerTestLayer, makeHandlerTestLayer, spawnedId } from "./handlers.testkit.ts";
 

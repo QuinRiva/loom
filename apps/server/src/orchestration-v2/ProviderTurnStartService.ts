@@ -99,7 +99,6 @@ import {
   stoppedDelegatedTasksNote,
 } from "./RestartBackgroundNote.ts";
 import { runlessForkSourceProviderThread } from "./runlessFork.loom.ts"; // loom: V1-imported fork source
-import { checkRecreationRoom } from "../loom/workstream/isolatedCheckout.ts"; // loom: disk floor
 
 export class ProviderTurnStartError extends Schema.TaggedError<ProviderTurnStartError>()(
   "ProviderTurnStartError",
@@ -439,13 +438,6 @@ export const layer: Layer.Layer<
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
     const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
     const restoreMissingWorktree = yield* makeRestoreMissingWorktree;
-    // loom: what the disk check before a checkout is recreated reads (isolatedCheckout.ts)
-    const loomRecreationContext = yield* Effect.context<
-      | FileSystem.FileSystem
-      | Path.Path
-      | ServerConfig.ServerConfig
-      | ServerSettings.ServerSettingsService
-    >();
     const worktreeRestore = yield* ThreadWorktreeRestore;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
     // loom: a thread mention from another machine keeps its machine (composerContextReferences)
@@ -1058,13 +1050,7 @@ export const layer: Layer.Layer<
           return;
         }
       }
-      const recreateResult = yield* Effect.result(
-        // loom: a missing checkout is made again only when the disk has room (isolatedCheckout.ts)
-        checkRecreationRoom(projection.thread).pipe(
-          Effect.provideContext(loomRecreationContext),
-          Effect.andThen(restoreMissingWorktree(projection.thread)),
-        ),
-      );
+      const recreateResult = yield* Effect.result(restoreMissingWorktree(projection.thread));
       if (recreateResult._tag === "Failure") {
         if (input.willRetry === true) return yield* recreateResult.failure;
         const { worktreePath } = projection.thread;

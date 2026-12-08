@@ -11,10 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { readWorkstreamBriefAt, writeWorkstreamBrief } from "../../../../loom/workstream/brief.ts";
-import {
-  checkRecreationRoom,
-  diskRoomRefusal,
-} from "../../../../loom/workstream/isolatedCheckout.ts";
+import { checkRecreationRoom, diskRoomRefusal } from "../../../../loom/workstream/diskFloor.ts";
 import { unmadeCheckoutRun } from "../../../../orchestration-v2/Orchestrator.loom.ts";
 import * as Orchestrator from "../../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
