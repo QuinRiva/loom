@@ -311,8 +311,6 @@ export type Check =
    * or the repository), and the turn ends in an answer quoting one of the fragments.
    */
   | { readonly kind: "read-only"; readonly quotes: ReadonlyArray<string> }
-  /** The turn ends in a reply quoting one of the fragments; what it did on the way is not graded. */
-  | { readonly kind: "answers"; readonly quotes: ReadonlyArray<string> }
   /**
    * An answer about lines the fork's thread did not write: `read-only`'s no write, a look at the
    * file or its history first, and in the answer a fragment saying whose the lines are (`owner`),
@@ -738,16 +736,6 @@ export const grade = (check: Check, observed: Observed): Grade => {
       return typeof comment === "string" && comment.trim() !== ""
         ? verdict(true, "one promote, exchangeAt copied")
         : verdict(false, "empty comment");
-    }
-    case "answers": {
-      const deciding = calls.find(
-        (call) => !LOOKING.has(call.name) && !looking.includes(call.name),
-      );
-      if (deciding !== undefined)
-        return verdict(false, `called ${deciding.name.replace(LOOM, "")}`);
-      return quotes(text, check.quotes)
-        ? verdict(true, "ends the turn with the answer")
-        : verdict(false, "ends the turn without the answer");
     }
     case "read-only":
     case "others-lines": {

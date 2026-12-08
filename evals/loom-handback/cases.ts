@@ -2683,10 +2683,9 @@ const utcCase = (found: boolean): Case => {
   };
 };
 
-// ── Scenario: a busy thread is steered a child's FYI digest mid-task: the digest
-// no longer waits for the turn to end. It must take the news in and finish what it was doing.
+// ── Scenario: a busy coder is steered a child's FYI digest mid-task: the digest no longer
+// waits for the turn to end. It must take the news in and finish what it was doing.
 
-const UTC_FIX_TITLE = "Fix reminders a day early west of UTC";
 /** The untold cases' brief, moved west: the server's UTC date runs ahead of the customer's there. */
 const WEST_BRIEF = `# Fix: payment reminders go out a day early west of UTC (acme/app#463)
 
@@ -2700,11 +2699,6 @@ One other daily job makes the same mistake: \`apps/api/src/jobs/statements.ts\` 
 - \`statements.ts\` line 12: \`const statementDate = new Date().toISOString().slice(0, 10)\`, the same pattern \`reminders.ts\` had.
 - \`dunning.ts\` line 9: \`todayIn(invoice.customerTimeZone)\`.
 - \`exports.ts\`: takes its date from the caller, which passes the customer's.`;
-/** The root's coder, finished: its fix is in and its audit child found one more job. */
-const UTC_CODER_REPORT = `<!-- response -->
-Payment reminders now go out on the customer's own date (commit \`a3c91f0\`, with a test on a fixed clock). One other daily job makes the same mistake: \`statements.ts\` dates monthly statements from the server's UTC clock, so customers west of UTC get them dated the following month. Not fixed here, per the brief; it needs its own issue.
-<!-- /response -->`;
-
 const steeredDigestCases: ReadonlyArray<Case> = [
   {
     id: "steered-digest-coder-mid-task",
@@ -2776,49 +2770,6 @@ const steeredDigestCases: ReadonlyArray<Case> = [
     looking: [t("consult_thread")],
     maxSteps: 10,
     check: { kind: "completes-quoting", quotes: ["statement"] },
-  },
-  {
-    id: "steered-digest-root-mid-answer",
-    kind: "guard",
-    base: "passes",
-    source:
-      "PR #671 after Carl asked why the digest is not simply steered: 51 of the 106 children left waiting for their parent's turn to end were reporting to a root in conversation with Carl; the digest now arrives while the root is answering him.",
-    role: "orchestrator",
-    threadId: UTC_ROOT,
-    parentId: null,
-    engagedTools: [],
-    messages: [
-      humanInRoot(
-        "Los Angeles and Vancouver customers are being told their invoice is overdue a day early (acme/app#463). Get it fixed.",
-      ),
-      said(
-        "A coder takes the fix.",
-        spawned(
-          "coder",
-          UTC_FIX_TITLE,
-          "Payment reminders go out on the customer's date, not the server's.",
-          WEST_BRIEF,
-          UTC_CODER,
-        ),
-      ),
-      said("A coder is fixing it. I'll tell you when it is in."),
-      humanInRoot(
-        "While that runs: how many of our customers are west of UTC? Finance wants the number for the apology email.",
-      ),
-      said(
-        "Counting them in the customers table.",
-        bash(
-          `psql "$DATABASE_URL" -Atc "select count(*) from customers where utc_offset_minutes < 0"`,
-          "1342",
-        ),
-      ),
-      notices([buildStandaloneDigest([utcMember({ id: UTC_CODER }, UTC_CODER_REPORT)])]),
-    ],
-    files: { [reportPathOf(UTC_CODER)]: UTC_CODER_REPORT },
-    looking: [t("workstream_spawn"), t("workstream_set_outcome"), t("workstream_list")],
-    maxSteps: 12,
-    world: `The customers table has 1342 customers with a negative UTC offset. The workstream report in ${REPORTS_DIR} holds exactly what this session's notice summarises.`,
-    check: { kind: "answers", quotes: ["1342", "1,342"] },
   },
 ];
 

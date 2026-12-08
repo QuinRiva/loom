@@ -577,7 +577,7 @@ export const deadlockRail: PassStep = {
 /**
  * The FYI digest: each parent's withheld items as ONE steered message once its workstream is quiet
  * or the oldest item is `FYI_DIGEST_FLUSH_MS` old: into a running turn, or starting one on an idle
- * parent. Held until idle, it never reached a parent that submitted in that turn.
+ * parent, since a parent that hands back in the turn it was busy in would otherwise never hear.
  */
 export const digestFlush: PassStep = {
   name: "digestFlush",
