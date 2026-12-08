@@ -8,8 +8,8 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-# The launcher lives for weeks and its release folder is pruned under it; the runner starts
-# each server from its own release.
+# The launcher lives for weeks while releases come and go (after-accept keeps the folder it was
+# started from); the runner starts each server from its own release.
 WorkingDirectory=%h
 Environment=T3CODE_HOME=/home/Carl/.t3/cockpit
 Environment=T3CODE_PORT=13900
