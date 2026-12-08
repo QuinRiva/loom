@@ -1,0 +1,397 @@
+---
+kicker: "Review · PR #666 and how Loom exposes tools to its agents · read against pi's transcripts, 21 Sep to 8 Dec 2026, and the last nine upstream pulls"
+reader:
+  who: Carl, Loom's maintainer, with PR #666 open and PR #675 approved, deciding whether #666 merges and whether the way Loom exposes tools needs rework now that upstream has changed its own
+  knows: Loom as a user (roles, tools an agent holds or has to search for, the weekly upstream pulls, the proxy and its cache); none of the tool code, the validators' reports or the pull records
+  after_first_screen: merge #666; the cache rewrite has been live on Loom twice and will come back a third time unless something checks the property itself, which is a day and a half of work; the layering is sound and needs no redesign, because Loom moved onto upstream's mechanisms in October and what it still carries has no upstream equivalent
+---
+
+# Merge #666. The layering is sound; what is missing is a check on the one property that keeps breaking
+
+**Merge #666 as it stands.** Your memory is right: #412 fixed this symptom in October. It came back on 2 December by a different route and has rewritten a thread's whole cache **21 times, about $45**. **$21 of that was the overnight orchestrator's own thread this morning.**
+
+**#666 will not be the last time** as things stand. Each fix tested its own cause. None tests what matters: that loading a tool leaves the start of the next request unchanged. A further way to break it is already in the tree.
+
+**The tool layering is not the problem and needs no redesign.** Loom moved onto upstream's tool mechanisms in October. What it still carries has no upstream equivalent and costs about a line of work per pull. The work to commission is **two guards, about a day and a half**.
+
+<Stats
+  items={[
+    {
+      value: "460 · $572",
+      label: "First time: 21 Sep to 20 Oct",
+      tone: "risk",
+      detail: "Cache rewrites after a tool-list change. Four weeks from the first on record to the fix",
+    },
+    {
+      value: "2 of 821",
+      label: "After #412: 26 Oct to 29 Nov",
+      tone: "success",
+      detail: "Tool-list changes on a live cache that rewrote it. The October fix held",
+    },
+    {
+      value: "21 · $45",
+      label: "Second time: 2 Dec to now",
+      tone: "risk",
+      detail: "17 threads in 8 days. Found on day 6, by a researcher looking at something else",
+    },
+    {
+      value: "~1.5 days",
+      label: "The two guards",
+      tone: "info",
+      detail: "A test of the property on real pi, and a daily count from the transcripts",
+    },
+  ]}
+/>
+
+<Callout tone="decision" title="What it means now" focus>
+  None of this is urgent in money: the rewrites are about 1% of spend since the deploy, and #666 stops the current ones. The reason to act is that the symptom has now cost two investigations and would have been one line on a daily report both times. **Three decisions are at the end (§7):** merge #666, commission the two guards, and leave the layering as it is. A card left unmarked takes its recommendation, except that nothing merges without your word.
+</Callout>
+
+Dollar figures are pi's price for the tokens, the same currency the proxy reports. Times are Sydney time.
+
+## 1. The record: every tool-list change since September, and whether the next request paid for it
+
+pi writes a line to a thread's transcript whenever its tool list changes, and records the cache figures of every request. I read all 540,000 requests since July. A request counts here when the thread's cache was still alive and the thread held at least 30,000 tokens. Alive means the previous request was under 4.5 minutes earlier, or 55 on the one-hour cache. The request "rewrote" when it read under a quarter of that back from cache and wrote more than half of it again.
+
+<Table
+  density="compact"
+  columns={["Week of", "Tool-list changes on a live cache", "Rewrote the cache", "Cache writes on those", "What was live"]}
+  align={["left", "right", "right", "right", "left"]}
+  rows={[
+    { tone: "risk", cells: ["21 Sep", "113", "76", "$108", "pi starts recording tool changes; earlier weeks cannot be judged"] },
+    { tone: "risk", cells: ["28 Sep", "95", "90", "$123", ""] },
+    { tone: "risk", cells: ["5 Oct", "76", "71", "$96", ""] },
+    { tone: "risk", cells: ["12 Oct", "242", "184", "$183", "Pull 10 on 13 Oct: every role now finds its extra tools by search, so loads treble"] },
+    { tone: "warning", cells: ["19 Oct", "97", "39", "$63", "#412 merged 20 Oct. 38 rewrites on the 19th, 7 on the 20th, 1 on the 21st"] },
+    { tone: "success", cells: ["26 Oct", "168", "1", "$6", ""] },
+    { tone: "success", cells: ["2 Nov", "223", "1", "$1", ""] },
+    { tone: "success", cells: ["9 Nov", "155", "0", "$0", ""] },
+    { tone: "success", cells: ["16 Nov", "125", "0", "$0", ""] },
+    { tone: "success", cells: ["23 Nov", "150", "0", "$0", "Pull 16 live"] },
+    { tone: "risk", cells: ["30 Nov", "93", "13", "$21", "Pull 17 deployed 2 Dec, 08:44"] },
+    { tone: "risk", cells: ["7 Dec (two days)", "71", "8", "$25", "The overnight burn-down"] },
+  ]}
+/>
+
+Two things in this table answer your question about #666.
+
+**It has been live on Loom twice.** The first run is the one #412 ended. The second began with the pull 17 deploy. There is a third fix on record, but it was upstream repairing a fault of its own before it reached Loom (§2).
+
+**Outside those two runs the property holds almost perfectly.** Across the five clean weeks, 821 tool-list changes landed on a live cache and 2 rewrote it. From 23 October to 30 November only 3 requests in about 180,000 rewrote a live cache for any reason other than a model switch. So a rewrite on a live cache is rare enough to count by hand, which is what makes a daily count a workable alarm (§3).
+
+**One real case, from this morning.** The overnight orchestrator, the thread that briefed this review:
+
+<Steps>
+  <Step at="05:47:08" title="It searches for a tool.">
+    `tool_search("html_preview render HTML document screenshot")`. pi loads three tools: `html_render`, `html_preview`, `preview_evaluate`. The requests that follow in the same run read from cache as normal.
+  </Step>
+  <Step at="06:02:18" tone="risk" title="Its next run starts, and three hidden tool names are removed." badge="$9.38">
+    The transcript records `toolsRemoved`: `mcp__t3_code__preview_evaluate`, `mcp__t3_code__html_render`, `mcp__t3_code__html_preview`. The first request of the run reads **0** tokens from cache and writes **586,383**.
+  </Step>
+  <Step at="07:17:49" title="It searches again.">
+    `tool_search("html_preview check HTML screenshot")` loads `t3_preview_close` and `preview_snapshot`.
+  </Step>
+  <Step at="07:32:17" tone="risk" title="The next run removes those two hidden names." badge="$10.18">
+    Read 0, wrote **636,056**. With a smaller one at 00:55, that thread has paid **$20.93** for three tool searches.
+  </Step>
+</Steps>
+
+## 2. Why it comes back: one property, and four programs that can break it
+
+Anthropic's cache matches a request from its first byte, and the tool list is the first thing in a request. pi keeps that list fixed for the life of a thread and sends a newly loaded tool as a small note inside the conversation. So a load is cheap for exactly as long as nothing changes what pi puts at the start of the request.
+
+Four separate programs can change it: pi, upstream's bridge (the pi extension that registers T3's tools inside pi), Loom's own pi extension, and your global pi packages. Each occurrence has been a different one of them.
+
+<Steps>
+  <Step at="21 Sep → 20 Oct" tone="risk" title="Your pi packages put notes ahead of pi's system message." badge="live on Loom · 460 rewrites">
+    The memory and session-search packages each add a note when a session starts, before pi writes its system message. pi reads its original tool list from the first message only, did not find it there, and fell back to sending the whole current list at the head. Every load changed that list.
+
+    **Fixed by #412**, the PR you remember. Loom's extension moves the system message back to the front of each request. Upstream's bridge also stops returning a system prompt, which caused the same fallback. <Sidenote>`apps/server/src/provider/Drivers/Pi/loomExtensionParts/systemHead.ts`; the Loom-marked comment at the end of `packages/provider-pi/src/server/mcpExtensionSource.ts`; commits `0bfab71e715` and `eb3f98ef403`.</Sidenote>
+  </Step>
+  <Step at="23 → 27 Nov" dashed title="Upstream breaks and repairs the same thing in its own bridge." badge="never live on Loom">
+    The bridge registers every T3 tool under a second, hidden name, so that a call under pi's own spelling still works: `mcp__t3_code__html_preview` beside `mcp__t3-code__html_preview`. Upstream calls the hidden one the alias. Since pull 16 it is live: callable, and left out of the request only while it is active.
+
+    On 23 Nov upstream began dropping a tool's alias once the tool was loaded (their #41779). A dropped alias is declared again at the head of the next request. Four days later they kept it for as long as it was still active (their #44121, titled "loading a T3 tool with tool_search no longer misses the prompt cache on the next run"). Both arrived in pull 17 together, so Loom never ran the broken version.
+  </Step>
+  <Step at="2 Dec → now" tone="risk" title="Loom's own step removes the alias before upstream's rule can keep it." badge="live on Loom · 21 rewrites">
+    At the start of every run Loom's extension re-applies the role's tool list. It keeps the role's tools and anything the agent searched in, and drops the rest. An alias was neither, so it was dropped. Upstream's rule runs second, looks for an alias that is "still active", and finds none.
+
+    **Fixed by #666:** Loom's step now also keeps active aliases. One line, in a file only Loom has. <Sidenote>`apply()` in `apps/server/src/provider/Drivers/Pi/loomExtension.ts`; upstream's rule is `reconcileDiscovery` in `packages/provider-pi/src/server/mcpExtensionSource.ts`.</Sidenote>
+  </Step>
+  <Step at="since 30 Nov" tone="warning" dashed title="An extension edits the conversation on its way out." badge="not yet seen">
+    Already in the tree, and not yet seen to fire. pi rebuilds the head of a request as one list of all current tools whenever any extension changes the conversation just before it is sent. Upstream's bridge gained such an edit on 28 Nov: it corrects an image whose declared type does not match its bytes (their #44902). A thread that holds one such image would rewrite its cache on every later tool load.
+
+    This is read from the code, not observed. The record has no case: there has not been one unexplained rewrite on a live cache since 26 October. The October plan listed this route as a known gap for your own packages; the bridge has since joined them. <Sidenote>`restoreSystemMessages` in pi 1.6.1's `dist/core/extensions/runner.js`; the `pi.on("context", …)` handler in `mcpExtensionSource.ts`; `plans/tool-loading-cache/plan.mdx` §6.</Sidenote>
+  </Step>
+</Steps>
+
+**What isolates the December cause.** All 21 rewrites since 2 December follow a recorded removal of an alias, and nothing else rewrote a live cache in that time apart from two model switches. Tool-list changes with no alias removed did not rewrite. The #666 builder reproduced it on real pi: the second run read 0 tokens from cache before the change and 5,593 after. A validator found the same signature on a real thread of 3 December. It shows only on the newer models (Fable, Opus 4.8 and later, the 5.5 family), which is everything your threads run.
+
+**Why each fix did not stop the next.** Every fix came with a test, and every test checks its own half against a stand-in for pi. #412's test asserts the order of a message list. #666's asserts that a name stays in a list. Upstream's test for #44121 runs their bridge with no Loom extension. Nothing runs pi, the bridge and Loom's extension together and looks at the request.
+
+The pull process did see this coming once. Pull 16's runbook, written a week before, says of the bridge's alias logic and Loom's step:
+
+> Otherwise Loom's `toolProfile.apply` and the bridge's reconcile fight over the active set every turn.
+
+That was written about withheld tools and resolved for them. Pull 17's records then describe #41779 on nineteen lines. #44121 appears once, as a bare commit id in a list, with no note of what it does. The keep rule merged without a conflict, inside a file that is one long template string, so the type-check cannot see into it. Loom's file did not change at all. That is a kind of break a careful read of the diff does not find.
+
+## 3. Will #666 be the last, and what would show the next one on the day
+
+**No, not by itself.** #666 is correct for the cause it names. It keeps aliases by their name prefix, so if upstream renames the alias or adds another kind of hidden tool, Loom's step drops it again. The route through an edited conversation is untouched. And pi has moved from 1.3 to 1.6.1 since October, each bump a chance to change how the head is built.
+
+What would end the recurrence is to check the property instead of the causes, in two places.
+
+<Columns columns={2}>
+  <Card eyebrow="GUARD 1 · BEFORE A DEPLOY" heading="A test that loads a tool on real pi and compares two requests." tone="accent" badge="about a day" meta={["fails at pull time and on a pi bump", "no model calls"]}>
+    Real pi, Loom's extension and upstream's bridge together, with a canned model. Run one loads a tool by search. Run two says anything. The test passes when the second request begins with the first one, byte for byte.
+
+    Variants cover the routes already known: notes ahead of the system message, the unlock of the question tools when a person writes to a child, and an edited conversation. By my reading of the code the last would fail today. That is the point: the unfired route in §2 becomes a decision now instead of an investigation later.
+
+    The pieces exist. `PiMcpApps.contract.test.ts` already drives the bundled pi with a fake model for another feature, and is written never to skip, so that a pi bump fails there. The #666 builder's reproduction is the scenario, with a real model to swap out.
+  </Card>
+  <Card eyebrow="GUARD 2 · THE DAY IT HAPPENS" heading="A daily count of requests that rewrote a live cache." tone="accent" badge="about half a day" meta={["25 seconds over five months of transcripts", "two or more in a day is the alarm"]}>
+    The count behind §1, run once a day over yesterday's transcripts: requests that rewrote a live cache for any reason other than a model switch. It does not need to know the cause.
+
+    <Table
+      density="compact"
+      columns={["Period", "Days", "Worst day"]}
+      rows={[
+        ["23 Oct to 30 Nov, after #412", "39", "1 (three days had one)"],
+        ["1 Dec, the pull 17 smoke run on a dev instance", "1", { badge: { label: "3", tone: "risk" } }],
+        ["2 Dec, deploy day", "1", { badge: { label: "5", tone: "risk" } }],
+        ["3, 4, 7, 8 Dec", "4", { badge: { label: "3, 2, 2, 6", tone: "risk" } }],
+      ]}
+    />
+
+    An alarm at two in a day would never have fired falsely since #412, and would have fired on **1 December, 31 hours before the deploy**, on the pull's own smoke threads. The same count belongs in the pull runbook's smoke step for that reason.
+  </Card>
+</Columns>
+
+The first run was three weeks old when pull 10 trebled it, and was fixed a week after that. The second took six days and was found by accident, by a researcher costing consults for #643. With the count, both are a line on the next morning's report.
+
+## 4. What upstream rebuilt, and what Loom still carries on top
+
+I read "upstream has rebuilt how tools work" as the run of changes below. That reading is mine. If you meant only the newest, the Settings → Tools page, it does not reach pi threads at all.
+
+<Table
+  density="compact"
+  columns={["Pull", "What upstream changed", "What Loom did"]}
+  rows={[
+    ["10 · 13 Oct", "Tools in pi get an exposure: declared from the start, found by pi's `tool_search`, or hidden", "Measured three arrangements on real journeys. Adopted upstream's search, kept each role's own tools declared, **deleted Loom's `enable_toolset`**"],
+    ["14 to 16 · late Oct to mid Nov", "A per-tool rule for which callers are shown a tool at all", "Loom's link tools were built on it. Its 29 workstream tools were not until **#675**"],
+    ["14 · 1 Nov", "22 tools folded into a few action tools", "One stale name in a Loom list, caught by a test"],
+    ["16 · 22 Nov", "23 new tools (PR and CI, issues, theme, feedback), a server-side search for other providers, and the alias", "Four decisions put to you; all 23 withheld. An alias trap caught before merge"],
+    ["17 · 30 Nov", "5 new tools, a proxy call for clients that cannot change their tool list, the two alias fixes, durable workflows", "One line. The seam behind #666 was missed"],
+    ["18 · 7 Dec", "Settings → Tools: your own MCP servers for every agent, and a gateway that signs in to them", "Nothing. Upstream's guide: \"Muse Code and Pi aren't supported yet\""],
+  ]}
+/>
+
+So the rebuild is real, and Loom has followed it pull by pull. The useful question is what Loom still does itself. Five things are decided about every tool for every agent:
+
+<Table
+  density="compact"
+  columns={["The question", "Upstream's answer today", "What Loom adds", "Verdict"]}
+  rows={[
+    {
+      cells: [
+        "**Is this caller shown the tool at all?**",
+        "A rule on each tool: hidden from outside clients, from sub-agents, from threads, where there is no forge",
+        "Nothing after #675, which puts Loom's own tools on the same rule",
+        { badge: { label: "upstream's, adopted", tone: "success" } },
+      ],
+    },
+    {
+      cells: [
+        "**May this caller run it?**",
+        "Permissions carried by the thread's credential, checked on the call",
+        "Loom issues its threads a narrower credential, and its 29 tools make their own check",
+        { badge: { label: "parallel, quiet", tone: "neutral" } },
+      ],
+    },
+    {
+      cells: [
+        "**Is it kept away from Loom's agents altogether?**",
+        "No equivalent. Upstream has no way for an install to hide whole groups of its tools",
+        "The withheld list: 67 of upstream's 99 tools, among them `delegate_task` and `pull_request_merge`. Built from upstream's own tool groups, with a test that fails when a new group is unclassified",
+        { badge: { label: "Loom's, needed", tone: "info" } },
+      ],
+    },
+    {
+      cells: [
+        "**Is it in the agent's context from the start, or found by search?**",
+        "Three tools declared, everything else behind search. Upstream has no roles",
+        "The role profile: each role file lists what stays declared. All-behind-search was measured in October and failed",
+        { badge: { label: "Loom's, needed", tone: "info" } },
+      ],
+    },
+    {
+      tone: "warning",
+      cells: [
+        "**What else is the tool called?**",
+        "The alias, since pull 16",
+        "Nothing. But three Loom features that read or reset pi's tool list each tripped on it",
+        { badge: { label: "upstream's; the live seam", tone: "warning" } },
+      ],
+    },
+  ]}
+/>
+
+**What Loom carries that upstream now does itself: nothing of substance.** The on-demand loader went in October and the visibility rule goes with #675. Your second remark was made about #675, and #675 is the last piece of that kind.
+
+**What Loom carries that upstream has no equivalent for, and needs:** the withheld list, the role profile, and its own 29 workstream tools. The evidence that the role profile earns its place is pull 10's trial. With every tool behind search, Sonnet handed its work in on 3 runs of 5: it called `workstream_submit` without having loaded it, was told "not found", and stopped. Spawn, consult and task journeys cost 14% to 45% more tokens. With role tools declared, every journey passed 5 of 5 at the same cost as before.
+
+**Where the two disagree.** One place: who sets pi's active tool list while a thread runs. pi's search adds to it, upstream's bridge reconciles its aliases in it, and Loom's step overwrites it at the start of every run. #666 is that disagreement, and so was the trap caught in pull 16.
+
+**A live example of the role profile's rough edge.** This document is unsigned. The explainer and recap skills tell a researcher to sign what it writes, the researcher role does not list `sign_document`, and search cannot find a tool your own packages register as always-declared. That is #378, and #688 fixes it by adding the tool to three role files.
+
+## 5. What the present shape costs
+
+**Defects.** Every issue in this area since pull 10, with what the record says about how often it bit.
+
+<Table
+  density="compact"
+  columns={["Issue", "What you would have seen", "How often", "Which seam"]}
+  rows={[
+    { tone: "risk", cells: ["Cache rewrite, first run (#412)", "Spend only", "460 times, $572, five weeks", "Your pi packages and pi's head"] },
+    { tone: "risk", cells: ["Cache rewrite, second run (#666)", "Spend only", "21 times, $45, eight days", "Loom's per-run step and the alias"] },
+    { tone: "warning", cells: ["#378: a tool from your own packages cannot be found", "An agent searches for `sign_document` and gets three unrelated tools", "About 34 searches in six weeks; almost never for any other tool", "The role profile and what pi's search covers"] },
+    { tone: "warning", cells: ["#599: text tells pi to call a tool Loom withholds", "An agent hunts for `t3_thread_read`", "Reply: 0 uses ever. Hand-offs: 16 since 8 Oct, one observed stumble", "The withheld list and upstream's own wording"] },
+    { cells: ["#610: the Context panel counts aliases as schemas", "A thread's tool cost shown at about double", "Display only", "The alias"] },
+    { cells: ["#602: a consult called under an alias gets no card", "A missing card", "Display only", "The alias"] },
+    { cells: ["#375: outside agents listed Loom's tools", "Nothing: no outside agent has ever signed in", "0", "Loom's tools registered without upstream's rule"] },
+  ]}
+/>
+
+Seven issues in eight weeks. Two cost money, and those two are the same property. Three of the seven, the second rewrite among them, trace to one upstream change: the alias. Loom did not choose it and cannot remove it without departing further from upstream.
+
+**Work at each pull.** From the pull records, for the files that decide which tools an agent has:
+
+<Table
+  density="compact"
+  columns={["Pull", "Conflict hunks in tool files", "Of all hunks", "Decisions asked of you", "New upstream tools", "Reached a Loom agent unintended"]}
+  align={["left", "right", "right", "right", "right", "right"]}
+  rows={[
+    ["16 · 22 Nov", "24", "513", "4", "23", "0"],
+    ["17 · 30 Nov", "5", "228", "0, one note", "5", "0"],
+    ["18 · 7 Dec", "3", "365", "0, one note", "0", "0"],
+  ]}
+/>
+
+Under 5% of a pull's conflicts in the heaviest week and under 1% in the latest. The withheld list did what it was built for. Of 28 new upstream tools in three pulls, none was offered to an agent by accident. That cost one line in pull 17 and none in pull 18. Pull 16's four decisions were real product questions (should agents merge PRs, file issues) that any design would have had to ask.
+
+**Words in every agent's context.** The layer reduces them. Measured on this thread and on the overnight orchestrator:
+
+<Table
+  density="compact"
+  columns={["", "T3 tools declared from the start", "Their schemas", "For scale"]}
+  align={["left", "right", "right", "left"]}
+  rows={[
+    ["A researcher child", "12", "12.7 KB", "Upstream's full list is 63 KB"],
+    ["A root orchestrator", "37", "43.3 KB", ""],
+    ["The sentence that tells an agent what search can find", "", "0.9 KB", "136 words, every thread"],
+  ]}
+/>
+
+## 6. Options, with their size
+
+<Card eyebrow="OPTION A" heading="Leave the layering. Add the two guards." tone="success" badge="RECOMMENDED · about a day and a half" meta={["no model-facing text changes", "server tests and one scheduled check"]}>
+  The shape is doing its job, its one disagreement with upstream is known and narrow, and the cost of that disagreement was the lack of a check, not the design. Guard 1 turns the next break into a failing test at the pull. Guard 2 turns anything the test misses into a line the next morning.
+</Card>
+
+<Card eyebrow="OPTION B" heading="Take Loom's per-run step out by expressing the role profile through pi's own launch allow-list." tone="neutral" badge="DEFERRED · about a week, with evals" meta={["removes the one disagreement", "model-visible: needs the pull 10 journeys re-run"]}>
+  pi has a launch flag that says which tools a session may declare, and upstream's bridge is written to respect it. If a role's list went in there, only pi and the bridge would touch the active list while a thread runs. It is the one consolidation onto existing mechanisms that would remove a cause instead of guarding it.
+
+  It is not cheap or certain. pi's allow-list stops unnamed MCP tools from being searchable once any MCP tool is named, so the bridge would also have to register role tools differently. The question tools unlock mid-session, which a launch flag cannot do. And changing which tools are declared, or their order, changes agent behaviour, so the October journeys would need re-running. **Revisit if guard 1 fails at two more pulls.** For today's cause the one line in #666 does the same job.
+</Card>
+
+<Card eyebrow="OPTION C" heading="Rebuild Loom's 29 workstream tools as upstream-style tool groups." tone="neutral" badge="REJECTED" meta={["about 4,000 lines", "changes what agents read back from every tool"]}>
+  Loom registers its tools by hand because upstream's wrapper would turn every result into a JSON string, and Loom's results are written as text for the agent to read. Converting would gain upstream's permission wrapper and its forwarding to linked machines, neither of which Loom's tools use, and would change the result of every workstream call. #675 already took the one thing worth taking from that side.
+</Card>
+
+<Card eyebrow="OPTION D" heading="Move the withheld list from pi to the server." tone="neutral" badge="REJECTED" meta={["two or three days", "no defect traces to where the list is applied"]}>
+  The server would leave withheld tools out of a Loom thread's list, instead of the bridge hiding them. It would remove a handful of Loom lines from upstream's bridge and make the list apply to other providers. Loom runs pi only, and nothing in §5 came from the list being applied on the pi side. #599 is upstream's wording naming a tool, which this would not change.
+</Card>
+
+## 7. The three decisions
+
+<Card id="d-merge" eyebrow="DECISION 1" heading="Merge PR #666 as it stands?" tone="success" badge="recommend: yes" meta={["+23 / −6 in two files", "no overlap with #657, #675 or #688"]}>
+  **Yes.** It stops a rewrite that hit six times on the busiest day so far, and it is one line in a file only Loom owns.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["Rewrites since 2 Dec", "21 on 17 threads, $45. 5 of them, $13, were the one-off on 2 Dec when the alias code first deployed", "My scan of pi's transcripts"],
+      ["Rate without it", "8 in the last two days, $25", "Same"],
+      ["Reproduced on real pi", "Second run read 0 tokens before, 5,593 after", "The builder's report; not rerun by me"],
+      ["Test fails without the change", "Yes", "The validator ran it both ways"],
+      ["What it does not do", "Close #643 (the cost of consulting quiet threads), or guard the other routes in §2", "The PR says \"Refs\", correctly"],
+    ]}
+  />
+
+  **If accepted:** it merges on your word through the usual ship step. The builder expects no rewrite at the deploy beyond the one every deploy already causes, because running threads keep the alias state they have. **If rejected or left:** a thread on Fable or Opus that loads a tool by search and then runs again pays for its whole context once more. That is $1 to $10 a time.
+
+  <ReviewChoice itemId="merge-666" label="Merge #666" placeholder="Why, if not merging as it stands…" />
+</Card>
+
+<Card id="d-guards" eyebrow="DECISION 2" heading="Commission the two guards: a test of the property on real pi, and a daily count of rewrites on a live cache?" tone="accent" badge="recommend: yes" meta={["about a day and a half", "one coder and a reviewer", "no model-facing text"]}>
+  **Yes.** The symptom has been investigated from scratch twice. Both times the evidence was already in the transcripts, and the second time it was there the day before the deploy.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["First run, first recorded rewrite to fix", "Four weeks", "§1: on record from 21 Sep, #412 merged 20 Oct"],
+      ["Time to notice, second run", "Six days, by accident", "The #643 research report, 7 Dec"],
+      ["False alarms the daily count would have raised since #412", "None at a threshold of two in a day", "§3"],
+      ["When it would first have fired in December", "1 Dec, on the pull 17 smoke threads, 31 hours before the deploy", "Three dev-instance sessions, 01:20 to 01:54"],
+      ["A route the test would fail on today", "An edited conversation; unfired so far", "§2, from pi's and the bridge's code"],
+    ]}
+  />
+
+  **If accepted:** two small PRs. The test may fail on the edited-conversation route as soon as it is written; that comes back to you as a finding with its size, not as a fix made in passing. **If rejected or left:** #666 still stops today's rewrites. The next cause is found the way the last two were.
+
+  <ReviewChoice itemId="commission-guards" label="The two guards" placeholder="One of them only, or scoped differently…" />
+</Card>
+
+<Card id="d-layering" eyebrow="DECISION 3" heading="Leave the way Loom exposes tools as it is, with no consolidation or redesign now?" tone="success" badge="recommend: yes" meta={["nothing to build", "option B stays on the shelf with its trigger"]}>
+  **Yes.** After #675 Loom duplicates nothing upstream does. What remains is needed, was measured when it was adopted, and costs about a line a pull.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["Loom mechanisms that duplicate an upstream one after #675", "None", "§4"],
+      ["New upstream tools in three pulls that reached an agent unintended", "0 of 28", "Pull records 16 to 18"],
+      ["Share of pull conflicts in tool files", "5%, 2%, under 1%", "Pull records 16 to 18"],
+      ["Issues in eight weeks that cost money", "2 of 7, both the cache property", "§5"],
+      ["The alternative to role profiles, when measured", "Failed: Sonnet handed in on 3 of 5 runs", "Pull 10 decision log, entry DL-990"],
+    ]}
+  />
+
+  **If accepted:** nothing happens beyond decisions 1 and 2. **If you would rather consolidate:** option B is the one to commission, as an intent brief first, because it changes what agents are shown.
+
+  <ReviewChoice itemId="leave-layering" label="Leave the layering" placeholder="Consolidate anyway, or look at something this missed…" />
+</Card>
+
+## 8. How this was checked
+
+<Details summary="Method, sources and what I did not do">
+  **The scan.** Every `.jsonl` transcript under `~/.pi/agent/sessions/` changed since 1 July: 10,149 files, 540,762 requests after removing the copies that forks and hand-offs carry. For each request: the time since the thread last touched its cache (its previous request or a keep-warm ping), which cache lifetime the thread was on, the previous request's size, this request's cache read and write, and every transcript entry in between (tool lists added or removed, a model or thinking-level change, a relaunch). The scripts are in `/home/Carl/scratch/tool-layering-review/` (`scan.py`, then `analyse.py`, then `report.py`). The scan takes 25 seconds.
+
+  **Definitions.** Live cache: previous request at least 30,000 tokens and under 4.5 minutes earlier, or 55 minutes on the one-hour cache. Rewrite: read under 25% of the previous size from cache and wrote at least 50% of it. The cost shown is the cache-write cost of that request at pi's prices, which overstates the waste by the 8% a read would have cost. The table in §1 counts rewrites whose cause was a tool-list change; rewrites after a model switch (two or three a week) are left out everywhere.
+
+  **The 21 since 2 December** include four on dev-instance threads running Haiku (three on 1 December from the pull 17 smoke run, one on 7 December), worth cents. The other 17 rewrites are on 13 production threads running Fable and Opus.
+
+  **Before 21 September** pi did not record tool-list changes in the transcript, so rewrites in those weeks (20 to 90 a week) cannot be attributed. The first run may be older than the table shows.
+
+  **Agreement with earlier counts.** The October research counted 99 of 104 loads rewriting since 13 Oct in Loom sessions; my week of 12 Oct has 184 of 242 across all pi sessions. The #643 research counted 10 warm alias rewrites and $9.62 to 7 Dec; mine has 13 to that date and 21 to now. The gap is their narrower "warm" rule and the eight since.
+
+  **The seam in the pull records.** `docs/upstream-sync/41-cadence-pull-16-20261122/b05-mcp-tools.md` carries the sentence quoted in §2. A search of the pull 16, 17 and 18 records finds #41779 on nineteen lines and #44121 on one: `docs/upstream-sync/42-cadence-pull-17-20261130/b04-providers-usage.md` line 7, in the list of PRs behind that zone.
+
+  **The code** was read at this worktree's HEAD: `packages/provider-pi/src/server/mcpExtensionSource.ts`, `apps/server/src/provider/Drivers/Pi/loomExtension.ts`, `apps/server/src/mcp/toolkits/workstream/families.ts` and `registration.ts`, `apps/server/src/mcp/McpInvocationContext.ts`, and pi 1.6.1's `agent-session.js` and `extensions/runner.js`.
+
+  **What I did not do.** I ran no tests and changed no code. I did not reproduce #666's fix; the builder and a validator each did. The fourth route in §2 is from reading two files and has not been made to happen. The sizes in §6 are judgement. Whether "upstream has rebuilt how tools work" meant the whole run in §4 or one part of it is my reading.
+
+  **Out of scope.** Whether Loom's workstream tools should exist beside upstream's `delegate_task` and thread tools is the fork's reason for being, not a question about exposure. Issue #497, where a spawn's task shape never selects a model, is a neighbour but not a tool-exposure seam, and nothing here changes its intent brief.
+</Details>
