@@ -77,6 +77,11 @@ export const loomReviewQueries = {
     label: `environment-data:${LOOM_WS_METHODS.reviewLineHistory}`,
     tag: LOOM_WS_METHODS.reviewLineHistory,
   }),
+  // A turn's window is closed once it is listed; a thread's life is re-asked with its diff.
+  edits: createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+    label: `environment-data:${LOOM_WS_METHODS.reviewEdits}`,
+    tag: LOOM_WS_METHODS.reviewEdits,
+  }),
   fileContents: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: `environment-data:${LOOM_WS_METHODS.reviewFileContents}`,
     tag: LOOM_WS_METHODS.reviewFileContents,

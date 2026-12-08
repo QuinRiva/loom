@@ -15,6 +15,7 @@ import {
   MessageId,
   NonNegativeInt,
   PositiveInt,
+  RunId,
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
@@ -84,6 +85,8 @@ export const LOOM_WS_METHODS = {
   // Diff author query (plans/diff-author-query/plan.mdx §3): who wrote the whole-branch diff's lines.
   reviewAuthorship: "loom.review.authorship",
   reviewLineHistory: "loom.review.lineHistory",
+  // Per-child diffs (plans/sub-thread-diffs-and-isolation/intent.mdx §2): who else edited files.
+  reviewEdits: "loom.review.edits",
   // Loom deploys (plans/loom-deploy-redesign/plan.mdx §4): the Deploy control and every client's
   // view of a deploy's stage, beside the startup notice and the restart warning.
   subscribeDeploy: "loom.subscribeDeploy",
@@ -514,6 +517,24 @@ export const LoomReviewLineHistoryResult = Schema.Struct({
 export type LoomReviewLineHistoryResult = typeof LoomReviewLineHistoryResult.Type;
 
 /**
+ * `loom.review.edits`: the files each thread working in this thread's checkout changed with its
+ * edit tools during one of this thread's turns (`runId`), or during its life so far (null). Shell
+ * edits are not recorded anywhere, so a file missing here may still have been changed by anyone.
+ */
+export const LoomReviewEditsInput = Schema.Struct({
+  threadId: ThreadId,
+  runId: Schema.NullOr(RunId),
+});
+export type LoomReviewEditsInput = typeof LoomReviewEditsInput.Type;
+export const LoomReviewEditsResult = Schema.Struct({
+  /** This thread among them; `files` are relative to its repository root. */
+  threads: Schema.Array(
+    Schema.Struct({ ...LoomReviewAuthorshipThread.fields, files: Schema.Array(Schema.String) }),
+  ),
+});
+export type LoomReviewEditsResult = typeof LoomReviewEditsResult.Type;
+
+/**
  * One merged PR of a deploy; `summary` and `kind` come from its merge commit's `Loom-Summary:` /
  * `Loom-Kind:` trailers (written by `pnpm ship`) and are null for a PR merged without them.
  */
@@ -756,6 +777,11 @@ export const LoomWsRpcs = [
   Rpc.make(LOOM_WS_METHODS.reviewLineHistory, {
     payload: LoomReviewLineHistoryInput,
     success: LoomReviewLineHistoryResult,
+    error: LoomWsError,
+  }),
+  Rpc.make(LOOM_WS_METHODS.reviewEdits, {
+    payload: LoomReviewEditsInput,
+    success: LoomReviewEditsResult,
     error: LoomWsError,
   }),
   Rpc.make(LOOM_WS_METHODS.contextUsage, {

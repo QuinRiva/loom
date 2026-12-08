@@ -16,11 +16,13 @@ import {
   CommandId,
   type LoomReviewAuthorshipResult,
   ProjectId,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts";
 import { authorOf } from "@t3tools/shared/reviewAuthorship.loom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../../config.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
@@ -265,6 +267,59 @@ it.layer(TestLayer)("Loom review authorship", (it) => {
         endLine: 1,
       });
       assert.deepEqual(uncommitted.commits, []);
+    }),
+  );
+
+  it.effect("names the files other threads in the checkout edited during a turn", () =>
+    Effect.gen(function* () {
+      const authorship = yield* ReviewAuthorship.ReviewAuthorship;
+      const sql = yield* SqlClient.SqlClient;
+      const worktree = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-review-authors-"));
+      const elsewhere = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-review-authors-"));
+      git(worktree, "init", "-q", "-b", "main");
+      git(elsewhere, "init", "-q", "-b", "main");
+      const child = yield* createThread(worktree, "Child");
+      const sibling = yield* createThread(worktree, "Sibling", child.projectId);
+      const stranger = yield* createThread(elsewhere, "Stranger");
+      const run = RunId.make("run:edits-child");
+      yield* sql`INSERT INTO orchestration_v2_projection_runs
+        (run_id, thread_id, ordinal, provider, status, requested_at, completed_at, payload_json)
+        VALUES (${run}, ${child.threadId}, 1, 'pi', 'completed', '2026-01-01T10:00:00.000Z',
+          '2026-01-01T10:10:00.000Z', '{"startedAt":"2026-01-01T10:00:05.000Z"}')`;
+      const edit = (threadId: string, at: string, fileName: string, changes?: string) =>
+        sql`INSERT INTO orchestration_v2_projection_turn_items
+          (turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json)
+          VALUES (${`item:${threadId}:${at}`}, ${threadId}, NULL, 1, 'file_change', 'completed',
+            ${at}, ${JSON.stringify({ fileName, ...(changes ? { changes: [{ operation: "edit", path: changes }] } : {}) })})`;
+      yield* edit(child.threadId, "2026-01-01T10:01:00.000Z", "own.ts");
+      yield* edit(
+        sibling.threadId,
+        "2026-01-01T10:02:00.000Z",
+        NodePath.join(worktree, "src/a.ts"),
+      );
+      yield* edit(sibling.threadId, "2026-01-01T10:03:00.000Z", "b.ts", "src/c.ts");
+      yield* edit(sibling.threadId, "2026-01-01T10:04:00.000Z", "/somewhere/else.ts");
+      yield* edit(sibling.threadId, "2026-01-01T11:00:00.000Z", "after.ts");
+      yield* edit(stranger.threadId, "2026-01-01T10:05:00.000Z", "stranger.ts");
+
+      const filesOf = (result: {
+        readonly threads: ReadonlyArray<{
+          readonly threadId: string;
+          readonly files: ReadonlyArray<string>;
+        }>;
+      }) => Object.fromEntries(result.threads.map((thread) => [thread.threadId, thread.files]));
+      const turn = yield* authorship.edits({ threadId: child.threadId, runId: run });
+      assert.deepEqual(filesOf(turn), {
+        [child.threadId]: ["own.ts"],
+        [sibling.threadId]: ["b.ts", "src/a.ts", "src/c.ts"],
+      });
+      const life = yield* authorship.edits({ threadId: child.threadId, runId: null });
+      assert.deepEqual(filesOf(life)[sibling.threadId], [
+        "after.ts",
+        "b.ts",
+        "src/a.ts",
+        "src/c.ts",
+      ]);
     }),
   );
 
