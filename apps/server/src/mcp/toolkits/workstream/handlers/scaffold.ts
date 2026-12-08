@@ -19,11 +19,14 @@ import { agentToolName as t } from "../families.ts";
 import { LoomToolError, type LoomToolInput } from "../defs.ts";
 import { requestKey, stableCommandId, stableThreadId } from "../idempotency.ts";
 import { resolveChildModel, withUpstreamOptionIds } from "../modelSelection.ts";
-import { appendWarnings } from "../render.ts";
+import { appendWarnings, isolatedScaffoldResult } from "../render.ts";
 import {
   anchorError,
   gateReworkRefs,
   gateRoutes,
+  isolatedGateError,
+  isolationDiskError,
+  isolationRepositoryError,
   nodeShapeError,
   trimmed,
   withImpliedEdges,
@@ -121,6 +124,20 @@ export const workstreamScaffold = Effect.fn("LoomToolkit.workstreamScaffold")(fu
     }),
   );
 
+  const isolated = new Set<ThreadId>([
+    ...live.flatMap((child) => (child.isolation === null ? [] : [child.threadId])),
+    ...nodes.flatMap((node) => (node.isolation === undefined ? [] : [node.threadId])),
+  ]);
+  for (const { node, gateRework } of resolved) {
+    const rejection = isolatedGateError(gateRework, (id) => isolated.has(id), NOTHING);
+    if (rejection !== undefined) return yield* reject(node.key, rejection);
+  }
+  const isolatedKeys = nodes.filter((node) => node.isolation !== undefined).map((node) => node.key);
+  const repositoryRejection =
+    (yield* isolationRepositoryError(parent.projectId, isolatedKeys.length > 0, NOTHING)) ??
+    (yield* isolationDiskError(isolatedKeys.length, NOTHING));
+  if (repositoryRejection !== undefined) return yield* fail(repositoryRejection);
+
   const anchorRejection = yield* anchorError(
     parentRow,
     nodes.flatMap((node) => (node.anchorTaskId === undefined ? [] : [node.anchorTaskId])),
@@ -199,6 +216,7 @@ export const workstreamScaffold = Effect.fn("LoomToolkit.workstreamScaffold")(fu
           ? identity.anchorTaskId
           : GoalTaskId.make(node.anchorTaskId),
       modelSelection: identity.modelSelection,
+      ...(node.isolation === undefined ? {} : { isolation: node.isolation }),
     });
   }
 
@@ -234,7 +252,7 @@ export const workstreamScaffold = Effect.fn("LoomToolkit.workstreamScaffold")(fu
       gateKeys.length === 0
         ? ""
         : ` Gate nodes (${gateKeys.join(", ")}) launch on their purpose when their target hands back.`
-    }`,
+    }${isolatedKeys.length === 0 ? "" : isolatedScaffoldResult(isolatedKeys)}`,
     [
       ...modelWarnings,
       ...resolved.flatMap(({ node, edges }) =>

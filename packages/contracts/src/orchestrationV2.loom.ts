@@ -64,6 +64,10 @@ export const LoomCancelReason = Schema.Literals([
 ]);
 export type LoomCancelReason = typeof LoomCancelReason.Type;
 
+/** A child spawned with a checkout and branch of its own, created when it launches. */
+export const LoomIsolation = Schema.Literal("worktree");
+export type LoomIsolation = typeof LoomIsolation.Type;
+
 /** Who composed a Loom-originated message. Absent = not Loom-originated. */
 export const LoomMessageOrigin = Schema.Literals([
   "kickoff",
@@ -552,6 +556,8 @@ export const LoomThreadWorkstream = Schema.Struct({
   ),
   /** Spawned for the human to work in turn by turn; never reported as gone quiet. Set at spawn only. */
   humanLed: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Spawned with its own checkout, made at launch; its children and a gate on it join that checkout. Set at spawn only. */
+  isolation: Schema.NullOr(LoomIsolation).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   attention: Schema.Array(LoomAttentionReason),
   /**
    * The `thread.attention-raised` event id per standing reason — the attention
@@ -845,6 +851,7 @@ export const LoomScaffoldNode = Schema.Struct({
   anchorTaskId: Schema.optional(Schema.NullOr(GoalTaskId)),
   kickoffBriefPath: Schema.optional(TrimmedNonEmptyString),
   modelSelection: ModelSelection,
+  isolation: Schema.optionalKey(LoomIsolation),
 });
 export type LoomScaffoldNode = typeof LoomScaffoldNode.Type;
 
@@ -954,6 +961,8 @@ export const makeLoomInternalCommandMembers = <
       continuesThreadId: Schema.optional(Schema.NullOr(ThreadId)),
       graphKey: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
       humanLed: Schema.optionalKey(Schema.Boolean),
+      /** The child is created with no branch or checkout; the dispatcher makes its own at launch. */
+      isolation: Schema.optionalKey(LoomIsolation),
     }),
     /** Creates a whole child graph atomically; `threadId` is the parent (the lock). */
     Schema.Struct({
@@ -1127,6 +1136,7 @@ export const LoomWorkstreamCreatedPayload = Schema.Struct({
   forkFromThreadId: Schema.NullOr(ThreadId),
   continuesThreadId: Schema.NullOr(ThreadId),
   humanLed: Schema.optionalKey(Schema.Boolean),
+  isolation: Schema.optionalKey(LoomIsolation),
 });
 
 export const LoomOutcomeSetCause = Schema.Literals([

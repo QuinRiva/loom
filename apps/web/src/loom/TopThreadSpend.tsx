@@ -1,7 +1,7 @@
 /**
  * loom: "Where it went" on the Usage page's Cost tab: spend by workstream, goal or thread from
- * Loom's usage ledger (`loom.topSpend`), grouped on the server. It covers only turns Loom drove;
- * the transcript scan above also counts pi runs outside Loom. The export name and props are what
+ * Loom's usage ledger (`loom.topSpend`), grouped on the server. It covers turns Loom drove and the
+ * scripts its threads ran; the transcript scan above also counts pi runs outside Loom. The export name and props are what
  * upstream's `UsagePage.tsx` places; `SpendTableView` draws.
  */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";

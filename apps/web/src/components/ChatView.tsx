@@ -2092,7 +2092,8 @@ export default function ChatView(props: ChatViewProps) {
   const diffAvailable =
     isGitRepo ||
     (activeProject?.trackedFolders?.length ?? 0) > 0 ||
-    turnDiffSummaries.some((summary) => summary.repositories !== undefined);
+    turnDiffSummaries.some((summary) => summary.repositories !== undefined) ||
+    serverThread?.source.workstream?.isolation != null; // loom: a released isolated checkout's panel names its branch
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
   const composerMounted = !showProviderSubagentBar;

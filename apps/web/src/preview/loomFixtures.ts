@@ -105,6 +105,7 @@ export const workstream = (
   kickoffAt: null,
   kickoffOrigin: null,
   humanLed: false,
+  isolation: null,
   attention: [],
   blockedBy: [],
   dependenciesSince: null,

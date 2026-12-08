@@ -45,6 +45,8 @@ catalog:
   "@alchemy.run/test": 2.0.0-beta.85
   # loom: the bundled, patched pi (apps/server and provider-pi both depend on it)
   "@earendil-works/pi-coding-agent": 1.6.1
+  # loom: apps/server prices script usage through pi's own price list; must match pi-coding-agent's pi-ai dependency
+  "@earendil-works/pi-ai": 1.6.1
   "@clerk/backend": 3.36.0
   "@clerk/clerk-js": 6.50.1
   "@clerk/electron": 0.1.25

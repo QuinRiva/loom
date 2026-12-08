@@ -388,6 +388,10 @@
       "types": "./src/reviewAuthorship.loom.ts",
       "import": "./src/reviewAuthorship.loom.ts"
     },
+    "./scriptUsageTag": {
+      "types": "./src/scriptUsageTag.ts",
+      "import": "./src/scriptUsageTag.ts"
+    },
     "./diffExcerpt": {
       "types": "./src/diffExcerpt.ts",
       "import": "./src/diffExcerpt.ts"

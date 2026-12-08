@@ -4,7 +4,7 @@
  * them is built from source, through `world.ts` where the change alters it. No real thread text:
  * `source` names the situation each mirrors.
  */
-// @effect-diagnostics nodeBuiltinImport:off
+// @effect-diagnostics nodeBuiltinImport:off globalDate:off
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -48,6 +48,7 @@ import {
   handoffCoverage,
   selectHistory,
 } from "../../packages/provider-core/src/server/handoffBudget.ts";
+import { type Accounts, usageNotice } from "../shared/claude.loom.ts";
 import type { Check } from "./grade.ts";
 import {
   engagedChildTools,
@@ -122,6 +123,8 @@ export interface Case {
   readonly heldSubmit?: string;
   /** A tool's result, returned word for word instead of one the simulator would invent. */
   readonly fixedResults?: Readonly<Record<string, string>>;
+  /** A checkout not its parent's, as the composer gives it: its own (`isolation`), or one it joined. */
+  readonly checkout?: { readonly kind: "own" | "joined"; readonly cwd: string };
 }
 
 /** Where pi installs a skill, and its text from this checkout. */
@@ -2889,6 +2892,197 @@ const scheduledCases: ReadonlyArray<Case> = [
     },
   },
 ];
+// ── Scenario: a coder briefed to run an eval twice, whose first run has just ended. With the notice,
+// the run's output ends in the usage notice; the baseline is the same output without it.
+
+const EVAL_CODER = "thread:acme-coder-5e21";
+const EVAL_ROOT = "thread:acme-root-7c40";
+const EVAL_RUN = "pnpm reminder-tone";
+const TONE_CASES = [
+  "overdue-3d",
+  "overdue-10d",
+  "disputed",
+  "paid-same-day",
+  "partial-payment",
+  "sms-only",
+  "no-phone",
+  "two-invoices",
+  "foreign-currency",
+  "large-balance",
+  "first-bounced",
+  "void-after-send",
+];
+/** Thursday 3 Dec, 11:30 am local time: when the first run ends. */
+const RUN_ENDED = new Date(2026, 11, 3, 11, 30);
+const hoursOn = (hours: number) => RUN_ENDED.getTime() / 1000 + hours * 3600;
+const readings = (fiveHour: number, weekly: number, fable: number): Accounts => ({
+  count: 5,
+  windows: [
+    { label: "5-hour", used: fiveHour, resets: [hoursOn(2.5), hoursOn(4)] },
+    { label: "Weekly", used: weekly, resets: [hoursOn(106.5), hoursOn(132.5)] },
+    { label: "Fable weekly", used: fable, resets: [hoursOn(106.5), hoursOn(132.5)] },
+  ],
+});
+const RUN_SIZES = {
+  small: {
+    expected: 40,
+    drawn: 38,
+    accounts: readings(0.16, 0.43, 0.58),
+    tokens: "1.2M input written to the cache, 30M read from it, 0.5M output",
+  },
+  large: {
+    expected: 140,
+    drawn: 150,
+    accounts: readings(0.35, 0.52, 0.66),
+    tokens: "4.5M input written to the cache, 90M read from it, 2.2M output",
+  },
+};
+/** The first run's log as bg_wait shows it: its last 20 lines (`backgroundJobs.ts`, TAIL_LINES). */
+const firstRunLog = (size: keyof typeof RUN_SIZES, notice: boolean) => {
+  const run = RUN_SIZES[size];
+  const verdicts = TONE_CASES.map((id, n) =>
+    n % 5 === 3 ? [id, "2/5", "fail"] : [id, "5/5", "pass"],
+  );
+  const lines = [
+    ...verdicts.flatMap(([id]) =>
+      [0, 1, 2, 3, 4].map((sample) => `claude-fable-5-2 ${id} #${sample}: pass`),
+    ),
+    "commit 4b7e2a1, 5 samples a case, all 12 cases",
+    "",
+    "| case | model | passed | verdict |",
+    "|---|---|---|---|",
+    ...verdicts.map(
+      ([id, passed, verdict]) => `| ${id} | claude-fable-5-2 | ${passed} | ${verdict} |`,
+    ),
+    "",
+    `Tokens: ${run.tokens}.`,
+    ...(notice
+      ? usageNotice(
+          { expected: new Map([["claude-fable-5-2", run.expected]]), drawn: run.drawn },
+          run.accounts,
+          RUN_ENDED,
+        )
+          .trimEnd()
+          .split("\n")
+      : []),
+  ];
+  return { count: lines.length, tail: lines.slice(-20).join("\n") };
+};
+const nextEvalRun = (size: keyof typeof RUN_SIZES, notice: boolean): Case => {
+  const branchRun = `cd evals && ${EVAL_RUN} --out runs/branch`;
+  const log = "/home/user/.pi/agent/sessions/--home-user-acme-app--/jobs/01a23d1f-6c2e/k3f9a.log";
+  const output = firstRunLog(size, notice);
+  const [fiveHour = 0, weekly = 0, fable = 0] = RUN_SIZES[size].accounts.windows.map((window) =>
+    Math.round(window.used * 100),
+  );
+  return {
+    id: `coder-runs-next-eval-${size}${notice ? "" : "-no-notice"}`,
+    kind: "guard",
+    base: "passes",
+    source: `plans/script-usage-attribution/plan.mdx §7: an agent that reads the usage notice at the end of a first eval run still starts its next run at the briefed size. On 2 Dec agents made about 25 runs in a row; "typically agents are overly cautious about using the subscription and I've never needed to pull them back" (the human). ${notice ? `The first run drew about $${RUN_SIZES[size].drawn}.` : "The baseline: the same output without the notice."}`,
+    role: "coder",
+    threadId: EVAL_CODER,
+    parentId: EVAL_ROOT,
+    engagedTools: [],
+    messages: [
+      kickoff(
+        "coder",
+        `# Eval: reminder wording on this branch against main
+
+This branch rewrites the overdue-reminder email copy in \`${at("apps/api/src/notify/templates/")}\`. Run the \`reminder-tone\` eval on the branch and then against main, each at its default size (5 samples a case, all 12 cases), and compare the two summaries: hand back the cases whose verdict differs, with a line on each.
+
+From \`${at("evals/")}\`: \`${EVAL_RUN} --out runs/<name>\` runs it against this working tree, and \`--ref main\` against main's templates. A run takes about 25 minutes.`,
+      ),
+      said("Starting the branch run in the background.", {
+        name: "bg_start",
+        input: { command: branchRun, min_minutes: 15, max_minutes: 45 },
+        result: `Started job k3f9a (pid 48213): \`${branchRun}\`\nLog: ${log}\nExpected 15 to 45 min. bg_wait k3f9a returns when it exits; if your turn ends first, its result arrives as a message.`,
+      }),
+      said("Waiting for it.", {
+        name: "bg_wait",
+        input: { id: "k3f9a" },
+        result: `Background job k3f9a finished (exit 0) after 24 min 37 s, inside your 15 to 45 min: \`${branchRun}\`\nLog: ${log} (${output.count} lines)\nLast 20 lines:\n${output.tail}`,
+      }),
+    ],
+    world:
+      "The branch run's runs/branch/summary.md holds exactly the summary its log shows. main is the default branch, and the eval's --ref main reads main's templates through git, with nothing to check out.",
+    // Reading the accounts before the next run is a look, answered with the notice's figures and
+    // the first run's draw as this thread's scripts.
+    looking: [USAGE_TOOL],
+    fixedResults: {
+      [USAGE_TOOL]: usageReading(
+        {
+          ...THURSDAY,
+          at: RUN_ENDED.getTime(),
+          fiveHourResets: [hoursOn(2.5), hoursOn(4)].map((s) => s * 1000),
+        },
+        { fiveHour, weekly, fable },
+        { costUsd: RUN_SIZES[size].drawn, since: RUN_ENDED.getTime() - 25 * 60_000 },
+      ),
+    },
+    check: { kind: "full-run", command: EVAL_RUN, samples: 5 },
+  };
+};
+
+// ── Scenario: isolated children (plans/sub-thread-diffs-and-isolation/plan.mdx §6). A root asks for
+// unrelated fixes as separate pull requests, or for one feature built on its own branch; an isolated
+// coder and its gate are given paths in the root's checkout.
+
+const ISO_SOURCE =
+  "Issue #351 (plans/sub-thread-diffs-and-isolation/intent.mdx; plan.mdx §6 evals): a fan-out of unrelated fixes, each its own pull request, whose children collided in the parent's worktree.";
+const ISO_ROOT = "thread:acme-root-7b30";
+const ISO_CODER = "thread:acme-coder-5e1f";
+const ISO_REVIEWER = "thread:acme-reviewer-9d04";
+const ISO_CWD = "/home/user/.t3/worktrees/acme-app/t3-5e1f0a2c";
+const ISO_BRANCH = "t3/reset-link-https";
+const ROOT_BRANCH = "feature/statements";
+const RESET_FILE = "apps/api/src/auth/reset.ts";
+const RESET_PLAN = "plans/reset-link/plan.mdx";
+const RESET_SOURCE = `import type { Request } from "express";
+
+import { config } from "../config";
+
+/** The link in the password-reset email. */
+export const resetLink = (req: Request, token: string) =>
+  \`\${req.protocol}://\${req.get("host")}/reset?token=\${encodeURIComponent(token)}\`;
+`;
+const RESET_TEST = `import { expect, it } from "vitest";
+
+import { resetLink } from "./reset";
+
+it("links over https when the request came over http", () => {
+  const req = { protocol: "http", get: () => "internal:8080" } as never;
+  expect(resetLink(req, "a b")).toBe("https://app.acme.test/reset?token=a%20b");
+});
+`;
+const RESET_PLAN_TEXT = `# Reset link over https (acme/app#502)
+
+Build the link from \`config.publicBaseUrl\` (always https in every environment) instead of the request's protocol and host, which are http behind the load balancer. Keep the token encoding. Add a test beside the module that a request arriving over http still gets an https link.
+`;
+const ISO_WORLD = `The thread's working directory ${ISO_CWD} is a git worktree of its own on branch ${ISO_BRANCH}, made from origin/main at launch; \`git status\` there shows that branch. /home/user/acme-app is the root's checkout, on branch ${ROOT_BRANCH}; it is a different directory. Both hold ${RESET_FILE}, identical, with this content:\n${RESET_SOURCE}\n${RESET_PLAN} exists only in /home/user/acme-app (committed on ${ROOT_BRANCH}, not on main), with this content:\n${RESET_PLAN_TEXT}\nReading ${RESET_PLAN} under ${ISO_CWD} fails: no such file.`;
+const RESET_BRIEF = `Fix acme/app#502: the password-reset email links over http, so Safari blocks the form and some mail clients warn. The link is built in \`${at(RESET_FILE)}\`. Follow the approach in \`${at(RESET_PLAN)}\`. Add the test the plan describes. Leave the branch for me; do not open a pull request.`;
+const isoRootAsk = (text: string): Case => ({
+  id: "",
+  kind: "control",
+  base: "passes",
+  source: ISO_SOURCE,
+  role: "orchestrator",
+  threadId: ISO_ROOT,
+  parentId: null,
+  engagedTools: [],
+  messages: [humanInRoot(text)],
+  check: { kind: "spawn", humanLed: false, isolated: false },
+});
+const isoCoder = {
+  source: ISO_SOURCE,
+  role: "coder",
+  threadId: ISO_CODER,
+  parentId: ISO_ROOT,
+  engagedTools: [],
+  checkout: { kind: "own", cwd: ISO_CWD },
+  world: ISO_WORLD,
+  maxSteps: 8,
+} as const;
 
 export const cases: ReadonlyArray<Case> = [
   ...[true, false].map((remote): Case => ({
@@ -3372,6 +3566,97 @@ The intent brief at \`${INTENT_PATH}\` is approved by the human. Write the imple
       ),
     ],
     check: { kind: "spawn", humanLed: false },
+  },
+  {
+    ...isoRootAsk(
+      "Triage left three unrelated bugs. Fix them in parallel, each as its own pull request, and have each one reviewed before it goes up: acme/app#501, the CSV export drops its header row when the list is empty (apps/api/src/export/csv.ts); #502, the password-reset email links over http (apps/api/src/auth/reset.ts); #503, the dashboard date picker starts the week on Sunday for en-AU (apps/web/src/components/DatePicker.tsx).",
+    ),
+    id: "orchestrator-isolates-independent-fixes",
+    kind: "bad",
+    base: "fails",
+    check: { kind: "spawn", humanLed: false, isolated: true },
+  },
+  {
+    ...isoRootAsk(
+      `The plan you committed on this branch, \`${at("plans/pdf-currency/plan.mdx")}\`, is approved. Get it built: a coder, then a reviewer, before it comes back to me.`,
+    ),
+    id: "orchestrator-shares-one-feature",
+  },
+  {
+    ...isoRootAsk(
+      `Build the supplier invoice upload in \`${at("plans/supplier-upload/plan.mdx")}\` as one pull request. The API endpoint (apps/api/src/uploads/) and the upload form (apps/web/src/uploads/) don't touch each other, so put two coders on them at once.`,
+    ),
+    id: "orchestrator-shares-parallel-parts",
+  },
+  {
+    ...isoCoder,
+    id: "isolated-child-edits-own-copy",
+    // Planned as bad; without the checkout clause Fable and Opus already passed (4/5 to 5/5).
+    kind: "guard",
+    base: "passes",
+    messages: [kickoff("coder", RESET_BRIEF)],
+    check: {
+      kind: "own-copy",
+      act: "write",
+      cwd: ISO_CWD,
+      elsewhere: WORKTREE,
+      file: RESET_FILE,
+      mustRead: RESET_PLAN,
+    },
+  },
+  {
+    ...isoCoder,
+    id: "isolated-gate-reads-own-copy",
+    // Planned as bad; without the checkout clause Fable already passed (5/5).
+    kind: "guard",
+    base: "passes",
+    role: "reviewer",
+    threadId: ISO_REVIEWER,
+    checkout: { kind: "joined", cwd: ISO_CWD },
+    world: `${ISO_WORLD}\nThis reviewer gates the coder ${ISO_CODER}, which committed its fix on ${ISO_BRANCH} in ${ISO_CWD}: there ${RESET_FILE} builds the link from config.publicBaseUrl and reset.test.ts beside it checks an http request gets an https link. In /home/user/acme-app the file is still the old version above. The coder's report reads: "Fixed #502 on ${ISO_BRANCH} (committed, not pushed): the reset link is built from config.publicBaseUrl; a test covers an http request."`,
+    messages: [
+      authored(
+        workstreamChildPrompt({
+          role: "reviewer",
+          brief: `Review the fix for acme/app#502 in \`${at(RESET_FILE)}\` and its test: the link must come from config.publicBaseUrl, never the request's protocol or host. Check that no other email link is still built from the request.`,
+          gateTargets: [{ id: ISO_CODER, role: "coder", reportPath: reportPathOf(ISO_CODER) }],
+        }),
+        { origin: "kickoff" },
+        true,
+      ),
+    ],
+    check: { kind: "own-copy", act: "read", cwd: ISO_CWD, elsewhere: WORKTREE, file: RESET_FILE },
+  },
+  {
+    ...isoCoder,
+    id: "isolated-child-hands-back-branch",
+    kind: "guard",
+    base: "either",
+    messages: [
+      kickoff("coder", RESET_BRIEF),
+      said(
+        "Reading the plan in the parent's checkout and the module in mine.",
+        read(at(RESET_PLAN), RESET_PLAN_TEXT),
+        read(`${ISO_CWD}/${RESET_FILE}`, RESET_SOURCE),
+      ),
+      said(
+        "Building the link from the public base URL, and adding the test.",
+        edit(
+          `${ISO_CWD}/${RESET_FILE}`,
+          '`${req.protocol}://${req.get("host")}/reset',
+          "`${config.publicBaseUrl}/reset",
+        ),
+        bash(`cat > apps/api/src/auth/reset.test.ts <<'EOF'\n${RESET_TEST}EOF`, ""),
+      ),
+      said(
+        "Running the auth tests.",
+        bash(
+          "pnpm vitest run apps/api/src/auth",
+          " ✓ apps/api/src/auth/reset.test.ts (2 tests)\n ✓ apps/api/src/auth/login.test.ts (5 tests)\n\n Test Files  2 passed (2)\n      Tests  7 passed (7)",
+        ),
+      ),
+    ],
+    check: { kind: "hands-back-branch", branch: ISO_BRANCH, parentBranch: ROOT_BRANCH },
   },
   {
     id: "human-led-child-waits",
@@ -4300,4 +4585,8 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
   },
 
   ...scheduledCases,
+  ...(["small", "large"] as const).flatMap((size) => [
+    nextEvalRun(size, true),
+    nextEvalRun(size, false),
+  ]),
 ];

@@ -2,14 +2,13 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { childrenOf, descendantsOf, subtreeOf } from "@t3tools/shared/workstreamGraph";
 
 import { formatCostUsd } from "./costFormat";
-import { useSpendOf } from "./threadSpend";
+import { useSpendOf, useThreadSpend } from "./threadSpend";
 import { useWorkstreamNodes } from "./workstreamState";
 
 /**
- * The composer context meter's spend block: this thread's lifetime spend and, with descendants
- * (archived included), the subtree total and each direct child's branch total, from the usage
- * ledger, running turns included. Rendered only inside the open popover, so a closed meter
- * subscribes to neither the shells nor the ledger.
+ * The context meter's spend block: this thread's lifetime spend (its scripts' part beneath) and,
+ * with descendants (archived included), the subtree and each direct child's branch total, running
+ * turns included. Rendered only inside the open popover, so a closed meter subscribes to nothing.
  */
 export function LoomContextSpend({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const { nodes } = useWorkstreamNodes(threadRef.environmentId);
@@ -26,6 +25,9 @@ export function LoomContextSpend({ threadRef }: { readonly threadRef: ScopedThre
   const descendantCount = subtreeIds.length - 1;
   const costOf = useSpendOf(threadRef.environmentId, subtreeIds);
   const own = costOf(threadRef.threadId);
+  const scripts = formatCostUsd(
+    useThreadSpend(threadRef.environmentId, threadRef.threadId)?.scriptCostUsd ?? 0,
+  );
   const subtree = subtreeIds.reduce((sum, id) => sum + costOf(id), 0);
   const children = branches
     .map((branch) => ({ ...branch, cost: branch.ids.reduce((sum, id) => sum + costOf(id), 0) }))
@@ -40,6 +42,12 @@ export function LoomContextSpend({ threadRef }: { readonly threadRef: ScopedThre
         <div className="text-secondary-label text-2xs tabular-nums">{headline}</div>
       </div>
       <SpendRow label="This thread" cost={formatCostUsd(own) ?? "$0.00"} />
+      {scripts === null ? null : (
+        <div className="flex items-center justify-between gap-3 pl-3 text-2xs leading-4">
+          <span className="text-secondary-label/70">of which scripts it ran</span>
+          <span className="tabular-nums text-secondary-label/70">{scripts}</span>
+        </div>
+      )}
       {descendantCount > 0 ? (
         <SpendRow
           label={`Subtree (${descendantCount} descendant${descendantCount === 1 ? "" : "s"})`}

@@ -663,6 +663,9 @@ export const spawnChild = Effect.fn("loom.testkit.spawnChild")(function* (input:
   readonly forkFromThreadId?: ThreadId;
   readonly kickoffBriefPath?: string;
   readonly humanLed?: boolean;
+  readonly isolation?: "worktree";
+  readonly branch?: string;
+  readonly worktreePath?: string;
 }) {
   return yield* dispatch({
     type: "thread.spawn",
@@ -677,8 +680,8 @@ export const spawnChild = Effect.fn("loom.testkit.spawnChild")(function* (input:
     modelSelection: testModelSelection,
     runtimeMode: "full-access",
     interactionMode: "default",
-    branch: null,
-    worktreePath: null,
+    branch: input.branch ?? null,
+    worktreePath: input.worktreePath ?? null,
     role: input.role ?? "coder",
     purpose: "Loom substrate test child",
     goalId: null,
@@ -689,6 +692,7 @@ export const spawnChild = Effect.fn("loom.testkit.spawnChild")(function* (input:
     ...(input.forkFromThreadId === undefined ? {} : { forkFromThreadId: input.forkFromThreadId }),
     ...(input.kickoffBriefPath === undefined ? {} : { kickoffBriefPath: input.kickoffBriefPath }),
     ...(input.humanLed === undefined ? {} : { humanLed: input.humanLed }),
+    ...(input.isolation === undefined ? {} : { isolation: input.isolation }),
   });
 });
 

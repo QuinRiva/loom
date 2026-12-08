@@ -22,6 +22,9 @@ import {
   HandlerTestLayer,
 } from "../../../mcp/toolkits/workstream/handlers/handlers.testkit.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
+import * as WorktreeSetupTracker from "../../../project/WorktreeSetupTracker.ts";
+import * as TerminalManager from "../../../terminal/Manager.ts";
+import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import { isSnoozed } from "../../../orchestration-v2/ThreadSettlementService.ts";
 import { LoomStoreV2 } from "../../projection/LoomStore.ts";
 import {
@@ -34,7 +37,17 @@ import {
 } from "../../testkit/loomOrchestratorLayer.ts";
 import { WorkstreamDispatcher, WorkstreamDispatcherLive } from "./WorkstreamDispatcher.ts";
 
-const TestLayer = WorkstreamDispatcherLive.pipe(Layer.provideMerge(HandlerTestLayer));
+const TestLayer = WorkstreamDispatcherLive.pipe(
+  // Isolated launches and releases are not exercised here.
+  Layer.provide(
+    Layer.mergeAll(
+      Layer.mock(GitVcsDriver.GitVcsDriver)({}),
+      Layer.mock(TerminalManager.TerminalManager)({}),
+      Layer.mock(WorktreeSetupTracker.WorktreeSetupTracker)({}),
+    ),
+  ),
+  Layer.provideMerge(HandlerTestLayer),
+);
 
 const runPass = Effect.flatMap(WorkstreamDispatcher, (d) => d.runPass);
 const tick = TestClock.adjust("1 second");

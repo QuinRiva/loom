@@ -96,6 +96,12 @@ const childFields = {
   anchorTaskId: optionalText(
     `The goal task this child owns, with its subtree, from the trailing '(id)' of a ${t("goal_task_list")} line. Anchor a child whose work is a task in the tree; leave a reviewer or a researcher unbound. When you are anchored yourself, only your own anchor or a task beneath it.`,
   ),
+  isolation: Schema.optionalKey(
+    described(
+      Schema.Literals(["worktree"]),
+      "'worktree' gives this child its own checkout and branch, made from the remote's main branch. Set it only for independent work that lands as its own pull request; nothing merges it here.",
+    ),
+  ),
   taskShape: Schema.optionalKey(
     described(
       Schema.Literals(["explore", "thorough", "mechanical"]),
@@ -136,6 +142,8 @@ const scaffoldNodeFields = {
   ),
   forkFrom: optionalText(`${asSpawn("forkFrom")} By key or \`thread:<id>\`.`),
   anchorTaskId: optionalText(asSpawn("anchorTaskId")),
+  // The `nodes` text says a node carries a spawn's fields; a description here would cost every root turn.
+  isolation: Schema.optionalKey(Schema.Literals(["worktree"])),
   taskShape: Schema.optionalKey(
     described(Schema.Literals(["explore", "thorough", "mechanical"]), asSpawn("taskShape")),
   ),

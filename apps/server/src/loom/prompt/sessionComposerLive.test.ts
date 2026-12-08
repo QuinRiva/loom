@@ -57,6 +57,8 @@ import { CAPABILITIES, SCHEDULING } from "../../mcp/toolkits/workstream/families
 import {
   CHILD_READERSHIP_CLAUSE,
   deferredCapabilitiesClause,
+  JOINED_CHECKOUT_CLAUSE,
+  OWN_CHECKOUT_CLAUSE,
   WORK_MODEL_ADDENDUM,
   threadIdentityClause,
 } from "./prose.ts";
@@ -271,6 +273,57 @@ it.layer(LoomOrchestratorTestLayer)("LoomSessionComposer", (it) => {
         assert.equal(idleTimeoutMs, 30 * 60_000);
       }),
     ),
+  );
+
+  it.effect(
+    "an isolated child reads that its checkout is its own and a gate on it that it joined it; no other child reads either",
+    () =>
+      withComposer(1, (composer) =>
+        Effect.gen(function* () {
+          const { threadId: root, projectId } = yield* seedRoot("isolating", tempCheckout());
+          const spawn = (name: string, fields: Partial<Parameters<typeof spawnChild>[0]> = {}) =>
+            Effect.as(
+              spawnChild({
+                parentThreadId: root,
+                threadId: ThreadId.make(`thread:composer-${name}`),
+                projectId,
+                ...fields,
+              }),
+              ThreadId.make(`thread:composer-${name}`),
+            );
+          const gateOn = (to: ThreadId) => ({
+            role: "reviewer",
+            routes: [{ on: ["needs_rework"], kind: "loop" as const, to, maxRounds: 2 }],
+          });
+          const isolated = yield* spawn("isolated", { isolation: "worktree" });
+          const shared = yield* spawn("shared");
+          const prompts = yield* Effect.forEach(
+            [
+              isolated,
+              yield* spawn("isolated-gate", gateOn(isolated)),
+              shared,
+              yield* spawn("shared-gate", gateOn(shared)),
+              yield* spawn("shared-fork", { forkFromThreadId: shared }),
+            ],
+            (threadId) =>
+              Effect.map(composer.compose(threadId), (fields) => fields.appendSystemPrompt),
+          );
+          const [own = "", joined = "", ...ordinary] = prompts;
+          assert.include(own, `\n\n${OWN_CHECKOUT_CLAUSE}\n\n`);
+          assert.notInclude(own, JOINED_CHECKOUT_CLAUSE);
+          assert.include(joined, `\n\n${JOINED_CHECKOUT_CLAUSE}\n\n`);
+          assert.notInclude(joined, OWN_CHECKOUT_CLAUSE);
+          for (const prompt of ordinary) {
+            assert.notInclude(prompt, "own checkout");
+            assert.notInclude(prompt, "another thread's checkout");
+          }
+          // The clause follows the role's text, which ends where the shipping policy starts.
+          assert.isTrue(
+            own.indexOf("You are a coder sub-thread.") < own.indexOf(OWN_CHECKOUT_CLAUSE) &&
+              own.indexOf(OWN_CHECKOUT_CLAUSE) < own.indexOf("SHIPPING POLICY"),
+          );
+        }),
+      ),
   );
 
   it.effect(

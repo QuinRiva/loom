@@ -90,6 +90,7 @@ const WORKSTREAM_COLUMNS = {
   kickoff_at: "kickoffAt",
   kickoff_origin: "kickoffOrigin",
   human_led: "humanLed",
+  isolation: "isolation",
   attention: "attention",
   attention_episodes: "attentionEpisodes",
   blocked_by: "blockedBy",
@@ -175,6 +176,7 @@ export const emptyWorkstream = (input: {
   kickoffAt: null,
   kickoffOrigin: null,
   humanLed: false,
+  isolation: null,
   attention: [],
   attentionEpisodes: {},
   blockedBy: [],
@@ -334,6 +336,8 @@ export interface LoomStoreV2Shape {
   readonly listThreadsWithRunningRun: () => Op<ReadonlyArray<ThreadId>>;
   /** Loom threads with a held queued V2 run. */
   readonly listThreadsWithHeldQueue: () => Op<ReadonlyArray<ThreadId>>;
+  /** Live children spawned with `isolation` and not finished whose checkout is not made yet. */
+  readonly countIsolatedWithoutCheckout: () => Op<number>;
   /**
    * The live thread whose pi session is `sessionId` (the `id` `sign_document` writes), most
    * recently updated first, else null. pi names a session file `<timestamp>_<sessionId>.jsonl`.
@@ -842,6 +846,17 @@ const make = Effect.gen(function* () {
       `.pipe(
         Effect.map((rows) => rows.map((row) => row.threadId)),
         run("listThreadsWithHeldQueue"),
+      ),
+    countIsolatedWithoutCheckout: () =>
+      sql<{ readonly count: number }>`
+        SELECT COUNT(*) AS "count" FROM loom_thread_workstream w
+        JOIN orchestration_v2_projection_threads t ON t.thread_id = w.thread_id
+        WHERE w.isolation IS NOT NULL AND w.outcome IS NULL AND w.deleted_at IS NULL
+          AND w.archived_at IS NULL AND t.deleted_at IS NULL
+          AND json_extract(t.payload_json, '$.worktreePath') IS NULL
+      `.pipe(
+        Effect.map((rows) => rows[0]?.count ?? 0),
+        run("countIsolatedWithoutCheckout"),
       ),
     goals: {
       get: (goalId) => getGoal(goalId).pipe(run("goals.get")),

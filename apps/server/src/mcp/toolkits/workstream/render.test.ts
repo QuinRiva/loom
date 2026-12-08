@@ -59,6 +59,8 @@ const node = (
     updatedAt: DateTime.makeUnsafe(AT),
     latestVisibleMessage: null,
     pendingRuntimeRequest: null,
+    branch: null,
+    worktreePath: null,
     workstream: {
       ...base,
       consults: [],
@@ -243,6 +245,39 @@ describe("renderWorkstreamList", () => {
     ])
       expect(full).toContain(line);
     expect(full).not.toContain("Model selection");
+  });
+  it("names a checkout other than the caller's: still to come, in use, or removed with its branch kept", () => {
+    const here = { branch: "feature", worktreePath: "/repo" };
+    const child = (threadId: string, shell: Partial<WorkstreamListThread>, isolated = true) =>
+      node(
+        threadId,
+        threadId,
+        {
+          parentThreadId: id("root"),
+          role: "coder",
+          outcome: "done",
+          isolation: isolated ? "worktree" : null,
+        },
+        shell,
+      );
+    const rendered = renderWorkstreamList({
+      callerId: id("root"),
+      threads: [
+        { ...root, ...here },
+        child("waiting", {}),
+        child("working", { branch: "t3/fix-a", worktreePath: "/wt/a" }),
+        child("released", { branch: "t3/fix-b", worktreePath: "/wt/b" }),
+        child("reviewer", { branch: "t3/fix-a", worktreePath: "/wt/a" }, false),
+        child("shared", here, false),
+      ],
+      missingCheckouts: new Set([id("released")]),
+    });
+    expect(rendered.split("\n").filter((line) => line.includes("checkout:"))).toEqual([
+      "      checkout: its own, made at launch",
+      "      checkout: /wt/a on t3/fix-a",
+      "      checkout: removed after it finished, branch t3/fix-b kept; your next prompt to it makes the checkout again",
+      "      checkout: /wt/a on t3/fix-a",
+    ]);
   });
 });
 

@@ -58,3 +58,4 @@ Run only the cases your change touches until they pass. Then do one full run per
 1. Copy the shape above from the closest eval.
 2. Add a script to `package.json`, a README, and a row to the table above.
 3. When a second eval needs code that one eval already has (model clients, the shell simulator, sampling, summaries), move that code to `evals/shared/` and use it from both. Do not build shared code before a second eval needs it.
+4. A new Claude eval reaches the model through `claudeProxy` and `postMessages` in [`shared/claude.loom.ts`](shared/claude.loom.ts). Every call then carries the eval's name and the launching thread (`T3CODE_THREAD_ID`) in its caller name, so Loom counts what it draws against that thread, and the run can print `usageNotice` before its first call and when it ends, as `loom-handback` does. <!-- loom: script usage attribution -->

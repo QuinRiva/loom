@@ -34,7 +34,7 @@ import {
 export interface SubscriptionUsageHistoryShape {
   /** Where the pooled Claude accounts stand now. Null when this server reads no proxy pool. */
   readonly standing: Effect.Effect<UsageStanding | null>;
-  /** The text an agent reads, recorded against the thread it was handed to. */
+  /** The text an agent reads, with what the thread's scripts drew, recorded against the thread. */
   readonly readingFor: (threadId: ThreadId) => Effect.Effect<string>;
 }
 
@@ -252,7 +252,21 @@ export const make = Effect.fn("SubscriptionUsageHistory.make")(function* (router
   return {
     standing: standing.pipe(Effect.withSpan("SubscriptionUsageHistory.standing")),
     readingFor: Effect.fn("SubscriptionUsageHistory.readingFor")(function* (threadId) {
-      const reading = renderReading(yield* standing);
+      const now = yield* standing;
+      const [scripts] = yield* sql<{ readonly costUsd: number; readonly since: string }>`
+        SELECT total(cost_usd) AS "costUsd", MIN(occurred_at) AS since FROM loom_off_turn_usage
+        WHERE thread_id = ${threadId} AND kind = 'script'`.pipe(Effect.orDie);
+      const reading = renderReading(
+        now !== null && scripts !== undefined && scripts.costUsd > 0
+          ? {
+              ...now,
+              scripts: {
+                costUsd: scripts.costUsd,
+                since: DateTime.toEpochMillis(DateTime.makeUnsafe(scripts.since)),
+              },
+            }
+          : now,
+      );
       yield* sql`INSERT INTO loom_usage_readings_given ${sql.insert({
         thread_id: threadId,
         given_at: iso(yield* Clock.currentTimeMillis),

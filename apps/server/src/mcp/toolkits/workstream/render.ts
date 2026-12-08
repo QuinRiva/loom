@@ -26,12 +26,25 @@ export const appendWarnings = (text: string, warnings: ReadonlyArray<string> = [
     ? text
     : [text, ...warnings.map((warning) => `Warning: ${warning}`)].join("\n");
 
+// Isolated children: what the `isolation` parameter leaves out, told once when it applies.
+
+export const ISOLATED_SPAWN_RESULT = ` It works in its own checkout and branch, made at launch from the remote's main branch, so nothing committed or uncommitted here is in it. Its work reaches you only as commits on that branch and nothing merges them here: its brief should say whether it opens a pull request or leaves the branch for you. A gate on it, and children it spawns, work in its checkout. Any other sibling, a shipper included, stays in this checkout and cannot check out that branch while the child's checkout holds it, so a pull request from it is the child's to open. ${t("workstream_list")} shows the checkout and branch.`;
+
+export const isolatedScaffoldResult = (keys: ReadonlyArray<string>) =>
+  ` Nodes ${keys.join(", ")} each work in their own checkout and branch, made at launch from the remote's main branch, so nothing committed or uncommitted here is in them. Their work reaches you only as commits on those branches and nothing merges them here: each brief should say whether the node opens a pull request or leaves its branch for you. A gate on such a node works in its checkout. Any other node, a shipper included, stays in this checkout and cannot check out those branches while their checkouts hold them, so a pull request from one is that node's to open.`;
+
 // mcp__t3-code__workstream_list
 
 /** What the list reads from one thread: the V2 shell joined with its sidecar fields. */
 export type WorkstreamListThread = Pick<
   OrchestrationV2ThreadShell,
-  "id" | "title" | "updatedAt" | "latestVisibleMessage" | "pendingRuntimeRequest"
+  | "id"
+  | "title"
+  | "updatedAt"
+  | "latestVisibleMessage"
+  | "pendingRuntimeRequest"
+  | "branch"
+  | "worktreePath"
 > & { readonly workstream: LoomThreadShellFields };
 
 export interface WorkstreamListView {
@@ -43,7 +56,26 @@ export interface WorkstreamListView {
   readonly sessionPaths?: ReadonlyMap<ThreadId, string>;
   /** Live text of each anchor task; an anchor missing here was deleted. */
   readonly anchorTexts?: ReadonlyMap<GoalTaskId, string>;
+  /** Threads whose recorded checkout folder is gone (an isolated child's, released at finish). */
+  readonly missingCheckouts?: ReadonlySet<ThreadId>;
 }
+
+/** Whether `thread` works somewhere other than the caller: its own checkout, made or still to come. */
+export const checkoutDiffers = (
+  thread: Pick<WorkstreamListThread, "worktreePath" | "workstream">,
+  caller: Pick<WorkstreamListThread, "worktreePath"> | undefined,
+) =>
+  caller !== undefined &&
+  (thread.worktreePath === null
+    ? thread.workstream.isolation !== null
+    : thread.worktreePath !== caller.worktreePath);
+
+const checkoutLine = (thread: WorkstreamListThread, missing: boolean) =>
+  thread.worktreePath === null
+    ? "checkout: its own, made at launch"
+    : missing && thread.branch !== null
+      ? `checkout: removed after it finished, branch ${thread.branch} kept; your next prompt to it makes the checkout again`
+      : `checkout: ${thread.worktreePath}${thread.branch === null ? "" : ` on ${thread.branch}`}`;
 
 type StatusNode = LoomThreadShellFields & { readonly id: ThreadId };
 
@@ -97,6 +129,7 @@ export const renderWorkstreamList = (view: WorkstreamListView): string => {
     `Workstream: ${view.threads.length} thread(s). Indentation shows lineage (parent above its children).`,
   ];
   const full = view.detail === "full";
+  const caller = view.threads.find((thread) => thread.id === view.callerId);
   const emit = (thread: WorkstreamListThread, depth: number): void => {
     const ws = thread.workstream;
     const pad = "  ".repeat(depth);
@@ -107,6 +140,10 @@ export const renderWorkstreamList = (view: WorkstreamListView): string => {
         ` status=${workstreamStatus(byId.get(thread.id)!, byId)}` +
         (attention.length > 0 ? ` attention=${attention.join("+")}` : ""),
     );
+    if (thread.id !== view.callerId && checkoutDiffers(thread, caller))
+      lines.push(
+        `${pad}    ${checkoutLine(thread, view.missingCheckouts?.has(thread.id) === true)}`,
+      );
     const live = full || ws.outcome === null;
     if (full && ws.purpose) lines.push(`${pad}    purpose: ${ws.purpose}`);
     if (full && ws.anchorTaskId) {
