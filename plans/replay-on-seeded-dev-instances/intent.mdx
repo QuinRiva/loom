@@ -1,0 +1,108 @@
+---
+reader:
+  who: Carl, deciding how issue 677 is fixed before anything is built
+  knows: Loom as a daily user (threads, dev servers, the Replay (dev) provider in outline); not the code, the guard's history or tonight's validator findings
+  after_first_screen: the free Replay turn fails on every default dev server because the copied-data guard refuses all providers; the recommendation is to let Replay alone through, since it cannot write anything; he says yes or picks another way
+kicker: "Intent brief · issue #677 · approved 8 Dec 2026"
+status: approved
+manager_sessions:
+  - id: 01a25192-e887-7648-8936-d95315b49f97
+    name: Issue 677 intent brief
+    role: intent
+    authored_at: 2026-12-07T17:41:20.012Z
+---
+
+# Let the free Replay turn run on a dev server seeded with your real data
+
+**Recommendation: let the Replay (dev) provider, and only it, past the guard that blocks agent turns on a dev server holding a copy of your data.** Real providers stay blocked there. Today the free turn that AGENTS.md promises fails on every default `vp run dev` instance. So agents skip the live check of a UI change, or pay for a real turn. Replay only plays back a recorded turn and cannot edit a file or run a command, so letting it through costs no protection. Under a day's work, and it is what makes tonight's two Replay PRs (#661, #681) pay off.
+
+<Stats
+  items={[
+    { value: "17 of 19", label: "dev instances on this machine are in the blocked state", detail: "every one that copied your data on first start", tone: "risk" },
+    { value: "0", label: "Replay turns that have ever completed on one", tone: "risk" },
+    { value: "3", label: "incidents the guard exists to prevent", detail: "a copied database aimed git deletes and real pi sessions at live checkouts", tone: "warning" },
+  ]}
+/>
+
+<Callout focus title="Your decision">
+How the default dev server should treat turns. The recommended answer lets Replay through and keeps real providers blocked; the alternatives are at the bottom with what each wins.
+</Callout>
+
+## The brief
+
+**Goal.** The issue, filed by an agent tonight: "The documented free path to watch a turn render does not work on the default dev setup; agents either give up on the live check or fall back to paid turns." An agent checking a UI change on a plain `vp run dev` instance can watch a free turn stream through the real pipeline, with your real sidebar around it, without any risk to your checkouts.
+
+**You'll know it works when.**
+
+- On a fresh worktree, start plain `vp run dev`, which copies your recent threads in on first start. The Replay picker (`Ctrl+Alt+Shift+R`), `window.t3dev.replay("showcase")` and `thread start --provider devReplay` each start a showcase turn that streams and completes.
+- The boot log still says the database was copied from another home. A pi turn on the same instance is still refused, now with a message saying why and how to get a real turn: `--no-seed`, or the `vp run dev:seed` recipe.
+- **Must not:** launch a real provider, or write anything through git, in a checkout your live install owns, such as `/home/Carl/loom` or a live thread's worktree. The live repository's hidden checkpoint refs are unchanged after a Replay turn.
+- **Must not:** let anything other than the Replay (dev) provider that the dev server itself registers through, whatever a user or agent names their own provider.
+
+**Approaches in play.**
+
+- **Let Replay alone through the guard.** Wins if Replay is what agents need on a seeded instance and real turns can stay on an unseeded one. _Chosen._
+- **Make the guard judge each target** (let any provider run where the folder is safe). Wins if you want real paid turns on a seeded instance too, and is a separate piece of work from the free turn. Its weak point: the copy deliberately leaves out every thread still running, so the checkouts agents are editing right now are the ones it knows nothing about. Judging a folder by "not in the copied data" would let a real turn into one of them. Judging by "inside this dev server's own worktrees folder" is safe, but then real turns run only in worktrees the dev server creates, and creating one from a copied project writes a branch into your live repository. Either way the Replay picker still needs more: it starts in the current project's folder, which on a seeded instance is your real checkout, such as `/home/Carl/loom`.
+- **Only change the docs**: a seeded instance is read-only, so restart with `--no-seed` for a turn. Wins if a free turn on realistic data is rarely needed. Each agent that needs one pays a restart and loses the real sidebar it was checking against.
+- Dropped: **strip the recorded worktree folders when copying your data.** The guard decides "copied" from those folders, so this switches it off completely: a pi turn on the copied `loom` project would then run in `/home/Carl/loom`, and the boot auto-pull would `git pull` your real project folders.
+- Dropped: **seed new dev servers with made-up data instead of yours.** AGENTS.md: "An empty database is a bad test"; the copy of real data is what read-only checks need.
+
+**Decided.**
+
+- Carl chose "Replay only; real providers stay blocked and the refusal says how to get one". Real turns on copied data are a separate issue if he needs them.
+- _Assumed:_ "Replay (dev)" means the provider the dev server registers itself: id `devReplay`, running the repository's own replay script. Picking that over a general "this provider is safe" setting, because a setting would let any provider claim it. Redirect if wrong.
+- _Assumed:_ the refusal a real provider gets on a seeded dev server names the way out (`--no-seed` or `dev:seed`). The agent that hits it then needs no issue to find the fix.
+- _Assumed:_ this lands after #661, which is what makes Replay run on a dev server at all.
+
+**Not doing.** Real providers on a seeded instance. The pop-up notice each refusal raises on a copied database, a known nuisance whose workaround is in `docs/dev-site-testing.md`. Any other change to the full-database copies that recipe uses; Replay works there too.
+
+## What is wrong today, and how often
+
+<Details summary="The cause, from the code on main">
+
+1. **Since 21 October the first `vp run dev` in a worktree copies your data.** An upstream change made the dev runner seed an empty dev server from a slice of the live database (`prepareFirstStart` in `scripts/dev-runner.ts`, which runs `apps/server/scripts/migrate-dev-db.ts`): recent projects and their stopped threads. The copied threads keep their real worktree folders on purpose, and the copied projects keep their real roots (`loom` is `/home/Carl/loom`).
+2. **Loom's guard then treats the whole server as a copy.** Added on 21 September after a copied database twice sent `git worktree remove` and `git branch -d` at sibling worktrees, the guard (`apps/server/src/workspace/foreignHomeGuard.loom.ts`) marks a database foreign when it records worktree folders and none sits in this server's own worktrees folder. A later incident added session resume: a copied database restarted four real pi sessions in live worktrees, and "no files were written, by luck".
+3. **Once foreign, every provider is refused, whatever it is.** `ProviderSessionManager.open` (`apps/server/src/orchestration-v2/ProviderSessionManager.ts`) asks the guard before any session starts and fails it with "refused: this server's home does not own that checkout (foreign-home guard)". Replay goes through the same door.
+4. **The docs never caught up.** `docs/dev-site-testing.md` still describes two kinds of instance: a copy (read-only, "deliberately incapable" of driving an agent) and the seed recipe (drive agents freely). The upstream change quietly made the default instance the first kind, while AGENTS.md and the skill still promise a free turn on it.
+
+</Details>
+
+<Details summary="How often it bites (measured tonight)">
+
+- **19** dev servers' data folders survive in Loom worktrees on this machine. **17** record copied worktree folders (from 10 to 5,053 each), so each booted in the blocked state. The other 2 were started with seeding switched off.
+- **No** Replay thread exists in any of the 17. The one Replay thread on the machine is the issue reporter's retry on an unseeded instance.
+- Agents worked around it: the upstream pull 18 record notes "Replay (dev) is unusable on Loom's pi-only registry" and paid for about 25 Haiku turns instead; an earlier re-home slice recorded that "five chains could not be exercised because the foreign-home guard refuses every provider session on a seeded home".
+- Tonight's validators of #661 and #681 found both PRs' live checks ran on an empty or specially seeded instance, so neither has been shown working on the default one, and the code says it cannot.
+
+</Details>
+
+<Details summary="Why letting Replay through gives up no protection">
+
+- The replay script plays recorded messages back. It forwards only two kinds of request to the server, the ones that ask you something (approve or decline, a question form); its own comment says "a replayed terminal/create would run a real command", which is why that is excluded (`apps/server/scripts/dev-replay-agent.ts`).
+- The server tells every such provider it will not read or write files or run a terminal for it, so even a hand-edited recording could not write to disk through it.
+- Everything else the guard blocks stays blocked: checkpoints, worktree creation and removal, setup scripts, the boot auto-pull and every real provider. A Replay turn on `/home/Carl/loom` therefore leaves no checkpoint there; it shows the turn, not a diff.
+
+</Details>
+
+## Questions for you
+
+<QuestionForm
+  questions={[
+    {
+      id: "turns-on-seeded-dev-server",
+      title: "On a dev server that copied your data, which turns may run?",
+      subtitle: "The guard keeps a dev server from acting on your real checkouts. This decides what gets past it.",
+      mode: "single",
+      options: [
+        { id: "replay-only", label: "Replay only; real providers stay blocked and the refusal says how to get one", detail: "Smallest change; makes #661 and #681 deliver on the default instance.", recommended: true },
+        { id: "per-target", label: "Any provider, as long as it works in a folder the dev server created itself", detail: "Real paid turns on realistic data too; a bigger change to the guard and its 15 call sites, and Replay from the picker still needs a project of its own first." },
+        { id: "docs-only", label: "None; tell agents to restart with --no-seed when they need a turn", detail: "No code; every agent that needs a turn restarts and loses the real data." },
+      ],
+      refs: [{ label: "Approaches in play", anchor: "the-brief" }],
+    },
+  ]}
+/>
+
+**Still unknown.**
+
+- Does a Replay turn end cleanly when its checkpoints are refused, or does it end as failed or raise a pop-up? The checkpoint code already swallows this error in several places; one Replay turn on a seeded instance settles it. If it fails, the fix makes the turn skip its checkpoint on a copied database, never lifts the checkpoint block.
