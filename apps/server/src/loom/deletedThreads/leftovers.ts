@@ -702,7 +702,7 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
   return { leftovers, kept: keptList, otherHome };
 });
 
-export const workstreamHasText = (sql: SqlClient.SqlClient) => sql`
+const workstreamHasText = (sql: SqlClient.SqlClient) => sql`
   purpose IS NOT NULL OR kickoff_brief_path IS NOT NULL OR report_path IS NOT NULL
   OR document_query IS NOT NULL OR code_query IS NOT NULL OR handoff_origin IS NOT NULL
   OR notify_send_log <> '[]' OR handoff_destinations <> '[]'
