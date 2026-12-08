@@ -40,6 +40,7 @@ import type * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
 import type * as PortScanner from "../preview/PortScanner.ts";
 import type * as ServerSecretStore from "../auth/ServerSecretStore.ts"; // loom: Pi-only env
+import { recordDevReplayLaunch } from "../workspace/foreignHomeGuard.loom.ts"; // loom: Replay on a copied database
 
 type ProviderInstanceRegistryHydrationEnv =
   | Exclude<
@@ -115,6 +116,8 @@ const seedDevReplayInstance = Effect.fn("ProviderInstanceRegistryHydration.seedD
     );
     if (!(yield* (yield* FileSystem.FileSystem).exists(agentPath))) return;
     const commandPath = yield* HostProcess.ExecutablePath;
+    // loom: the foreign-home guard lets exactly this launch run on a copied database.
+    recordDevReplayLaunch({ instanceId: DEV_REPLAY_INSTANCE_ID, commandPath, agentPath });
     const serverSettings = yield* Settings.ServerSettingsService;
     const existing = (yield* serverSettings.getSettings).providerInstances[DEV_REPLAY_INSTANCE_ID];
     const existingConfig = existing?.config as Record<string, unknown> | undefined;

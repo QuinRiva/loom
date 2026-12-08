@@ -93,7 +93,8 @@ import {
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import {
-  FOREIGN_HOME_REFUSAL_DETAIL,
+  FOREIGN_HOME_PROVIDER_REFUSAL_DETAIL,
+  isDevReplayInstance,
   refuseForeignHomeSideEffect,
 } from "../workspace/foreignHomeGuard.loom.ts"; // loom: foreign-home guard (DL-81)
 import { LoomSessionComposer } from "../loom/prompt/sessionComposer.ts"; // loom: Area G
@@ -3726,17 +3727,28 @@ export const layerWithOptions = (
             Effect.gen(function* () {
               const cwd = input.runtimePolicy.cwd;
               // loom: foreign-home guard (DL-81) — a server booted on a copy of another
-              // home's database never launches a provider; the one session-open choke point.
+              // home's database never launches a real provider; the one session-open choke
+              // point. The dev server's own Replay (dev) instance is let through.
+              const instanceId = input.modelSelection.instanceId;
+              const devReplay =
+                Option.isSome(serverSettings) &&
+                (yield* serverSettings.value.getSettings.pipe(
+                  Effect.map((settings) =>
+                    isDevReplayInstance(instanceId, settings.providerInstances[instanceId]),
+                  ),
+                  Effect.orElseSucceed(() => false),
+                ));
               if (
-                yield* refuseForeignHomeSideEffect(
+                !devReplay &&
+                (yield* refuseForeignHomeSideEffect(
                   "ProviderSessionManager.open",
                   cwd ?? input.threadId,
-                )
+                ))
               ) {
                 return yield* new ProviderSessionOpenError({
-                  instanceId: input.modelSelection.instanceId,
+                  instanceId,
                   providerSessionId: input.providerSessionId,
-                  cause: FOREIGN_HOME_REFUSAL_DETAIL,
+                  cause: FOREIGN_HOME_PROVIDER_REFUSAL_DETAIL,
                 });
               }
               if (cwd !== null) {
