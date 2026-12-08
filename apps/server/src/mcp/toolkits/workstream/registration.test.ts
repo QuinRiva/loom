@@ -284,6 +284,27 @@ it.effect("/mcp lists exactly the 29 Loom tools with _meta prose, object schemas
   }).pipe(Effect.scoped, Effect.provide(mcpTestLayer)),
 );
 
+// Listing mirrors requireWorkstreamCaller: a caller every Loom tool would refuse is offered none.
+it.effect("/mcp lists no Loom tool to an OAuth outside agent or a thread without workstream", () =>
+  Effect.gen(function* () {
+    const loomNames: ReadonlySet<string> = new Set(LOOM_TOOL_DEFS.map((def) => def.name));
+    const listedLoomTools = (tools: ReadonlyArray<{ readonly name: string }>) =>
+      tools.map((tool) => tool.name).filter((name) => loomNames.has(name));
+    const outside = yield* serveMcp({}, { outsideClient: yield* oauthScope });
+    const outsideTools = yield* outside.listTools;
+    expect(listedLoomTools(outsideTools)).toEqual([]);
+    // Upstream's outside-client tools are still listed.
+    expect(outsideTools.map((tool) => tool.name)).toContain("orchestrator_capabilities");
+    // Hidden is also uncallable: a JSON-RPC error with no result, as for an unknown tool.
+    expect(yield* outside.callTool("workstream_list", {})).toBeUndefined();
+    const withoutWorkstream = yield* serveMcp(
+      {},
+      { threadId: LOOM_TEST_THREAD, capabilities: ["pull-requests"] },
+    );
+    expect(listedLoomTools(yield* withoutWorkstream.listTools)).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(mcpTestLayer)),
+);
+
 it.effect("/mcp serves the real handlers with their error modes", () =>
   Effect.gen(function* () {
     const mcp = yield* serveMcp(

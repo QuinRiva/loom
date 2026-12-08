@@ -24,7 +24,11 @@ interface PiTool {
 
 it.effect("tool_search 'linked machine' loads exactly the linked_* tools in every role", () =>
   Effect.gen(function* () {
-    const mcp = yield* serveMcp({}, { threadId: LOOM_TEST_THREAD });
+    // A Loom thread's credential, as ProviderSessionManager issues it.
+    const mcp = yield* serveMcp(
+      {},
+      { threadId: LOOM_TEST_THREAD, capabilities: ["workstream", "pull-requests"] },
+    );
     const listed = yield* mcp.listTools;
     for (const role of ["orchestrator", "coder"]) {
       const { tools: profile } = loadRoleOverlay({ role, projectRoot: LOOM_REPO_ROOT });
