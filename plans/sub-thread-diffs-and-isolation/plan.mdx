@@ -4,7 +4,7 @@ reader:
   knows: Loom's code in general and the intent brief beside this file, none of the investigation behind the plan; Carl knows Loom as its daily user, not its code
   after_first_screen: what an orchestrator can now ask for at spawn, what the server is guaranteed never to do to a branch, and what happens when ten isolated children are launched at once
 kicker: "Implementation plan · issue #351, third pull request · approved by gate review 8 Dec 2026, not reviewed by Carl"
-status: approved
+status: done
 intent: plans/sub-thread-diffs-and-isolation/intent.mdx
 manager_sessions:
   - id: 01a253df-ee32-70db-aa0a-29f91d8b6aa5
@@ -446,3 +446,48 @@ Three choices in this plan were ruled on by the orchestrator of this workstream 
     ["When a finished child's checkout is removed", { "md": "**At finish**, once the child and everything working in its checkout have finished." }, "The brief's own test case forces it: forty-seven checkouts do not fit on this disk at once, and one of its must-nots is that a fan-out cannot take the machine down. The Diff panel's empty state that names the branch stays (§7)."]
   ]}
 />
+
+## As built
+
+Built on 8 and 9 Dec 2026 in four parts, each through its own review gate, then read as one change against the brief. Where the build departs from the plan above:
+
+**Launch (§2, §3)**
+
+- **The migration is `1077`.** `1074`, and then `1076`, were taken on main while the build ran.
+- **A failed launch flags the child `error`, not `needs_guidance`.** The `error` notice tells the parent to prompt the child again, and a prompt is the retry; `needs_guidance` tells it a human is in the loop. The liveness sweep's automatic "your last turn errored" resume is skipped for a child whose checkout was never made, because its agent never ran.
+- **A launch cut by a restart is relaunched by sending the kickoff again.** A restart leaves the run cancelled, and upstream's retry accepts only failed or stopped runs. The child's transcript shows the kickoff twice, the first marked cancelled.
+- **A launch that was accepted but never prepared is prepared again after a minute.** Without this it held one of the two launch slots until a restart.
+- **The launch itself refuses to start an isolated child in the project's main folder**, in addition to the check at spawn.
+- **Hand-off roots and isolated launches build their checkout with one shared helper.** Hand-off behaviour is unchanged.
+
+**Limits and release (§4, §5)**
+
+- **"Two setup scripts on the machine" is two per server.** Each dev server has its own queue; the live install covers every thread it runs. Upstream's worktree tool and pull-request thread preparation run setup scripts too, so they wait in the same queue.
+- **The waiting line on the setup card is written once**, when the run joins the queue, and is not updated as the queue moves.
+- **The disk check before a checkout is recreated sits inside upstream's `restoreMissingWorktree`**, not in `ProviderTurnStartService`. The plan's "one place a missing checkout is recreated" was wrong: there are three (a turn start, a message sent from the command line or a scheduled task, and a terminal opened in the thread), and the live pass recreated a checkout below the floor through the second. The check therefore covers any thread whose missing checkout has a branch, top-level threads included.
+- **The disk floor can be set with `T3CODE_ISOLATION_DISK_FLOOR_GB`.** The live checks needed the floor above free space.
+- **The release step is its own file**, `isolatedRelease.ts`, run after promotion.
+- **`--directory` is dropped from the untracked-files check.** It folded a directory holding only `node_modules` into one unlisted entry, which would have kept every such checkout. A project with no `.t3code/rebuildable` is read as "only `node_modules/` is rebuildable" rather than as an error.
+- **A file that is listed as rebuildable but that git does not ignore still keeps the checkout**, because git's non-forced remove refuses it. Every path on Loom's list is ignored, so this does not bite here.
+- **An open terminal in the checkout makes release wait** rather than use up the one attempt.
+- **Restore's exemption reads the Loom store as an optional dependency**, so upstream's test layers are unchanged.
+
+**Text agents read (§6)**
+
+- **The `isolation` parameter carries 185 bytes, not the §6 wording.** The full wording put the root orchestrator's per-turn context 835 bytes over its limit. The plan's author cut it into four candidates and the shortest passed its cases on two runs. What it dropped moved to the spawn and scaffold result lines, the `workstream_list` lines and the isolated child's own clause, none of which count against the limit. The scaffold field has no description; the spawn description sentence and the `forkFrom` text are unchanged.
+- **Two sentences were written by the orchestrator after a read by a reviewer on another model family, and were not run through the evals.** The isolated child's clause no longer says nobody else sees its uncommitted work, which was false for its own children and its reviewer. The spawn and scaffold result lines say a sibling such as a shipper stays in the parent's checkout and cannot check out the child's branch while the child's checkout holds it; the live pass confirmed git refuses that.
+- **The three cases for an isolated child and its reviewer are guards, not cases that fail before the change.** Both models passed them without the new clauses. The clauses stay because they correct statements that are otherwise false for those threads.
+- **The `workstream_list` checkout line appears under any thread whose checkout differs from the caller's**, not only under isolated children.
+- **No full eval run backs this change.** One was started and stopped unfinished at 622 graded attempts, after Carl wrote on 9 Dec that "~700 untargetted regression tests seems like insane over-engineering that serves little value". The targeted cases, run twice, are the evidence.
+
+**Clients and verification (§7, §10)**
+
+- **The Diff panel is reachable on any isolated child.** It was greyed out once the folder was gone, so the removed-checkout message could not be seen. A tool-call diff in a released child's thread still opens, since its patch needs no checkout.
+- **The Diff panel knows a checkout is gone from the folder no longer being a repository**, and the graph's branch badge sits where the fork badge goes.
+- **The live pass drove real agents on the cheapest model rather than a seed variant**, because Replay agents cannot call the spawn tools. No seed code was added. It measured 1.1 GB per checkout against the 2 GB allowance, and never more than two setup scripts, two installs or two preparing children at once.
+
+**Known gaps, not built**
+
+- **A kept checkout is invisible.** The reason it was kept goes only to the server log, and release is attempted once per finish, so a child that leaves an unpushed branch, or any file under `.artifacts/`, keeps its checkout until someone removes it by hand. Enough of them and spawns are refused for a removal that will not come.
+- **Until this lands on main, isolated checkouts of Loom itself are never released**, because main has no `.t3code/rebuildable`.
+- **Not shown live:** a real pull request opened by an isolated child, and ten or more agents working at once.
