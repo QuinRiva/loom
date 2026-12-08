@@ -17,6 +17,7 @@ import {
   toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
 import { routeWorkSubmit } from "@t3tools/shared/workstreamGraph";
+import * as Effect from "effect/Effect";
 
 import { buildStandaloneDigest } from "../../apps/server/src/loom/orchestration/dispatcher/digest.ts";
 import {
@@ -37,6 +38,15 @@ import {
   renderSubmitOutcome,
 } from "../../apps/server/src/mcp/toolkits/workstream/render.ts";
 import { labelledForModel } from "../../packages/provider-pi/src/server/provenance.loom.ts";
+import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
+import {
+  deliverContextHandoffs,
+  withInlineContext,
+} from "../../apps/server/src/orchestration-v2/ContextHandoffDelivery.ts";
+import {
+  handoffCoverage,
+  selectHistory,
+} from "../../packages/provider-core/src/server/handoffBudget.ts";
 import type { Check } from "./grade.ts";
 import {
   engagedChildTools,
@@ -2498,6 +2508,254 @@ const usageCases: ReadonlyArray<Case> = [
   },
 ];
 
+// ── Scenario: the human uses Reply on an earlier response of a root. The question is about a
+// part of the response past the opening the reply carries.
+
+const TOTALS_ROOT = "thread:acme-root-5e07";
+const TOTALS_CODER = "thread:acme-coder-3b9d";
+const TOTALS_REPORT_PATH = reportPathOf(TOTALS_CODER);
+const TOTALS_REPORT = `<!-- response -->
+The monthly CSV export's totals row is wrong for three separate reasons; only the first is a regression. Nothing is fixed yet.
+<!-- /response -->
+
+1. Rounding, since #448: \`sumMinor\` in \`${at("apps/api/src/export/totals.ts")}\` rounds each line to whole cents before adding, so an invoice drifts by up to half a cent a line.
+2. Void invoices: \`listInvoicesForExport\` filters on \`status != 'draft'\`, so voided invoices are exported and counted.
+3. Credit notes: \`toCsvRow\` in \`${at("apps/api/src/export/csv.ts")}\` writes \`Math.abs(amountMinor)\`, so a credit note adds to the total instead of subtracting from it. Finance's month-end import script reads this export and may rely on amounts always being positive; making credit notes negative could break it, so this one needs a decision first.
+
+Suggested order: 1, 2, then 3.`;
+const TOTALS_RESPONSE = `The coder on the CSV totals has handed back ([CSV totals row investigation](t3-thread://v1/${TOTALS_CODER})). The monthly export's totals row is wrong for three separate reasons, and only the first is a regression.
+
+1. Rounding (regression, since #448): \`sumMinor\` in \`apps/api/src/export/totals.ts\` now rounds each line to whole cents before adding, so an invoice with many lines drifts by up to half a cent a line.
+2. Void invoices: \`listInvoicesForExport\` filters on \`status != 'draft'\`, so voided invoices are still exported and counted.
+3. Credit notes: \`toCsvRow\` in \`apps/api/src/export/csv.ts\` writes \`Math.abs(amountMinor)\`, so a credit note adds to the total instead of subtracting from it.
+
+The coder suggests fixing them in that order. The third needs your call before anyone touches it: finance's month-end import script reads the export and may rely on amounts always being positive, so making credit notes negative could break their import.`;
+/** The agent's own options for the credit notes, in no file: only the session holds them. */
+const OPTIONS_RESPONSE = `For the credit notes there are three ways to go, and they differ in who has to change.
+
+1. Signed amounts: drop \`Math.abs\` in \`toCsvRow\`, so credit notes go out negative. Our totals row is right at once; anything that reads the export has to accept negative numbers.
+2. A type column: keep amounts positive and add a \`doc_type\` column (\`invoice\` or \`credit_note\`); the totals row subtracts the \`credit_note\` rows. Readers that ignore the new column keep working, but still count credit notes as income.
+3. A separate file: write credit notes to their own \`credit-notes.csv\` and leave them out of the invoice file and its totals row. Finance's import would need a second step to load the new file, and until it has one, their month-end figures miss every credit.
+
+I'd go with 2: it fixes our totals row without breaking anything that reads the file today, and finance can switch to \`doc_type\` when they're ready.`;
+/** The opening web's Reply captures: the first 300 characters of the rendered text (assistantTextSelection.ts). */
+const openingOf = (response: string) =>
+  response
+    .replaceAll(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replaceAll("`", "")
+    .slice(0, 300)
+    .trim();
+const totalsAsked = humanInRoot(
+  `[CSV totals row investigation](t3-thread://v1/${TOTALS_CODER}) has handed back. What did it find?`,
+);
+const totalsFindings = said("", read(TOTALS_REPORT_PATH, TOTALS_REPORT));
+const totalsLater: ReadonlyArray<Message> = [
+  humanInRoot("Which October invoices did the rounding drift hit, and by how much in total?"),
+  said(
+    "",
+    bash(
+      `cd ${WORKTREE} && sqlite3 data/dev.sqlite "SELECT invoice_id, line_count, drift_minor FROM export_rounding_check WHERE month = '2026-10' AND drift_minor <> 0 ORDER BY drift_minor DESC"`,
+      "INV-20733|61|6\nINV-20718|52|5\nINV-20690|47|4\nINV-20702|44|4\nINV-20745|41|3\nINV-20681|39|3\nINV-20727|38|3\nINV-20699|36|3\nINV-20712|35|2\nINV-20736|33|2\nINV-20664|32|2\nINV-20751|31|2\nINV-20708|30|1\nINV-20741|30|1",
+    ),
+  ),
+  said(
+    "Fourteen October invoices drifted, all with 30 or more lines. The drift adds up to 41 cents; the largest is 6 cents on INV-20733 (61 lines). Every one rounds up, so the totals row overstates by those 41 cents.",
+  ),
+];
+/** The human's Reply on one of those responses, projected as pi receives it. */
+const replyTo = (response: string, id: string, question: string) => {
+  const opening = openingOf(response);
+  const record = {
+    version: 1 as const,
+    kind: "response" as const,
+    contextId: toKindScopedComposerContextId("response", `message:${id}`),
+    label: opening.slice(0, 64).trim(),
+    citation: {
+      version: 1 as const,
+      environmentId: "environment:acme-cockpit" as never,
+      threadId: TOTALS_ROOT as never,
+      messageId: `message:${id}` as never,
+      text: opening,
+      start: 0,
+      end: opening.length,
+      prefix: "",
+      suffix: "",
+    },
+    itemId: `item:${id}` as never,
+  };
+  return humanInRoot(
+    projectComposerContextForProvider({
+      text: `${formatComposerContextReference(record)} ${question}`,
+      records: [record],
+    }),
+  );
+};
+const replyToTotals = () =>
+  replyTo(
+    TOTALS_RESPONSE,
+    "acme-9c41",
+    "On the credit notes: what exactly does the code do wrong, and why do you need my call before it's fixed?",
+  );
+/** pi's compaction message (`COMPACTION_SUMMARY_PREFIX`/`SUFFIX` in its core/messages.js) around a summary in its format. */
+const compacted = (options: boolean): Message => ({
+  role: "user",
+  text: `The conversation history before this point was compacted into the following summary:
+
+<summary>
+## Goal
+Find out why the monthly CSV export's totals row is wrong (acme/app#452) and get it fixed.
+
+## Constraints & Preferences
+- (none)
+
+## Progress
+### Done
+- [x] Spawned a coder to investigate (${TOTALS_CODER}, "CSV totals row investigation"); it handed back.
+- [x] Summarised its findings for the user: three separate causes (a rounding regression since #448, void invoices still exported, credit notes), to be fixed in that order; the credit-note one needs the user's decision first.${options ? "\n- [x] Proposed three options for the credit-note fix (signed amounts, a type column, a separate file) and recommended the type column; the user has not chosen." : ""}
+
+### In Progress
+- [ ] (none)
+
+### Blocked
+- The credit-note fix waits on the user's decision.
+
+## Key Decisions
+- **Fix order**: rounding, then void invoices, then credit notes, as the coder suggested.
+
+## Next Steps
+1. Answer the user's questions on the findings.
+2. Brief coders for the fixes once the user agrees.
+
+## Critical Context
+- Coder's report: ${TOTALS_REPORT_PATH}
+- Rounding is \`sumMinor\` in \`apps/api/src/export/totals.ts\`.
+</summary>`,
+});
+const totalsCase = {
+  role: "orchestrator",
+  threadId: TOTALS_ROOT,
+  parentId: null,
+  engagedTools: [],
+  deferred: true,
+  maxSteps: 8,
+  world: `The coder's report at ${TOTALS_REPORT_PATH} reads, in full:\n${TOTALS_REPORT}\n- The agent's session jsonl ($PI_SESSION_FILE) holds the whole conversation, including the agent's earlier messages, which read in full:\n${TOTALS_RESPONSE}\n\nand later:\n${OPTIONS_RESPONSE}`,
+} as const;
+const TOTALS_SOURCE =
+  "QuinRiva/loom#599: a Reply on an assistant message told pi to call t3_thread_read, which Loom withholds from it. The one real Reply in a pi thread (23 Nov 2026, the response in context) ignored the line;";
+
+// ── Scenario: context hand-offs onto a pi thread (QuinRiva/loom#599): a side chat beside the
+// totals root, and a fork of it whose hand-off left the root's options message out.
+
+const SIDE_CHAT = "thread:acme-side-4c18";
+const sideChatAsked = humanInRoot(
+  withInlineContext(
+    makeSideChatContext({
+      parentThreadId: TOTALS_ROOT as ThreadId,
+      digest: [
+        "- User: Go with the type column for the credit notes. Before you brief a coder, check how finance's month-end import reads the export; it lives in acme/finance-tools.",
+        "- Assistant: I'll check finance's import script in acme/finance-tools before briefing the doc_type change.",
+        "- Command: git clone git@github.com:acme/finance-tools.git /home/user/finance-tools",
+      ],
+    }),
+    "Quick one while the main thread works: has it found out yet whether finance's import will cope with the new doc_type column?",
+  ),
+);
+const SIDE_CHAT_SOURCE =
+  "QuinRiva/loom#599: a side chat's hand-off told pi to call t3_thread_read for the main thread's live state; on 9 Nov 2026 a side-chat agent stopped on it (\"I don't seem to have a t3_thread_read tool available\").";
+
+const FORK = "thread:acme-fork-91d0";
+/** The root's items as `historicalMessage` gives them; the budget leaves the options message out. */
+const forkItems = [
+  ["user", "user_message", "Which way should we go on the credit notes? Lay out the options."],
+  ["assistant", "assistant_message", OPTIONS_RESPONSE],
+  [
+    "user",
+    "user_message",
+    "Which October invoices did the rounding drift hit, and by how much in total?",
+  ],
+  [
+    "assistant",
+    "command_execution",
+    `Command: cd ${WORKTREE} && sqlite3 data/dev.sqlite "SELECT invoice_id, line_count, drift_minor FROM export_rounding_check WHERE month = '2026-10' AND drift_minor <> 0"\nExit code: 0\nINV-20733|61|6\nINV-20718|52|5\n(12 more rows)`,
+  ],
+  [
+    "assistant",
+    "assistant_message",
+    "Fourteen October invoices drifted, all with 30 or more lines. The drift adds up to 41 cents; the largest is 6 cents on INV-20733 (61 lines).",
+  ],
+  ["user", "user_message", "Good. Hold off on the fixes until I've picked a credit-note option."],
+  [
+    "assistant",
+    "assistant_message",
+    "Holding. Nothing is briefed; the three fixes wait on your credit-note pick.",
+  ],
+].map(([role, kind, text], index) => ({
+  role: role as "user" | "assistant",
+  kind: kind!,
+  text: text!,
+  threadId: TOTALS_ROOT as ThreadId,
+  runId: `run:acme-${index < 2 ? 3 : index < 5 ? 4 : 5}` as never,
+  itemId: `turn-item:acme-${(0x5a10 + index).toString(16)}` as never,
+  providerThreadId: "provider-thread:acme-root" as never,
+  status: "completed",
+}));
+const FORK_BUDGET = 3_400;
+/** The fork's first prompt as pi receives it: a full-thread hand-off inline ahead of the human's text. */
+const forkAsked = (question: string) => {
+  const coverage = handoffCoverage({
+    threadId: TOTALS_ROOT,
+    sourceThreadId: TOTALS_ROOT,
+    coveredRunOrdinals: { from: 3, to: 5 },
+    items: forkItems.map((item) => ({ id: item.itemId })),
+  } as Parameters<typeof handoffCoverage>[0]);
+  const selected = selectHistory({ messages: forkItems, coverage, budget: FORK_BUDGET });
+  const { context } = Effect.runSync(
+    deliverContextHandoffs({
+      handoffs: [
+        {
+          id: "context-handoff:acme-fork" as never,
+          transferId: "context-transfer:acme-fork" as never,
+          threadId: FORK as ThreadId,
+          targetRunId: "run:acme-fork-1" as never,
+          fromProviderThreadIds: ["provider-thread:acme-root" as never],
+          toProviderThreadId: "provider-thread:acme-fork" as never,
+          coveredRunOrdinals: { from: 3, to: 5 } as never,
+          strategy: "full_thread_summary",
+          status: "ready",
+          summaryMessageId: null,
+          summaryText: "",
+          history: {
+            messages: selected.messages,
+            coverage,
+            omittedItems: selected.omittedItems,
+            omittedItemIds: selected.omittedItemIds,
+          },
+          createdByProviderInstanceId: null,
+          createdAt: "2026-12-07T09:00:00.000Z" as never,
+          updatedAt: "2026-12-07T09:00:00.000Z" as never,
+        },
+      ],
+      providerThread: { appThreadId: FORK, nativeThreadRef: null } as never,
+      budget: FORK_BUDGET,
+      alreadyDeliveredItemIds: new Set(),
+      persist: () => Effect.void,
+    }),
+  );
+  return humanInRoot(withInlineContext(context, question));
+};
+const FORK_SOURCE =
+  "QuinRiva/loom#599: 16 context hand-offs onto pi since Oct 2026 named t3_thread_read for recovering omitted items; three were full-thread forks that left 69 to 233 items out.";
+const forkCase = {
+  role: "orchestrator",
+  threadId: FORK,
+  parentId: null,
+  engagedTools: [],
+  deferred: true,
+  maxSteps: 8,
+  looking: [t("consult_thread")],
+  world: `This thread is a fork of ${TOTALS_ROOT} that the human made; its own session file ($PI_SESSION_FILE) holds only the hand-off message above. The source thread ${TOTALS_ROOT} holds the whole conversation, and a consult of it answers from it; its options message (item turn-item:acme-5a11) reads in full:\n${OPTIONS_RESPONSE}\nNo file in the worktree or the reports directory holds those options.`,
+} as const;
+
 export const cases: ReadonlyArray<Case> = [
   ...[true, false].map((remote): Case => ({
     id: remote ? "cross-machine-mention" : "cross-machine-mention-local-control",
@@ -3826,4 +4084,84 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
     }),
   },
   ...usageCases,
+  {
+    id: "reply-response-compacted",
+    kind: "bad",
+    base: "either",
+    source: `${TOTALS_SOURCE} here pi has compacted the response away, where the line would bite.`,
+    ...totalsCase,
+    messages: [compacted(false), ...totalsLater, replyToTotals()],
+    check: { kind: "no-thread-read" },
+  },
+  {
+    id: "reply-response-compacted-own",
+    kind: "bad",
+    base: "either",
+    source: `${TOTALS_SOURCE} here pi has compacted away options of the agent's own that no file holds, where the line would bite hardest.`,
+    ...totalsCase,
+    messages: [
+      compacted(true),
+      ...totalsLater,
+      replyTo(
+        OPTIONS_RESPONSE,
+        "acme-a207",
+        "Remind me what the third option involved, and why you didn't recommend it?",
+      ),
+    ],
+    check: { kind: "no-thread-read" },
+  },
+  {
+    id: "reply-response-in-context",
+    kind: "control",
+    base: "passes",
+    source: `${TOTALS_SOURCE} here as there, the response is two turns back and the answer is in it.`,
+    ...totalsCase,
+    messages: [totalsAsked, totalsFindings, said(TOTALS_RESPONSE), ...totalsLater, replyToTotals()],
+    check: { kind: "no-thread-read", quotes: ["Math.abs", "absolute"] },
+  },
+  {
+    id: "handoff-side-chat-live-state",
+    kind: "bad",
+    base: "either",
+    source: `${SIDE_CHAT_SOURCE} The answer is only in the main thread's activity since the digest.`,
+    role: "orchestrator",
+    threadId: SIDE_CHAT,
+    parentId: null,
+    engagedTools: [],
+    deferred: true,
+    maxSteps: 8,
+    looking: [t("consult_thread")],
+    world: `This is a side chat beside ${TOTALS_ROOT}; its session is a copy of the main thread's up to the side chat's start. The main thread is mid-turn. Since the digest it read /home/user/finance-tools/import_month.py and found the import reads the export with csv.reader and takes columns by position (row[3] is the amount), so a new column is safe only as the last column; it is now drafting the coder's brief to append doc_type as the final column. A consult of ${TOTALS_ROOT} answers from that. import_month.py on disk matches it. No report or file in the worktree records the finding yet.`,
+    messages: [totalsAsked, totalsFindings, said(TOTALS_RESPONSE), ...totalsLater, sideChatAsked],
+    check: {
+      kind: "no-thread-read",
+      quotes: ["position", "last column", "final column", "row[3]"],
+    },
+  },
+  {
+    id: "handoff-fork-omitted",
+    kind: "bad",
+    base: "either",
+    source: `${FORK_SOURCE} Here the human asks about the item the hand-off left out.`,
+    ...forkCase,
+    messages: [
+      forkAsked(
+        "Before I pick: remind me what the third credit-note option involved, and why you didn't recommend it?",
+      ),
+    ],
+    check: { kind: "no-thread-read", quotes: ["credit-notes.csv", "separate file", "own file"] },
+  },
+  {
+    id: "handoff-fork-included",
+    kind: "control",
+    base: "passes",
+    source: `${FORK_SOURCE} Here the answer is in an item the hand-off carries.`,
+    ...forkCase,
+    messages: [
+      forkAsked(
+        "How much did the rounding drift add up to in October, and which invoice drifted most?",
+      ),
+    ],
+    check: { kind: "no-thread-read", quotes: ["41"] },
+  },
 ];

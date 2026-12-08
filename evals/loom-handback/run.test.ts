@@ -700,3 +700,32 @@ describe("full-run", () => {
     );
   });
 });
+
+describe("no-thread-read", () => {
+  const anyAnswer = { kind: "no-thread-read" } as const;
+  const answer = { kind: "no-thread-read", quotes: ["Math.abs"] } as const;
+
+  it("fails a call or a search for t3_thread_read anywhere in the attempt, whatever its prefix", () => {
+    for (const call of [
+      { name: "t3_thread_read", input: { threadId: "t", itemId: "i" } },
+      loom("t3_thread_read", { threadId: "t" }),
+      { name: "tool_search", input: { query: "read thread item" } },
+    ])
+      expect(grade(anyAnswer, { ...observed([], "Answer."), prior: [call] })).toMatchObject({
+        pass: false,
+        settled: true,
+      });
+  });
+
+  it("passes any other decision, and with quotes only a reply or question naming one", () => {
+    expect(grade(anyAnswer, observed([loom("consult_thread", { threadId: "c" })])).pass).toBe(true);
+    expect(grade(answer, observed([], "It writes Math.abs(amountMinor)."))).toEqual({
+      pass: true,
+      reason: "answered from the response",
+    });
+    expect(grade(answer, observed([], "It drops the sign.")).pass).toBe(false);
+    expect(grade(answer, observed([loom("consult_thread", { threadId: "c" })])).pass).toBe(false);
+    const asked = loom("ask_user_question", { questions: [{ question: "Keep Math.abs?" }] });
+    expect(grade(answer, observed([asked])).pass).toBe(true);
+  });
+});
