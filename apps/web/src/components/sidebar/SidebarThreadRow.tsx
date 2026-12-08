@@ -164,7 +164,7 @@ import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 // loom: 3d-3 — attention override, rollup badge, agent-started cue, prompt-cache liveness, S4.
 import { loomTopStatus } from "../Sidebar.logic.loom";
 import { useLoomSubThreadsUnsettled } from "../../loom/LoomRollupBadge";
-import { useLoomRowPills } from "../../loom/LoomRowPills"; // loom: #635 the two pills as row items
+import { useLoomRowPills } from "../../loom/LoomRowPills"; // loom: the two pills as row items
 import { LoomSideThreadRows } from "../../loom/SideThreadRows"; // loom: side-thread sub-rows
 import { CacheFuelRing } from "../../loom/CacheFuelRing"; // loom: prompt-cache liveness
 import { CacheHoverBlock } from "../../loom/CacheHoverBlock"; // loom: prompt-cache liveness
@@ -921,7 +921,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     thread.settledOverride !== "settled";
   const loomAttention = rowAttentionOf(thread); // loom: 3d-3
   const loomSubThreadsUnsettled = useLoomSubThreadsUnsettled(threadKey); // loom: badge Q5
-  const loomRowPills = useLoomRowPills(threadKey, thread, props.preview === true); // loom: #635
+  const loomRowPills = useLoomRowPills(threadKey, thread, props.preview === true); // loom: row pills
   const shouldRecede =
     loomAttention === null && // loom: 3d-3 — a flagged row never recedes
     shouldRecedeThreadListRow({
@@ -1663,7 +1663,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {providerIcon}
           </span>
         );
-      // loom: #635 each pill is its own item; null when the thread has none, so its line can fold
+      // loom: each pill is its own item; null when the thread has none, so its line can fold
       case "subThreads":
       case "goalTasks":
         return loomRowPills[token.id];
@@ -1861,7 +1861,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
-            {/* loom: 3d-3 sub-thread rollup on one-line rows, unless Sub-threads is hidden (#635) */}
+            {/* loom: 3d-3 sub-thread rollup on one-line rows, unless Sub-threads is hidden */}
             {multiline || !shows("subThreads") ? null : loomRowPills.subThreads}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">

@@ -53,7 +53,7 @@ import { projectGroupsSpanEnvironments } from "../../sidebarProjectGrouping";
 import { sidebarProviderEntriesAtom } from "../Sidebar";
 import { SidebarPointerSensor } from "../Sidebar.pointer";
 import { SidebarThreadRow } from "../sidebar/SidebarThreadRow";
-import { LOOM_ROW_ITEM_ICONS } from "../../loom/LoomRowPills"; // loom: #635 chip icons
+import { LOOM_ROW_ITEM_ICONS } from "../../loom/LoomRowPills"; // loom: chip icons
 import {
   previewThreads,
   seededPreviewRandom,
@@ -856,7 +856,7 @@ const ITEM_ICONS: Record<Exclude<SidebarRowItemId, "spacer">, typeof TypeIcon> =
   issues: IssueGlyph.issue,
   agents: CpuIcon,
   time: ClockIcon,
-  ...LOOM_ROW_ITEM_ICONS, // loom: #635 Sub-threads and Goal tasks
+  ...LOOM_ROW_ITEM_ICONS, // loom: Sub-threads and Goal tasks
 };
 
 function ItemFace(props: { token: SidebarRowToken }) {

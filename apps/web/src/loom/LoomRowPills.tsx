@@ -1,5 +1,5 @@
 /**
- * loom: the sub-thread and goal-task pills as two items of the sidebar row layout (#635). Each is
+ * loom: the sub-thread and goal-task pills as two items of the sidebar row layout. Each is
  * null when the thread has none, so upstream's line folding can tell an empty line.
  */
 import { previewRowPillsOf } from "@t3tools/client-runtime/state/loom/rollup";

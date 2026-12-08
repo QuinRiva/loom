@@ -1,5 +1,5 @@
 /**
- * loom: the two workstream pills as items of the upstream row editor (#635). They are not in the
+ * loom: the two workstream pills as items of the upstream row editor. They are not in the
  * upstream default layout lists: placeLoomRowItems puts each one a layout does not hold yet
  * directly after the title. That is their default place and how a saved layout takes them in.
  */
