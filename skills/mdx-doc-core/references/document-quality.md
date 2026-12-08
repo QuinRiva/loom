@@ -311,10 +311,7 @@ Read the document as its reader, then check each line:
   wrap-toggleable (`<FieldDiff>` always wraps; `<Code>`/`<Json>`/`<Diff>` carry
   a toggle, `wrap` ships them wrapped).
 
-## 10. Before handoff, look at the rendered document
-
-Render the document to a standalone page and PNG slices of it, and read the
-slices:
+## 10. Before handoff, render the document and look at what you drew
 
 ```
 bash ../scripts/lint-doc.sh <doc>.mdx --out <doc-dir>/render.html --png
@@ -323,27 +320,33 @@ bash ../scripts/lint-doc.sh <doc>.mdx --out <doc-dir>/render.html --png
 The script path resolves against this file's directory, the document paths
 against your working directory.
 
-`--out` keeps the markup the render-health check already produces, with the
-app's stylesheet inlined and image sources resolved, so the page is what the
-reader sees. Write it beside the document (`render.html` in the document's
-own folder; it and the slices are gitignored). Images are then relative to the
-page, so it loads both when you open the file directly and when a human opens
-it in-app from its file chip.
+`--out` writes the page as the reader sees it. Keep it beside the document,
+as the command has it, since its images load relative to it; it and the
+slices are gitignored.
 
-`--png` screenshots that page at the in-app reading width as page-height
-slices beside it (`render-1.png`, `render-2.png`, …; the run prints each
-path). Open every slice with the `read` tool, which shows you the image. A
-slice is sized to stay legible at the resolution a model reads an image. The
-cut falls wherever the page height does, so a block or heading continued
+`--png` loads that page at the in-app reading width, warns about each block
+whose text is cut off there, and writes the page as page-height slices beside
+it. The first `--png` run after a Playwright upgrade downloads its headless
+browser (about 120 MiB) and says so. If the run still cannot finish (the
+download failed, say offline), the width check and the slices are out of
+reach in this thread; say so in your report.
+
+A slice you read stays in your context as an image for the rest of the
+thread, and a long document is ten of them. So `read` the slices the run
+lists as holding a surface whose look you decided (a wireframe or mockup, an
+`<HtmlBlock>` or `<Prototype>`, a hand-placed `<Diagram>`, an image), and
+again when you change it: no check can judge those. Prose and the native
+blocks are laid out by the renderer, and what goes wrong there is text that
+will not wrap: with no width warning they need no look. You may `read` any
+other slice where you doubt how something reads.
+
+The cut falls wherever the page height does, so a block or heading continued
 across two slices is the slicing, not a defect. Do not load browser tools to
 look at the page instead: the slices show the same render, and a loaded tool
-stays in your context for every later turn. The first `--png` run after a
-Playwright upgrade downloads its headless browser (about 120 MiB) and says so.
-If the run still cannot write the slices (the download failed, say offline),
-the visual check is out of reach in this thread; say so in your report.
-Reserve a browser or a live instance for what genuinely needs interaction:
-annotation, `<Prototype>` flows, a `<QuestionForm>`, a layout question that
-depends on the real panel width.
+stays in your context for every later turn. Reserve a browser or a live
+instance for what genuinely needs interaction: annotation, `<Prototype>`
+flows, a `<QuestionForm>`, a layout question that depends on the real panel
+width.
 
 Fix overlap, excessive whitespace, clipped fragments, misleading inactive
 controls, poor contrast and unreadable diagrams before handing off. The page

@@ -259,11 +259,11 @@ node /home/Carl/loom-releases/current/apps/web/scripts/lint-plan.mjs "$RUN/recap
 
 Fix every error and read each warning; exit 0 is the gate — the script
 itself renders the document headlessly and lists the blocks that mounted.
-`--png` writes page-height PNG slices of the render beside the recap
-(`$RUN/render-1.png`, …; the run prints each path): `read` each one and fix
-what reads badly. That is the whole visual check; do not load browser tools
-to open the page instead: the slices show the same render, and a loaded tool
-stays in your context for every later turn. Then end the turn with the
+`--png` also warns where text is cut off at the reading width, which for a
+retro recap (prose, cards and drill-downs, laid out by the renderer) is the
+whole visual check: no slice needs reading. Do not load browser tools to
+look at the page: a slice shows the same render, and a loaded tool stays in
+your context for every later turn. Then end the turn with the
 recap's absolute path in inline code and
 ask the human to open and triage it in-app. Expect discussion over one or more turns — the human may
 refine wording, contest evidence or drop proposals; update the recap as it
