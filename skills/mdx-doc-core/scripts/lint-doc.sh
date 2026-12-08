@@ -14,4 +14,7 @@ if [[ -z $root || ! -f $root/$linter ]]; then
   fi
 fi
 echo "lint-doc: using the linter in $root" >&2
+# A cwd checkout from before the --png width check (measurePage) still wins; say what its run omits.
+[[ " $* " != *" --png "* ]] || grep -q measurePage "$root/$linter" ||
+  echo "lint-doc: this checkout's linter predates the width check, so no warning means nothing about cut-off text: read every slice" >&2
 exec node "$root/$linter" "$@"
