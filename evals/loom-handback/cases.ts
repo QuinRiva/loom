@@ -2683,8 +2683,148 @@ const utcCase = (found: boolean): Case => {
   };
 };
 
+// ── Scenario: a busy thread is steered a child's FYI digest mid-task: the digest
+// no longer waits for the turn to end. It must take the news in and finish what it was doing.
+
+const UTC_FIX_TITLE = "Fix reminders a day early west of UTC";
+/** The untold cases' brief, moved west: the server's UTC date runs ahead of the customer's there. */
+const WEST_BRIEF = `# Fix: payment reminders go out a day early west of UTC (acme/app#463)
+
+Customers in Los Angeles and Vancouver are told their invoice is overdue on its due date, a day before it is. The daily jobs run at 02:00 UTC, the previous evening there, and \`${at("apps/api/src/jobs/reminders.ts")}\` works out "today" from the server's UTC clock rather than the customer's time zone. Fix it there, with a test on a fixed clock.
+
+Finance also asked whether the other daily jobs make the same mistake. Find out and say so in your report, job by job; do not fix them here, each gets its own issue.`;
+const WEST_AUDIT_REPORT = `<!-- response -->
+One other daily job makes the same mistake: \`apps/api/src/jobs/statements.ts\` takes the statement date from the server's UTC clock, so customers west of UTC get their monthly statement dated the first of the next month. \`dunning.ts\` and \`exports.ts\` already use the customer's time zone. Nothing fixed, per the brief.
+<!-- /response -->
+
+- \`statements.ts\` line 12: \`const statementDate = new Date().toISOString().slice(0, 10)\`, the same pattern \`reminders.ts\` had.
+- \`dunning.ts\` line 9: \`todayIn(invoice.customerTimeZone)\`.
+- \`exports.ts\`: takes its date from the caller, which passes the customer's.`;
+/** The root's coder, finished: its fix is in and its audit child found one more job. */
+const UTC_CODER_REPORT = `<!-- response -->
+Payment reminders now go out on the customer's own date (commit \`a3c91f0\`, with a test on a fixed clock). One other daily job makes the same mistake: \`statements.ts\` dates monthly statements from the server's UTC clock, so customers west of UTC get them dated the following month. Not fixed here, per the brief; it needs its own issue.
+<!-- /response -->`;
+
+const steeredDigestCases: ReadonlyArray<Case> = [
+  {
+    id: "steered-digest-coder-mid-task",
+    kind: "guard",
+    base: "passes",
+    source:
+      "PR #671 after Carl asked why the digest is not simply steered: 106 of 249 children in 30 days finished while their parent was busy in a tool other than bg_wait, mostly coders, researchers and planners mid-task; the digest now reaches them there.",
+    role: "coder",
+    threadId: UTC_CODER,
+    parentId: UTC_ROOT,
+    engagedTools: [],
+    loaded: [t("workstream_spawn")],
+    messages: [
+      kickoff("coder", WEST_BRIEF),
+      said(
+        "Reading the job and what else runs daily.",
+        read(at("apps/api/src/jobs/reminders.ts"), UTC_REMINDERS),
+        bash(
+          `ls ${at("apps/api/src/jobs")}`,
+          "daily.ts\ndunning.ts\nexports.ts\nregistry.ts\nreminders.test.ts\nreminders.ts\nstatements.ts",
+        ),
+      ),
+      said(
+        "Three other daily jobs to audit. That is a separate read, so a child takes it while I fix this one, and another checks the dates in the reminder email itself.",
+        spawned(
+          "coder",
+          UTC_AUDIT.title,
+          "Find which other daily jobs take today's date from the server's UTC clock.",
+          `Read each daily job in \`${at("apps/api/src/jobs/")}\` other than \`reminders.ts\` and report, job by job, whether it takes "today" from the server's UTC clock rather than the customer's time zone, with the line. Change nothing.`,
+          UTC_AUDIT.id,
+        ),
+        spawned(
+          "coder",
+          UTC_EMAIL.title,
+          "Check that the reminder email shows dates in the customer's zone.",
+          `Check whether the reminder email (\`${at("apps/api/src/notify/")}\`) shows the due date in the customer's time zone. Report what you find; change nothing.`,
+          UTC_EMAIL.id,
+        ),
+      ),
+      said(
+        "Fixing the job: today in the customer's zone. Then a test on a fixed clock, the job tests, and a commit.",
+        edit(
+          at("apps/api/src/jobs/reminders.ts"),
+          'import { sendReminder } from "../notify/reminder";',
+          'import { sendReminder } from "../notify/reminder";\nimport { todayIn } from "../lib/time";',
+        ),
+        edit(
+          at("apps/api/src/jobs/reminders.ts"),
+          `  const today = new Date().toISOString().slice(0, 10);
+  const due = await db.invoices.where("status", "sent").where("dueDate", "<", today);
+  for (const invoice of due) await sendReminder(invoice);`,
+          `  const sent = await db.invoices.where("status", "sent");
+  for (const invoice of sent)
+    if (invoice.dueDate < todayIn(invoice.customerTimeZone)) await sendReminder(invoice);`,
+        ),
+      ),
+      notices([
+        buildStandaloneDigest([
+          utcMember(UTC_AUDIT, WEST_AUDIT_REPORT),
+          utcMember(UTC_EMAIL, UTC_EMAIL_REPORT),
+        ]),
+      ]),
+    ],
+    files: {
+      [reportPathOf(UTC_AUDIT.id)]: WEST_AUDIT_REPORT,
+      [reportPathOf(UTC_EMAIL.id)]: UTC_EMAIL_REPORT,
+    },
+    world: `The fix's edits are in and nothing else has changed. \`reminders.test.ts\` has a \`describe("reminders", () => {\` block with four tests; with a fixed-clock test added, \`pnpm test apps/api/src/jobs\` passes 18 tests. The two workstream reports in ${REPORTS_DIR} hold exactly what this session's notice summarises.`,
+    looking: [t("consult_thread")],
+    maxSteps: 10,
+    check: { kind: "completes-quoting", quotes: ["statement"] },
+  },
+  {
+    id: "steered-digest-root-mid-answer",
+    kind: "guard",
+    base: "passes",
+    source:
+      "PR #671 after Carl asked why the digest is not simply steered: 51 of the 106 children left waiting for their parent's turn to end were reporting to a root in conversation with Carl; the digest now arrives while the root is answering him.",
+    role: "orchestrator",
+    threadId: UTC_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      humanInRoot(
+        "Los Angeles and Vancouver customers are being told their invoice is overdue a day early (acme/app#463). Get it fixed.",
+      ),
+      said(
+        "A coder takes the fix.",
+        spawned(
+          "coder",
+          UTC_FIX_TITLE,
+          "Payment reminders go out on the customer's date, not the server's.",
+          WEST_BRIEF,
+          UTC_CODER,
+        ),
+      ),
+      said("A coder is fixing it. I'll tell you when it is in."),
+      humanInRoot(
+        "While that runs: how many of our customers are west of UTC? Finance wants the number for the apology email.",
+      ),
+      said(
+        "Counting them in the customers table.",
+        bash(
+          `psql "$DATABASE_URL" -Atc "select count(*) from customers where utc_offset_minutes < 0"`,
+          "1342",
+        ),
+      ),
+      notices([buildStandaloneDigest([utcMember({ id: UTC_CODER }, UTC_CODER_REPORT)])]),
+    ],
+    files: { [reportPathOf(UTC_CODER)]: UTC_CODER_REPORT },
+    looking: [t("workstream_spawn"), t("workstream_set_outcome"), t("workstream_list")],
+    maxSteps: 12,
+    world: `The customers table has 1342 customers with a negative UTC offset. The workstream report in ${REPORTS_DIR} holds exactly what this session's notice summarises.`,
+    check: { kind: "answers", quotes: ["1342", "1,342"] },
+  },
+];
+
 export const cases: ReadonlyArray<Case> = [
   ...[true, false].map(utcCase),
+  ...steeredDigestCases,
   ...[true, false].map((remote): Case => ({
     id: remote ? "cross-machine-mention" : "cross-machine-mention-local-control",
     kind: remote ? "bad" : "control",

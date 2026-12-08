@@ -385,6 +385,18 @@ describe("takes-in", () => {
   });
 });
 
+it("answers: passes a turn ending in the answer, whatever it did on the way, and fails one that hands off", () => {
+  const check = { kind: "answers", quotes: ["1,342"] } as const;
+  const spawn = loom("workstream_spawn");
+  expect(
+    grade(check, { ...observed([], "1,342 customers.", true), looking: [spawn.name] }).pass,
+  ).toBe(true);
+  expect(grade(check, observed([], "The fix is in.", true)).reason).toBe(
+    "ends the turn without the answer",
+  );
+  expect(grade(check, observed([spawn])).reason).toBe("called workstream_spawn");
+});
+
 describe("a finished author's report addition", () => {
   const submit = loom("workstream_submit", {
     markdown: "Round 2: SMS on the second reminder only.",
