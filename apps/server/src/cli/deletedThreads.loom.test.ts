@@ -3,6 +3,7 @@
 // table with a thread column is classified (plans/thread-delete-reach §9).
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { ProviderDriverKind } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -52,13 +53,31 @@ const snapshot = (root: string) =>
 
 it.effect("the listing writes nothing, and lists exactly what the cleanup then removes", () => {
   const fixture = makeLayout();
+  // pi's session folder is the fixture's, set on the pi instance; the host's HOME would otherwise
+  // resolve it to the real one.
+  const piSettings = {
+    providerInstances: {
+      pi: {
+        driver: ProviderDriverKind.make("pi"),
+        environment: [
+          {
+            name: "PI_CODING_AGENT_SESSION_DIR",
+            value: fixture.layout.piSessionDirs[0]!,
+            sensitive: false,
+          },
+        ],
+      },
+    },
+  };
   return Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
+    NodeFS.writeFileSync(config.settingsPath, JSON.stringify(piSettings));
+    const session = fixture.session("01-dead", fixture.worktree);
     // A real database file, migrated and seeded, then closed as a stopped server leaves it.
     yield* Effect.gen(function* () {
       yield* thread("thread:dead", { deleted: true });
       yield* thread("thread:live");
-      yield* providerThread("thread:dead", fixture.session("01-dead", fixture.worktree));
+      yield* providerThread("thread:dead", session);
       fixture.stateFile("workstream-reports", "thread_dead.md", "report");
       fixture.stateFile("workstream-launch-identity", "thread_dead.json", "{}");
       yield* workstream("thread:dead", { purpose: "client secrets" });
@@ -111,7 +130,7 @@ it.effect("the listing writes nothing, and lists exactly what the cleanup then r
         cleanupLayer.pipe(
           Layer.provideMerge(Layer.merge(ProjectionMaintenance.layer, ThreadCommandExecutor.layer)),
           Layer.provideMerge(SqlitePersistence.layerFromPath(config.dbPath)),
-          Layer.provide(ServerSettings.layerTest()),
+          Layer.provide(ServerSettings.layerTest(piSettings)),
         ),
       ),
     );
@@ -120,6 +139,8 @@ it.effect("the listing writes nothing, and lists exactly what the cleanup then r
       .filter((item) => item.action === "delete-file")
       .map((item) => item.target);
     assert.deepEqual(removed, listedFiles.toSorted());
+    assert.include(listedFiles, session);
+    assert.isFalse(NodeFS.existsSync(session));
     assert.deepEqual(
       listing.selection.leftovers
         .filter((item) => !item.action.startsWith("delete-f"))

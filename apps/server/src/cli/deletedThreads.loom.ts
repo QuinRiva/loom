@@ -102,6 +102,12 @@ export const deletedThreadsCommand = Command.make("deleted-threads", {
         ...selection.kept.map(
           (item) => `  ${KEPT_REASONS[item.reason].label}: ${item.target} (${item.threadId})`,
         ),
+        "",
+        `Could not inspect (a pass changes nothing for these threads): ${selection.inspectionFailures.length}`,
+        ...selection.inspectionFailures.map(
+          (failure) =>
+            `  ${failure.error}: ${failure.path} (${failure.threadId ?? "every thread"})`,
+        ),
       ];
       yield* Console.log(lines.join("\n"));
       if (Option.isSome(flags.json)) {
@@ -117,6 +123,7 @@ export const deletedThreadsCommand = Command.make("deleted-threads", {
             toClean: listing.toClean,
             leftovers: selection.leftovers,
             kept: selection.kept,
+            inspectionFailures: selection.inspectionFailures,
           })}\n`,
         );
       }

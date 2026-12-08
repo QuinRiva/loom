@@ -245,6 +245,12 @@ it.effect(
       };
       // One file per place a live thread's claim is read (plan §3, condition 2).
       const byThread = yield* named("by-thread");
+      // Its launch record proves the file is this home's once the live claim lapses.
+      const heldRecord = fixture.stateFile(
+        "workstream-launch-identity",
+        "thread_by-thread.json",
+        "{}",
+      );
       yield* providerThread("thread:live", byThread, "codex");
       const byTurn = yield* named("by-turn");
       yield* insert("orchestration_v2_projection_provider_turns", {
@@ -415,6 +421,7 @@ it.effect(
         [
           `consult-fork live-claim ${sharedCopy}`,
           `launch-record live-fork ${record}`,
+          `launch-record session-held ${heldRecord}`,
           `notify pending-notify notify:pending`,
           ...[byThread, byTurn, byAttempt, byTransfer, byHandoff, byLegacy, byUnknown].map(
             (file) => `pi-session live-claim ${file}`,

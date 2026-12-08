@@ -4,8 +4,8 @@
  * mid-pass whole, retries a failed removal, and runs when a delete's purge effect wakes it.
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
-import { CommandId, ThreadId } from "@t3tools/contracts";
+import { assert, it, vi } from "@effect/vitest";
+import { CommandId, ProviderDriverKind, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -13,6 +13,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 import * as TestClock from "effect/testing/TestClock";
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as ServerConfig from "../../config.ts";
@@ -38,7 +39,10 @@ import {
   workstream,
 } from "./leftovers.testkit.ts";
 
-/** The service over a fixture home; pi's folder resolves under the fixture root as `$HOME`. */
+/**
+ * The service over a fixture home. pi's session folder is the fixture's, set on the pi instance as
+ * a launch would see it; the host's `HOME` would otherwise resolve it to the real one.
+ */
 const withCleanup = <A, E>(
   body: (
     fixture: ReturnType<typeof makeLayout>,
@@ -55,7 +59,22 @@ const withCleanup = <A, E>(
         Layer.provideMerge(Layer.merge(ProjectionMaintenance.layer, ThreadCommandExecutor.layer)),
         Layer.provideMerge(SqlitePersistence.layerMemory),
         Layer.provide(ServerConfig.layerTest(fixture.root, fixture.layout.baseDir)),
-        Layer.provide(ServerSettings.layerTest()),
+        Layer.provide(
+          ServerSettings.layerTest({
+            providerInstances: {
+              [ProviderInstanceId.make("pi")]: {
+                driver: ProviderDriverKind.make("pi"),
+                environment: [
+                  {
+                    name: "PI_CODING_AGENT_SESSION_DIR",
+                    value: fixture.layout.piSessionDirs[0]!,
+                    sensitive: false,
+                  },
+                ],
+              },
+            },
+          }),
+        ),
         Layer.provide(NodeServices.layer),
       ),
     ),
@@ -119,7 +138,7 @@ it.effect("removes exactly what the listing lists, and a second pass finds nothi
   withCleanup((fixture) =>
     Effect.gen(function* () {
       const cleanup = yield* DeletedThreadCleanup;
-      yield* seedDeleted(fixture);
+      const session = yield* seedDeleted(fixture);
       const before = tree(fixture.root);
       const listing = yield* cleanup.list;
       assert.deepEqual(
@@ -127,7 +146,15 @@ it.effect("removes exactly what the listing lists, and a second pass finds nothi
         ["thread:dead"],
       );
 
+      assert.isTrue(
+        listing.selection.leftovers.some(
+          (item) => item.kind === "pi-session" && item.target === session,
+        ),
+      );
+      assert.deepEqual(listing.selection.kept, []);
+
       assert.equal((yield* cleanup.sweep).cleaned, 1);
+      assert.isFalse(NodeFS.existsSync(session));
       const listedFiles = listing.selection.leftovers
         .filter((item) => item.action === "delete-file")
         .map((item) => item.target);
@@ -179,6 +206,114 @@ it.effect("a failed removal leaves no marker, and the next pass finishes", () =>
   ),
 );
 
+/** Runs `effect` with `path`'s mode set to `mode`, restoring 0o755 afterwards. */
+const withMode = <A, E, R>(path: string, mode: number, effect: Effect.Effect<A, E, R>) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => NodeFS.chmodSync(path, mode)),
+    () => effect,
+    () => Effect.sync(() => NodeFS.chmodSync(path, 0o755)),
+  );
+
+it.effect(
+  "a session file that fails to go keeps its launch record, so the retry still proves it",
+  () =>
+    withCleanup((fixture) =>
+      Effect.gen(function* () {
+        const cleanup = yield* DeletedThreadCleanup;
+        yield* thread("thread:dead", { deleted: true });
+        // Ran in a project folder: only this home's launch record proves the file is its own.
+        const session = fixture.session("01-dead", NodePath.join(fixture.root, "project-folder"));
+        yield* providerThread("thread:dead", session);
+        const record = fixture.stateFile("workstream-launch-identity", "thread_dead.json", "{}");
+
+        const first = yield* withMode(NodePath.dirname(session), 0o555, cleanup.sweep);
+        assert.equal(first.cleaned, 0);
+        assert.isTrue(NodeFS.existsSync(session));
+        assert.isTrue(NodeFS.existsSync(record));
+
+        assert.equal((yield* cleanup.sweep).cleaned, 1);
+        assert.isFalse(NodeFS.existsSync(session));
+        assert.isFalse(NodeFS.existsSync(record));
+      }),
+    ),
+);
+
+it.effect(
+  "a side folder that fails to go keeps its session file, so the retry still finds it",
+  () =>
+    withCleanup((fixture) =>
+      Effect.gen(function* () {
+        const cleanup = yield* DeletedThreadCleanup;
+        yield* thread("thread:dead", { deleted: true });
+        const session = fixture.session("01-dead", fixture.worktree);
+        yield* providerThread("thread:dead", session);
+        const runs = session.slice(0, -".jsonl".length);
+        NodeFS.mkdirSync(runs);
+        NodeFS.writeFileSync(NodePath.join(runs, "run.jsonl"), "sub-agent transcript");
+
+        const first = yield* withMode(runs, 0o555, cleanup.sweep);
+        assert.equal(first.cleaned, 0);
+        assert.isTrue(NodeFS.existsSync(session));
+        assert.isTrue(NodeFS.existsSync(NodePath.join(runs, "run.jsonl")));
+
+        assert.equal((yield* cleanup.sweep).cleaned, 1);
+        assert.isFalse(NodeFS.existsSync(runs));
+        assert.isFalse(NodeFS.existsSync(session));
+      }),
+    ),
+);
+
+it.effect("a folder the selection cannot read changes nothing and is retried", () =>
+  withCleanup((fixture) =>
+    Effect.gen(function* () {
+      const cleanup = yield* DeletedThreadCleanup;
+      const session = yield* seedDeleted(fixture);
+      const briefs = loomPaths(fixture.layout).workstreamBriefsDir;
+      const files = tree(fixture.root);
+
+      const first = yield* withMode(briefs, 0o000, Effect.all([cleanup.list, cleanup.sweep]));
+      assert.deepEqual(
+        first[0].selection.inspectionFailures.map((failure) => [failure.path, failure.threadId]),
+        [[briefs, null]],
+      );
+      assert.equal(first[1].cleaned, 0);
+      assert.deepEqual(tree(fixture.root), files);
+      assert.deepEqual((yield* rows)[3], []);
+
+      assert.equal((yield* cleanup.sweep).cleaned, 1);
+      assert.isFalse(NodeFS.existsSync(NodePath.join(briefs, "thread_dead.md")));
+      assert.isFalse(NodeFS.existsSync(session));
+    }),
+  ),
+);
+
+it.effect("a V1 session already gone still traces its consult copy by the recorded path", () =>
+  withCleanup((fixture) =>
+    Effect.gen(function* () {
+      const cleanup = yield* DeletedThreadCleanup;
+      yield* thread("legacy-dead", { deleted: true });
+      const session = fixture.session("legacy-dead", fixture.worktree);
+      yield* insert("loom_legacy_imports", {
+        thread_id: "legacy-dead",
+        imported_at: NOW,
+        status: "ok",
+        session_status: "ok",
+        session_path: session,
+      });
+      const copy = fixture.stateFile(
+        "workstream-consults",
+        "consult-copy.jsonl",
+        `${JSON.stringify({ type: "session", id: "copy", parentSession: session })}\nconversation`,
+      );
+      NodeFS.unlinkSync(session);
+
+      assert.isTrue((yield* cleanup.list).selection.leftovers.some((item) => item.target === copy));
+      assert.equal((yield* cleanup.sweep).cleaned, 1);
+      assert.isFalse(NodeFS.existsSync(copy));
+    }),
+  ),
+);
+
 it.effect("a thread restored between selection and apply loses nothing", () =>
   withCleanup((fixture) =>
     Effect.gen(function* () {
@@ -212,6 +347,11 @@ it.effect("a thread restored between selection and apply loses nothing", () =>
 it.layer(LoomOrchestratorTestLayer)("DeletedThreadCleanup wiring", (it) => {
   it.effect("a delete, and a root's delete with its children, wake one pass after the purge", () =>
     Effect.gen(function* () {
+      // pi's folder resolves from the process environment here; never the real one.
+      vi.stubEnv(
+        "PI_CODING_AGENT_SESSION_DIR",
+        NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "loom-wiring-pi-")),
+      );
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
       const cleanup = yield* DeletedThreadCleanup;
       const sql = yield* SqlClient.SqlClient;
@@ -275,6 +415,6 @@ it.layer(LoomOrchestratorTestLayer)("DeletedThreadCleanup wiring", (it) => {
         marked.map((row) => row.thread_id),
         [...children, root, single].toSorted(),
       );
-    }),
+    }).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs()))),
   );
 });

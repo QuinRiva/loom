@@ -58,6 +58,7 @@ export const KEPT_REASONS = {
   "outside-pi-folders": { label: "outside pi's session folders", ends: false },
   "shared-stem": { label: "stem shared with a thread not deleted", ends: true },
   "live-fork": { label: "launch record still read by a live fork", ends: true },
+  "session-held": { label: "launch record vouches for a session file still held", ends: true },
   "pending-notify": { label: "notify not yet delivered", ends: true },
 } as const;
 export type KeptReason = keyof typeof KEPT_REASONS;
@@ -82,6 +83,13 @@ export interface Selection {
   readonly kept: ReadonlyArray<Kept>;
   /** The other Loom home this database's threads ran in, when it holds a copy of one. */
   readonly otherHome: string | null;
+  /** Reads that failed for a reason other than absence; `threadId` null blocks every thread. */
+  readonly inspectionFailures: ReadonlyArray<InspectionFailure>;
+}
+export interface InspectionFailure {
+  readonly path: string;
+  readonly threadId: string | null;
+  readonly error: string;
 }
 export interface DeletedThread {
   readonly threadId: string;
@@ -225,49 +233,84 @@ const isInside = (root: string, candidate: string) => {
   return relative !== "" && !relative.startsWith("..") && !NodePath.isAbsolute(relative);
 };
 
-const io = <A>(run: () => Promise<A>) =>
-  Effect.promise(() =>
-    run()
-      .then((value) => value as A | null)
-      .catch(() => null),
-  );
-const realPath = (target: string) => io(() => NodeFSP.realpath(target));
-const lstat = (target: string) => io(() => NodeFSP.lstat(target));
-const readDir = (dir: string) =>
-  Effect.map(
-    io(() => NodeFSP.readdir(dir, { withFileTypes: true })),
-    (entries) => entries ?? [],
-  );
+const ABSENT = new Set(["ENOENT", "ENOTDIR"]);
 
-/** The first line's JSON object, read without loading the file. */
-const firstLine = (file: string) =>
-  io(async () => {
-    const handle = await NodeFSP.open(file, "r");
+/**
+ * Disk reads that return null only when the path is absent; any other failure is recorded, so a
+ * pass never mistakes an unreadable leftover for a missing one and marks its thread clean.
+ */
+const makeDisk = (failures: Array<InspectionFailure>) => {
+  const io = <A>(path: string, owner: string | null, run: () => Promise<A>) =>
+    Effect.promise(() =>
+      run().then(
+        (value): A | null => value,
+        (cause: { readonly code?: string }) => {
+          if (!ABSENT.has(cause?.code ?? "")) {
+            failures.push({ path, threadId: owner, error: cause?.code ?? String(cause) });
+          }
+          return null;
+        },
+      ),
+    );
+  const parse = (text: string | null) => {
     try {
-      const buffer = Buffer.alloc(65_536);
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-      const text = buffer.subarray(0, bytesRead).toString("utf8");
-      const end = text.indexOf("\n");
-      const parsed: unknown = JSON.parse(end < 0 ? text : text.slice(0, end));
+      const parsed: unknown = text === null ? null : JSON.parse(text);
       return typeof parsed === "object" && parsed !== null
         ? (parsed as Record<string, unknown>)
         : null;
-    } finally {
-      await handle.close();
+    } catch {
+      return null;
     }
+  };
+  const readDir = (dir: string, owner: string | null = null) =>
+    Effect.map(
+      io(dir, owner, () => NodeFSP.readdir(dir, { withFileTypes: true })),
+      (entries) => entries ?? [],
+    );
+  const lstat = (target: string, owner: string | null = null) =>
+    io(target, owner, () => NodeFSP.lstat(target));
+  const folderBytes: (dir: string, owner: string | null) => Effect.Effect<number> = Effect.fn(
+    "loom.deletedThreads.folderBytes",
+  )(function* (dir: string, owner: string | null) {
+    let total = 0;
+    for (const entry of yield* readDir(dir, owner)) {
+      const child = NodePath.join(dir, entry.name);
+      if (entry.isDirectory()) total += yield* folderBytes(child, owner);
+      else if (entry.isFile()) total += (yield* lstat(child, owner))?.size ?? 0;
+    }
+    return total;
   });
-
-const folderBytes: (dir: string) => Effect.Effect<number> = Effect.fn(
-  "loom.deletedThreads.folderBytes",
-)(function* (dir: string) {
-  let total = 0;
-  for (const entry of yield* readDir(dir)) {
-    const child = NodePath.join(dir, entry.name);
-    if (entry.isDirectory()) total += yield* folderBytes(child);
-    else if (entry.isFile()) total += (yield* lstat(child))?.size ?? 0;
-  }
-  return total;
-});
+  return {
+    realPath: (target: string, owner: string | null = null) =>
+      io(target, owner, () => NodeFSP.realpath(target)),
+    lstat,
+    readDir,
+    folderBytes,
+    /** The first line's JSON object, read without loading the file; unparseable is null. */
+    firstLine: (file: string, owner: string | null = null) =>
+      Effect.map(
+        io(file, owner, async () => {
+          const handle = await NodeFSP.open(file, "r");
+          try {
+            const buffer = Buffer.alloc(65_536);
+            const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
+            const text = buffer.subarray(0, bytesRead).toString("utf8");
+            const end = text.indexOf("\n");
+            return end < 0 ? text : text.slice(0, end);
+          } finally {
+            await handle.close();
+          }
+        }),
+        parse,
+      ),
+    readJson: (file: string, owner: string | null = null) =>
+      Effect.map(
+        io(file, owner, () => NodeFSP.readFile(file, "utf8")),
+        parse,
+      ),
+  };
+};
+type Disk = ReturnType<typeof makeDisk>;
 
 interface SessionCandidate {
   readonly threadId: string;
@@ -288,7 +331,12 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
   const sql = yield* SqlClient.SqlClient;
   const leftovers: Array<Leftover> = [];
   const keptList: Array<Kept> = [];
-  if (threads.length === 0) return { leftovers, kept: keptList, otherHome: null };
+  const failures: Array<InspectionFailure> = [];
+  const disk = makeDisk(failures);
+  const { realPath, lstat, readDir, firstLine, folderBytes } = disk;
+  if (threads.length === 0) {
+    return { leftovers, kept: keptList, otherHome: null, inspectionFailures: failures };
+  }
 
   const deleted = new Set(
     (yield* read(sql<{ readonly thread_id: string }>`
@@ -351,8 +399,11 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
       named.set(NodePath.resolve(row.path), row.owner);
     }
   }
-  const legacy = (yield* read(sql<{ readonly thread_id: string }>`
-    SELECT thread_id FROM loom_legacy_imports
+  const legacy = (yield* read(sql<{
+    readonly thread_id: string;
+    readonly session_path: string | null;
+  }>`
+    SELECT thread_id, session_path FROM loom_legacy_imports
   `)).filter((row) => ours.has(row.thread_id));
   if (legacy.length > 0) {
     const suffixes = new Map(legacy.map((row) => [`_${row.thread_id}.jsonl`, row.thread_id]));
@@ -364,23 +415,32 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
           const threadId = at < 0 ? undefined : suffixes.get(entry.name.slice(at));
           if (threadId === undefined || !entry.isFile()) continue;
           const file = NodePath.join(root, folder.name, entry.name);
-          if ((yield* firstLine(file))?.id === threadId) named.set(file, threadId);
+          if ((yield* firstLine(file, threadId))?.id === threadId) named.set(file, threadId);
         }
+      }
+    }
+    // A V1 session already removed still traces its consult copies by the recorded path.
+    for (const row of legacy) {
+      const path = row.session_path === null ? null : NodePath.resolve(row.session_path);
+      if (path === null || named.has(path) || !path.endsWith(`_${row.thread_id}.jsonl`)) continue;
+      const before = failures.length;
+      if ((yield* lstat(path, row.thread_id)) === null && failures.length === before) {
+        named.set(path, row.thread_id);
       }
     }
   }
 
-  const otherHome = yield* findOtherHome(layout);
-  const piRoots = (yield* Effect.forEach(layout.piSessionDirs, realPath)).filter(
+  const otherHome = yield* findOtherHome(layout, disk);
+  const piRoots = (yield* Effect.forEach(layout.piSessionDirs, (root) => realPath(root))).filter(
     (root): root is string => root !== null,
   );
   const launchDir = loomPaths(layout).workstreamLaunchIdentityDir;
   const candidates: Array<SessionCandidate> = [];
   const keptSessions = new Map<string, KeptReason>();
   for (const [file, threadId] of named) {
-    const info = yield* lstat(file);
+    const info = yield* lstat(file, threadId);
     if (info === null) continue;
-    const real = yield* realPath(file);
+    const real = yield* realPath(file, threadId);
     const hold = (reason: KeptReason) => {
       keptSessions.set(file, reason);
       keptList.push({ kind: "pi-session", threadId, target: file, reason, bytes: info.size });
@@ -398,9 +458,12 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
       hold("other-home");
       continue;
     }
-    const header = yield* firstLine(file);
+    const header = yield* firstLine(file, threadId);
     const cwd = typeof header?.cwd === "string" ? NodePath.resolve(header.cwd) : null;
-    const record = yield* firstLineOfJson(NodePath.join(launchDir, `${stemOf(threadId)}.json`));
+    const record = yield* disk.readJson(
+      NodePath.join(launchDir, `${stemOf(threadId)}.json`),
+      threadId,
+    );
     const ranHere = cwd !== null && layout.worktreeDirs.some((dir) => isInside(dir, cwd));
     if (!ranHere && (record === null || record.adoptedSession === true)) {
       hold("not-provably-ours");
@@ -460,7 +523,7 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
     });
     const dir = NodePath.dirname(candidate.path);
     const base = NodePath.basename(candidate.path);
-    const entries = yield* readDir(dir);
+    const entries = yield* readDir(dir, candidate.threadId);
     for (const entry of entries) {
       const target = NodePath.join(dir, entry.name);
       const side =
@@ -473,8 +536,8 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
         action: entry.isDirectory() ? "delete-folder" : "delete-file",
         target,
         bytes: entry.isDirectory()
-          ? yield* folderBytes(target)
-          : ((yield* lstat(target))?.size ?? 0),
+          ? yield* folderBytes(target, candidate.threadId)
+          : ((yield* lstat(target, candidate.threadId))?.size ?? 0),
       });
     }
     const jobs =
@@ -482,7 +545,7 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
     const sameId = entries.filter((entry) => entry.name.endsWith(`_${candidate.sessionId}.jsonl`));
     if (
       jobs !== null &&
-      (yield* lstat(jobs))?.isDirectory() === true &&
+      (yield* lstat(jobs, candidate.threadId))?.isDirectory() === true &&
       sameId.every((entry) => takenPaths.has(NodePath.join(dir, entry.name))) &&
       !leftovers.some((leftover) => leftover.target === jobs)
     ) {
@@ -491,7 +554,7 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
         threadId: candidate.threadId,
         action: "delete-folder",
         target: jobs,
-        bytes: yield* folderBytes(jobs),
+        bytes: yield* folderBytes(jobs, candidate.threadId),
       });
     }
   }
@@ -531,6 +594,12 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
       .filter((row) => row.file !== null && isLive(row.owner))
       .map((row) => NodePath.resolve(row.file!)),
   );
+  // The launch record proves a session file is this home's; it outlives a hold that can lapse.
+  const sessionHeld = new Set(
+    keptList
+      .filter((item) => item.kind === "pi-session" && KEPT_REASONS[item.reason].ends)
+      .map((item) => item.threadId),
+  );
   const stateDirs: ReadonlyArray<readonly [string, LeftoverKind]> = [
     [paths.workstreamBriefsDir, "brief"],
     [paths.workstreamReportsDir, "report"],
@@ -549,14 +618,16 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
       }
       if (threadId === undefined) continue;
       const target = NodePath.join(dir, entry.name);
-      const bytes = (yield* lstat(target))?.size ?? 0;
+      const bytes = (yield* lstat(target, threadId))?.size ?? 0;
       const reason: KeptReason | null = sharedStems.has(stemOf(threadId))
         ? "shared-stem"
         : liveRecordedFiles.has(target)
           ? "live-claim"
           : kind === "launch-record" && liveForkSources.has(threadId)
             ? "live-fork"
-            : null;
+            : kind === "launch-record" && sessionHeld.has(threadId)
+              ? "session-held"
+              : null;
       if (reason === null) leftovers.push({ kind, threadId, action: "delete-file", target, bytes });
       else keptList.push({ kind, threadId, target, reason, bytes });
     }
@@ -571,7 +642,7 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
       const parent = (yield* firstLine(target))?.parentSession;
       const threadId = typeof parent === "string" ? named.get(NodePath.resolve(parent)) : undefined;
       if (threadId === undefined) continue;
-      const bytes = (yield* lstat(target))?.size ?? 0;
+      const bytes = (yield* lstat(target, threadId))?.size ?? 0;
       const held = keptSessions.get(NodePath.resolve(parent as string));
       if (held === "live-claim" || held === "table-search") {
         keptList.push({ kind: "consult-fork", threadId, target, reason: held, bytes });
@@ -699,7 +770,7 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
     }
   }
 
-  return { leftovers, kept: keptList, otherHome };
+  return { leftovers, kept: keptList, otherHome, inspectionFailures: failures };
 });
 
 const workstreamHasText = (sql: SqlClient.SqlClient) => sql`
@@ -741,16 +812,15 @@ const chunksOf = <A>(items: ReadonlyArray<A>, size: number) =>
     items.slice(index * size, (index + 1) * size),
   );
 
-const firstLineOfJson = (file: string) =>
-  io(async () => JSON.parse(await NodeFSP.readFile(file, "utf8")) as Record<string, unknown>);
-
 /**
  * The other Loom home this database's threads ran in: a recorded worktree inside a folder holding
  * both `worktrees/` and `userdata/` that is not this server's. Unlike the boot-time foreign-home
- * guard, it does not switch off once this home makes a worktree of its own.
+ * guard, it does not switch off once this home makes a worktree of its own. A read it cannot
+ * complete is an inspection failure, which stops the pass changing anything.
  */
 const findOtherHome = Effect.fn("loom.deletedThreads.findOtherHome")(function* (
   layout: HomeLayout,
+  { lstat, realPath }: Disk,
 ) {
   const sql = yield* SqlClient.SqlClient;
   const recorded = yield* sql<{ readonly path: string }>`

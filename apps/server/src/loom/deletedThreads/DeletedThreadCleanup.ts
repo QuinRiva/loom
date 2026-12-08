@@ -88,12 +88,13 @@ export const listDeletedThreads = Effect.fn("loom.deletedThreads.list")(function
   } satisfies DeletedThreadsListing;
 });
 
-// The launch record vouches for the session files (§3, condition 3), so it goes last; side files go
-// before their session file, which is the only way a later pass finds them again.
+// Each file outlives what a later pass needs it to find: side files and consult copies before the
+// session file they are traced through, the launch record (which proves the session is this
+// home's) last. Removal stops at the first failure, so a retry still finds everything left.
 const FILE_ORDER: ReadonlyArray<LeftoverKind> = [
   "pi-side",
-  "pi-session",
   "consult-fork",
+  "pi-session",
   "brief",
   "report",
   "prompt-capture",
@@ -201,10 +202,19 @@ export const layer = Layer.effect(
             WHERE thread_id = ${thread.threadId}
           `;
           if (current[0]?.deleted_at !== thread.deletedAt) return false;
+          // A read the selection could not complete may hide a leftover: change nothing yet.
+          if (
+            selection.inspectionFailures.some(
+              (failure) => failure.threadId === null || failure.threadId === thread.threadId,
+            )
+          ) {
+            return false;
+          }
           const mine = selection.leftovers.filter((item) => item.threadId === thread.threadId);
           let failures = 0;
           for (const kind of FILE_ORDER) {
             for (const item of mine.filter((leftover) => leftover.kind === kind)) {
+              if (failures > 0) break;
               // `force`: a file already gone counts as removed.
               const removed = yield* Effect.tryPromise({
                 try: () =>
@@ -256,6 +266,11 @@ export const layer = Layer.effect(
       Effect.gen(function* () {
         const listing = yield* list;
         if (listing.toClean.length === 0) return { cleaned: 0, kinds: {} };
+        if (listing.selection.inspectionFailures.length > 0) {
+          yield* Effect.logWarning("loom.deletedThreads.inspection-failed", {
+            failures: listing.selection.inspectionFailures,
+          });
+        }
         let cleaned = 0;
         for (const thread of listing.toClean) {
           if (yield* applyThread(thread, listing.selection)) cleaned += 1;
