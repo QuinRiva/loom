@@ -25,6 +25,7 @@ import {
   gateReworkRefs,
   gateRoutes,
   isolatedGateError,
+  isolationDiskError,
   isolationRepositoryError,
   nodeShapeError,
   trimmed,
@@ -131,11 +132,10 @@ export const workstreamScaffold = Effect.fn("LoomToolkit.workstreamScaffold")(fu
     const rejection = isolatedGateError(gateRework, (id) => isolated.has(id), NOTHING);
     if (rejection !== undefined) return yield* reject(node.key, rejection);
   }
-  const repositoryRejection = yield* isolationRepositoryError(
-    parent.projectId,
-    nodes.some((node) => node.isolation !== undefined),
-    NOTHING,
-  );
+  const isolatedNodes = nodes.filter((node) => node.isolation !== undefined).length;
+  const repositoryRejection =
+    (yield* isolationRepositoryError(parent.projectId, isolatedNodes > 0, NOTHING)) ??
+    (yield* isolationDiskError(isolatedNodes, NOTHING));
   if (repositoryRejection !== undefined) return yield* fail(repositoryRejection);
 
   const anchorRejection = yield* anchorError(

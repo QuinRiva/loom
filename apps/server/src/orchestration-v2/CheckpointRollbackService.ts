@@ -42,6 +42,7 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import { ProviderSessionManagerV2 } from "./ProviderSessionManager.ts";
 import { RuntimePolicyAboveCeilingError, RuntimePolicyV2 } from "./RuntimePolicy.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
+import { LoomStoreV2 } from "../loom/projection/LoomStore.ts"; // loom: isolated child restore
 
 export const ROLLBACK_FAILED_MESSAGE =
   "The provider could not roll back this conversation. Try again; if it keeps failing, check the provider and server logs.";
@@ -143,6 +144,8 @@ export const layer: Layer.Layer<
     const fileSystem = yield* FileSystem.FileSystem;
     const projects = yield* ProjectStore.ProjectStoreV2;
     const path = yield* Path.Path;
+    // loom: isolated child restore; absent where no Loom store is provided (upstream's tests)
+    const loomStore = Option.getOrUndefined(yield* Effect.serviceOption(LoomStoreV2));
     const taskFolders = yield* TaskFolders.TaskFolders;
     const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
     const isManagedWorktreePath = yield* makeIsManagedWorktreePath;
@@ -269,6 +272,7 @@ export const layer: Layer.Layer<
         projections,
         projects,
         path,
+        ...(loomStore === undefined ? {} : { loom: loomStore }), // loom: isolated child restore
       });
       const sharedWorkspace = () =>
         new CheckpointRollbackExecutionError({

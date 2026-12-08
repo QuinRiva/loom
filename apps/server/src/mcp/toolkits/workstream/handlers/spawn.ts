@@ -20,6 +20,7 @@ import {
   gateReworkRefs,
   gateRoutes,
   isolatedGateError,
+  isolationDiskError,
   isolationRepositoryError,
   nodeShapeError,
   trimmed,
@@ -78,7 +79,8 @@ export const workstreamSpawn = Effect.fn("LoomToolkit.workstreamSpawn")(function
       (id) => children.some((child) => child.threadId === id && child.isolation !== null),
       NOTHING,
     ) ??
-    (yield* isolationRepositoryError(parent.projectId, input.isolation !== undefined, NOTHING));
+    (yield* isolationRepositoryError(parent.projectId, input.isolation !== undefined, NOTHING)) ??
+    (yield* isolationDiskError(input.isolation === undefined ? 0 : 1, NOTHING));
   if (isolationRejection !== undefined) return yield* fail(isolationRejection);
   const edges = withImpliedEdges({
     blockedBy: (input.blockedBy ?? []).map(childRef),

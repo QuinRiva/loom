@@ -16210,6 +16210,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             path,
             fileSystem,
             projections: projectionStore,
+            loom: loomStore, // loom: isolated child restore
           },
         ).pipe(
           Effect.mapError(

@@ -1,0 +1,32 @@
+# Untracked paths a finished isolated child's checkout may lose when Loom removes it
+# (gitignore syntax; plans/sub-thread-diffs-and-isolation/plan.mdx §5). node_modules/ is
+# always rebuildable. Anything else untracked, ignored or not, keeps the checkout: list only
+# what an install, a build or the setup script makes again.
+.bun/
+.turbo/
+*.tsbuildinfo
+apps/*/dist/
+apps/*/dist-exe/
+infra/*/dist/
+packages/*/dist/
+dist-electron/
+.electron-runtime/
+.astro/
+build/
+.vite-hooks/
+.vitest-*
+.tanstack/
+apps/mobile/.generated/
+apps/mobile/.android-cache/
+/.generated/
+native/**/target/
+.pnpm-store/
+__pycache__/
+.DS_Store
+# A dev instance's state, seeded from a copy of real data.
+.t3/
+# The .env the setup script links in.
+.env
+# Pages and slices lint-plan.mjs renders beside a document.
+render.html
+render-*.png

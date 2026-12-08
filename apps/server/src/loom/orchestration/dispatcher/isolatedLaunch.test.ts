@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../../../config.ts";
 import * as GitManager from "../../../git/GitManager.ts";
@@ -115,6 +116,13 @@ const TestLayer = WorkstreamDispatcherLive.pipe(
   // The repositories here are made with the same git driver the launch uses.
   Layer.provideMerge(
     GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer), Layer.provide(ConfigLayer)),
+  ),
+  // The launch service's own setup tracker (one memoised layer), and no terminal open anywhere.
+  Layer.provideMerge(
+    Layer.mergeAll(
+      WorktreeSetupTracker.layer,
+      Layer.mock(TerminalManager.TerminalManager)({ listMetadata: Effect.succeed([]) }),
+    ),
   ),
   Layer.provideMerge(
     makeHandlerTestLayer(
@@ -442,6 +450,112 @@ it.layer(TestLayer)("isolated child launch", (it) => {
         );
         assert.lengthOf((yield* projectionOf(stopped!)).runs, 1);
         assert.isNull((yield* shellOf(stopped!)).worktreePath);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("a launch accepted but never prepared is prepared again a pass later", () =>
+    Effect.gen(function* () {
+      const { repo, remoteHead, run } = yield* makeRepository("unscheduled");
+      const { projectId, root, brief } = yield* seedProject("unscheduled", repo);
+      const child = ThreadId.make("isolated-unscheduled");
+      yield* spawnChild({
+        parentThreadId: root,
+        threadId: child,
+        projectId,
+        isolation: "worktree",
+        kickoffBriefPath: brief,
+      });
+      // The kickoff landed, and the read that schedules its preparation failed.
+      yield* dispatch({
+        ...controlMessage({
+          threadId: child,
+          id: kickoffCommandId(child),
+          tier: "steered",
+          origin: "kickoff",
+          text: `Kickoff of ${child}`,
+        }),
+        dispatchMode: {
+          type: "defer_start",
+          workspaceStrategy: { type: "worktree", baseRef: "main", startFromOrigin: true },
+        },
+      });
+      yield* runPass;
+      assert.equal((yield* projectionOf(child)).runs[0]?.status, "preparing");
+      yield* TestClock.adjust("61 seconds");
+      yield* runPass;
+      yield* launched(child);
+      assert.equal(
+        yield* run((yield* shellOf(child)).worktreePath!, ["rev-parse", "HEAD"]),
+        remoteHead,
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "a finished isolated child's checkout is removed once its gate finishes, unless it holds work",
+    () =>
+      Effect.gen(function* () {
+        const { directory, repo, run } = yield* makeRepository("release");
+        const { projectId, root } = yield* seedProject("release", repo);
+        const fs = yield* FileSystem.FileSystem;
+        // Two isolated children whose checkouts were made from the remote's main branch.
+        const made = Effect.fn("test.made")(function* (key: string) {
+          const threadId = ThreadId.make(`isolated-release-${key}`);
+          yield* spawnChild({ parentThreadId: root, threadId, projectId, isolation: "worktree" });
+          const worktreePath = `${directory}/${key}`;
+          yield* run(repo, [
+            "worktree",
+            "add",
+            "-b",
+            `release-${key}`,
+            worktreePath,
+            "origin/main",
+          ]);
+          yield* dispatch({
+            type: "thread.metadata.update",
+            commandId: CommandId.make(`command:isolated-release-made:${key}`),
+            threadId,
+            branch: `release-${key}`,
+            worktreePath,
+          });
+          return { threadId, worktreePath };
+        });
+        const done = (threadId: ThreadId) =>
+          dispatch({
+            type: "thread.outcome.set",
+            commandId: CommandId.make(`command:isolated-release-done:${threadId}`),
+            threadId,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            outcome: "done",
+          });
+        const clean = yield* made("clean");
+        const busy = yield* made("artefact");
+        yield* fs.makeDirectory(`${busy.worktreePath}/.artifacts`);
+        yield* fs.writeFileString(`${busy.worktreePath}/.artifacts/report.html`, "<p>mine</p>");
+        // A gate on the clean one, not yet launched, keeps it while the review is open.
+        const reviewer = ThreadId.make("isolated-release-reviewer");
+        yield* spawnChild({
+          parentThreadId: root,
+          threadId: reviewer,
+          projectId,
+          role: "reviewer",
+          routes: [
+            { on: ["needs_rework"], kind: "loop", to: clean.threadId, maxRounds: 2 },
+            { on: ["clean"], kind: "resolve" },
+          ],
+        });
+
+        yield* done(clean.threadId);
+        yield* done(busy.threadId);
+        yield* runPass;
+        assert.isTrue(yield* fs.exists(clean.worktreePath));
+        assert.isTrue(yield* fs.exists(busy.worktreePath));
+
+        yield* done(reviewer);
+        yield* runPass;
+        assert.isFalse(yield* fs.exists(clean.worktreePath));
+        assert.equal(yield* run(repo, ["branch", "--list", "release-clean"]), "release-clean");
+        assert.isTrue(yield* fs.exists(`${busy.worktreePath}/.artifacts/report.html`));
       }).pipe(Effect.scoped),
   );
 });

@@ -17,6 +17,7 @@ import {
 import * as Effect from "effect/Effect";
 
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";
+import { diskRoomRefusal } from "../../../../loom/workstream/isolatedCheckout.ts";
 import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
 import {
   findGoalTask,
@@ -97,6 +98,24 @@ export const isolationRepositoryError = Effect.fn("LoomToolkit.isolationReposito
       : undefined;
   },
 );
+
+/**
+ * `adding` isolated children need room on the disk for their checkouts, beside every isolated
+ * child admitted but not yet launched; the error text, or undefined (also when `adding` is 0).
+ */
+export const isolationDiskError = Effect.fn("LoomToolkit.isolationDiskError")(function* (
+  adding: number,
+  nothing: string,
+) {
+  if (adding === 0) return undefined;
+  const waiting = yield* asToolError(
+    Effect.flatMap(LoomStore.LoomStoreV2, (store) => store.countIsolatedWithoutCheckout()),
+  );
+  const refusal = yield* diskRoomRefusal(adding, waiting);
+  return refusal === undefined
+    ? undefined
+    : `${refusal} Call again once a finished isolated child's checkout has been removed, or omit isolation. ${nothing}`;
+});
 
 /** A gate on the reviewer: `needs_rework` loops to each target, `clean`/`fixed_inline` resolve. */
 export const gateRoutes = (

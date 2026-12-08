@@ -2,10 +2,12 @@
  * loom: the `$(git rev-parse --git-dir)/t3code-setup-state.json` breadcrumb worktree agents poll:
  * `pending`, then `ready`, `failed` or `skipped` (below Full access). It also settles at
  * `SETUP_STATE_TIMEOUT`: nothing upstream settles a hanging script, so a poller would wait forever.
+ * Setup scripts also take turns on the machine (`makeSetupTurns`).
  */
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -113,3 +115,69 @@ export const setupInstallCommand = Effect.fn("ProjectSetupScriptRunner.setupInst
       : command;
   },
 );
+
+/**
+ * Setup scripts running on the machine at once, whoever started them: each is a full dependency
+ * install, and forty at once took the machine down (plans/sub-thread-diffs-and-isolation §4).
+ */
+export const SETUP_SCRIPTS_AT_ONCE = 2;
+
+/**
+ * First come, first served turns for setup runs. `take` waits after the `pending` breadcrumb, so
+ * a poller sees `pending` meanwhile; waiting is interruptible and gives the place up. A turn is
+ * released once: by its run's settling, or by `guard` when the run fails or is interrupted first.
+ */
+export const makeSetupTurns = (limit: number) => {
+  let running = 0;
+  const waiting: Array<Deferred.Deferred<void>> = [];
+  const held = new WeakMap<object, Effect.Effect<void>>();
+  const grant = () => {
+    while (running < limit && waiting.length > 0) {
+      running++;
+      Deferred.doneUnsafe(waiting.shift()!, Effect.void);
+    }
+  };
+  const releaseOne = () => {
+    running--;
+    grant();
+  };
+  return {
+    /** Waits for a turn for `call` (the run's input) and returns its idempotent release. */
+    take: (call: object, onOutputLine?: (line: string) => Effect.Effect<void>) =>
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          if (running < limit && waiting.length === 0) running++;
+          else {
+            const ready = Deferred.makeUnsafe<void>();
+            waiting.push(ready);
+            const ahead = running + waiting.length - limit;
+            yield* (
+              onOutputLine?.(
+                `Waiting for ${ahead} other setup script${ahead === 1 ? "" : "s"} to finish (${limit} run at once).`,
+              ) ?? Effect.void
+            );
+            yield* restore(Deferred.await(ready)).pipe(
+              Effect.onInterrupt(() =>
+                Effect.sync(() => {
+                  const index = waiting.indexOf(ready);
+                  if (index >= 0) waiting.splice(index, 1);
+                  // Granted as the interrupt landed: hand the turn on.
+                  else releaseOne();
+                }),
+              ),
+            );
+          }
+          let released = false;
+          const release = Effect.sync(() => {
+            if (!released) releaseOne();
+            released = true;
+          });
+          held.set(call, release);
+          return release;
+        }),
+      ),
+    /** Releases the turn `call` took when the run fails or is interrupted before its settling owns it. */
+    guard: <A, E, R>(call: object, run: Effect.Effect<A, E, R>) =>
+      run.pipe(Effect.onError(() => held.get(call) ?? Effect.void)),
+  };
+};

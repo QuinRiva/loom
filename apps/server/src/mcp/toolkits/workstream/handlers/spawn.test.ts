@@ -21,6 +21,7 @@ import * as Orchestrator from "../../../../orchestration-v2/Orchestrator.ts";
 import * as GitWorkflowService from "../../../../git/GitWorkflowService.ts";
 import { HandoffDuplicateJudge } from "../../../../loom/handoff/handoffDuplicates.ts";
 import { LoomThreadConsult } from "../../../../loom/workstream/consult.ts";
+import { DiskFloorBytes } from "../../../../loom/workstream/isolatedCheckout.ts";
 import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
 import { callAs, HandlerTestLayer, makeHandlerTestLayer, spawnedId } from "./handlers.testkit.ts";
 
@@ -330,5 +331,33 @@ it.layer(IsolationTestLayer)("workstream spawn and scaffold with isolation", (it
         assert.isTrue(refused.isError);
         assert.include(refused.text, "needs a Git repository");
       }),
+  );
+
+  // A floor above any disk's free space: every isolated spawn is refused, an ordinary one is not.
+  it.effect(
+    "refuses an isolated spawn or scaffold when the disk has no room for its checkout",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* LoomStoreV2;
+        const parent = ThreadId.make("isolation-full-disk-root");
+        yield* seedThread({ threadId: parent });
+        const spawned = yield* callAs(
+          parent,
+          "workstream_spawn",
+          spawnNode("Fix F", { isolation: "worktree" }),
+        );
+        assert.isTrue(spawned.isError);
+        assert.match(spawned.text, /^The disk has no room for another checkout: [\d.]+ GB free/);
+        const scaffolded = yield* callAs(parent, "workstream_scaffold", {
+          nodes: [
+            { key: "fix-g", ...spawnNode("Fix G"), isolation: "worktree" },
+            { key: "fix-h", ...spawnNode("Fix H"), isolation: "worktree" },
+          ],
+        });
+        assert.isTrue(scaffolded.isError);
+        assert.include(scaffolded.text, "The disk has no room for 2 more checkouts");
+        assert.deepEqual(yield* store.listChildren(parent), []);
+        assert.isFalse((yield* callAs(parent, "workstream_spawn", spawnNode("Fix I"))).isError);
+      }).pipe(Effect.provideService(DiskFloorBytes, Number.MAX_SAFE_INTEGER)),
   );
 });

@@ -12,6 +12,7 @@ import {
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
+import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -19,11 +20,15 @@ import * as Option from "effect/Option";
 import { OrchestratorV2 } from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";
-import { freshWorktreeStrategy } from "../../workstream/isolatedCheckout.ts";
+import { WorktreeSetupTracker } from "../../../project/WorktreeSetupTracker.ts";
+import { diskRoomRefusal, freshWorktreeStrategy } from "../../workstream/isolatedCheckout.ts";
 import { landed, type PassContext, type WorkstreamNode } from "./WorkstreamDispatcher.ts";
 
 /** Isolated children whose checkouts are being made at once; the rest wait unlaunched. */
 export const ISOLATED_LAUNCHES_AT_ONCE = 2;
+
+/** How long a preparing launch with no preparation in flight is left before it is prepared again. */
+const UNSCHEDULED_LAUNCH_GRACE_MS = 60_000;
 
 type KickoffMessage = Extract<OrchestrationV2ServerCommand, { readonly type: "message.dispatch" }>;
 
@@ -83,18 +88,36 @@ export const adoptCheckout = Effect.fn("loom.dispatcher.adoptCheckout")(function
   return landed(outcome);
 });
 
-/** Prepares the deferred run `messageId` started: upstream makes the checkout, runs setup, starts the agent. */
+/**
+ * Prepares the deferred run `messageId` started: upstream makes the checkout, runs setup, starts
+ * the agent. A disk that filled up while the child waited fails the run instead, with the reason.
+ */
 const prepareLaunch = Effect.fn("loom.dispatcher.prepareIsolatedLaunch")(function* (
+  ctx: PassContext,
   threadId: ThreadId,
   messageId: MessageId,
 ) {
   const { runs } = yield* (yield* OrchestratorV2).getThreadRecords(threadId, ["runs"]);
   const run = runs.find((candidate) => candidate.userMessageId === messageId);
   if (run?.status !== "preparing") return;
-  yield* (yield* ThreadLaunchService.ThreadLaunchService).prepareRun({
-    commandId: CommandId.make(`server:loom:isolated-prepare:${run.id}`),
+  const commandId = CommandId.make(`server:loom:isolated-prepare:${run.id}`);
+  const noRoom = yield* diskRoomRefusal(1);
+  if (noRoom === undefined)
+    return yield* (yield* ThreadLaunchService.ThreadLaunchService).prepareRun({
+      commandId,
+      threadId,
+      runId: run.id,
+    });
+  yield* ctx.dispatch("isolated-launch-no-room", {
+    type: "prepared-run.fail",
+    commandId: CommandId.make(`${commandId}:no-room`),
     threadId,
     runId: run.id,
+    failure: makeProviderFailure({
+      message: `Workspace preparation failed: ${noRoom}`,
+      class: "validation_error",
+      retryable: false,
+    }),
   });
 });
 
@@ -118,20 +141,39 @@ export const launchIsolated = Effect.fn("loom.dispatcher.launchIsolated")(functi
     ...kickoff,
     dispatchMode: { type: "defer_start", workspaceStrategy },
   });
-  if (outcome.status === "accepted") yield* prepareLaunch(row.threadId, kickoff.messageId);
+  if (outcome.status === "accepted") yield* prepareLaunch(ctx, row.threadId, kickoff.messageId);
   return outcome;
 });
 
 /**
- * An isolated child's launch after its kickoff: one that failed raises `error` once per run; one a
- * server restart cancelled before it started (not a Stop) is relaunched once with the same message,
- * which makes or reuses its checkout. Returns whether a launch started, for the two-at-a-time count.
+ * An isolated child's launch after its kickoff: a failed one raises `error` once per run; one a
+ * restart cancelled (not a Stop) is relaunched once; one preparing with no preparation in flight a
+ * minute apart is prepared again. Returns whether a launch started, for the two-at-a-time count.
  */
 export const followUpIsolatedLaunch = Effect.fn("loom.dispatcher.followUpIsolatedLaunch")(
   function* (ctx: PassContext, row: LoomThreadWorkstream, room: boolean) {
     const shell = ctx.shells.get(row.threadId);
     if (row.outcome !== null || shell?.latestRunId == null || shell.latestRunStartedAt != null)
       return false;
+    const orchestrator = yield* OrchestratorV2;
+    const runId: RunId = shell.latestRunId;
+    if (shell.activityRunStatus === "preparing") {
+      // Upstream holds the workspace from scheduling a preparation until it settles the run.
+      const unscheduledSince = ctx.unscheduledLaunches.get(runId);
+      if (yield* (yield* WorktreeSetupTracker).workspaceIsHeld(row.threadId))
+        ctx.unscheduledLaunches.delete(runId);
+      else if (unscheduledSince === undefined)
+        ctx.unscheduledLaunches.set(runId, DateTime.toEpochMillis(ctx.now));
+      else if (DateTime.toEpochMillis(ctx.now) - unscheduledSince >= UNSCHEDULED_LAUNCH_GRACE_MS) {
+        ctx.unscheduledLaunches.delete(runId);
+        const { runs } = yield* orchestrator.getThreadRecords(row.threadId, ["runs"], {
+          runIds: [runId],
+        });
+        const run = runs.find((candidate) => candidate.id === runId);
+        if (run !== undefined) yield* prepareLaunch(ctx, row.threadId, run.userMessageId);
+      }
+      return false;
+    }
     if (
       shell.status === "failed" &&
       shell.lastErrorCode === ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE
@@ -146,8 +188,6 @@ export const followUpIsolatedLaunch = Effect.fn("loom.dispatcher.followUpIsolate
       return false;
     }
     if (shell.status !== "cancelled" || !room) return false;
-    const orchestrator = yield* OrchestratorV2;
-    const runId: RunId = shell.latestRunId;
     const { runs, turnItems } = yield* orchestrator.getThreadRecords(
       row.threadId,
       ["runs", "turnItems"],
@@ -175,7 +215,7 @@ export const followUpIsolatedLaunch = Effect.fn("loom.dispatcher.followUpIsolate
       loom: { origin: "kickoff" },
     });
     if (outcome.status !== "accepted") return false;
-    yield* prepareLaunch(row.threadId, messageId);
+    yield* prepareLaunch(ctx, row.threadId, messageId);
     return true;
   },
 );

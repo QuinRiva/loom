@@ -26,6 +26,8 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { refuseForeignHomeSideEffect } from "../workspace/foreignHomeGuard.loom.ts"; // loom
 import {
+  makeSetupTurns,
+  SETUP_SCRIPTS_AT_ONCE,
   SETUP_STATE_TIMEOUT,
   settledWorktreeSetupState,
   setupInstallCommand,
@@ -286,6 +288,7 @@ export const make = Effect.gen(function* () {
   const serviceScope = yield* Effect.scope;
   const fs = yield* FileSystem.FileSystem; // loom: breadcrumb
   const path = yield* Path.Path; // loom: breadcrumb
+  const setupTurns = makeSetupTurns(SETUP_SCRIPTS_AT_ONCE); // loom: setup scripts take turns
 
   const observeTerminalCompletion = Effect.fn("ProjectSetupScriptRunner.observeTerminalCompletion")(
     function* (input: {
@@ -460,173 +463,104 @@ export const make = Effect.gen(function* () {
 
   const runForThread: ProjectSetupScriptRunner["Service"]["runForThread"] = Effect.fn(
     "ProjectSetupScriptRunner.runForThread",
-  )(function* (input) {
-    // loom: the setup script runs arbitrary project commands (installs, builds) in
-    // the recorded worktree. On a copied database that worktree belongs to another
-    // home, so report "nothing to run" rather than execute there
-    // (foreignHomeGuard.loom.ts).
-    if (
-      yield* refuseForeignHomeSideEffect(
-        "ProjectSetupScriptRunner.runForThread",
-        input.worktreePath,
-      )
-    ) {
-      return { status: "no-script" } as const;
-    }
-    const errorContext = {
-      threadId: input.threadId,
-      worktreePath: input.worktreePath,
-      ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
-      ...(input.projectCwd === undefined ? {} : { projectCwd: input.projectCwd }),
-    };
-    // A thread whose origin cannot be read might be a link's: run nothing.
-    const thread = yield* threads.getThreadShell(ThreadId.make(input.threadId)).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProjectSetupScriptOperationError({
-            ...errorContext,
-            operation: "readThread",
-            cause,
-          }),
-      ),
-    );
-    if (thread?.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin))
-      return { status: "skipped-for-link" } as const;
-    const suppliedProject = input.project;
-    const projectById =
-      suppliedProject ??
-      (input.projectId
-        ? yield* projects.getById(ProjectId.make(input.projectId)).pipe(
-            Effect.map(Option.getOrUndefined),
-            Effect.mapError(
-              (cause) =>
-                new ProjectSetupScriptOperationError({
-                  ...errorContext,
-                  operation: "resolveProject",
-                  cause,
-                }),
-            ),
-          )
-        : null);
-    const project =
-      suppliedProject ??
-      projectById ??
-      (input.projectCwd
-        ? yield* projects.getByWorkspaceRoot(input.projectCwd).pipe(
-            Effect.map(Option.getOrUndefined),
-            Effect.mapError(
-              (cause) =>
-                new ProjectSetupScriptOperationError({
-                  ...errorContext,
-                  operation: "resolveProject",
-                  cause,
-                }),
-            ),
-          )
-        : null);
-
-    if (!project) {
-      return yield* new ProjectSetupScriptProjectNotFoundError(errorContext);
-    }
-
-    const settings = yield* serverSettings.getSettings.pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProjectSetupScriptOperationError({
-            ...errorContext,
-            operation: "readSettings",
-            cause,
-          }),
-      ),
-    );
-    const trigger = input.trigger ?? "setup";
-    const scripts = resolveProjectScripts(settings, project);
-    const script =
-      trigger === "settle" ? settleProjectScript(scripts) : setupProjectScript(scripts);
-    if (!script) {
-      return {
-        status: "no-script",
-      } as const;
-    }
-
-    // Earlier settle shells may still run foreground programs; do not type resumed settles into them.
-    const terminalId =
-      trigger === "settle"
-        ? `settle-${script.id}-${(yield* random.uuidV4()).slice(0, 8)}`
-        : `setup-${script.id}`;
-    // A surviving setup shell may still hold a deleted worktree directory.
-    if (trigger === "setup") {
-      yield* terminalManager.close({ threadId: input.threadId, terminalId }).pipe(
+  )(
+    function* (input) {
+      // loom: the setup script runs arbitrary project commands (installs, builds) in
+      // the recorded worktree. On a copied database that worktree belongs to another
+      // home, so report "nothing to run" rather than execute there
+      // (foreignHomeGuard.loom.ts).
+      if (
+        yield* refuseForeignHomeSideEffect(
+          "ProjectSetupScriptRunner.runForThread",
+          input.worktreePath,
+        )
+      ) {
+        return { status: "no-script" } as const;
+      }
+      const errorContext = {
+        threadId: input.threadId,
+        worktreePath: input.worktreePath,
+        ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+        ...(input.projectCwd === undefined ? {} : { projectCwd: input.projectCwd }),
+      };
+      // A thread whose origin cannot be read might be a link's: run nothing.
+      const thread = yield* threads.getThreadShell(ThreadId.make(input.threadId)).pipe(
         Effect.mapError(
           (cause) =>
             new ProjectSetupScriptOperationError({
               ...errorContext,
-              operation: "openTerminal",
+              operation: "readThread",
               cause,
             }),
         ),
       );
-    }
-    const cwd = input.worktreePath;
-    const env = {
-      ...projectScriptRuntimeEnv({
-        project: { cwd: project.workspaceRoot },
-        worktreePath: input.worktreePath,
-      }),
-      // Before client attachment, truecolor probes wait for terminal replies nobody can send.
-      COLORTERM: "",
-      // Project scripts keep the default shell; the preference is for interactive terminals only.
-      T3CODE_TERMINAL_SHELL: "",
-    };
-    // loom: every setup run is observed, not only the ones a caller watches, because
-    // it writes the worktree-readiness breadcrumb. Settle runs stay upstream's: no
-    // breadcrumb (it describes setup), no install rewrite, observed only on request.
-    const breadcrumb = trigger === "setup";
-    const observe = breadcrumb ? (input.observeCompletion ?? {}) : input.observeCompletion;
-    const completionToken = observe ? (yield* random.uuidV4()).replaceAll("-", "") : null;
-    const echoedWrapperLines: string[] = [];
-    // Subscribe before opening so neither startup activity nor the sentinel can race the listeners.
-    const observed =
-      observe && completionToken
-        ? yield* observeTerminalCompletion({
-            threadId: input.threadId,
-            terminalId,
-            sentinel: completionSentinel(completionToken),
-            sentinelPattern: completionSentinelPattern(completionToken),
-            echoedWrapperLines,
-            onOutputLine: observe.onOutputLine,
-          })
-        : undefined;
-    // loom: breadcrumb (setup runs only)
-    const writeSetupState = (state: Parameters<typeof writeWorktreeSetupState>[3]) =>
-      breadcrumb ? writeWorktreeSetupState(fs, path, cwd, state) : Effect.void;
-    const setupStateBase = { scriptId: script.id, scriptName: script.name }; // loom: breadcrumb
-    yield* writeSetupState({ ...setupStateBase, status: "pending" }); // loom
-    const readiness = yield* watchShellReadiness({
-      threadId: input.threadId,
-      terminalId,
-      onStartupPrompt: observed?.flushPartialLine ?? Effect.void,
-    });
-    const { completionShell, commandLine, shellPid } = yield* Effect.gen(function* () {
-      const opened = yield* terminalManager
-        .open(
-          {
-            threadId: input.threadId,
-            terminalId,
-            stopOnSettle: script.stopOnSettle ?? false,
-            cwd,
-            worktreePath: input.worktreePath,
-            env: { ...env, NO_COLOR: "1", FORCE_COLOR: "0" },
-          },
-          { closeOnInterrupt: true },
-        )
-        .pipe(
-          Effect.flatMap((snapshot) =>
-            terminalManager.getShell({ threadId: input.threadId, terminalId }).pipe(
-              Effect.catchTags({ TerminalNotRunningError: () => Effect.succeed(null) }),
-              Effect.map((shell) => ({ shell, pid: snapshot.pid })),
-            ),
-          ),
+      if (thread?.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin))
+        return { status: "skipped-for-link" } as const;
+      const suppliedProject = input.project;
+      const projectById =
+        suppliedProject ??
+        (input.projectId
+          ? yield* projects.getById(ProjectId.make(input.projectId)).pipe(
+              Effect.map(Option.getOrUndefined),
+              Effect.mapError(
+                (cause) =>
+                  new ProjectSetupScriptOperationError({
+                    ...errorContext,
+                    operation: "resolveProject",
+                    cause,
+                  }),
+              ),
+            )
+          : null);
+      const project =
+        suppliedProject ??
+        projectById ??
+        (input.projectCwd
+          ? yield* projects.getByWorkspaceRoot(input.projectCwd).pipe(
+              Effect.map(Option.getOrUndefined),
+              Effect.mapError(
+                (cause) =>
+                  new ProjectSetupScriptOperationError({
+                    ...errorContext,
+                    operation: "resolveProject",
+                    cause,
+                  }),
+              ),
+            )
+          : null);
+
+      if (!project) {
+        return yield* new ProjectSetupScriptProjectNotFoundError(errorContext);
+      }
+
+      const settings = yield* serverSettings.getSettings.pipe(
+        Effect.mapError(
+          (cause) =>
+            new ProjectSetupScriptOperationError({
+              ...errorContext,
+              operation: "readSettings",
+              cause,
+            }),
+        ),
+      );
+      const trigger = input.trigger ?? "setup";
+      const scripts = resolveProjectScripts(settings, project);
+      const script =
+        trigger === "settle" ? settleProjectScript(scripts) : setupProjectScript(scripts);
+      if (!script) {
+        return {
+          status: "no-script",
+        } as const;
+      }
+
+      // Earlier settle shells may still run foreground programs; do not type resumed settles into them.
+      const terminalId =
+        trigger === "settle"
+          ? `settle-${script.id}-${(yield* random.uuidV4()).slice(0, 8)}`
+          : `setup-${script.id}`;
+      // A surviving setup shell may still hold a deleted worktree directory.
+      if (trigger === "setup") {
+        yield* terminalManager.close({ threadId: input.threadId, terminalId }).pipe(
           Effect.mapError(
             (cause) =>
               new ProjectSetupScriptOperationError({
@@ -636,151 +570,236 @@ export const make = Effect.gen(function* () {
               }),
           ),
         );
-      const { shell } = opened;
-      if (shell === null) {
-        yield* observed?.abandon() ?? Effect.void;
-        return { completionShell: null, commandLine: null, shellPid: null };
       }
-      const completionShell = resolveCompletionShell(shell);
-      let commandLine = script.command;
-      if (observe && completionToken) {
-        if (completionShell === null) {
-          yield* terminalManager.closeIdle({ threadId: input.threadId, terminalId });
-          return yield* new ProjectSetupScriptUnsupportedShellError({ shell });
-        }
-        commandLine = wrapCommandForCompletion(
-          breadcrumb ? yield* setupInstallCommand(fs, path, cwd, script.command) : script.command, // loom
-          completionShell,
-          completionSentinel(completionToken),
-        );
-      }
-      echoedWrapperLines.push(...commandLine.split("\r").filter((line) => line.length > 0));
-      return { completionShell, commandLine, shellPid: opened.pid };
-    }).pipe(
-      Effect.onError(() =>
-        Effect.sync(() => {
-          observed?.unsubscribe();
-          readiness.unsubscribe();
+      const cwd = input.worktreePath;
+      const env = {
+        ...projectScriptRuntimeEnv({
+          project: { cwd: project.workspaceRoot },
+          worktreePath: input.worktreePath,
         }),
-      ),
-      // loom: breadcrumb
-      Effect.tapError((error) =>
-        writeSetupState({ ...setupStateBase, status: "failed", detail: error.message }),
-      ),
-    );
-
-    // Return once the terminal exists so callers can show it while a startup prompt waits.
-    // PowerShell and cmd have no line-editor signal.
-    const commandWriter = yield* (
-      completionShell === "powershell" || completionShell === null
-        ? Effect.succeed("ready" as const)
-        : readiness.wait.pipe(
-            Effect.tap((shell) =>
-              shell === "ready" ? (observed?.expectLineEditor ?? Effect.void) : Effect.void,
-            ),
+        // Before client attachment, truecolor probes wait for terminal replies nobody can send.
+        COLORTERM: "",
+        // Project scripts keep the default shell; the preference is for interactive terminals only.
+        T3CODE_TERMINAL_SHELL: "",
+      };
+      // loom: every setup run is observed, not only the ones a caller watches, because
+      // it writes the worktree-readiness breadcrumb. Settle runs stay upstream's: no
+      // breadcrumb (it describes setup), no install rewrite, observed only on request.
+      const breadcrumb = trigger === "setup";
+      const observe = breadcrumb ? (input.observeCompletion ?? {}) : input.observeCompletion;
+      const completionToken = observe ? (yield* random.uuidV4()).replaceAll("-", "") : null;
+      const echoedWrapperLines: string[] = [];
+      // Subscribe before opening so neither startup activity nor the sentinel can race the listeners.
+      const observed =
+        observe && completionToken
+          ? yield* observeTerminalCompletion({
+              threadId: input.threadId,
+              terminalId,
+              sentinel: completionSentinel(completionToken),
+              sentinelPattern: completionSentinelPattern(completionToken),
+              echoedWrapperLines,
+              onOutputLine: observe.onOutputLine,
+            })
+          : undefined;
+      // loom: breadcrumb (setup runs only)
+      const writeSetupState = (state: Parameters<typeof writeWorktreeSetupState>[3]) =>
+        breadcrumb ? writeWorktreeSetupState(fs, path, cwd, state) : Effect.void;
+      const setupStateBase = { scriptId: script.id, scriptName: script.name }; // loom: breadcrumb
+      yield* writeSetupState({ ...setupStateBase, status: "pending" }); // loom
+      // loom: setup scripts take turns; a settle run does not wait (ProjectSetupScriptRunner.loom.ts)
+      const releaseTurn = breadcrumb
+        ? yield* setupTurns.take(input, observe?.onOutputLine)
+        : Effect.void;
+      const readiness = yield* watchShellReadiness({
+        threadId: input.threadId,
+        terminalId,
+        onStartupPrompt: observed?.flushPartialLine ?? Effect.void,
+      });
+      const { completionShell, commandLine, shellPid } = yield* Effect.gen(function* () {
+        const opened = yield* terminalManager
+          .open(
+            {
+              threadId: input.threadId,
+              terminalId,
+              stopOnSettle: script.stopOnSettle ?? false,
+              cwd,
+              worktreePath: input.worktreePath,
+              env: { ...env, NO_COLOR: "1", FORCE_COLOR: "0" },
+            },
+            { closeOnInterrupt: true },
           )
-    ).pipe(
-      Effect.flatMap(
-        Effect.fnUntraced(function* (shell) {
-          if (shell === "exited" || commandLine === null) return false;
-          const writeInput = {
-            threadId: input.threadId,
-            terminalId,
-            // A shell that exited before this write would otherwise drop it without an error.
-            ...(shellPid === null ? {} : { expectedPid: shellPid }),
-            // macOS zsh garbles long typed-ahead multiline input; a live line editor takes it as one paste.
-            data: projectScriptTerminalInput(
-              shell === "ready" && completionShell === "posix" && commandLine.includes("\r")
-                ? `\x1b[200~${commandLine.replaceAll("\r", "\n")}\x1b[201~`
-                : commandLine,
+          .pipe(
+            Effect.flatMap((snapshot) =>
+              terminalManager.getShell({ threadId: input.threadId, terminalId }).pipe(
+                Effect.catchTags({ TerminalNotRunningError: () => Effect.succeed(null) }),
+                Effect.map((shell) => ({ shell, pid: snapshot.pid })),
+              ),
             ),
-          };
-          if (input.canWriteCommand === undefined) {
-            yield* terminalManager.write(writeInput);
-            return true;
-          }
-          const written = yield* terminalManager.writeAuthorized(writeInput, input.canWriteCommand);
-          if (!written) yield* observed?.abandon(true) ?? Effect.void;
-          return written;
-        }),
-      ),
-      Effect.catchCause((cause) =>
-        Effect.logWarning("project script command was not written", {
-          ...errorContext,
-          terminalId,
-          cause,
-        }).pipe(Effect.andThen(observed?.abandon() ?? Effect.void), Effect.as(false)),
-      ),
-      Effect.ensuring(Effect.sync(() => readiness.unsubscribe())),
-      Effect.forkIn(serviceScope),
-    );
-
-    const completion = observed?.completion.pipe(
-      Effect.onInterrupt(() =>
-        Fiber.interrupt(commandWriter).pipe(
-          Effect.andThen(Effect.sync(() => readiness.unsubscribe())),
-          Effect.andThen(terminalManager.close({ threadId: input.threadId, terminalId })),
-          Effect.ignore,
-        ),
-      ),
-      Effect.tap(({ exitCode }) => {
-        if (exitCode !== 0) return Effect.void;
-        // Nothing closes a settle shell later, so a prompt hook still running (a git prompt)
-        // must not fail an idle check and leave it holding the settled worktree.
-        if (trigger === "settle") {
-          return terminalManager.close({ threadId: input.threadId, terminalId }).pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("failed to close settle script terminal", {
-                ...errorContext,
-                terminalId,
-                error: error.message,
-              }),
+            Effect.mapError(
+              (cause) =>
+                new ProjectSetupScriptOperationError({
+                  ...errorContext,
+                  operation: "openTerminal",
+                  cause,
+                }),
             ),
           );
+        const { shell } = opened;
+        if (shell === null) {
+          yield* observed?.abandon() ?? Effect.void;
+          return { completionShell: null, commandLine: null, shellPid: null };
         }
-        return terminalManager.closeIdle({ threadId: input.threadId, terminalId });
-      }),
-    );
-    // loom: breadcrumb. The run settles once, detached, so the breadcrumb and the
-    // idle-shell close happen whether or not the caller consumes `completion`;
-    // callers join that same run. The breadcrumb alone gives up after
-    // SETUP_STATE_TIMEOUT — nothing here settles a script that hangs.
-    const run = completion
-      ? yield* Effect.forkDetach(completion, { startImmediately: true })
-      : undefined;
-    if (run) {
-      yield* Fiber.join(run).pipe(
-        Effect.timeoutOption(SETUP_STATE_TIMEOUT),
-        Effect.flatMap((result) =>
-          writeSetupState({
-            ...setupStateBase,
-            ...settledWorktreeSetupState(result),
+        const completionShell = resolveCompletionShell(shell);
+        let commandLine = script.command;
+        if (observe && completionToken) {
+          if (completionShell === null) {
+            yield* terminalManager.closeIdle({ threadId: input.threadId, terminalId });
+            return yield* new ProjectSetupScriptUnsupportedShellError({ shell });
+          }
+          commandLine = wrapCommandForCompletion(
+            breadcrumb ? yield* setupInstallCommand(fs, path, cwd, script.command) : script.command, // loom
+            completionShell,
+            completionSentinel(completionToken),
+          );
+        }
+        echoedWrapperLines.push(...commandLine.split("\r").filter((line) => line.length > 0));
+        return { completionShell, commandLine, shellPid: opened.pid };
+      }).pipe(
+        Effect.onError(() =>
+          Effect.sync(() => {
+            observed?.unsubscribe();
+            readiness.unsubscribe();
           }),
         ),
-        Effect.onInterrupt(() =>
-          writeSetupState({ ...setupStateBase, status: "failed", detail: "Setup was cancelled." }),
+        // loom: breadcrumb
+        Effect.tapError((error) =>
+          writeSetupState({ ...setupStateBase, status: "failed", detail: error.message }),
         ),
-        Effect.forkDetach,
       );
-    }
 
-    return {
-      status: "started",
-      scriptId: script.id,
-      scriptName: script.name,
-      scriptCommand: script.command,
-      terminalId,
-      cwd,
-      async: script.async !== false,
-      // loom: breadcrumb; a caller that cancels still stops the setup
-      ...(run
-        ? { completion: Fiber.join(run).pipe(Effect.onInterrupt(() => Fiber.interrupt(run))) }
-        : {}),
-      commandWritten: Fiber.await(commandWriter).pipe(
-        Effect.map((exit) => Exit.isSuccess(exit) && exit.value),
-      ),
-    } as const;
-  });
+      // Return once the terminal exists so callers can show it while a startup prompt waits.
+      // PowerShell and cmd have no line-editor signal.
+      const commandWriter = yield* (
+        completionShell === "powershell" || completionShell === null
+          ? Effect.succeed("ready" as const)
+          : readiness.wait.pipe(
+              Effect.tap((shell) =>
+                shell === "ready" ? (observed?.expectLineEditor ?? Effect.void) : Effect.void,
+              ),
+            )
+      ).pipe(
+        Effect.flatMap(
+          Effect.fnUntraced(function* (shell) {
+            if (shell === "exited" || commandLine === null) return false;
+            const writeInput = {
+              threadId: input.threadId,
+              terminalId,
+              // A shell that exited before this write would otherwise drop it without an error.
+              ...(shellPid === null ? {} : { expectedPid: shellPid }),
+              // macOS zsh garbles long typed-ahead multiline input; a live line editor takes it as one paste.
+              data: projectScriptTerminalInput(
+                shell === "ready" && completionShell === "posix" && commandLine.includes("\r")
+                  ? `\x1b[200~${commandLine.replaceAll("\r", "\n")}\x1b[201~`
+                  : commandLine,
+              ),
+            };
+            if (input.canWriteCommand === undefined) {
+              yield* terminalManager.write(writeInput);
+              return true;
+            }
+            const written = yield* terminalManager.writeAuthorized(
+              writeInput,
+              input.canWriteCommand,
+            );
+            if (!written) yield* observed?.abandon(true) ?? Effect.void;
+            return written;
+          }),
+        ),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("project script command was not written", {
+            ...errorContext,
+            terminalId,
+            cause,
+          }).pipe(Effect.andThen(observed?.abandon() ?? Effect.void), Effect.as(false)),
+        ),
+        Effect.ensuring(Effect.sync(() => readiness.unsubscribe())),
+        Effect.forkIn(serviceScope),
+      );
+
+      const completion = observed?.completion.pipe(
+        Effect.onInterrupt(() =>
+          Fiber.interrupt(commandWriter).pipe(
+            Effect.andThen(Effect.sync(() => readiness.unsubscribe())),
+            Effect.andThen(terminalManager.close({ threadId: input.threadId, terminalId })),
+            Effect.ignore,
+          ),
+        ),
+        Effect.tap(({ exitCode }) => {
+          if (exitCode !== 0) return Effect.void;
+          // Nothing closes a settle shell later, so a prompt hook still running (a git prompt)
+          // must not fail an idle check and leave it holding the settled worktree.
+          if (trigger === "settle") {
+            return terminalManager.close({ threadId: input.threadId, terminalId }).pipe(
+              Effect.catch((error) =>
+                Effect.logWarning("failed to close settle script terminal", {
+                  ...errorContext,
+                  terminalId,
+                  error: error.message,
+                }),
+              ),
+            );
+          }
+          return terminalManager.closeIdle({ threadId: input.threadId, terminalId });
+        }),
+      );
+      // loom: breadcrumb. The run settles once, detached, so the breadcrumb and the
+      // idle-shell close happen whether or not the caller consumes `completion`;
+      // callers join that same run. The breadcrumb alone gives up after
+      // SETUP_STATE_TIMEOUT — nothing here settles a script that hangs.
+      const run = completion
+        ? yield* Effect.forkDetach(completion, { startImmediately: true })
+        : undefined;
+      if (run) {
+        yield* Fiber.join(run).pipe(
+          Effect.timeoutOption(SETUP_STATE_TIMEOUT),
+          Effect.flatMap((result) =>
+            writeSetupState({
+              ...setupStateBase,
+              ...settledWorktreeSetupState(result),
+            }),
+          ),
+          Effect.onInterrupt(() =>
+            writeSetupState({
+              ...setupStateBase,
+              status: "failed",
+              detail: "Setup was cancelled.",
+            }),
+          ),
+          Effect.ensuring(releaseTurn), // loom: setup scripts take turns
+          Effect.forkDetach,
+        );
+      } else yield* releaseTurn; // loom: setup scripts take turns
+
+      return {
+        status: "started",
+        scriptId: script.id,
+        scriptName: script.name,
+        scriptCommand: script.command,
+        terminalId,
+        cwd,
+        async: script.async !== false,
+        // loom: breadcrumb; a caller that cancels still stops the setup
+        ...(run
+          ? { completion: Fiber.join(run).pipe(Effect.onInterrupt(() => Fiber.interrupt(run))) }
+          : {}),
+        commandWritten: Fiber.await(commandWriter).pipe(
+          Effect.map((exit) => Exit.isSuccess(exit) && exit.value),
+        ),
+      } as const;
+      // loom: a run that fails or is cut before its settling owns its setup turn gives it back
+    },
+    (effect, input) => setupTurns.guard(input, effect),
+  );
 
   return ProjectSetupScriptRunner.of({ runForThread });
 });

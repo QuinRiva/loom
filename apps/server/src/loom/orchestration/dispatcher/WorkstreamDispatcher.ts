@@ -41,6 +41,9 @@ import {
 import type { GitWorkflowService } from "../../../git/GitWorkflowService.ts";
 import type { ThreadLaunchService } from "../../../orchestration-v2/ThreadLaunchService.ts";
 import type { ProjectService } from "../../../project/ProjectService.ts";
+import type { WorktreeSetupTracker } from "../../../project/WorktreeSetupTracker.ts";
+import type { TerminalManager } from "../../../terminal/Manager.ts";
+import type { GitVcsDriver } from "../../../vcs/GitVcsDriver.ts";
 import { forkParked } from "../../../serverActivation.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import { type LoomStoreError, LoomStoreV2 } from "../../projection/LoomStore.ts";
@@ -71,6 +74,7 @@ import {
   launchIsolated,
   preparingIsolated,
 } from "./isolatedLaunch.ts";
+import { isolatedRelease } from "./isolatedRelease.ts";
 import { queuedSteerPromotion } from "./queuedSteerPromotion.ts";
 import { quiescenceRail } from "./quiescenceRail.ts";
 import { snoozeRail } from "./snoozeRail.ts";
@@ -200,6 +204,10 @@ export interface PassContext {
    * again); the message that carries one as a digest item removes it.
    */
   readonly deadEpisodes: Set<DeadEpisode>;
+  /** Isolated checkouts' release attempts, one per finish (`isolatedRelease.ts`); service lifetime. */
+  readonly releaseAttempts: Set<string>;
+  /** Isolated launches seen preparing with no preparation in flight, by run, since (ms); service lifetime. */
+  readonly unscheduledLaunches: Map<string, number>;
   /** Dispatches one `server:` command under the receipt discipline, recording a deferral (`count` items) under `rail`. */
   readonly dispatch: (
     rail: string,
@@ -218,6 +226,9 @@ export type PassServices =
   | ThreadLaunchService
   | GitWorkflowService
   | ProjectService
+  | GitVcsDriver
+  | TerminalManager
+  | WorktreeSetupTracker
   | LoomStoreV2
   | CommandReceiptStoreV2
   | FileSystem.FileSystem
@@ -365,6 +376,7 @@ const promotion: PassStep = {
 const PASS_STEPS: ReadonlyArray<PassStep> = [
   reDrive,
   promotion,
+  isolatedRelease,
   snoozeRail,
   steerRedelivery,
   quiescenceRail,
@@ -382,6 +394,8 @@ const PASS_STEPS: ReadonlyArray<PassStep> = [
 /** Service-lifetime state a pass reads; all of it is recomputable or deliberately ephemeral. */
 interface DispatcherMemory {
   readonly deadEpisodes: Set<DeadEpisode>;
+  readonly releaseAttempts: Set<string>;
+  readonly unscheduledLaunches: Map<string, number>;
   readonly advisories: Map<ThreadId, Map<string, AdviseInput>>;
   readonly leftStashes: Map<ThreadId, LeftStash>;
   /** `delivered` cache, valid while the thread's `latestUserMessageAt` is `stamp`; dropped on each delivery. */
@@ -441,6 +455,8 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
     shells,
     deferredWakes,
     deadEpisodes: memory.deadEpisodes,
+    releaseAttempts: memory.releaseAttempts,
+    unscheduledLaunches: memory.unscheduledLaunches,
     pendingDigests: new Map(),
     advisories: memory.advisories,
     leftStashes: memory.leftStashes,
@@ -531,6 +547,8 @@ const make = Effect.gen(function* () {
   const heartbeat = yield* LoomHeartbeat;
   const memory: DispatcherMemory = {
     deadEpisodes: new Set(),
+    releaseAttempts: new Set(),
+    unscheduledLaunches: new Map(),
     advisories: new Map(),
     leftStashes: new Map(),
     deliveredCache: new Map(),

@@ -55,6 +55,9 @@ import {
   WorkstreamDispatcherLive,
 } from "../loom/orchestration/dispatcher/WorkstreamDispatcher.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
+import * as WorktreeSetupTracker from "../project/WorktreeSetupTracker.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as TerminalManager from "../terminal/Manager.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as LoomStore from "../loom/projection/LoomStore.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
@@ -872,6 +875,9 @@ const seedProgram = Effect.gen(function* () {
             // Isolated launches are not exercised here.
             Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
             Layer.mock(GitWorkflowService.GitWorkflowService)({}),
+            Layer.mock(GitVcsDriver.GitVcsDriver)({}),
+            Layer.mock(TerminalManager.TerminalManager)({}),
+            Layer.mock(WorktreeSetupTracker.WorktreeSetupTracker)({}),
             Layer.mock(ProjectService.ProjectService)({}),
           ),
         ),
