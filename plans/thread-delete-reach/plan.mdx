@@ -4,7 +4,7 @@ reader:
   knows: Loom's code in general and the brief; not upstream's purge, not where pi keeps things, none of the measurements behind this plan
   after_first_screen: Delete will remove every record and file Loom and pi hold for a thread, chosen by one selection that the background step and a read-only listing both run; on today's live data that selection takes 186 files and nothing of a thread that is not deleted, and keeps 3 session files it cannot show are this install's
 kicker: "Implementation plan · issue #636 · 8 Dec 2026"
-status: approved
+status: done
 intent: plans/thread-delete-reach/intent.mdx
 manager_sessions:
   - id: 01a253bd-cc20-752b-8570-56161cef8fe8
@@ -430,3 +430,23 @@ All read-only, on the cockpit, 8 Dec 2026, with `sqlite3 "file:$T3CODE_HOME/user
 Threads are deleted most weeks, so every figure will have moved by the time the listing is run for the PR.
 
 </Details>
+
+## As built
+
+The selection, its exclusions and the read-only listing are as planned. The build departs in these places.
+
+- **Migration 1074, not 1076.** `LoomMigrations.test.ts` refuses a gap in the fork's numbering, and the migrator only runs ids above the highest already applied, so a 1076 deployed first would stop a later 1074 or 1075 ever running. Open PRs #701 and #657 also hold 1074; whichever merges later renumbers.
+- **One `selectLeftovers`, no separate `crossCheck`.** Side files follow whatever section 3's two further checks hold back, so the checks run inside the selection, before side files are chosen. The listing and the step still share the one function.
+- **The selection takes only threads the database holds as deleted**, whatever ids the caller passes.
+- **The table search decodes URI-encoded text.** Provider thread ids carry the session path `%2F`-encoded, and a plain substring search would miss a live thread's claim.
+- **"Another Loom home" is found from the nearest `worktrees/` ancestor of a recorded worktree**, after skipping this home's own worktree folders. A dev home's worktrees sit inside the cockpit's `worktrees/` and would otherwise count as foreign to themselves.
+- **A consult copy is held only when its parent session is held by a live thread's claim or the table search.** It still goes when the parent is kept for not being provably this install's.
+- **Goal event rows are 59 for 26 goals, not 69 for 31.** The plan counted over all 50 deleted goals; the step blanks 45.
+- **The removal order changed in review**: side files, consult copies, the session file, briefs, reports, prompt captures, the launch record last. A pass stops removing a thread's files at the first failure. Each file now outlives whatever a later pass needs to find it or to prove it is this install's.
+- **A tenth kept reason**: a launch record is kept while its session file is held for a reason that can end, because the record is what later proves the file is this install's.
+- **A V1 session already gone still traces its consult copies** through `loom_legacy_imports.session_path`.
+- **A read error is not "nothing left".** Only a missing path counts as absent. Any other failure is recorded against its thread, which is then left untouched and unmarked for the next pass; a failure that cannot be attributed to one thread holds the whole pass. The listing prints these under "Could not inspect".
+- **The service has an `idle` method**, so the wiring test waits for a woken pass without polling.
+- **`agent_feedback`**, a table with a thread column that the plan does not mention, is classed as kept. It has no row for a deleted thread today.
+
+**One check in section 9 did not pass.** After the end-to-end delete in an unseeded dev home, no database row and no other file held the phrase, but a raw search of `statev2.sqlite` and its `-wal` still found it: SQLite leaves a deleted row's bytes in the file until they are overwritten, and the server's connection has `secure_delete` off. The intent brief's line that purged rows "do not linger inside the file" is therefore wrong for upstream's purge as well as this step. Nothing here changes it; whether to is Carl's decision.
