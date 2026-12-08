@@ -14,9 +14,19 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
 import * as ServerConfig from "../config.ts";
-import { DeletedThreadCleanup, layer as cleanupLayer } from "../loom/deletedThreads/DeletedThreadCleanup.ts";
+import {
+  DeletedThreadCleanup,
+  layer as cleanupLayer,
+} from "../loom/deletedThreads/DeletedThreadCleanup.ts";
 import { isThreadColumn, THREAD_TABLES } from "../loom/deletedThreads/leftovers.ts";
-import { insert, makeLayout, NOW, providerThread, thread, workstream } from "../loom/deletedThreads/leftovers.testkit.ts";
+import {
+  insert,
+  makeLayout,
+  NOW,
+  providerThread,
+  thread,
+  workstream,
+} from "../loom/deletedThreads/leftovers.testkit.ts";
 import * as ProjectionMaintenance from "../orchestration-v2/ProjectionMaintenance.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -52,7 +62,15 @@ it.effect("the listing writes nothing, and lists exactly what the cleanup then r
       fixture.stateFile("workstream-reports", "thread_dead.md", "report");
       fixture.stateFile("workstream-launch-identity", "thread_dead.json", "{}");
       yield* workstream("thread:dead", { purpose: "client secrets" });
-      yield* insert("loom_thread_history", { event_id: "history:1", thread_id: "thread:dead", stream_version: 1, event_type: "x", occurred_at: NOW, event_version: 1, payload_json: "{}" });
+      yield* insert("loom_thread_history", {
+        event_id: "history:1",
+        thread_id: "thread:dead",
+        stream_version: 1,
+        event_type: "x",
+        occurred_at: NOW,
+        event_version: 1,
+        payload_json: "{}",
+      });
     }).pipe(Effect.provide(SqlitePersistence.layerFromPath(config.dbPath)));
 
     // The running server's connection, which keeps the write-ahead log open as on the live install.
@@ -61,7 +79,10 @@ it.effect("the listing writes nothing, and lists exactly what the cleanup then r
     const before = snapshot(fixture.root);
     const { listing } = yield* listDeletedThreadsReadOnly(config);
     assert.deepEqual(snapshot(fixture.root), before);
-    assert.deepEqual(listing.toClean.map((item) => item.threadId), ["thread:dead"]);
+    assert.deepEqual(
+      listing.toClean.map((item) => item.threadId),
+      ["thread:dead"],
+    );
     const write = yield* Effect.exit(
       Effect.flatMap(SqlClient.SqlClient, (sql) => sql`DELETE FROM loom_thread_history`).pipe(
         Effect.provide(readOnlyListingLayer(config)),
@@ -72,7 +93,9 @@ it.effect("the listing writes nothing, and lists exactly what the cleanup then r
     server.close();
 
     // The cleanup, on a writable connection to the same database, removes what was listed.
-    const beforeFiles = NodeFS.readdirSync(fixture.root, { recursive: true, encoding: "utf8" }).map((entry) => NodePath.join(fixture.root, entry));
+    const beforeFiles = NodeFS.readdirSync(fixture.root, { recursive: true, encoding: "utf8" }).map(
+      (entry) => NodePath.join(fixture.root, entry),
+    );
     const { rows } = yield* Effect.gen(function* () {
       const cleanup = yield* DeletedThreadCleanup;
       yield* cleanup.sweep;
@@ -93,10 +116,15 @@ it.effect("the listing writes nothing, and lists exactly what the cleanup then r
       ),
     );
     const removed = beforeFiles.filter((file) => !NodeFS.existsSync(file)).toSorted();
-    const listedFiles = listing.selection.leftovers.filter((item) => item.action === "delete-file").map((item) => item.target);
+    const listedFiles = listing.selection.leftovers
+      .filter((item) => item.action === "delete-file")
+      .map((item) => item.target);
     assert.deepEqual(removed, listedFiles.toSorted());
     assert.deepEqual(
-      listing.selection.leftovers.filter((item) => !item.action.startsWith("delete-f")).map((item) => item.kind).toSorted(),
+      listing.selection.leftovers
+        .filter((item) => !item.action.startsWith("delete-f"))
+        .map((item) => item.kind)
+        .toSorted(),
       ["history", "workstream"],
     );
     assert.deepEqual(rows, []);
@@ -119,7 +147,9 @@ it.effect("every table with a thread column is classified, with an owner column 
       WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'
     `;
     const threadTables = [
-      ...new Set(columns.filter((row) => isThreadColumn(row.column_name)).map((row) => row.table_name)),
+      ...new Set(
+        columns.filter((row) => isThreadColumn(row.column_name)).map((row) => row.table_name),
+      ),
     ].toSorted();
     assert.deepEqual(Object.keys(THREAD_TABLES).toSorted(), threadTables);
     for (const [table, { owner }] of Object.entries(THREAD_TABLES)) {

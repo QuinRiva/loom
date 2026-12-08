@@ -56,7 +56,8 @@ export const makeLayout = () => {
       NodeFS.utimesSync(file, Date.parse(NOW) / 1000, Date.parse(NOW) / 1000);
       return file;
     },
-    stateFile: (dir: string, name: string, text = "x") => write(`home/userdata/${dir}/${name}`, text),
+    stateFile: (dir: string, name: string, text = "x") =>
+      write(`home/userdata/${dir}/${name}`, text),
     worktree: NodePath.join(root, "home", "worktrees", "project", "t3-a"),
   };
 };
@@ -67,7 +68,11 @@ export const insert = (table: string, row: Record<string, unknown>) =>
 /** A V2 thread row; `deleted` sets `deleted_at`. */
 export const thread = (
   threadId: string,
-  options: { readonly deleted?: boolean; readonly worktreePath?: string; readonly archived?: boolean } = {},
+  options: {
+    readonly deleted?: boolean;
+    readonly worktreePath?: string;
+    readonly archived?: boolean;
+  } = {},
 ) =>
   insert("orchestration_v2_projection_threads", {
     thread_id: threadId,
@@ -113,4 +118,3 @@ export const v1Thread = (threadId: string, fields: Record<string, unknown> = {})
     updated_at: NOW,
     ...fields,
   });
-

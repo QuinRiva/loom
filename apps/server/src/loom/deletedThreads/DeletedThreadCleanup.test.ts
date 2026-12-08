@@ -29,11 +29,24 @@ import {
   spawnChild,
 } from "../testkit/loomOrchestratorLayer.ts";
 import { DeletedThreadCleanup, layer } from "./DeletedThreadCleanup.ts";
-import { insert, makeLayout, NOW, providerThread, thread, workstream } from "./leftovers.testkit.ts";
+import {
+  insert,
+  makeLayout,
+  NOW,
+  providerThread,
+  thread,
+  workstream,
+} from "./leftovers.testkit.ts";
 
 /** The service over a fixture home; pi's folder resolves under the fixture root as `$HOME`. */
 const withCleanup = <A, E>(
-  body: (fixture: ReturnType<typeof makeLayout>) => Effect.Effect<A, E, DeletedThreadCleanup | SqlClient.SqlClient | ThreadCommandExecutor.ThreadCommandExecutor>,
+  body: (
+    fixture: ReturnType<typeof makeLayout>,
+  ) => Effect.Effect<
+    A,
+    E,
+    DeletedThreadCleanup | SqlClient.SqlClient | ThreadCommandExecutor.ThreadCommandExecutor
+  >,
 ) => {
   const fixture = makeLayout();
   return body(fixture).pipe(
@@ -52,7 +65,9 @@ const withCleanup = <A, E>(
 
 /** Every file and folder under `root`. */
 const tree = (root: string): ReadonlyArray<string> =>
-  NodeFS.readdirSync(root, { recursive: true, encoding: "utf8" }).map((entry) => NodePath.join(root, entry)).toSorted();
+  NodeFS.readdirSync(root, { recursive: true, encoding: "utf8" })
+    .map((entry) => NodePath.join(root, entry))
+    .toSorted();
 
 /** A deleted thread holding a session file, Loom files and rows, beside a live thread. */
 const seedDeleted = (fixture: ReturnType<typeof makeLayout>) =>
@@ -66,9 +81,27 @@ const seedDeleted = (fixture: ReturnType<typeof makeLayout>) =>
     fixture.stateFile("workstream-launch-identity", "thread_dead.json", "{}");
     fixture.stateFile("workstream-reports", "thread_live.md", "live report");
     yield* workstream("thread:dead", { purpose: "client secrets" });
-    yield* insert("loom_thread_history", { event_id: "history:1", thread_id: "thread:dead", stream_version: 1, event_type: "x", occurred_at: NOW, event_version: 1, payload_json: "{}" });
-    for (const [event, asker, target] of [["asked-by", "thread:dead", "thread:live"], ["asked-of", "thread:live", "thread:dead"]]) {
-      yield* insert("loom_thread_consults", { event_id: event, asker_thread_id: asker, target_thread_id: target, target_title: "Mirvac pilot", question_preview: `question ${event}`, created_at: NOW });
+    yield* insert("loom_thread_history", {
+      event_id: "history:1",
+      thread_id: "thread:dead",
+      stream_version: 1,
+      event_type: "x",
+      occurred_at: NOW,
+      event_version: 1,
+      payload_json: "{}",
+    });
+    for (const [event, asker, target] of [
+      ["asked-by", "thread:dead", "thread:live"],
+      ["asked-of", "thread:live", "thread:dead"],
+    ]) {
+      yield* insert("loom_thread_consults", {
+        event_id: event,
+        asker_thread_id: asker,
+        target_thread_id: target,
+        target_title: "Mirvac pilot",
+        question_preview: `question ${event}`,
+        created_at: NOW,
+      });
     }
     return session;
   });
@@ -89,20 +122,32 @@ it.effect("removes exactly what the listing lists, and a second pass finds nothi
       yield* seedDeleted(fixture);
       const before = tree(fixture.root);
       const listing = yield* cleanup.list;
-      assert.deepEqual(listing.toClean.map((item) => item.threadId), ["thread:dead"]);
+      assert.deepEqual(
+        listing.toClean.map((item) => item.threadId),
+        ["thread:dead"],
+      );
 
       assert.equal((yield* cleanup.sweep).cleaned, 1);
       const listedFiles = listing.selection.leftovers
         .filter((item) => item.action === "delete-file")
         .map((item) => item.target);
-      assert.deepEqual(before.filter((file) => !tree(fixture.root).includes(file)), listedFiles.toSorted());
+      assert.deepEqual(
+        before.filter((file) => !tree(fixture.root).includes(file)),
+        listedFiles.toSorted(),
+      );
       const [consults, workstreams, history, markers] = yield* rows;
       assert.deepEqual(consults, [
-        { event_id: "asked-of", target_title: "Deleted thread", question_preview: "question asked-of" },
+        {
+          event_id: "asked-of",
+          target_title: "Deleted thread",
+          question_preview: "question asked-of",
+        },
       ]);
       assert.deepEqual(workstreams, [{ thread_id: "thread:dead", purpose: null }]);
       assert.deepEqual(history, []);
-      assert.deepEqual(markers, [{ thread_id: "thread:dead", deleted_at: "2026-12-01T00:00:00.000Z" }]);
+      assert.deepEqual(markers, [
+        { thread_id: "thread:dead", deleted_at: "2026-12-01T00:00:00.000Z" },
+      ]);
 
       const after = tree(fixture.root);
       const state = yield* rows;
@@ -121,7 +166,9 @@ it.effect("a failed removal leaves no marker, and the next pass finishes", () =>
       yield* seedDeleted(fixture);
       const briefs = loomPaths(fixture.layout).workstreamBriefsDir;
       NodeFS.chmodSync(briefs, 0o555);
-      const failed = yield* cleanup.sweep.pipe(Effect.ensuring(Effect.sync(() => NodeFS.chmodSync(briefs, 0o755))));
+      const failed = yield* cleanup.sweep.pipe(
+        Effect.ensuring(Effect.sync(() => NodeFS.chmodSync(briefs, 0o755))),
+      );
       assert.equal(failed.cleaned, 0);
       assert.deepEqual((yield* rows)[3], []);
       assert.isTrue(NodeFS.existsSync(NodePath.join(briefs, "thread_dead.md")));
@@ -142,10 +189,19 @@ it.effect("a thread restored between selection and apply loses nothing", () =>
       const state = yield* rows;
       // A session import restores the thread just as the pass re-reads it under the lock.
       const restoreOnApply: Statement.Transformer = (statement) =>
-        statement.compile()[0].includes("SELECT deleted_at FROM orchestration_v2_projection_threads")
-          ? Effect.as(Effect.orDie(sql`UPDATE orchestration_v2_projection_threads SET deleted_at = NULL WHERE thread_id = 'thread:dead'`), statement)
+        statement
+          .compile()[0]
+          .includes("SELECT deleted_at FROM orchestration_v2_projection_threads")
+          ? Effect.as(
+              Effect.orDie(
+                sql`UPDATE orchestration_v2_projection_threads SET deleted_at = NULL WHERE thread_id = 'thread:dead'`,
+              ),
+              statement,
+            )
           : Effect.succeed(statement);
-      const result = yield* cleanup.sweep.pipe(Effect.provideService(Statement.CurrentTransformer, restoreOnApply));
+      const result = yield* cleanup.sweep.pipe(
+        Effect.provideService(Statement.CurrentTransformer, restoreOnApply),
+      );
       assert.equal(result.cleaned, 0);
       assert.deepEqual(tree(fixture.root), files);
       assert.deepEqual(yield* rows, state);
@@ -161,13 +217,19 @@ it.layer(LoomOrchestratorTestLayer)("DeletedThreadCleanup wiring", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const paths = loomPaths(yield* ServerConfig.ServerConfig);
       const root = ThreadId.make("thread:wiring-root");
-      const children = [ThreadId.make("thread:wiring-child-a"), ThreadId.make("thread:wiring-child-b")];
+      const children = [
+        ThreadId.make("thread:wiring-child-a"),
+        ThreadId.make("thread:wiring-child-b"),
+      ];
       const single = ThreadId.make("thread:wiring-single");
       yield* seedThread({ threadId: root, role: "orchestrator" });
       yield* seedThread({ threadId: single });
       for (const child of children) yield* spawnChild({ parentThreadId: root, threadId: child });
       const reports = [root, single, ...children].map((threadId) => {
-        const file = NodePath.join(paths.workstreamReportsDir, `${threadId.replace(/[^A-Za-z0-9._-]/g, "_")}.md`);
+        const file = NodePath.join(
+          paths.workstreamReportsDir,
+          `${threadId.replace(/[^A-Za-z0-9._-]/g, "_")}.md`,
+        );
         NodeFS.mkdirSync(paths.workstreamReportsDir, { recursive: true });
         NodeFS.writeFileSync(file, `report of ${threadId}`);
         return file;
@@ -175,23 +237,44 @@ it.layer(LoomOrchestratorTestLayer)("DeletedThreadCleanup wiring", (it) => {
       const purposes = sql<{ readonly purpose: string | null }>`
         SELECT purpose FROM loom_thread_workstream WHERE thread_id IN ${sql.in(children)}
       `;
-      assert.deepEqual(yield* purposes, children.map(() => ({ purpose: "Loom substrate test child" })));
+      assert.deepEqual(
+        yield* purposes,
+        children.map(() => ({ purpose: "Loom substrate test child" })),
+      );
       const deleteAndPass = (threadId: ThreadId) =>
         Effect.gen(function* () {
-          yield* dispatch({ type: "thread.delete", commandId: CommandId.make(`delete:${threadId}`), threadId });
+          yield* dispatch({
+            type: "thread.delete",
+            commandId: CommandId.make(`delete:${threadId}`),
+            threadId,
+          });
           yield* worker.drain();
           yield* TestClock.adjust("10 seconds");
           yield* cleanup.idle;
         });
 
       yield* deleteAndPass(single);
-      assert.deepEqual(reports.map((file) => NodeFS.existsSync(file)), [true, false, true, true]);
+      assert.deepEqual(
+        reports.map((file) => NodeFS.existsSync(file)),
+        [true, false, true, true],
+      );
 
       yield* deleteAndPass(root);
-      assert.deepEqual(reports.map((file) => NodeFS.existsSync(file)), [false, false, false, false]);
-      assert.deepEqual(yield* purposes, children.map(() => ({ purpose: null })));
-      const marked = yield* sql<{ readonly thread_id: string }>`SELECT thread_id FROM loom_deleted_thread_cleanups ORDER BY thread_id`;
-      assert.deepEqual(marked.map((row) => row.thread_id), [...children, root, single].toSorted());
+      assert.deepEqual(
+        reports.map((file) => NodeFS.existsSync(file)),
+        [false, false, false, false],
+      );
+      assert.deepEqual(
+        yield* purposes,
+        children.map(() => ({ purpose: null })),
+      );
+      const marked = yield* sql<{
+        readonly thread_id: string;
+      }>`SELECT thread_id FROM loom_deleted_thread_cleanups ORDER BY thread_id`;
+      assert.deepEqual(
+        marked.map((row) => row.thread_id),
+        [...children, root, single].toSorted(),
+      );
     }),
   );
 });

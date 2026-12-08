@@ -55,7 +55,9 @@ const sum = (items: ReadonlyArray<{ readonly bytes?: number }>) =>
 export const deletedThreadsCommand = Command.make("deleted-threads", {
   ...projectLocationFlags,
   json: Flag.String("json").pipe(
-    Flag.withDescription("Also write every entry (kind, thread, action, target, bytes) to this file."),
+    Flag.withDescription(
+      "Also write every entry (kind, thread, action, target, bytes) to this file.",
+    ),
     Flag.optional,
   ),
 }).pipe(
@@ -105,19 +107,17 @@ export const deletedThreadsCommand = Command.make("deleted-threads", {
       if (Option.isSome(flags.json)) {
         yield* (yield* FileSystem.FileSystem).writeFileString(
           flags.json.value,
-          `${encodeJson(
-            {
-              home: layout.baseDir,
-              piSessionDirs: layout.piSessionDirs,
-              otherHome: selection.otherHome,
-              deleted: listing.deleted,
-              heldBack: listing.heldBack,
-              cleaned: listing.cleaned,
-              toClean: listing.toClean,
-              leftovers: selection.leftovers,
-              kept: selection.kept,
-            },
-          )}\n`,
+          `${encodeJson({
+            home: layout.baseDir,
+            piSessionDirs: layout.piSessionDirs,
+            otherHome: selection.otherHome,
+            deleted: listing.deleted,
+            heldBack: listing.heldBack,
+            cleaned: listing.cleaned,
+            toClean: listing.toClean,
+            leftovers: selection.leftovers,
+            kept: selection.kept,
+          })}\n`,
         );
       }
     }),

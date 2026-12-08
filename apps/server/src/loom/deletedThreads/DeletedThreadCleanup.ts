@@ -1,11 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off - removes the files the selection chose.
-/**
- * Loom's cleanup after upstream's purge (plans/thread-delete-reach §2, §6): removes what
- * `selectLeftovers` chooses for every deleted thread upstream's purge may take and Loom has not yet
- * cleaned for its current deletion. One pass at a time; a delete wakes one ten seconds after the
- * last purge, and one runs a minute after activation and every six hours, so the first pass after
- * deploy also sweeps the threads deleted before this existed.
- */
+// Removes what `selectLeftovers` chooses for each purgeable deleted thread not yet cleaned for its
+// current deletion (plans/thread-delete-reach §2, §6). The pass a minute after activation is
+// therefore also the one-off sweep of threads deleted before this existed.
 import type { ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -19,7 +15,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as NodeFS from "node:fs/promises";
+import * as NodeFSP from "node:fs/promises";
 
 import * as ServerConfig from "../../config.ts";
 import {
@@ -212,7 +208,10 @@ export const layer = Layer.effect(
               // `force`: a file already gone counts as removed.
               const removed = yield* Effect.tryPromise({
                 try: () =>
-                  NodeFS.rm(item.target, { recursive: item.action === "delete-folder", force: true }),
+                  NodeFSP.rm(item.target, {
+                    recursive: item.action === "delete-folder",
+                    force: true,
+                  }),
                 catch: (cause) => new DeletedThreadCleanupError({ operation: "remove", cause }),
               }).pipe(
                 Effect.as(true),
@@ -272,7 +271,9 @@ export const layer = Layer.effect(
           kinds,
         });
         return { cleaned, kinds };
-      }).pipe(Effect.mapError((cause) => new DeletedThreadCleanupError({ operation: "sweep", cause }))),
+      }).pipe(
+        Effect.mapError((cause) => new DeletedThreadCleanupError({ operation: "sweep", cause })),
+      ),
     );
     const pass = sweep.pipe(
       Effect.catchCause((cause) => Effect.logWarning("loom.deletedThreads.failed", { cause })),
@@ -290,7 +291,9 @@ export const layer = Layer.effect(
     ).pipe(Effect.asVoid);
 
     yield* forkParked(
-      Effect.sleep("1 minute").pipe(Effect.andThen(pass.pipe(Effect.repeat(Schedule.spaced(INTERVAL))))),
+      Effect.sleep("1 minute").pipe(
+        Effect.andThen(pass.pipe(Effect.repeat(Schedule.spaced(INTERVAL)))),
+      ),
     );
 
     return DeletedThreadCleanup.of({ list, sweep, wake, idle: FiberHandle.awaitEmpty(woken) });

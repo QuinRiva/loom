@@ -47,6 +47,7 @@ from the log. Retained events must remain decodable across upgrades: schema chan
 history at startup, not just live RPC traffic.
 
 <!-- loom: thread-delete-reach -->
+
 ## Deleting a thread
 
 Upstream's purge removes a deleted thread's conversation; Loom's

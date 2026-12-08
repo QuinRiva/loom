@@ -1,13 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off - first-line reads, lstat and realpath on pi's files.
-/**
- * What a deleted thread still holds after upstream's purge, chosen read-only: the step that removes
- * it (`DeletedThreadCleanup.ts`) and `t3 doctor deleted-threads` both run this selection, so the
- * listing is exactly what a pass would remove. Rules: plans/thread-delete-reach/plan.mdx §1–§4.
- *
- * A pi session file goes only when the deleted thread's records name it, no thread that is not
- * deleted names it, and it is provably this home's: pi's session folder is shared by every Loom
- * home on the machine, and a dev home's database is a copy of the live one.
- */
+// What a deleted thread still holds after upstream's purge, read-only; the cleanup and
+// `t3 doctor deleted-threads` share it (plans/thread-delete-reach §1-§4). A pi session file must
+// be provably this home's: pi's folder is shared by every home, and dev databases copy live ones.
 import type { ServerSettings } from "@t3tools/contracts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -22,7 +16,7 @@ import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as SqlError from "effect/sql/SqlError";
-import * as NodeFS from "node:fs/promises";
+import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 
 import type { ServerConfig } from "../../config.ts";
@@ -124,10 +118,10 @@ export const resolveHomeLayout = Effect.fn("loom.deletedThreads.resolveHomeLayou
     piSessionDirs.add(resolvePiSessionsDir(environment, launchHome, path));
     const launchArgs = (instance?.config as { readonly launchArgs?: unknown } | undefined)
       ?.launchArgs;
-    const launchDir =
-      typeof launchArgs === "string" ? piLaunchSessionDir(launchArgs) : undefined;
+    const launchDir = typeof launchArgs === "string" ? piLaunchSessionDir(launchArgs) : undefined;
     const expanded = launchDir === undefined ? undefined : expandHomePath(launchDir, launchHome);
-    if (expanded !== undefined && path.isAbsolute(expanded)) piSessionDirs.add(path.resolve(expanded));
+    if (expanded !== undefined && path.isAbsolute(expanded))
+      piSessionDirs.add(path.resolve(expanded));
   }
   return {
     baseDir: config.baseDir,
@@ -144,7 +138,12 @@ export const resolveHomeLayout = Effect.fn("loom.deletedThreads.resolveHomeLayou
  */
 type TableFate =
   | { readonly fate: "purged" | "cleaned"; readonly owner: string; readonly searched: boolean }
-  | { readonly fate: "kept"; readonly owner: string; readonly searched: boolean; readonly why: string };
+  | {
+      readonly fate: "kept";
+      readonly owner: string;
+      readonly searched: boolean;
+      readonly why: string;
+    };
 const purged = (searched = true): TableFate => ({ fate: "purged", owner: "thread_id", searched });
 const kept = (why: string, owner = "thread_id", searched = true): TableFate => ({
   fate: "kept",
@@ -227,19 +226,23 @@ const isInside = (root: string, candidate: string) => {
 };
 
 const io = <A>(run: () => Promise<A>) =>
-  Effect.promise(() => run().then((value) => value as A | null).catch(() => null));
-const realPath = (target: string) => io(() => NodeFS.realpath(target));
-const lstat = (target: string) => io(() => NodeFS.lstat(target));
+  Effect.promise(() =>
+    run()
+      .then((value) => value as A | null)
+      .catch(() => null),
+  );
+const realPath = (target: string) => io(() => NodeFSP.realpath(target));
+const lstat = (target: string) => io(() => NodeFSP.lstat(target));
 const readDir = (dir: string) =>
   Effect.map(
-    io(() => NodeFS.readdir(dir, { withFileTypes: true })),
+    io(() => NodeFSP.readdir(dir, { withFileTypes: true })),
     (entries) => entries ?? [],
   );
 
 /** The first line's JSON object, read without loading the file. */
 const firstLine = (file: string) =>
   io(async () => {
-    const handle = await NodeFS.open(file, "r");
+    const handle = await NodeFSP.open(file, "r");
     try {
       const buffer = Buffer.alloc(65_536);
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
@@ -254,16 +257,17 @@ const firstLine = (file: string) =>
     }
   });
 
-const folderBytes = (dir: string): Effect.Effect<number> =>
-  Effect.gen(function* () {
-    let total = 0;
-    for (const entry of yield* readDir(dir)) {
-      const child = NodePath.join(dir, entry.name);
-      if (entry.isDirectory()) total += yield* folderBytes(child);
-      else if (entry.isFile()) total += (yield* lstat(child))?.size ?? 0;
-    }
-    return total;
-  });
+const folderBytes: (dir: string) => Effect.Effect<number> = Effect.fn(
+  "loom.deletedThreads.folderBytes",
+)(function* (dir: string) {
+  let total = 0;
+  for (const entry of yield* readDir(dir)) {
+    const child = NodePath.join(dir, entry.name);
+    if (entry.isDirectory()) total += yield* folderBytes(child);
+    else if (entry.isFile()) total += (yield* lstat(child))?.size ?? 0;
+  }
+  return total;
+});
 
 interface SessionCandidate {
   readonly threadId: string;
@@ -295,10 +299,11 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
   const isLive = (threadId: string | null) => threadId === null || !deleted.has(threadId);
   // Only a thread the database holds as deleted is ever selected, whatever the caller passed.
   const ours = new Map(
-    threads.filter((thread) => deleted.has(thread.threadId)).map((thread) => [thread.threadId, thread]),
+    threads
+      .filter((thread) => deleted.has(thread.threadId))
+      .map((thread) => [thread.threadId, thread]),
   );
 
-  // --- pi session files (§3) ---
   const pathRows = yield* read(sql<{
     readonly owner: string | null;
     readonly path: string;
@@ -467,10 +472,13 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
         threadId: candidate.threadId,
         action: entry.isDirectory() ? "delete-folder" : "delete-file",
         target,
-        bytes: entry.isDirectory() ? yield* folderBytes(target) : ((yield* lstat(target))?.size ?? 0),
+        bytes: entry.isDirectory()
+          ? yield* folderBytes(target)
+          : ((yield* lstat(target))?.size ?? 0),
       });
     }
-    const jobs = candidate.sessionId === null ? null : NodePath.join(dir, "jobs", candidate.sessionId);
+    const jobs =
+      candidate.sessionId === null ? null : NodePath.join(dir, "jobs", candidate.sessionId);
     const sameId = entries.filter((entry) => entry.name.endsWith(`_${candidate.sessionId}.jsonl`));
     if (
       jobs !== null &&
@@ -488,7 +496,6 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
     }
   }
 
-  // --- Loom's own files (§4) ---
   const paths = loomPaths(layout);
   const stateRoot = yield* realPath(layout.stateDir);
   const known = yield* read(sql<{ readonly thread_id: string }>`
@@ -496,7 +503,9 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
     UNION SELECT thread_id FROM loom_thread_workstream
     UNION SELECT thread_id FROM projection_threads
   `);
-  const liveStems = known.filter((row) => isLive(row.thread_id)).map((row) => stemOf(row.thread_id));
+  const liveStems = known
+    .filter((row) => isLive(row.thread_id))
+    .map((row) => stemOf(row.thread_id));
   const stems = new Map([...ours.keys()].map((threadId) => [stemOf(threadId), threadId]));
   const sharedStems = new Set(
     [...stems.keys()].filter((stem) =>
@@ -560,18 +569,17 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
       if (!entry.isFile()) continue;
       const target = NodePath.join(paths.workstreamConsultsDir, entry.name);
       const parent = (yield* firstLine(target))?.parentSession;
-      const threadId =
-        typeof parent === "string" ? named.get(NodePath.resolve(parent)) : undefined;
+      const threadId = typeof parent === "string" ? named.get(NodePath.resolve(parent)) : undefined;
       if (threadId === undefined) continue;
       const bytes = (yield* lstat(target))?.size ?? 0;
       const held = keptSessions.get(NodePath.resolve(parent as string));
       if (held === "live-claim" || held === "table-search") {
         keptList.push({ kind: "consult-fork", threadId, target, reason: held, bytes });
-      } else leftovers.push({ kind: "consult-fork", threadId, action: "delete-file", target, bytes });
+      } else
+        leftovers.push({ kind: "consult-fork", threadId, action: "delete-file", target, bytes });
     }
   }
 
-  // --- database rows (§1) ---
   const ids = [...ours.keys()];
   const forThreads = <A extends object>(
     query: (chunk: ReadonlyArray<string>) => Effect.Effect<ReadonlyArray<A>, SqlError.SqlError>,
@@ -583,20 +591,22 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
   const row = (kind: LeftoverKind, threadId: string, action: Leftover["action"], target: string) =>
     leftovers.push({ kind, threadId, action, target });
 
-  for (const history of yield* forThreads((chunk) =>
-    sql<{ readonly event_id: string; readonly thread_id: string }>`
+  for (const history of yield* forThreads(
+    (chunk) =>
+      sql<{ readonly event_id: string; readonly thread_id: string }>`
       SELECT event_id, thread_id FROM loom_thread_history WHERE thread_id IN ${sql.in(chunk)}
     `,
   )) {
     row("history", history.thread_id, "delete-row", history.event_id);
   }
-  for (const consult of yield* forThreads((chunk) =>
-    sql<{
-      readonly event_id: string;
-      readonly asker_thread_id: string;
-      readonly target_thread_id: string;
-      readonly target_title: string | null;
-    }>`
+  for (const consult of yield* forThreads(
+    (chunk) =>
+      sql<{
+        readonly event_id: string;
+        readonly asker_thread_id: string;
+        readonly target_thread_id: string;
+        readonly target_title: string | null;
+      }>`
       SELECT event_id, asker_thread_id, target_thread_id, target_title FROM loom_thread_consults
       WHERE asker_thread_id IN ${sql.in(chunk)} OR target_thread_id IN ${sql.in(chunk)}
     `,
@@ -607,14 +617,15 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
       row("consult", consult.target_thread_id, "retitle", consult.event_id);
     }
   }
-  for (const message of yield* forThreads((chunk) =>
-    sql<{
-      readonly record_id: string;
-      readonly sender_thread_id: string;
-      readonly target_thread_id: string;
-      readonly target_title: string | null;
-      readonly status: string;
-    }>`
+  for (const message of yield* forThreads(
+    (chunk) =>
+      sql<{
+        readonly record_id: string;
+        readonly sender_thread_id: string;
+        readonly target_thread_id: string;
+        readonly target_title: string | null;
+        readonly status: string;
+      }>`
       SELECT record_id, sender_thread_id, target_thread_id, target_title, status
       FROM loom_thread_peer_messages
       WHERE sender_thread_id IN ${sql.in(chunk)} OR target_thread_id IN ${sql.in(chunk)}
@@ -635,24 +646,27 @@ export const selectLeftovers = Effect.fn("loom.deletedThreads.selectLeftovers")(
       row("notify", message.target_thread_id, "retitle", message.record_id);
     }
   }
-  for (const workstream of yield* forThreads((chunk) =>
-    sql<{ readonly thread_id: string }>`
+  for (const workstream of yield* forThreads(
+    (chunk) =>
+      sql<{ readonly thread_id: string }>`
       SELECT thread_id FROM loom_thread_workstream
       WHERE thread_id IN ${sql.in(chunk)} AND (${workstreamHasText(sql)})
     `,
   )) {
     row("workstream", workstream.thread_id, "blank", workstream.thread_id);
   }
-  for (const v1 of yield* forThreads((chunk) =>
-    sql<{ readonly thread_id: string }>`
+  for (const v1 of yield* forThreads(
+    (chunk) =>
+      sql<{ readonly thread_id: string }>`
       SELECT thread_id FROM projection_threads
       WHERE thread_id IN ${sql.in(chunk)} AND (purpose IS NOT NULL OR brief IS NOT NULL)
     `,
   )) {
     row("v1-thread", v1.thread_id, "blank", v1.thread_id);
   }
-  const goals = yield* forThreads((chunk) =>
-    sql<{ readonly goal_id: string; readonly thread_id: string; readonly blank: number }>`
+  const goals = yield* forThreads(
+    (chunk) =>
+      sql<{ readonly goal_id: string; readonly thread_id: string; readonly blank: number }>`
       SELECT goal.goal_id, ref.thread_id,
         goal.title = ${DELETED_GOAL_TITLE} AND goal.description = '' AND goal.slug = goal.goal_id
           AS blank
@@ -728,7 +742,7 @@ const chunksOf = <A>(items: ReadonlyArray<A>, size: number) =>
   );
 
 const firstLineOfJson = (file: string) =>
-  io(async () => JSON.parse(await NodeFS.readFile(file, "utf8")) as Record<string, unknown>);
+  io(async () => JSON.parse(await NodeFSP.readFile(file, "utf8")) as Record<string, unknown>);
 
 /**
  * The other Loom home this database's threads ran in: a recorded worktree inside a folder holding
@@ -751,11 +765,14 @@ const findOtherHome = Effect.fn("loom.deletedThreads.findOtherHome")(function* (
     if (!NodePath.isAbsolute(path)) continue;
     const worktree = NodePath.resolve(path);
     if (layout.worktreeDirs.some((dir) => isInside(NodePath.resolve(dir), worktree))) continue;
-    for (let dir = NodePath.dirname(worktree); NodePath.dirname(dir) !== dir; ) {
+    for (let dir = NodePath.dirname(worktree); NodePath.dirname(dir) !== dir;) {
       const parent = NodePath.dirname(dir);
       if (NodePath.basename(dir) === "worktrees") {
         if (!homes.has(parent)) {
-          homes.set(parent, (yield* lstat(NodePath.join(parent, "userdata")))?.isDirectory() ?? false);
+          homes.set(
+            parent,
+            (yield* lstat(NodePath.join(parent, "userdata")))?.isDirectory() ?? false,
+          );
         }
         if (homes.get(parent) === true) {
           if (((yield* realPath(parent)) ?? parent) !== ownBase) return parent;
@@ -800,7 +817,8 @@ const searchOtherTables = Effect.fn("loom.deletedThreads.searchOtherTables")(fun
     if (fate?.searched === false) continue;
     // An unclassified table without a thread_id column has no known owner: every hit holds.
     const owner =
-      fate?.owner ?? (tableColumns.some((column) => column.name === "thread_id") ? "thread_id" : null);
+      fate?.owner ??
+      (tableColumns.some((column) => column.name === "thread_id") ? "thread_id" : null);
     const ownerLive =
       owner === null
         ? sql`1 = 1`
@@ -817,7 +835,8 @@ const searchOtherTables = Effect.fn("loom.deletedThreads.searchOtherTables")(fun
       for (const { text } of rows) {
         // Provider thread ids carry the path URI-encoded, once or twice.
         for (const match of decodeRepeatedly(text).matchAll(SESSION_NAME)) {
-          if (names.has(match[0]) && !hits.has(match[0])) hits.set(match[0], `${table}.${column.name}`);
+          if (names.has(match[0]) && !hits.has(match[0]))
+            hits.set(match[0], `${table}.${column.name}`);
         }
       }
     }
