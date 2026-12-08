@@ -1,4 +1,5 @@
 import { msg } from "gt-i18n";
+import { LOOM_SIDEBAR_ROW_ITEMS, placeLoomRowItems } from "./threadRowLayout.loom.ts"; // loom: the two workstream pills
 
 const SIDEBAR_ROW_LINES = ["top", "middle", "bottom", "hidden"] as const;
 export type SidebarRowLine = (typeof SIDEBAR_ROW_LINES)[number];
@@ -27,6 +28,7 @@ export const SIDEBAR_ROW_ITEMS = [
     })`Time and status`,
   },
   { id: "spacer", label: msg({ context: "flexible empty space in a layout" })`Spacer` },
+  ...LOOM_SIDEBAR_ROW_ITEMS, // loom: Sub-threads and Goal tasks
 ] as const;
 
 export type SidebarRowItemId = (typeof SIDEBAR_ROW_ITEMS)[number]["id"];
@@ -158,6 +160,7 @@ export function resolveSidebarRowLayout(
       if (token && token.id !== "spacer") place(line, token);
     }
   }
+  placeLoomRowItems(layout, placed); // loom: pills a layout never mentions go right after its title
   return layout;
 }
 

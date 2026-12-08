@@ -119,7 +119,12 @@ import {
 import { QueuedMessageIcon } from "./queued-message-icon";
 import { shouldFadeThreadRow } from "./thread-row-emphasis";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
-import { useWorkstreamBadge, WorkstreamRowEntries } from "./WorkstreamBadge.loom"; // loom: 3d-3, goal tasks count
+import {
+  loomRowItemNode,
+  useLoomRowPills,
+  useWorkstreamBadge,
+  type LoomRowPills,
+} from "./WorkstreamBadge.loom"; // loom: 3d-3, the two pills as row items
 import {
   ThreadHostPressureIcon,
   showThreadHostPressureNote,
@@ -1242,6 +1247,13 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   const status = resolveThreadListV2RowStatus(thread);
   const pendingQuestion = pendingQuestionOf(thread.source); // loom: S4
   const workstreamBadge = useWorkstreamBadge(thread.environmentId, thread.id); // loom: 3d-3
+  // loom: the sub-thread and goal-task pills as row items
+  const loomRowPills = useLoomRowPills(thread, workstreamBadge, {
+    preview: props.preview === true,
+    selected,
+    mutedTextClassName: rowAppearance.mutedForegroundClassName,
+    mutedTintClassName: rowAppearance.mutedIconTintClassName,
+  });
   const isUnread = status === "ready" && threadHasUnseenCompletion(thread);
   const showsWoke = status === "ready" && props.wokeAt !== null;
   const statusEntry = threadRowStatusLabel(status, {
@@ -1860,6 +1872,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
 
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
   const rowItemContent: ThreadRowItemContent = {
+    loom: loomRowPills, // loom: the two pills as row items
     environmentId: thread.environmentId,
     title: thread.title,
     titleClassName: cn(
@@ -1961,23 +1974,6 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                   : "text-adaptive-indigo-600-300",
               }
             : null
-      }
-      loomEntries={
-        workstreamBadge ||
-        (thread.lineage.parentThreadId === null && thread.source.workstream?.goalId) ? (
-          // loom: 3d-3 sub-thread rollup, and the goal's tasks count (top-level rows only)
-          <WorkstreamRowEntries
-            environmentId={thread.environmentId}
-            threadId={thread.id}
-            badge={workstreamBadge}
-            goalId={
-              thread.lineage.parentThreadId === null ? thread.source.workstream?.goalId : null
-            }
-            selected={selected}
-            mutedTextClassName={rowAppearance.mutedForegroundClassName}
-            mutedTintClassName={rowAppearance.mutedIconTintClassName}
-          />
-        ) : undefined
       }
       topTrailing={
         hasTopTrailing ? (
@@ -2401,6 +2397,7 @@ export function useThreadRowMetrics() {
 
 /** What a thread row shows for each layout item, so the list and the settings preview match. */
 export interface ThreadRowItemContent {
+  readonly loom?: LoomRowPills; // loom: the two pills, null where the thread has none
   readonly environmentId: EnvironmentId;
   readonly title: string;
   readonly titleClassName: string;
@@ -2679,6 +2676,10 @@ export function threadRowItemNode(
       return <View className="flex-1" />;
     case "terminals":
       return null;
+    // loom: each pill is its own item
+    case "subThreads":
+    case "goalTasks":
+      return loomRowItemNode(content.loom?.[token.id] ?? null, metrics.titleLineHeight, options);
   }
 }
 
@@ -2699,7 +2700,6 @@ export function ThreadRowLines(props: {
   readonly status?: ReactNode;
   readonly topTrailing?: ReactNode;
   readonly belowTitle?: ReactNode;
-  readonly loomEntries?: ReactNode; // loom: 3d-3 rollup and the goal's tasks count, drawn before the pull request
 }) {
   const { content, layout } = props;
   const { metrics } = content;
@@ -2711,16 +2711,9 @@ export function ThreadRowLines(props: {
   const itemNode = (token: SidebarRowToken, onTitleLine: boolean) => {
     if (nodes.has(token)) return nodes.get(token);
     const node =
-      token.id === "time" && status !== null ? (
-        status
-      ) : token.id === "pullRequest" && props.loomEntries ? ( // loom: 3d-3
-        <View className="flex-row items-center gap-2">
-          {props.loomEntries}
-          {threadRowItemNode(token, content, { alignToTitleLine: onTitleLine })}
-        </View>
-      ) : (
-        threadRowItemNode(token, content, { alignToTitleLine: onTitleLine })
-      );
+      token.id === "time" && status !== null
+        ? status
+        : threadRowItemNode(token, content, { alignToTitleLine: onTitleLine });
     nodes.set(token, node);
     return node;
   };

@@ -77,6 +77,16 @@ const unsettledAtom = Atom.family((threadKey: string) =>
 export const useLoomSubThreadsUnsettled = (threadKey: string) =>
   useAtomValue(unsettledAtom(threadKey));
 
+const hasSubThreadsAtom = Atom.family((threadKey: string) =>
+  Atom.make((get) => (get(rollupAtom(threadKey))?.plan.total ?? 0) > 0).pipe(
+    Atom.withLabel(`loom-has-sub-threads:${threadKey}`),
+  ),
+);
+
+/** Whether the row has a sub-thread pill; a boolean, so the row re-renders only when it flips. */
+export const useLoomHasSubThreads = (threadKey: string) =>
+  useAtomValue(hasSubThreadsAtom(threadKey));
+
 export function LoomRollupBadge({ threadKey }: { threadKey: string }) {
   const rollup = useAtomValue(rollupAtom(threadKey));
   const navigate = useNavigate();
@@ -107,6 +117,29 @@ const TONE_CLASS: Record<WorkstreamBadgeTone, string> = {
 };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+const PILL_CLASS_NAME =
+  "inline-flex shrink-0 items-center gap-1 font-mono text-xs tabular-nums text-secondary-label";
+
+function RollupFace({ rollup }: { rollup: WorkstreamRollup }) {
+  const { tone, settled, total, flagged } = workstreamBadgeOf(rollup);
+  return (
+    <>
+      <NetworkIcon className={cn("size-3", TONE_CLASS[tone])} aria-hidden />
+      {settled}/{total}
+      {flagged > 0 ? <span className={TONE_CLASS[tone]}>· {flagged}!</span> : null}
+    </>
+  );
+}
+
+/** The pill's face alone, inert: the row editor's preview draws it with a sample rollup. */
+export function LoomRollupPreviewPill({ rollup }: { rollup: WorkstreamRollup }) {
+  return (
+    <span className={PILL_CLASS_NAME}>
+      <RollupFace rollup={rollup} />
+    </span>
+  );
+}
 
 /** The pill and its popover for one rollup; `LoomRollupBadge` wires it to a row. */
 export function LoomRollupPill({
@@ -146,15 +179,16 @@ export function LoomRollupPill({
           render={
             <button
               type="button"
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 font-mono text-xs tabular-nums text-secondary-label underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              className={cn(
+                PILL_CLASS_NAME,
+                "cursor-pointer underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring",
+              )}
               data-loom-rollup={dataKey}
               data-loom-rollup-tone={tone}
             />
           }
         >
-          <NetworkIcon className={cn("size-3", TONE_CLASS[tone])} aria-hidden />
-          {settled}/{plan.total}
-          {flagged > 0 ? <span className={TONE_CLASS[tone]}>· {flagged}!</span> : null}
+          <RollupFace rollup={rollup} />
         </PopoverTrigger>
         <PopoverPopup
           side="top"

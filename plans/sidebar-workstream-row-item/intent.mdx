@@ -1,0 +1,208 @@
+---
+reader:
+  who: Carl, the maintainer, deciding whether Loom's two sidebar pills become an item of their own in upstream's row editor, and how that item behaves
+  knows: Loom as its daily user (workstreams, goals, the sidebar); not the row editor's code, and not this issue (#635) recently
+  after_first_screen: nothing is broken today; his answers make it two hideable editor items, Sub-threads and Goal tasks, on the title line after the title, the same on web and phone, at about six more small Loom edits per upstream pull
+kicker: "Intent brief · issue #635 · approved · 8 Dec 2026"
+status: approved
+plan: plans/sidebar-workstream-row-item/plan.mdx
+---
+
+# Loom's sidebar pills as their own items in the row editor
+
+Nothing is broken today: with the default layout every sidebar row looks right. Loom's two pills on a workstream's row, the **sub-thread count** and the **goal-task count**, misbehave only after you rearrange rows in upstream's new row editor. They are drawn inside another item: moving or hiding **Provider** on web, or hiding **Pull request** on the phone, takes them along. You decided to build it as **two editor items, "Sub-threads" and "Goal tasks"**, each hideable, sitting by default **on the title line, after the title**. It adds about **six small Loom edits** to upstream's files, carried at every pull.
+
+<Stats
+  items={[
+    { "value": "155 of 181", "label": "rows with a sub-thread pill", "detail": "top-level threads active in the last two weeks, not archived", "tone": "info" },
+    { "value": "120", "label": "rows with a goal-task pill", "detail": "117 of them also show the sub-thread pill", "tone": "info" },
+    { "value": "0", "label": "times it has bitten", "detail": "only after rearranging rows; the editor reached Loom a week ago with pull 17", "tone": "success" },
+    { "value": "about 6", "label": "new Loom edits in upstream files", "detail": "one to three lines each, re-applied at every upstream pull", "tone": "warning" }
+  ]}
+/>
+
+<Callout focus title="Approved">
+All five questions are answered: build now, two items, hideable, on the title line after the title, the same on web and phone. Your answers are under Decided in §3; an implementation plan follows under this brief.
+</Callout>
+
+## 1. What you see today
+
+Upstream's row editor lets you drag items such as Pull request, Provider or Time between a card's lines, or into Hidden. On web it is Settings → Appearance → Sidebar thread rows → Customize; on the phone, Settings → Appearance → Thread rows. Loom's pills are not items in it. On web they are drawn as part of the Provider item. So on a row with nothing else under the title, they follow the provider icon up onto the title line, which is what you want. The trouble starts only when Provider itself is moved or hidden.
+
+<Columns>
+<Column label="Default layout">
+<Screen
+  surface="panel"
+  caption="Web sidebar today, default layout. Loom's two pills in accent colour."
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">A root with a pull request: pills on the line under the title, before the provider icon</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Overnight backlog burn-down</strong><span style="flex:1"></span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10 &#183; 2!</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div><small class="wf-muted">A root with nothing else for that line: it folds, and pills and provider join the title</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Sidebar pills as editor items</strong><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+<Column label="After moving or hiding Provider">
+<Screen
+  surface="panel"
+  caption="Web sidebar today, after moving or hiding the Provider item"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Provider dragged to the top line: the pills go with it</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10 &#183; 2!</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Overnight backlog burn-down</strong><span style="flex:1"></span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span></div></div><small class="wf-muted">Provider dragged to Hidden: the pills disappear too</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Overnight backlog burn-down</strong><span style="flex:1"></span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span></div></div></div>'}
+/>
+</Column>
+</Columns>
+
+The phone draws them as part of the Pull request item instead, so there it is hiding Pull request that takes them away. Neither editor's live preview shows the pills at all, because the preview's sample threads have no workstream behind them.
+
+<Columns>
+<Column label="Phone, default">
+<Screen
+  surface="panel"
+  caption="Phone today, default layout"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Phone, default: pills sit just before the pull request</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><span style="width:14px;height:14px;border-radius:3px;background:var(--wf-accent-soft)"></span><strong style="font-size:13px">Overnight backlog burn-down</strong><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10 &#183; 2!</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div><small class="wf-muted">A thread with no workstream has no pills</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><span style="width:14px;height:14px;border-radius:3px;background:var(--wf-accent-soft)"></span><strong style="font-size:13px">Fix the diff picker width</strong><span style="flex:1"></span><span class="wf-muted">1h</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+<Column label="Phone, Pull request hidden">
+<Screen
+  surface="panel"
+  caption="Phone today, Pull request hidden"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Phone, Pull request dragged to Hidden: the pills go too</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><span style="width:14px;height:14px;border-radius:3px;background:var(--wf-accent-soft)"></span><strong style="font-size:13px">Overnight backlog burn-down</strong><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div><small class="wf-muted">A thread with no workstream has no pills</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><span style="width:14px;height:14px;border-radius:3px;background:var(--wf-accent-soft)"></span><strong style="font-size:13px">Fix the diff picker width</strong><span style="flex:1"></span><span class="wf-muted">1h</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+</Columns>
+
+## 2. What the editor would offer
+
+Today the editor's Bottom lane ends with Provider, and nothing in any lane stands for the pills:
+
+<Screen
+  surface="browser"
+  caption="The web editor today (Settings, Appearance, Sidebar thread rows, Customize). No chip for Loom's pills."
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Layout · drag items to move them</small><div style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;background:var(--wf-card);border:1px solid var(--wf-line)"><small class="wf-muted" style="width:52px;flex-shrink:0">Top</small><div style="display:flex;flex-wrap:wrap;gap:5px;min-width:0"><span class="wf-chip" style="white-space:nowrap">Project icon</span><span class="wf-chip" style="white-space:nowrap">Project name</span><span class="wf-chip" style="white-space:nowrap">Spacer</span><span class="wf-chip" style="white-space:nowrap">Time and status</span></div></div><div style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;background:var(--wf-card);border:1px solid var(--wf-line)"><small class="wf-muted" style="width:52px;flex-shrink:0">Middle</small><div style="display:flex;flex-wrap:wrap;gap:5px;min-width:0"><span class="wf-chip" style="white-space:nowrap">Thread title</span></div></div><div style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;background:var(--wf-card);border:1px solid var(--wf-line)"><small class="wf-muted" style="width:52px;flex-shrink:0">Bottom</small><div style="display:flex;flex-wrap:wrap;gap:5px;min-width:0"><span class="wf-chip" style="white-space:nowrap">Environment &#183; icon and name</span><span class="wf-chip" style="white-space:nowrap">Spacer</span><span class="wf-chip" style="white-space:nowrap">Running terminals</span><span class="wf-chip" style="white-space:nowrap">Running subagents</span><span class="wf-chip" style="white-space:nowrap">Pull request</span><span class="wf-chip" style="white-space:nowrap">Linked issues</span><span class="wf-chip" style="white-space:nowrap">Provider</span></div></div><div style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;border:1px dashed var(--wf-line)"><small class="wf-muted" style="width:52px;flex-shrink:0">Hidden</small><div style="display:flex;flex-wrap:wrap;gap:5px;min-width:0"><span class="wf-chip" style="white-space:nowrap">Branch and worktree &#183; icon and name</span></div></div></div>'}
+/>
+
+With your answers (two items, on the title line after the title), the editor gains two chips on the Middle lane, where the title sits by default on web:
+
+<Screen
+  surface="browser"
+  caption="The web editor with your answers: Sub-threads and Goal tasks after Thread title"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Layout · drag items to move them</small><div style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;background:var(--wf-card);border:1px solid var(--wf-line)"><small class="wf-muted" style="width:52px;flex-shrink:0">Top</small><div style="display:flex;flex-wrap:wrap;gap:5px;min-width:0"><span class="wf-chip" style="white-space:nowrap">Project icon</span><span class="wf-chip" style="white-space:nowrap">Project name</span><span class="wf-chip" style="white-space:nowrap">Spacer</span><span class="wf-chip" style="white-space:nowrap">Time and status</span></div></div><div style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;background:var(--wf-card);border:1px solid var(--wf-line)"><small class="wf-muted" style="width:52px;flex-shrink:0">Middle</small><div style="display:flex;flex-wrap:wrap;gap:5px;min-width:0"><span class="wf-chip" style="white-space:nowrap">Thread title</span><span class="wf-chip accent" style="white-space:nowrap">Sub-threads</span><span class="wf-chip accent" style="white-space:nowrap">Goal tasks</span></div></div><div style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;background:var(--wf-card);border:1px solid var(--wf-line)"><small class="wf-muted" style="width:52px;flex-shrink:0">Bottom</small><div style="display:flex;flex-wrap:wrap;gap:5px;min-width:0"><span class="wf-chip" style="white-space:nowrap">Environment &#183; icon and name</span><span class="wf-chip" style="white-space:nowrap">Spacer</span><span class="wf-chip" style="white-space:nowrap">Running terminals</span><span class="wf-chip" style="white-space:nowrap">Running subagents</span><span class="wf-chip" style="white-space:nowrap">Pull request</span><span class="wf-chip" style="white-space:nowrap">Linked issues</span><span class="wf-chip" style="white-space:nowrap">Provider</span></div></div><div style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:8px;border:1px dashed var(--wf-line)"><small class="wf-muted" style="width:52px;flex-shrink:0">Hidden</small><div style="display:flex;flex-wrap:wrap;gap:5px;min-width:0"><span class="wf-chip" style="white-space:nowrap">Branch and worktree &#183; icon and name</span></div></div></div>'}
+/>
+
+What a row then does when you hide Provider, or hide one of the two items:
+
+<Columns columns={3}>
+<Column label="Provider hidden, today">
+<Screen
+  surface="panel"
+  caption="Today"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Provider in Hidden: pills gone</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Overnight backlog burn-down</strong><span style="flex:1"></span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span></div></div></div>'}
+/>
+</Column>
+<Column label="Provider hidden, with the items">
+<Screen
+  surface="panel"
+  caption="With the two items"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Provider in Hidden: the pills stay on the title line</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Overnight backlog burn-down</strong><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10 &#183; 2!</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span></div></div></div>'}
+/>
+</Column>
+<Column label="Goal tasks hidden">
+<Screen
+  surface="panel"
+  caption="Hiding one item"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Goal tasks in Hidden: only the sub-thread pill shows</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Overnight backlog burn-down</strong><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10 &#183; 2!</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+</Columns>
+
+Two items let you keep the sub-thread count and hide the goal-task count, or the other way round, as the right-hand picture shows. They nearly always appear together today: 117 of the 120 rows with a goal-task pill also show a sub-thread pill.
+
+## 3. The brief
+
+**Goal.** During upstream pull 17 you asked: "If we were designing from scratch, would it have made more sense to implement them as their own editor items?" The aim is that Loom's pills can be placed and hidden on their own, like every other part of a row.
+
+**You'll know it works when.**
+
+- In both editors a **Sub-threads** chip and a **Goal tasks** chip sit on the title's line, just after Thread title. The preview above the lanes draws sample pills for them.
+- You drag Provider (web) or Pull request (phone) to Hidden or to another line, and the pills stay where they were.
+- On a device whose layout was never edited, every workstream row shows its pills on the title line, just after the title, and nothing else on the row moves.
+- You drag Sub-threads to Hidden and that pill leaves every row on that device, including the one-line rows lower in the web sidebar. The goal-task pill stays, and hides the same way on its own. Dragged back, each returns; dragged to another line, each draws there.
+- **Must not:** make a workstream card taller, or change a saved layout beyond adding the two new chips. On the phone a saved layout's time stays in the top-right corner.
+- **Must not:** change the pills themselves: their counts, colours and what a click opens.
+
+**Approaches in play.**
+
+<Card heading="Two editor items, Sub-threads and Goal tasks, on the title line" tone="success" badge="CHOSEN" meta={["each placed and hidden on its own", "web and phone"]}>
+Your pick. Each pill is its own chip; a never-edited layout draws both just after the title.
+</Card>
+
+- Dropped: one editor item, "Workstream", for both pills. You chose to place and hide each pill on its own.
+- Dropped: leaving them riding with Provider and Pull request, and closing the issue. You chose to build it now.
+- Dropped: pills drawn at a fixed spot outside the editor, no longer tied to Provider. It still needs an edit in upstream's row code and gives you no way to move or hide them.
+- Dropped: items that cannot be hidden, as the thread title cannot. You chose hideable.
+
+**Decided.** For pull 17 you ruled that the pills ride with Provider for now and that their own items are a follow-up (decision DL-2726 in that pull's log). Your answers in this brief's form:
+
+- Build or close: "Yes, make them an editor item now".
+- One item or two: "Two items, Sub-threads and Goal tasks, each placed and hidden on its own".
+- Hideable: "Yes, drag to Hidden like any other item".
+- Default place: "Always on the title line, after the title".
+- Phone: "Yes, the same two items on both, on the title line after the title".
+
+_Assumed:_ the chips are labelled "Sub-threads" and "Goal tasks", and the editor preview draws sample pills for them, since the preview's threads have no real workstream.
+
+_Assumed:_ on the title line the sub-thread pill comes first, then the goal-task pill, then the provider icon when it folds up there too. That is their order today. On web the title takes the line's free width, so the pills sit at the right end of the line, as the provider icon does today when it folds up.
+
+**What a never-edited row looks like after the change.** Your default-place answer means every workstream row changes once, with no edit by you: the pills leave the line under the title and join the title line.
+
+<Columns>
+<Column label="Web, default after the change">
+<Screen
+  surface="panel"
+  caption="Web, never-edited layout, after the change"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">A root with a pull request: pills move up beside the title</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Overnight backlog burn-down</strong><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10 &#183; 2!</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div><small class="wf-muted">A root with nothing else for the line under it: unchanged</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Sidebar pills as editor items</strong><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+<Column label="Phone, default after the change">
+<Screen
+  surface="panel"
+  caption="Phone, never-edited layout, after the change"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Phone: pills between the title and the time</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><span style="width:14px;height:14px;border-radius:3px;background:var(--wf-accent-soft)"></span><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Overnight backlog burn-down</strong><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10 &#183; 2!</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+</Columns>
+
+**Not doing.**
+
+- Loom's own search rows on the phone's Home keep their fixed look rather than following the row layout. The issue grouped them with this change. But they are search results, not thread rows, and nothing on them rides with an upstream item. A separate issue if you want it.
+- Loom's other row additions stay where they are: the waiting-question line, the agent-started stripe, the prompt-cache ring and the side-thread rows.
+- The goal-task pill on the one-line rows lower in the web sidebar, which show only the sub-thread pill today.
+- Syncing a layout between devices.
+
+## 4. Cost, and your saved layouts
+
+**The cost is in upstream's files.** The editor reads one item list that upstream owns and both clients share, so a new item cannot live only in a Loom file. Every edit below carries a `loom:` marker and is re-applied by hand when an upstream pull touches those lines.
+
+<Table
+  columns={["Where", "Today", "With the two items"]}
+  rows={[
+    ["Upstream's shared item list and its two default layouts, one for web and one for the phone", "no Loom edit", "3 small edits: the two items, their web spot, their phone spot"],
+    ["Upstream's rule that gives a saved layout the items it has never seen", "no Loom edit", "1 edit of about three lines: a new item joining a line that ends with the time goes before the time, not after it"],
+    ["Web sidebar row", "pills drawn inside Provider; the sub-thread pill on one-line rows", "the same edits, reshaped: each pill its own item; one-line rows respect Hidden"],
+    ["Web editor's chip icons", "no Loom edit", "2 lines"],
+    ["Phone thread row", "pills drawn before Pull request", "the same edit, reshaped"],
+    ["Phone editor's preview", "no Loom edit", "1 edit: sample pills for the preview card"],
+    ["Upstream's second phone app (Nitro), which Loom does not run", "no Loom edit", "none: it would list the chips and draw nothing"]
+  ]}
+/>
+
+Upstream's editor landed on 29 November and had seven follow-up changes to its files by 4 December; the shared item list itself has been unchanged since 1 December. Putting the pills on the title line removes the riskiest edit an earlier draft needed, a change to upstream's rule that folds an empty line under the title. The edit to watch now is the one for saved layouts: if upstream rewrites how a saved layout takes in new items, it has to be rethought rather than re-applied.
+
+**Saved layouts are seeded, never overridden.** That is Loom's rule for automatic defaults in `docs/architecture/loom-ui-state-tiers.md`, and upstream's editor already behaves that way for items added later:
+
+- A layout you have never edited is stored as "use the defaults", so it picks up the two items on the title line, as pictured in §3.
+- A layout you have saved keeps every choice you made. Upstream puts an item it has never seen at the end of that item's default line. On web that is after the title, as intended. On the phone the title shares the top line with the time, so the pills would push the time out of its corner. The saved-layout edit above puts them before the time instead. If you had hidden Provider, the pills come back, now on their own. A new item taking its default place is a seed, not your choice overridden.
+- Layouts are kept per browser, per desktop app and per phone, and are never synced through the server, so hiding an item on web leaves the phone alone. For the same reason I could not check whether you have a saved layout anywhere.
+
+## 5. Questions for you
+
+None left: every answer is under Decided in §3. On the phone the pills take width from the title, so more phone titles wrap onto two lines; that is accepted with the answer above.
+
+## 6. Still unknown
+
+- **Whether any of your devices has a saved layout.** Opening the editor settles it: an active Reset button means one is saved. It changes only where the new chips first appear on that device, as §4 describes.
+- **Whether upstream reshapes its item list or how a saved layout takes in new items.** The next pull's diff of upstream's row-layout file settles it; the saved-layout edit is the one that would need rethinking.
