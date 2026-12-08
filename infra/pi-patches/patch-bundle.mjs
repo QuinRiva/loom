@@ -31,46 +31,6 @@ function __loomWriteAuthAtomic(authPath, next, options) {
 }
 `;
 
-/** The --cwd header calls pi's own `resolvePath` (asserted present below), so it accepts exactly
- * the readable 0001 patch's `--cwd` values. Usage errors are plain text because chalk's binding
- * is mangled here; the RPC contract test matches them by substring. */
-const CWD_HEADER = `
-// LOOM PATCH — see infra/pi-patches/README.md (0001 --cwd resume, CLI and RPC switch_session).
-import { existsSync as __loomCwdExistsSync, statSync as __loomCwdStatSync } from "node:fs";
-function __loomResolveCwdOverrideOrExit(parsed, cwd) {
-  if (parsed.cwdOverride === undefined) return undefined;
-  const conflicting = [
-    parsed.sessionId !== undefined ? "--session-id" : undefined,
-    parsed.fork ? "--fork" : undefined,
-    parsed.continue ? "--continue" : undefined,
-    parsed.resume ? "--resume" : undefined,
-    parsed.noSession ? "--no-session" : undefined,
-  ].filter((flag) => flag !== undefined);
-  if (conflicting.length > 0) {
-    console.error(\`Error: --cwd cannot be combined with \${conflicting.join(", ")}\`);
-    process.exit(1);
-  }
-  if (!parsed.session) {
-    console.error("Error: --cwd requires --session <path> (it overrides the working directory of an existing session)");
-    process.exit(1);
-  }
-  const resolved = resolvePath(parsed.cwdOverride, cwd);
-  if (!__loomCwdExistsSync(resolved) || !__loomCwdStatSync(resolved).isDirectory()) {
-    console.error(\`Error: --cwd directory does not exist: \${resolved}\`);
-    process.exit(1);
-  }
-  return resolved;
-}
-function __loomResolveRpcCwdOverride(cwdOverride) {
-  if (cwdOverride === undefined) return undefined;
-  const resolved = resolvePath(cwdOverride, process.cwd());
-  if (!__loomCwdExistsSync(resolved) || !__loomCwdStatSync(resolved).isDirectory()) {
-    throw new Error(\`cwdOverride directory does not exist: \${resolved}\`);
-  }
-  return { cwdOverride: resolved };
-}
-`;
-
 /** A function rather than a constant: the default is an import from pi-ai's chunk, which an
  * esbuild chunk cycle could leave uninitialised while this header runs. */
 const IDLE_HORIZON_HEADER = `
@@ -87,9 +47,7 @@ function __loomSameRequestMessage(current, message) {
 }
 `;
 
-/** Edits are [description, matcher, replacement, expected match count]. The first --cwd edit
- * replaces `resolvePath`'s binding with itself, so the count check fails a bump that renames the
- * resolver the header calls (declared on <=0.87, imported unaliased on 0.99+). */
+/** Edits are [description, matcher, replacement, expected match count]. */
 const TARGETS = [
   {
     patch: "0002",
@@ -102,70 +60,6 @@ const TARGETS = [
         /[A-Za-z_$][\w$]*\(this\.authPath,next,AUTH_FILE_WRITE_OPTIONS\)/g,
         "__loomWriteAuthAtomic(this.authPath,next,AUTH_FILE_WRITE_OPTIONS)",
         2,
-      ],
-    ],
-  },
-  {
-    patch: "0001",
-    locator: "function openSessionOrExit(",
-    // The RPC helper is the newest part of 0001, so a chunk patched by an older
-    // copy of this script (CLI half only) reads as unpatched rather than done.
-    marker: "__loomResolveRpcCwdOverride",
-    header: CWD_HEADER,
-    edits: [
-      [
-        "0001 pi's own resolvePath (called by the header) is bound under that name",
-        /function resolvePath\(|(?<=import\{(?:[^}]*,)?)resolvePath(?=[,}][^}]*\}from)/g,
-        "$&",
-        1,
-      ],
-      [
-        "0001 --cwd argument parsing",
-        /result\.sessionDir=args\[\+\+i\];else if\(/g,
-        'result.sessionDir=args[++i];else if(arg==="--cwd"&&i+1<args.length)result.cwdOverride=args[++i];else if(',
-        1,
-      ],
-      [
-        "0001 --cwd help text",
-        /( {2}--session-dir <dir> +Directory for session storage and lookup\n)/g,
-        "$1  --cwd <dir>                    Working directory for a --session resume, instead of the\n                                 session's recorded cwd (use when that directory is gone)\n",
-        1,
-      ],
-      [
-        "0001 openSessionOrExit cwd override",
-        /function openSessionOrExit\((\w+),sessionDir\)\{try\{return SessionManager\.open\(\1,sessionDir\)\}/g,
-        "function openSessionOrExit($1,sessionDir,cwdOverride){try{return SessionManager.open($1,sessionDir,cwdOverride)}",
-        1,
-      ],
-      [
-        "0001 createSessionManager cwd override parameter",
-        /async function createSessionManager\(parsed,cwd,sessionDir,settingsManager\)\{/g,
-        "async function createSessionManager(parsed,cwd,sessionDir,settingsManager,cwdOverride){",
-        1,
-      ],
-      [
-        "0001 --session resume opens in the override cwd",
-        /(if\(parsed\.session\)\{let resolved=await resolveSessionPath\(parsed\.session,cwd,sessionDir\);)switch\(/g,
-        '$1if(cwdOverride!==void 0&&resolved.type!=="not_found")return openSessionOrExit(resolved.path,sessionDir,cwdOverride);switch(',
-        1,
-      ],
-      [
-        "0001 --cwd validation in main()",
-        /validateForkFlags\(parsed\),validateSessionIdFlags\(parsed\);/g,
-        "validateForkFlags(parsed),validateSessionIdFlags(parsed);let __loomCwdOverride=__loomResolveCwdOverrideOrExit(parsed,cwd);",
-        1,
-      ],
-      [
-        "0001 --cwd threaded into createSessionManager",
-        /createSessionManager\(parsed,cwd,sessionDir,startupSettingsManager\)/g,
-        "createSessionManager(parsed,cwd,sessionDir,startupSettingsManager,__loomCwdOverride)",
-        1,
-      ],
-      [
-        "0001 RPC switch_session accepts cwdOverride",
-        /case"switch_session":\{let result=await runtimeHost\.switchSession\(command\.sessionPath\);/g,
-        'case"switch_session":{let result=await runtimeHost.switchSession(command.sessionPath,__loomResolveRpcCwdOverride(command.cwdOverride));',
-        1,
       ],
     ],
   },
