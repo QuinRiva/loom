@@ -3,8 +3,8 @@ reader:
   who: Carl, deciding what Delete on a thread should remove before anything is built (issue 636)
   knows: Loom as its daily user (threads, roots, children, consults, notify, archive vs delete); not the code, not what upstream's purge does, not tonight's measurements
   after_first_screen: Delete today leaves most deleted threads' text on disk, including the agent's full transcript; the recommendation is that Delete removes every copy Loom or pi holds, except what live threads already quoted; he says go, or narrows it to Loom's own records
-kicker: "Intent brief · issue #636 · draft for your corrections · 8 Dec 2026"
-status: draft
+kicker: "Intent brief · issue #636 · approved 8 Dec 2026"
+status: approved
 manager_sessions:
   - id: 01a25193-0599-7140-9a50-244540829422
     name: Issue 636 intent brief
@@ -95,6 +95,7 @@ Clears what the issue lists, about 100 KB of text plus the 0.9 MB of launch reco
 - Dropped: relying on the 30-day expiry that already prunes prompt captures and consult forks. It is late, and it never reaches briefs, reports, launch records or pi's file.
 
 **Decided.** "Nah, I deleted them, I thought they were already deleted" (your ruling when upstream's purge first ran).
+Delete reaches "Everything Loom and pi hold for it, including pi's session file" (your answer, 8 Dec). The 99 threads already deleted are cleaned too: "Yes, sweep them once after deploy" (your answer, 8 Dec).
 
 - _Assumed:_ worktrees stay under your existing setting, "Delete worktrees with deleted threads" (Settings → Worktrees → Cleanup), which is off on the cockpit. That is why 16 deleted threads' worktrees are still on disk. Turn it on if "gone" should include them; redirect if you want Delete to force it.
 - _Assumed:_ a live thread's consult card keeps the question it asked (its own words) and shows "Deleted thread" as the target, like the sidebar.
