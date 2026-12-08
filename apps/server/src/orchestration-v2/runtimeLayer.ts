@@ -5,6 +5,7 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as Layer from "effect/Layer";
 import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom:
 import { LoomSessionComposerLive } from "../loom/serverLayers.ts"; // loom: Area G
+import * as DeletedThreadCleanup from "../loom/deletedThreads/DeletedThreadCleanup.ts"; // loom
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as OrchestrationCommandReceipts from "../persistence/OrchestrationCommandReceipts.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
@@ -389,9 +390,14 @@ const layerThreadTitleRegenerationProvided = ThreadTitleRegenerationService.laye
     ),
   ),
 );
+// loom: the cleanup after upstream's purge, woken by its effect (plans/thread-delete-reach)
+const layerDeletedThreadCleanupProvided = DeletedThreadCleanup.layer.pipe(
+  Layer.provide(Layer.merge(layerProjectionMaintenanceProvided, ThreadCommandExecutor.layer)),
+);
 const layerEffectExecutorProvided = EffectWorker.layerExecutor.pipe(
   Layer.provide(
     Layer.mergeAll(
+      layerDeletedThreadCleanupProvided, // loom
       layerRunFinalizationServiceProvided,
       layerCheckpointRollbackServiceProvided,
       layerProviderSessionManagerProvided,
@@ -457,6 +463,7 @@ export const layer = Layer.mergeAll(
   layerProviderRuntimeRecoveryProvided,
   layerProjectionMaintenanceProvided,
   layerLegacyV1ThreadImporterProvided,
+  layerDeletedThreadCleanupProvided, // loom
 );
 
 export const layerProduction = Layer.mergeAll(

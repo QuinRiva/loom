@@ -11,14 +11,17 @@ import type { HomeLayout } from "./leftovers.ts";
 export const DELETED_AT = "2026-12-01T00:00:00.000Z";
 export const NOW = "2026-11-01T00:00:00.000Z";
 
-/** A Loom home (`home/`) beside pi's session folder (`pi/`), plus another Loom home (`cockpit/`). */
+/**
+ * A Loom home (`home/`), pi's session folder where pi puts it for a user whose home is the root
+ * (`.pi/agent/sessions/`), and another Loom home (`cockpit/`).
+ */
 export const makeLayout = () => {
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "loom-deleted-threads-"));
   const layout: HomeLayout = {
     baseDir: NodePath.join(root, "home"),
     stateDir: NodePath.join(root, "home", "userdata"),
     worktreeDirs: [NodePath.join(root, "home", "worktrees")],
-    piSessionDirs: [NodePath.join(root, "pi")],
+    piSessionDirs: [NodePath.join(root, ".pi", "agent", "sessions")],
   };
   for (const dir of [
     "home/userdata/workstream-briefs",
@@ -29,7 +32,7 @@ export const makeLayout = () => {
     "home/worktrees",
     "cockpit/userdata",
     "cockpit/worktrees/project/t3-1",
-    "pi",
+    ".pi/agent/sessions",
   ]) {
     NodeFS.mkdirSync(NodePath.join(root, dir), { recursive: true });
   }
@@ -46,11 +49,11 @@ export const makeLayout = () => {
     /** A pi session file in a folder named for `cwd`, whose header carries `id` and `cwd`. */
     session: (id: string, cwd: string) => {
       const file = write(
-        `pi/--${cwd.replaceAll("/", "-")}--/2026-11-01T00-00-00-000Z_${id}.jsonl`,
+        `.pi/agent/sessions/--${cwd.replaceAll("/", "-")}--/2026-11-01T00-00-00-000Z_${id}.jsonl`,
         `${JSON.stringify({ type: "session", id, cwd })}\n{"type":"message"}\n`,
       );
       // Last written before the fixture's deletion time.
-      NodeFS.utimesSync(file, new Date(NOW), new Date(NOW));
+      NodeFS.utimesSync(file, Date.parse(NOW) / 1000, Date.parse(NOW) / 1000);
       return file;
     },
     stateFile: (dir: string, name: string, text = "x") => write(`home/userdata/${dir}/${name}`, text),

@@ -180,7 +180,7 @@ it.effect("keeps a session file any thread that is not deleted names, and what a
     const outside = fixture.write("elsewhere/2026_01-outside.jsonl", JSON.stringify({ id: "01-outside", cwd: worktree }));
     yield* thread("thread:outside", { deleted: true });
     yield* providerThread("thread:outside", outside);
-    const linked = NodePath.join(fixture.root, "pi", "--linked--", "2026_01-linked.jsonl");
+    const linked = NodePath.join(fixture.layout.piSessionDirs[0]!, "--linked--", "2026_01-linked.jsonl");
     NodeFS.mkdirSync(NodePath.dirname(linked));
     NodeFS.symlinkSync(outside, linked);
     yield* thread("thread:linked", { deleted: true });
@@ -281,7 +281,8 @@ it.effect("holds a file another table names, or one written after the delete", (
     const planted = yield* deletedWith("planted");
     const quoted = yield* deletedWith("quoted");
     const late = yield* deletedWith("late");
-    NodeFS.utimesSync(late, new Date("2026-12-01T01:00:00Z"), new Date("2026-12-01T01:00:00Z"));
+    const anHourAfter = Date.parse(DELETED_AT) / 1000 + 3600;
+    NodeFS.utimesSync(late, anHourAfter, anHourAfter);
     yield* thread("thread:live");
     // A column condition 2 does not read, on a live thread's row, URI-encoded as provider ids are.
     yield* workstream("thread:live", { purpose: `see provider:pi:${encodeURIComponent(planted)}` });

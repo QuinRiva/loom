@@ -207,6 +207,7 @@ export const THREAD_TABLES: Readonly<Record<string, TableFate>> = {
   provider_session_runtime: kept("runtime ids and resume cursors"),
   scheduled_tasks: kept("a scheduled task's own definition"),
   workflow_steps: kept("workflow step ids"),
+  loom_deleted_thread_cleanups: kept("this step's done-marker: ids and times"),
 };
 
 /** Columns that hold a thread id; `*_provider_thread_id` columns hold provider ids instead. */

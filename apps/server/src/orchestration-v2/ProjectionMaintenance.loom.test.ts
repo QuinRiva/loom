@@ -40,10 +40,11 @@ it.effect("listPurgeableThreads keeps upstream's exceptions and lists threads it
     yield* thread("thread:child", { deleted: true });
     yield* insert("orchestration_v2_projection_subagents", { subagent_id: "subagent:1", thread_id: "thread:parent", parent_node_id: "node:1", provider: "pi", child_thread_id: "thread:child", origin: "loom", status: "running", updated_at: NOW, payload_json: "{}" });
 
-    assert.deepEqual(yield* maintenance.listPurgeableThreads(), ["thread:finished"]);
+    const listed = Effect.map(maintenance.listPurgeableThreads(), (ids) => Array.from(ids, String).toSorted());
+    assert.deepEqual(yield* listed, ["thread:finished"]);
 
     yield* sql`UPDATE orchestration_v2_projection_threads SET deleted_at = ${NOW} WHERE thread_id = 'thread:run-fork'`;
-    assert.deepEqual((yield* maintenance.listPurgeableThreads()).toSorted(), [
+    assert.deepEqual(yield* listed, [
       "thread:finished",
       "thread:fork-source",
       "thread:run-fork",
