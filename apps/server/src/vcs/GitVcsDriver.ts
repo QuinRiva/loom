@@ -446,6 +446,8 @@ export class GitVcsDriver extends Context.Service<
       input: GitRemoteStatusBatchInput,
       options?: GitRemoteStatusOptions,
     ) => Effect.Effect<ReadonlyArray<GitRemoteStatusDetails>, GitCommandError>;
+    // loom: the repository batch stamps this as `refsRevision`, as readStatusPoll's callers do.
+    readonly refsGeneration: (gitCommonDir: string) => Effect.Effect<number>;
     /** Refs used by an explicit refresh and its branch-picker digest. */
     readonly readStatusRefreshRefs: (cwd: string) => Effect.Effect<string | null>;
     readonly readStatusPoll: (

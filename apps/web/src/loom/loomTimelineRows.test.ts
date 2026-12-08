@@ -38,3 +38,25 @@ describe("promotion receipts", () => {
     ).toEqual(["question", "promote", "reply", "loom-promotion:promotion:1", "next"]);
   });
 });
+
+describe("receipts spliced into a work log", () => {
+  it("end it, so the row above stops drawing as continuing", () => {
+    const work = (id: string, minute: number) =>
+      ({
+        kind: "work",
+        id,
+        createdAt: at(minute),
+        continuesWorkLog: true,
+      }) as unknown as MessagesTimelineRow;
+    const receipt = { kind: "loom-handoff", id: "loom-handoff:x", createdAt: at(2) } as const;
+    const rows = insertLoomTimelineRows(
+      [work("tool-1", 1), { ...work("tool-2", 3), continuesWorkLog: false }],
+      [receipt as unknown as Parameters<typeof insertLoomTimelineRows>[1][number]],
+    );
+    expect(rows.map((row) => [row.id, row.continuesWorkLog])).toEqual([
+      ["tool-1", false],
+      ["loom-handoff:x", undefined],
+      ["tool-2", false],
+    ]);
+  });
+});

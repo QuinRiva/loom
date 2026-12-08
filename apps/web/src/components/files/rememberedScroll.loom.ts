@@ -66,8 +66,8 @@ const filePrefix = (threadKey: string, filePath: string) => `${threadKey}\u0000$
 export const fileScrollKey = (threadKey: string, filePath: string, cwd: string) =>
   `${filePrefix(threadKey, filePath)}${cwd}`;
 
-// A recreated file tab restarts its reveal ids at 1, so a closed tab's positions go with it: a
-// stale entry would match the new tab's first reveal and swallow it.
+// A closed tab's positions go with it, so reopening the file starts afresh rather than where the
+// old tab was left.
 useRightPanelStore.subscribe(({ byThreadKey }, previous) => {
   for (const [threadKey, panel] of Object.entries(previous.byThreadKey)) {
     const surfaces = byThreadKey[threadKey]?.surfaces;

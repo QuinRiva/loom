@@ -34,7 +34,7 @@ describe("usageSourceAccounts", () => {
 });
 
 describe("unlinkedUsageSources", () => {
-  const presentations = (error?: string) =>
+  const presentations = (error?: string, httpError?: string) =>
     new Map([
       [
         EnvironmentId.make("env"),
@@ -58,6 +58,18 @@ describe("unlinkedUsageSources", () => {
                 ],
                 ...(error ? { error } : {}),
               },
+              ...(httpError
+                ? [
+                    {
+                      id: UsageLimitSourceId.make("quota"),
+                      kind: "http" as const,
+                      label: "Quota API",
+                      checkedAt: "2026-10-19T03:00:00.000Z",
+                      accounts: [],
+                      error: httpError,
+                    },
+                  ]
+                : []),
             ],
             settings: {
               providerInstances: {
@@ -94,5 +106,13 @@ describe("unlinkedUsageSources", () => {
 
   it("stays quiet while a hub read failed", () => {
     expect(unlinkedUsageSources(presentations("The hub could not list accounts."))).toEqual([]);
+  });
+
+  it("still names them while only an HTTP quota source is down", () => {
+    expect(
+      unlinkedUsageSources(presentations(undefined, "The quota API is down.")).map(
+        (source) => source.name,
+      ),
+    ).toEqual(["gone@"]);
   });
 });

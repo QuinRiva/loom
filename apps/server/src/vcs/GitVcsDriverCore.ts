@@ -3721,7 +3721,12 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         executeGit(
           "GitVcsDriver.statusDetailsRemoteBatch.branchConfig",
           input.repositoryCwd,
-          ["config", "--get-regexp", "^(branch\\..*\\.(gh-merge-base|remote)|remote\\..*\\.url)$"],
+          // loom: every base key upstream's per-folder read honours, not only the legacy one.
+          [
+            "config",
+            "--get-regexp",
+            "^(branch\\..*\\.(t3-merge-base|t3-merge-base-ref|gh-merge-base|remote)|remote\\..*\\.url)$",
+          ],
           { allowNonZeroExit: true },
         ),
         // loom: no remote, no default-branch lookup, as upstream's per-folder path does.
@@ -3732,8 +3737,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       { concurrency: "unbounded" },
     );
 
-    const configuredBaseByBranch = new Map<string, string>();
-    const remoteNameByBranch = new Map<string, string>();
+    // loom: keyed `<branch>\0<setting>`, e.g. `feature\0t3-merge-base`.
+    const branchSettings = new Map<string, string>();
     const remoteUrlByName = new Map<string, string>();
     if (branchConfig.exitCode === 0) {
       for (const line of branchConfig.stdout.split("\n")) {
@@ -3741,21 +3746,27 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         if (separator < 0) continue;
         const key = line.slice(0, separator);
         const value = line.slice(separator).trim();
-        const branchSetting = /^branch\.(.+)\.(gh-merge-base|remote)$/.exec(key);
+        const branchSetting =
+          /^branch\.(.+)\.(t3-merge-base|t3-merge-base-ref|gh-merge-base|remote)$/.exec(key);
         const remoteUrl = /^remote\.(.+)\.url$/.exec(key);
-        if (branchSetting?.[1] && branchSetting[2] === "gh-merge-base") {
-          configuredBaseByBranch.set(branchSetting[1], value);
-        } else if (branchSetting?.[1] && branchSetting[2] === "remote") {
-          remoteNameByBranch.set(branchSetting[1], value);
+        if (branchSetting?.[1] && branchSetting[2]) {
+          branchSettings.set(`${branchSetting[1]}\0${branchSetting[2]}`, value);
         } else if (remoteUrl?.[1]) {
           remoteUrlByName.set(remoteUrl[1], value);
         }
       }
     }
+    const branchSetting = (branch: string, setting: string) =>
+      branchSettings.get(`${branch}\0${setting}`) || null;
 
     const resolveBaseRef = (branch: string) => {
+      // loom: as upstream's per-folder read, the recorded full ref wins, then the recorded
+      // branch name, then the legacy key.
+      const recordedRef = branchSetting(branch, "t3-merge-base-ref");
+      const recordedShortRef = recordedRef?.match(/^refs\/(?:heads|remotes)\/(.+)$/)?.[1];
+      if (recordedShortRef && refTips.has(recordedShortRef)) return recordedShortRef;
       for (const candidate of [
-        configuredBaseByBranch.get(branch) ?? null,
+        branchSetting(branch, "t3-merge-base") ?? branchSetting(branch, "gh-merge-base"),
         defaultBranch,
         ...DEFAULT_BASE_BRANCH_CANDIDATES,
       ]) {
@@ -3807,7 +3818,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         (branch === defaultBranch ||
           (defaultBranch === null && (branch === "main" || branch === "master")));
       const aheadOfDefaultCount = branch ? (aheadOfDefault.get(branch) ?? 0) : 0;
-      const remoteName = branch ? (remoteNameByBranch.get(branch) ?? null) : null;
+      const remoteName = branch ? branchSetting(branch, "remote") : null;
       return {
         isRepo: true,
         hasPrimaryRemote: primaryRemoteName !== null, // loom: the batch reads it as upstream's hasAnyRemote does
@@ -10310,6 +10321,9 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     statusDetailsLocal,
     statusDetailsRemote,
     statusDetailsRemoteBatch,
+    refsGeneration: Effect.fn("GitVcsDriver.refsGeneration")((gitCommonDir: string) =>
+      Effect.sync(() => currentListRefsGeneration(gitCommonDir)),
+    ), // loom
     readStatusPoll,
     readStatusRefreshRefs: readBranchPickerRefs,
     readRefSnapshot,
