@@ -1,9 +1,9 @@
 ---
-kicker: "Post-deploy recap · cadence pull 18 · merged as 714a00d (PR #651) · deployed 8 Dec 2026, 00:49 AEDT · read back within the hour"
+kicker: "Post-deploy recap · cadence pull 18 · merged as 714a00d (PR #651) · deployed 8 Dec 2026, 00:49 AEDT · read back within the hour · brought up to date 8 Dec, 15:25, with your rulings and the overnight fixes"
 reader:
-  who: Carl, Loom's maintainer, the morning after he said "ship it, then deploy", deciding what is left for him and whether anything the pull left behind was lost
-  knows: Loom and upstream T3 Code as a user, that the pull merged and that the deploy was started on his word; that he left five rulings and pull 17's recap unanswered; none of the runbook's 28 leftovers by number, none of the night's check reports
-  after_first_screen: the deploy did what was predicted (32 s handover, about 10 s that clients noticed, the database where it should be, pi unchanged, the phone app built); one act is his (install the phone app and tap through a list) and one call (fix the Tasks panel now, since it can delete a goal task); his five rulings and pull 17's three calls still wait where they were; every leftover has an outcome and the open ones are on the board
+  who: Carl, Loom's maintainer, the afternoon after he said "ship it, then deploy", having since ruled on the pull's five decisions and run an overnight batch of issue fixes; deciding what is left for him and whether anything the pull left behind was lost
+  knows: Loom and upstream T3 Code as a user, that the pull merged and deployed, his own five rulings, and that an overnight batch opened and merged many PRs; that pull 17's recap is still unanswered; none of the runbook's 28 leftovers by number, none of the night's check reports, not which leftovers the batch fixed
+  after_first_screen: the deploy did what was predicted (32 s handover, about 10 s that clients noticed, the database where it should be, pi unchanged, the phone app built); his five rulings are recorded and acted on; the one leftover that could lose data is fixed on main and goes live at his next deploy; the one act left for him is the phone list, and pull 17's three calls still wait; every leftover has an outcome
 manager_sessions:
   - id: 01a250e0-8cb3-7731-8581-30fb1759d42c
     name: Pull 18 post-deploy
@@ -11,31 +11,31 @@ manager_sessions:
     authored_at: 2026-12-07T14:57:03.859Z
 ---
 
-# Pull 18's deploy went as predicted. One act and one call are yours; eight earlier answers still wait
+# Pull 18's deploy went as predicted. One act is left for you: the phone list
 
 The deploy at 00:49 on 8 Dec did what the runbook said it would. The old server handed over and the new one was listening **32 seconds** later, against a predicted 30 to 40 and a limit of 240. The thirteen upstream database migrations took **3.5 seconds**. The check no test could run beforehand passes. The live database sits at upstream migration **133** and Loom migration **1073**, and upstream's message-search index was not rebuilt. Pi behaves as before: the same tools, and an idle process still alive **30 minutes** after its last turn, where upstream now stops one after 2.
 
-The pull recorded **28 leftovers**. **1 is done** and **2 are being fixed tonight** by your overnight issue batch. **16 are agent work on the board**. **4 are checks that wait on your phone or a later event**. **4 I recommend leaving as they are**, and **1 is a ruling you have not given yet.** Three issues were filed, seven existing ones were updated, and none was closed.
+The pull recorded **28 leftovers**. **2 are done.** **3 are fixed on `main`** by your overnight issue batch and go live at your next deploy; one of them is the only leftover that could lose data. **14 are in open PRs** from that batch. **4 are checks that wait on your phone or a later event**, **1 is a standing check** each pull makes, and **4 I recommend leaving as they are**. Your five rulings are recorded and acted on (§3).
 
 <Stats
   items={[
     { value: "32 s", label: "Old server's handover to new one listening", tone: "success", detail: "Predicted 30 to 40 s; limit 240 s. Clients were cut off for about 10.5 s of it, against about 6 s in pull 17." },
     { value: "133 / 1073", label: "Upstream and Loom migration ledgers", tone: "success", detail: "Thirteen upstream migrations in 3.5 s, no Loom migration, and no message-search object in the database." },
     { value: "30 min", label: "An idle pi process still alive", tone: "success", detail: "Upstream now stops an idle provider process after 2 minutes; Loom keeps 30 for pi, and it took." },
-    { value: "1", label: "Leftover that can lose your data", tone: "risk", detail: "The web Tasks panel can delete a goal task it has not seen. §2 has the call." },
+    { value: "3", label: "Leftovers fixed on main, not yet live", tone: "warning", detail: "Among them the Tasks panel deleting a goal task it had not seen. The cockpit still runs the pull's release; §2 has what that means until you deploy." },
     { value: "0", label: "Checks run on a phone", tone: "risk", detail: "True for pull 17 as well. The rebuilt app is ready to install; §2 has what to tap." },
   ]}
 />
 
 <Callout tone="decision" title="What needs you, in order" focus>
 1. **Install the phone app** from the in-app notice and tap through the list in §2. Tell any thread the moment it has downloaded: one check can only be read within about 20 minutes of the download.
-2. **Say whether the Tasks panel fix should start now** (§2). Editing goal tasks by hand in the web app can delete tasks an agent added while you were away, and nothing on screen says so. Half the fix is already under way in your overnight batch; the other half is small and nobody has it. I recommend yes.
-3. **Eight answers from before still wait where you left them**, and are not asked again here (§3). Five are the pull's rulings, of which only one changes anything while unanswered. Three are the calls in pull 17's post-deploy recap (PR #641).
+2. **Until your next deploy, do not edit goal tasks by hand on a goal you have been away from** (§2). The fix for the Tasks panel deleting tasks merged this morning, but the cockpit still runs the release from before it.
+3. **Pull 17's post-deploy recap, PR #641, still waits with three calls of yours** (§3). They are not asked again here.
 
-<Badge tone="success">deploy as predicted</Badge> <Badge tone="success">pi unchanged</Badge> <Badge tone="risk">phone untested</Badge> <Badge tone="risk">Tasks panel can delete a task</Badge> <Badge tone="success">no leftover lost</Badge>
+<Badge tone="success">deploy as predicted</Badge> <Badge tone="success">pi unchanged</Badge> <Badge tone="success">five rulings recorded</Badge> <Badge tone="risk">phone untested</Badge> <Badge tone="warning">Tasks panel fix not live yet</Badge> <Badge tone="success">no leftover lost</Badge>
 </Callout>
 
-This covers the live cockpit as read between 01:20 and 01:45 on 8 Dec, read-only, and the 28 rows of `docs/upstream-sync/43-cadence-pull-18-20261207/follow-ups.md`. Nothing on the host was changed. Times are AEDT.
+The deploy was read back from the live cockpit between 01:20 and 01:45 on 8 Dec, read-only; §1 is that reading. The leftovers are the 28 rows of `docs/upstream-sync/43-cadence-pull-18-20261207/follow-ups.md`. Their outcomes, your rulings and the state of each issue and PR are as at 15:25 on 8 Dec. Times are AEDT.
 
 ## 1. What the deploy did, against what was predicted
 
@@ -69,9 +69,9 @@ This covers the live cockpit as read between 01:20 and 01:45 on 8 Dec, read-only
 
 **The launcher is running from a folder that no longer exists.** The service launcher is the small supervising process that swaps one release for the next. It was started on 1 Dec from the release of 25 Nov. The deploy's clean-up removed that release's folder about six minutes after this switch, and the process keeps running from memory.
 
-The next deploy should not notice. At that commit the launcher's source loads nothing lazily except a part of Node itself, and the process has already carried four switches. Two things are unproven. One is whether the built file was split into parts loaded on demand. The other is the automatic put-back after a failed start, which this process has never run. The next reboot starts a launcher from the current release and ends the question. It is on #652, with a small fix for the clean-up.
+The next deploy should not notice. At that commit the launcher's source loads nothing lazily except a part of Node itself, and the process has already carried four switches. Two things are unproven. One is whether the built file was split into parts loaded on demand. The other is the automatic put-back after a failed start, which this process has never run. The next reboot starts a launcher from the current release and ends the question. PR #699, from the overnight batch, makes the clean-up keep the folder the running launcher came from.
 
-**The journal's warnings since the switch come from load, not from the pull.** Your overnight issue batch started seven minutes after the switch. It took the machine's load average to 55 by 01:30 and past 250 by 01:55. Nine pi threads timed out at their first start and ran on the retry; 24 turns logged a failed checkpoint baseline. Both kinds appear before the pull as well.
+**The journal's warnings in the first hour came from load, not from the pull.** Your overnight issue batch started seven minutes after the switch. It took the machine's load average to 55 by 01:30 and past 250 by 01:55. Nine pi threads timed out at their first start and ran on the retry; 24 turns logged a failed checkpoint baseline. Both kinds appear before the pull as well.
 
 ## 2. What needs you
 
@@ -105,54 +105,44 @@ The next deploy should not notice. At that commit the launcher's source loads no
 
 <Card
   id="tasks"
-  eyebrow="CALL · LEFTOVER ROW 27 · #653"
-  heading="The web Tasks panel can delete a goal task it has not seen. Start the panel's half of the fix now?"
-  tone="risk"
-  badge="RECOMMENDED · yes, now"
-  meta={["can lose data", "same before the pull", "seen once, in testing", "small"]}
+  eyebrow="FIXED, NOT LIVE · ROW 27 · #653"
+  heading="The web Tasks panel could delete a goal task it had not seen. It is fixed on main and not yet live"
+  tone="warning"
+  badge="FIXED ON MAIN · PRs #684 and #660"
+  meta={["could lose data", "same before the pull", "seen once, in testing", "live at the next deploy"]}
 >
-  **Yes.** When you add, tick, rename or remove a goal task in the web or desktop Tasks panel, the panel saves part of the task tree as it shows it. The server then deletes whatever that part lacks. If the panel's copy is out of date, an ordinary edit deletes tasks agents added meanwhile and puts their ticks and renames back. Nothing on screen says it happened. The likely case: your laptop slept while an orchestrator finished a workstream, you open the root and add a follow-up task.
+  When you add, tick, rename or remove a goal task in the web or desktop Tasks panel, the panel saved part of the task tree as it showed it. The server then deleted whatever that part lacked. If the panel's copy was out of date, an ordinary edit deleted tasks agents had added meanwhile and put their ticks and renames back. Nothing on screen said it happened. The likely case: your laptop slept while an orchestrator finished a workstream, you open the root and add a follow-up task.
 
   <Table
     density="compact"
     columns={["Fact", "Value", "Source"]}
     rows={[
-      ["How much one edit saves", "Adding a task at the bottom, or removing a top-level task: the whole tree. Adding or removing a subtask: its parent's subtree. A tick or rename: that task and everything under it", "The panel's code on `main`, read tonight"],
-      ["Why the copy goes stale", "After a reconnect or a page reload the server does not resend goals, and the pull makes a full refresh rarer than before. A reload within about 10 s of a goal edit also misses it", "Issue #605; upstream's change #49730"],
-      ["Who can cause it", "You, editing by hand on the web or desktop. The phone's Tasks tab is read-only, and agents' tools write one task against the server's copy", "The same reading"],
+      ["How much one edit saved", "Adding a task at the bottom, or removing a top-level task: the whole tree. Adding or removing a subtask: its parent's subtree. A tick or rename: that task and everything under it", "The panel's code at the pull's merge commit"],
+      ["Why the copy went stale", "After a reconnect or a page reload the server did not resend goals, and the pull made a full refresh rarer than before", "Issue #605; upstream's change #49730"],
+      ["Who could cause it", "You, editing by hand on the web or desktop. The phone's Tasks tab is read-only, and agents' tools write one task against the server's copy", "The same reading"],
       ["How often", "Seen once, in the pull's smoke test: a task added 15 s before a reload was missing after it, and the next task added deleted it. Not measured on your install; my inference is that hand edits are rare", "The pull's smoke-test record"],
       ["Can a lost task be got back", "By hand: a deleted task stays in the database marked deleted. Only if someone notices", "The store's code"],
-      ["Was it there before the pull", "Yes. The pull's smoke test fixed one way the copy went stale (a goal-only edit was never saved to the browser's cache) without closing the rest", "`main` before the merge"],
+      ["What fixed it", "PR #684: a panel edit now changes that one task. PR #660: a reconnecting client now gets the goal edits made while it was away. Both merged at 09:30 on 8 Dec, from your overnight batch", "The two PRs; #653 and #605 are closed"],
+      ["Is the fix live", "No. The cockpit still runs the pull's release, built before either PR", "`loom-deploy status` at 15:20 on 8 Dec"],
     ]}
   />
 
-  **The fix has two halves.**
-
-- **Resend the goals that changed while a client was away.** That removes the usual cause. Your overnight batch's thread on #605 has it committed on a branch, with no PR yet.
-- **Make each panel edit a write of that one task**, as the agents' tools already are. That removes the damage whatever the cause. It is about two small server methods and the panel's edit handler. It is #653, and nobody has it.
-
-I told the overnight batch's orchestrator that #653 exists. Whether it joins tonight's batch is that thread's call, under your instruction to it.
-
-  **Until both land:** on a goal you have been away from, ask the thread's agent to make the task edit instead of the panel.
-
-  **If nothing is decided:** #653 waits in the triage queue. The first half lands with the #605 work.
-
-  <ReviewChoice itemId="tasks-panel-fix" label="Yes, fix the panel's half now (#653)" placeholder="Or: it can wait…" />
+  **Until you deploy:** on a goal you have been away from, ask the thread's agent to make the task edit instead of the panel.
 </Card>
 
-## 3. Still waiting from before, not asked again
+## 3. Your five rulings, and what still waits
 
-**The pull's five rulings.** You had not answered them when the pull shipped, and had not when I checked at 01:20. They are in `recaps/pull18-rulings/recap.mdx`, held in [the rulings thread](t3-thread://v1/thread:mcp:7405ccc4-76f2-4137-b2bb-7e04225cbfa1:workstream-scaffold:aca8900e-2e7a-4fed-93d7-8003bd5eb88e:0). The release follows each recommendation, so four need nothing unless you disagree. The fifth is a setting on your live install and stays as it is until you say.
+**You ruled on all five of the pull's decisions at 15:17 on 8 Dec**, as verdicts on the cards of `recaps/pull18-rulings/recap.mdx`. They are now rows DL-3251 to DL-3255 of the pull's decision log.
 
 <Table
   density="compact"
-  columns={["Ruling", "What the live release does", "While unanswered"]}
+  columns={["Decision", "Your ruling", "What follows"]}
   rows={[
-    ["How long an idle pi process is kept", "30 minutes, where upstream now uses 2", "Stays 30. Read back tonight (§1)"],
-    ["“Move to project…” on a thread", "As upstream shipped it. On a workstream root it moves the root and leaves its sub-threads, goal and worktree behind", "The refusal for a root with sub-threads is agent work on #659, item 1"],
-    ["The Settings Tools page", "As upstream shipped it, hidden until Labs → MCP gateway is on", "Stays hidden"],
-    ["Upstream's trial second phone app", "Nothing changes. Each pull checks whether upstream's store build has moved to it", "The check is now on #607, where the next pull's first session will read it"],
-    { tone: "warning", cells: ["Deploys build only the server and web app", "**Not applied.** `~/loom-releases/deploy.json` has no `build` line, so this deploy built the whole repository in 62 s. Timed before the merge, that was 54 s against 37 s for server and web only", "Stays the whole repository. An agent sets the line only on your word"] },
+    ["How long an idle pi process is kept", "Accept: keep 30 minutes, where upstream now uses 2", "Nothing. It shipped that way and was read back on the night (§1)"],
+    ["“Move to project…” on a workstream root", "Accept: “Yeah, it's fine to land as a follow up”", "The refusal for a root with sub-threads is in PR #692, open"],
+    { tone: "warning", cells: ["The Settings Tools page", "Discuss: “I reckon we should make pi actually read it - that seems like the intended approch”", "Nothing changes in what shipped: the page stays hidden until Labs → MCP gateway is on. Making pi read its servers is its own goal, [Pi reads Settings Tools servers](t3-thread://v1/thread:mcp:6b6efc22-c71c-4a4c-af76-bdf68f650041:goal_handoff:81e13318-026d-4ccb-aaf3-235ba8a6b753), and a new row 29 of the leftovers"] },
+    ["Deploys build only the server and web app", "Accept", "The `build` line was added to `~/loom-releases/deploy.json` at 15:19 on 8 Dec by the pull's orchestrator. Your next deploy is the first to use it. Timed before the merge: 37 s against 54 s for the whole repository"],
+    ["Upstream's trial second phone app", "Accept: watch, and prepare where natural", "Each pull checks whether upstream's store build has moved to it; the check is on #607, where the next pull's first session reads it. As of this pull it has not moved"],
   ]}
 />
 
@@ -173,50 +163,57 @@ Nothing is filed for these. Comment on a row to overrule it and it becomes an is
   ]}
 />
 
-## 5. The issues
+## 5. The issues and their PRs
 
-All carry the `post-pull` label. None needs a ruling beyond the two cards in §2.
+This session filed three issues and updated seven. Your overnight batch then worked most of them. None of the open PRs is mine to merge; each waits on your "ship it" in its own thread.
 
 <Table
   density="compact"
-  columns={["Issue", "From", "What it is, as you would meet it", "", "Size"]}
+  columns={["Issue", "From", "What it is, as you would meet it", "Now"]}
   rows={[
-    { tone: "risk", cells: ["#653 new", "Row 27", "Editing goal tasks in the web Tasks panel can delete tasks and undo agents' ticks when the panel's copy is out of date", { badge: { label: "your call, §2", tone: "risk" } }, "Small"] },
-    { tone: "warning", cells: ["#652 new", "Rows 1, 3, 4, 5", "The checks that wait on your phone or a later event: the phone list, the launcher's next restart, a whole day of pi's cache-warming counts, the first-boot changes as your devices show them", { badge: { label: "phone is yours, §2", tone: "warning" } }, "Minutes each"] },
-    ["#659 new", "Rows 6, 11, 12, 14, 16, 17, 19, 24, 25, 26", "Ten small gaps. The one you could meet: “Move to project…” on a workstream root moves the root without its sub-threads. The rest are a few lines each: the reference copy of Effect agents read is one version behind, Loom's own git refs cause an extra branch-list read each turn, the hidden Diff panel still fetches, and six tidy-ups", "", "A few lines each"],
-    ["#605 updated", "Rows 20, 27", "A goal edited while a client was away stays stale. The pull makes it last longer. A fix is committed on a branch in tonight's batch", { badge: { label: "in hand", tone: "success" } }, "Small"],
-    ["#602 updated", "Row 18", "“Show me where this happened” on a consult inside a folded turn pages back through history first. PR #657, from tonight's batch, fixes it with the rest of the issue", { badge: { label: "in hand", tone: "success" } }, "Small"],
-    ["#639 updated", "Row 13", "An open branch picker does not reload after a background fetch. Tonight's batch is fixing the issue's other items; this one is not in its branch, so the issue stays open after that PR", "", "Small"],
-    ["#609 updated", "Rows 21, 23", "Tests that fail only on this host. Four entries went with upstream's test cull; added the `git` shim that loops with a test's wrapper for four minutes, and three build-script tests that time out under load", "", "Small"],
-    ["#597 updated", "Row 10", "`AGENTS.md` has no rule for how Loom's UI strings are written under upstream's new translation library, and still says the database is over 10 GB (it is 5.9 GB)", "", "Its own PR, model-read text"],
-    ["#607 updated", "Row 7", "The standing check each pull makes on upstream's trial phone app (§3)", "", "A minute per pull"],
-    ["#613 updated", "Pull 16's unread checks", "Two still unread: the download token (§2) and a message sent into a running turn during a switch", "", "Minutes each"],
+    ["#653 new", "Row 27", "Editing goal tasks in the web Tasks panel could delete tasks and undo agents' ticks when the panel's copy was out of date", { badge: { label: "fixed on main, #684", tone: "success" } }],
+    ["#605 updated", "Rows 20, 27", "A goal edited while a client was away stayed stale there", { badge: { label: "fixed on main, #660", tone: "success" } }],
+    ["#639 updated", "Row 13", "An open branch picker did not reload after a background fetch; with it, pull 17's nine small gaps", { badge: { label: "fixed on main, #667", tone: "success" } }],
+    ["#659 new", "Rows 6, 11, 12, 14, 16, 17, 19, 24, 25, 26", "Ten small gaps. The one you could meet: “Move to project…” on a workstream root moves the root without its sub-threads. The rest are a few lines each", { badge: { label: "PR #692 open", tone: "info" } }],
+    ["#602 updated", "Row 18", "“Show me where this happened” on a consult inside a folded turn pages back through history first", { badge: { label: "PR #657 open", tone: "info" } }],
+    ["#609 updated", "Rows 21, 23", "Tests that fail only on this host, among them the `git` shim that loops with a test's wrapper for four minutes", { badge: { label: "PR #685 open", tone: "info" } }],
+    ["#597 updated", "Row 10", "`AGENTS.md` says the database is over 10 GB (it is 5.9 GB) and has no rule for how Loom's UI strings are written under upstream's new translation library", { badge: { label: "PR #673 open, in part", tone: "info" } }],
+    { tone: "warning", cells: ["#652 new", "Rows 1, 3, 4, 5", "The checks that wait on your phone or a later event: the phone list, the launcher's next restart, a whole day of pi's cache-warming counts, the first-boot changes as your devices show them", { badge: { label: "phone is yours, §2", tone: "warning" } }] },
+    ["#607 updated", "Row 7", "The standing check each pull makes on upstream's trial phone app (§3)", { badge: { label: "open, standing", tone: "neutral" } }],
+    ["#613 updated", "Pull 16's unread checks", "Two still unread: the download token (§2) and a message sent into a running turn during a switch", { badge: { label: "open, waits on events", tone: "neutral" } }],
   ]}
 />
 
-<Details summary="The other 17 open post-pull issues: unchanged by this pull">
+PR #673 corrects the two stale facts in `AGENTS.md`. The rule for UI strings is proposed in that PR for you to word, so #597 stays open after it.
+
+<Details summary="The other 17 post-pull issues: 7 closed by the overnight batch, 10 open">
+
+Closed on `main` since the deploy:
 
 - #596: keep-awake warnings
-- #598: a behaviour with no test that fails if it breaks; one item left
-- #599: Reply names a tool pi lacks; needs you
-- #600: hub pool and reset time for pi threads
-- #601: Loom chips on their own tooltips
-- #603: Copy thread copies an `app.t3.codes` link
-- #604: wording and doc fixes
-- #606: Compact on a short pi session; in tonight's batch
-- #608: the file-chip lookup's synchronous search
-- #610: the Context panel's tool count; PR #657 from tonight's batch covers it
-- #611 and #637: Escape after Ctrl+F, and the terminal shortcut; in tonight's batch
-- #612: the trace file's short history, still about 25 minutes under load; in tonight's batch
-- #615: a scheduled task's author label; needs you
-- #635 and #636: the two calls in PR #641 (§3)
+- #599: Reply named a tool pi lacks
+- #603 and #604: Copy thread's link, and wording fixes
+- #606: Compact on a short pi session
+- #608: the file-chip lookup freezing the server
 - #638: the Diff picker under 480 px
+
+Open, with a PR from the batch:
+
+- #598: PR #670
+- #600: PR #689
+- #601: PR #682
+- #610: PR #657
+- #611 and #637: PR #665
+- #612: PR #679. The trace file held about 25 minutes when read on the night
+- #615: PR #691
+
+Open, waiting on you in PR #641: #635 and #636.
 
 </Details>
 
 ## 6. Every leftover, with its outcome
 
-<Details summary="All 28 follow-up rows">
+<Details summary="All 28 follow-up rows, and the one your rulings added">
 
 <Table
   filterable
@@ -225,32 +222,33 @@ All carry the `post-pull` label. None needs a ruling beyond the two cards in §2
   rows={[
     ["1", "Nothing ran on a phone", { badge: { label: "yours", tone: "warning" } }, "§2; #652 item 1"],
     ["2", "The Slack bridge moves to Effect 4.2.0", { badge: { label: "done", tone: "success" } }, "§1: connected to Loom and Slack 7 s after the switch, no errors"],
-    ["3", "Pi keeps its 30-minute idle release", { badge: { label: "check waiting", tone: "info" } }, "§1: the direct check passes. A whole day's cache-warming count is on #652 item 3, readable from 9 Dec"],
-    ["4", "Two first-boot changes on your devices", { badge: { label: "check waiting", tone: "info" } }, "§1: on the host both are as predicted. What devices show is on #652 item 4"],
-    ["5", "The launcher code of pulls 17 and 18 has not started", { badge: { label: "check waiting", tone: "info" } }, "Waits on the next restart or reboot; #652 item 2"],
-    ["6", "“Move to project…” on a workstream root splits the workstream", { badge: { label: "issue", tone: "info" } }, "#659 item 1; the refusal is your unanswered ruling's recommendation (§3)"],
-    ["7", "Watch for upstream retiring the current phone app", { badge: { label: "issue", tone: "info" } }, "A standing check, now on #607. Tonight: upstream's store build still uses the current app"],
-    ["8", "Deploys build only the server and web app", { badge: { label: "your ruling", tone: "warning" } }, "§3; not applied, no issue"],
+    ["3", "Pi keeps its 30-minute idle release", { badge: { label: "check waiting", tone: "neutral" } }, "§1: the direct check passes. A whole day's cache-warming count is on #652 item 3, readable from 9 Dec"],
+    ["4", "Two first-boot changes on your devices", { badge: { label: "check waiting", tone: "neutral" } }, "§1: on the host both are as predicted. What devices show is on #652 item 4"],
+    ["5", "The launcher code of pulls 17 and 18 has not started", { badge: { label: "check waiting", tone: "neutral" } }, "Waits on the next restart or reboot; #652 item 2"],
+    ["6", "“Move to project…” on a workstream root splits the workstream", { badge: { label: "open PR", tone: "info" } }, "PR #692; you approved the refusal as a follow-up (§3)"],
+    ["7", "Watch for upstream retiring the current phone app", { badge: { label: "standing check", tone: "neutral" } }, "You accepted it (§3); on #607. Upstream's store build still uses the current app"],
+    ["8", "Deploys build only the server and web app", { badge: { label: "done", tone: "success" } }, "You accepted it; the line was set at 15:19 on 8 Dec (§3)"],
     ["9", "Quoted phrases do not narrow thread search", { badge: { label: "left as is", tone: "neutral" } }, "§4"],
-    ["10", "`AGENTS.md`: the UI-strings rule and a stale database size", { badge: { label: "issue", tone: "info" } }, "#597"],
-    ["11", "The reference copy of Effect is one version behind", { badge: { label: "issue", tone: "info" } }, "#659 item 2"],
-    ["12", "Each Loom turn forces an extra branch-list read", { badge: { label: "issue", tone: "info" } }, "#659 item 3"],
-    ["13", "An open branch picker does not reload after a fetch", { badge: { label: "issue", tone: "info" } }, "#639; not in tonight's branch for that issue"],
-    ["14", "Two Diff-panel differences from upstream", { badge: { label: "issue", tone: "info" } }, "#659 item 4"],
+    ["10", "`AGENTS.md`: the UI-strings rule and a stale database size", { badge: { label: "open PR", tone: "info" } }, "PR #673 for the stale facts; the rule waits on your wording, #597"],
+    ["11", "The reference copy of Effect is one version behind", { badge: { label: "open PR", tone: "info" } }, "PR #692"],
+    ["12", "Each Loom turn forces an extra branch-list read", { badge: { label: "open PR", tone: "info" } }, "PR #692"],
+    ["13", "An open branch picker does not reload after a fetch", { badge: { label: "fixed on main", tone: "success" } }, "PR #667, merged 8 Dec"],
+    ["14", "Two Diff-panel differences from upstream", { badge: { label: "open PR", tone: "info" } }, "PR #692"],
     ["15", "Loom's search rows lag upstream's", { badge: { label: "left as is", tone: "neutral" } }, "§4"],
-    ["16", "Loom's settings tests conflict at every pull", { badge: { label: "issue", tone: "info" } }, "#659 item 5. The row's other half, a test for the search project chip, went in with the pull"],
-    ["17", "A web parser with no caller", { badge: { label: "issue", tone: "info" } }, "#659 item 6"],
-    ["18", "A consult's jump pages back through a folded turn", { badge: { label: "in hand", tone: "success" } }, "PR #657 from tonight's batch; #602"],
-    ["19", "A skipped setup run reads as a failure", { badge: { label: "issue", tone: "info" } }, "#659 item 7; no effect while threads run Full access"],
-    ["20", "A goal edited while a client was away stays stale", { badge: { label: "in hand", tone: "success" } }, "Committed on a branch in tonight's batch, no PR yet; #605"],
-    ["21", "The `git` shim loops with a test's wrapper", { badge: { label: "issue", tone: "info" } }, "#609"],
+    ["16", "Loom's settings tests conflict at every pull", { badge: { label: "open PR", tone: "info" } }, "PR #692. The row's other half, a test for the search project chip, went in with the pull"],
+    ["17", "A web parser with no caller", { badge: { label: "open PR", tone: "info" } }, "PR #692"],
+    ["18", "A consult's jump pages back through a folded turn", { badge: { label: "open PR", tone: "info" } }, "PR #657"],
+    ["19", "A skipped setup run reads as a failure", { badge: { label: "open PR", tone: "info" } }, "PR #692"],
+    ["20", "A goal edited while a client was away stays stale", { badge: { label: "fixed on main", tone: "success" } }, "PR #660, merged 8 Dec"],
+    ["21", "The `git` shim loops with a test's wrapper", { badge: { label: "open PR", tone: "info" } }, "PR #685"],
     ["22", "Spot-check upstream's Usage totals", { badge: { label: "dropped", tone: "neutral" } }, "§4: no figure from before the deploy exists"],
-    ["23", "Three build-script tests time out on this host", { badge: { label: "issue", tone: "info" } }, "#609"],
-    ["24", "Loom's own delete cascade is now redundant", { badge: { label: "issue", tone: "info" } }, "#659 item 8. All 7,324 Loom children in the live database are reached by upstream's cascade"],
-    ["25", "The out-of-workspace file read is an older copy", { badge: { label: "issue", tone: "info" } }, "#659 item 9"],
-    ["26", "A git lookup that runs git every time; a helper with no caller", { badge: { label: "issue", tone: "info" } }, "#659 item 10. The helper is to be deleted, not moved as the row said"],
-    ["27", "The Tasks panel can delete a task it has not seen", { badge: { label: "yours", tone: "warning" } }, "§2; #653"],
+    ["23", "Three build-script tests time out on this host", { badge: { label: "open PR", tone: "info" } }, "PR #685"],
+    ["24", "Loom's own delete cascade is now redundant", { badge: { label: "open PR", tone: "info" } }, "PR #692. All 7,324 Loom children in the live database are reached by upstream's cascade"],
+    ["25", "The out-of-workspace file read is an older copy", { badge: { label: "open PR", tone: "info" } }, "PR #692"],
+    ["26", "A git lookup that runs git every time; a helper with no caller", { badge: { label: "open PR", tone: "info" } }, "PR #692"],
+    ["27", "The Tasks panel can delete a task it has not seen", { badge: { label: "fixed on main", tone: "success" } }, "§2; PR #684, merged 8 Dec"],
     ["28", "The host's Rust compiler is too old for the dev runner's process monitor", { badge: { label: "left as is", tone: "neutral" } }, "§4"],
+    ["29, added 8 Dec", "Pi reads the servers added on the Settings Tools page", { badge: { label: "its own goal", tone: "info" } }, "Your ruling (§3); the goal “Pi reads Settings Tools servers”"],
   ]}
 />
 
