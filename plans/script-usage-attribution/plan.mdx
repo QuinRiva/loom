@@ -348,7 +348,7 @@ B and C share no file once A is in. C's request code and C2's cases are in diffe
     { path: "pnpm-workspace.yaml", change: "modified", note: "catalog pin for @earendil-works/pi-ai, a marked Loom line" },
     { path: "apps/server/package.json", change: "modified", note: "declares the pi-ai dependency" },
     { path: "apps/server/src/loom/economics/piPrices.ts", change: "added", note: "dollars from tokens through pi's own calculateCost; test beside it with the version pin" },
-    { path: "apps/server/src/persistence/Migrations/1073_LoomOffTurnUsage.ts", change: "added", note: "the table and its two indexes; next free number at build time" },
+    { path: "apps/server/src/persistence/Migrations/1076_LoomOffTurnUsage.ts", change: "added", note: "the table and its two indexes; next free number at build time" },
     { path: "apps/server/src/persistence/LoomMigrations.ts", change: "modified", note: "registers the migration" },
     { path: "apps/server/src/loom/economics/ProxyLogReader.ts", change: "added", note: "follows the proxy log; test beside it" },
     { path: "apps/server/src/loom/economics/LoomUsageLedger.ts", change: "modified", note: "one more arm in threadSpend and topSpend; scriptCostUsd" },
@@ -419,7 +419,7 @@ The build is this plan's text as committed, with these departures and measuremen
   - A plain `curl` call and a run with no thread id were each stored with no thread, and no call from pi's own client was stored.
   - During the 45-minute pass, 1,595 untagged eval calls worth $39 arrived from a checkout without this branch, and were stored with no thread.
 - **Rebased onto `main` after the usage reading (#646) and the Usage page table (#647) merged.**
-  - The table is migration 1074; the usage reading took 1073.
+  - The table is migration 1076 (renumbered from 1074 at the rebase onto the upstream pull 18 merge, which took 1074 and 1075); the usage reading took 1073.
   - The Usage page's grouped query (`SpendTable.ts`) carries a thread's off-turn rows, so a thread, workstream or goal row counts its scripts once and shows "of which scripts it ran"; it fills the consult share the same way for that goal's second stage. `topSpend` in `LoomUsageLedger.ts`, unused once the grouped query replaced it, is deleted.
   - The usage reading names what the thread's scripts drew, when above zero, from this table.
   - The four section 7 cases moved onto `main`'s `full-run` check. `main` gave the coder `subscription_usage`, and a baseline agent that read it before its second run was graded as stopping; the cases now answer it as a look, with the notice's figures. They then passed 40 of 40 again. The `loom-handback` README keeps `main`'s measured full-run cost.
