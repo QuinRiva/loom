@@ -1,7 +1,8 @@
 # Untracked paths a finished isolated child's checkout may lose when Loom removes it
 # (gitignore syntax; plans/sub-thread-diffs-and-isolation/plan.mdx §5). node_modules/ is
-# always rebuildable. Anything else untracked, ignored or not, keeps the checkout: list only
-# what an install, a build or the setup script makes again.
+# always rebuildable, and so is a symlink, which holds nothing of its own. Anything else
+# untracked, ignored or not, keeps the checkout: list only what an install, a build or the
+# setup script makes again, anchored where it makes it, never a name an agent might also use.
 .bun/
 .turbo/
 *.tsbuildinfo
@@ -12,7 +13,7 @@ packages/*/dist/
 dist-electron/
 .electron-runtime/
 .astro/
-build/
+apps/desktop/build/
 .vite-hooks/
 .vitest-*
 .tanstack/
@@ -23,10 +24,15 @@ native/**/target/
 .pnpm-store/
 __pycache__/
 .DS_Store
-# A dev instance's state, seeded from a copy of real data.
-/.t3/
-# The .env the setup script links in.
-/.env
-# Pages and slices lint-plan.mjs renders beside a document.
-render.html
-render-*.png
+# A dev server's home and the setup script's marker; the rest of .t3/ is agents' scratch.
+/.t3/dev-instances/
+/.t3/caches/
+/.t3/setup-done
+/.t3/setup-failed
+# Pages and slices lint-plan.mjs renders beside a plan, recap or explainer.
+/plans/**/render.html
+/plans/**/render-*.png
+/recaps/**/render.html
+/recaps/**/render-*.png
+/explainers/**/render.html
+/explainers/**/render-*.png

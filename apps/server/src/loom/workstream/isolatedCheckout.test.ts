@@ -31,7 +31,12 @@ const TestLayer = Layer.mergeAll(
 const READ_ONLY = new Set(["status", "ls-files", "symbolic-ref", "for-each-ref", "merge-base"]);
 
 /** A repository on `main`, pushed to a bare `origin`, with Loom-like ignore and rebuildable lists. */
-const makeRepository = Effect.fn("test.makeRepository")(function* () {
+const makeRepository = Effect.fn("test.makeRepository")(function* (
+  lists: { readonly gitignore: string; readonly rebuildable: string } = {
+    gitignore: "node_modules/\n.artifacts/\ndist/\n*.tsbuildinfo\n",
+    rebuildable: "dist/\n*.tsbuildinfo\n",
+  },
+) {
   const fs = yield* FileSystem.FileSystem;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const directory = yield* fs.makeTempDirectoryScoped({ prefix: "loom-release-" });
@@ -45,11 +50,8 @@ const makeRepository = Effect.fn("test.makeRepository")(function* () {
   yield* run(repo, ["config", "user.name", "Test"]);
   yield* run(repo, ["config", "user.email", "test@example.test"]);
   yield* fs.makeDirectory(`${repo}/.t3code`);
-  yield* fs.writeFileString(
-    `${repo}/.gitignore`,
-    "node_modules/\n.artifacts/\ndist/\n*.tsbuildinfo\n",
-  );
-  yield* fs.writeFileString(`${repo}/.t3code/rebuildable`, "dist/\n*.tsbuildinfo\n");
+  yield* fs.writeFileString(`${repo}/.gitignore`, lists.gitignore);
+  yield* fs.writeFileString(`${repo}/.t3code/rebuildable`, lists.rebuildable);
   yield* fs.writeFileString(`${repo}/app.ts`, "export {};\n");
   yield* run(repo, ["add", "."]);
   yield* run(repo, ["commit", "-m", "base"]);
@@ -92,7 +94,7 @@ const makeRepository = Effect.fn("test.makeRepository")(function* () {
     assert.equal(yield* fs.exists(path), !result.removed);
     return result;
   });
-  return { repo, run, checkout, release, fs };
+  return { directory, repo, run, checkout, release, fs };
 });
 
 it.layer(TestLayer)("releasing an isolated checkout", (it) => {
@@ -164,6 +166,66 @@ it.layer(TestLayer)("releasing an isolated checkout", (it) => {
         });
         yield* run(unpushed, ["branch", "parent", "HEAD"]);
         assert.isTrue(yield* removed(unpushed, "parent"));
+      }),
+    ),
+  );
+
+  it.effect("Loom's own list lets go of what builds and setup make, never what a hand made", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const root = `${import.meta.dirname}/../../../../..`;
+        const { directory, run, checkout, release } = yield* makeRepository({
+          gitignore: yield* fs.readFileString(`${root}/.gitignore`),
+          rebuildable: yield* fs.readFileString(`${root}/.t3code/rebuildable`),
+        });
+        const write = (path: string, file: string) =>
+          fs
+            .makeDirectory(`${path}/${file.slice(0, file.lastIndexOf("/") + 1)}`, {
+              recursive: true,
+            })
+            .pipe(Effect.andThen(fs.writeFileString(`${path}/${file}`, "made")));
+        const removed = (path: string) => Effect.map(release(path), (result) => result.removed);
+
+        // What an agent or a person made by hand: scratch in .t3, a .env, a build folder, evidence.
+        for (const file of [
+          ".t3/perf-before/run.json",
+          ".env",
+          "docs/build/notes.md",
+          "evidence/render-1.png",
+        ]) {
+          const path = yield* checkout();
+          yield* write(path, file);
+          assert.deepEqual(yield* release(path), {
+            removed: false,
+            reason: `untracked files are not on the rebuildable list, such as ${file}`,
+          });
+        }
+        // A tracked file edited where `git status` cannot see it.
+        for (const flag of ["--assume-unchanged", "--skip-worktree"]) {
+          const path = yield* checkout();
+          yield* run(path, ["update-index", flag, "app.ts"]);
+          yield* fs.writeFileString(`${path}/app.ts`, "export const local = 1;\n");
+          assert.equal(yield* run(path, ["status", "--porcelain"]), "");
+          assert.isFalse(yield* removed(path));
+        }
+
+        // What a dev server, the setup script, a desktop build and lint-plan.mjs make.
+        const generated = yield* checkout();
+        for (const file of [
+          ".t3/dev-instances/13773/userdata/statev2.sqlite",
+          ".t3/caches/pi.json",
+          ".t3/setup-done",
+          "apps/desktop/build/x64/t3-apple-speech",
+          "plans/demo/render.html",
+          "plans/demo/render-1.png",
+        ])
+          yield* write(generated, file);
+        // The setup script links the main checkout's .env; removal takes the link, not the file.
+        yield* write(directory, "main.env");
+        yield* fs.symlink(`${directory}/main.env`, `${generated}/.env`);
+        assert.isTrue(yield* removed(generated));
+        assert.equal(yield* fs.readFileString(`${directory}/main.env`), "made");
       }),
     ),
   );
