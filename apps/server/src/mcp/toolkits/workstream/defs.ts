@@ -96,6 +96,12 @@ const childFields = {
   anchorTaskId: optionalText(
     `The goal task this child owns, with its subtree, from the trailing '(id)' of a ${t("goal_task_list")} line. Anchor a child whose work is a task in the tree; leave a reviewer or a researcher unbound. When you are anchored yourself, only your own anchor or a task beneath it.`,
   ),
+  isolation: Schema.optionalKey(
+    described(
+      Schema.Literals(["worktree"]),
+      "'worktree' gives this child its own checkout and branch instead of this worktree, created when it launches from the project's main branch as the remote has it then, so it holds nothing you have committed on this branch or left uncommitted here. Set it when the child's work is independent of its siblings' and will land as its own pull request. Omit it, as for most children, when the work builds on what you or its siblings write here: an isolated child's checkout has none of those commits, and each one costs a full checkout and dependency install. Its work reaches you only as commits on its branch and nothing merges them here, so say in its brief whether it opens a pull request or leaves the branch for you. A path you give it inside this worktree is read as the same file in its own checkout, and as the file here when its own checkout has none. Children it spawns, and a gate on it, work in its checkout.",
+    ),
+  ),
   taskShape: Schema.optionalKey(
     described(
       Schema.Literals(["explore", "thorough", "mechanical"]),
@@ -136,6 +142,7 @@ const scaffoldNodeFields = {
   ),
   forkFrom: optionalText(`${asSpawn("forkFrom")} By key or \`thread:<id>\`.`),
   anchorTaskId: optionalText(asSpawn("anchorTaskId")),
+  isolation: Schema.optionalKey(described(Schema.Literals(["worktree"]), asSpawn("isolation"))),
   taskShape: Schema.optionalKey(
     described(Schema.Literals(["explore", "thorough", "mechanical"]), asSpawn("taskShape")),
   ),

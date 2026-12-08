@@ -5,7 +5,13 @@
  * all-or-nothing, and the child's V2 row is an explicit field list.
  */
 import { assert, it } from "@effect/vitest";
-import { CommandId, type OrchestrationV2AppThread, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  MessageId,
+  type OrchestrationV2AppThread,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -270,6 +276,52 @@ it.layer(LoomOrchestratorTestLayer)("Loom spawn and scaffold", (it) => {
           }),
         );
         assert.include(causeOf(provider), "MCP layer or the server");
+      }),
+  );
+
+  it.effect(
+    "an isolated child is created without its parent's checkout and runs nothing before its own exists",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* LoomStoreV2;
+        const parent = ThreadId.make("isolated-spawn-parent");
+        const child = ThreadId.make("isolated-spawn-child");
+        yield* seedThread({ threadId: parent });
+        const result = yield* spawnChild({
+          parentThreadId: parent,
+          threadId: child,
+          isolation: "worktree",
+          branch: "t3/parent-branch",
+          worktreePath: "/worktrees/parent",
+        });
+        const created = result.storedEvents.find(
+          (stored) => stored.event.type === "thread.created",
+        )!.event.payload as OrchestrationV2AppThread;
+        assert.isNull(created.branch);
+        assert.isNull(created.worktreePath);
+        assert.equal((yield* store.getWorkstream(child))?.isolation, "worktree");
+
+        const message = (id: string, createdBy: "user" | "agent") =>
+          dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(id),
+            threadId: child,
+            messageId: MessageId.make(`message:${id}`),
+            text: "Start now.",
+            attachments: [],
+            createdBy,
+            creationSource: createdBy === "user" ? "web" : "server",
+            dispatchMode: { type: "queue_after_active" },
+          }).pipe(Effect.flip);
+        assert.include(
+          causeOf(yield* message("command:isolated-human", "user")),
+          "has not launched yet",
+        );
+        assert.equal(
+          (yield* message("server:isolated-wake", "agent"))._tag,
+          "LoomDispatchDeferredError",
+        );
+        assert.isNull((yield* store.getWorkstream(child))?.kickoffAt);
       }),
   );
 });

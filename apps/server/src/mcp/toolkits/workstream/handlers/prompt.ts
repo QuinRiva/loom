@@ -11,11 +11,22 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import { readWorkstreamBriefAt, writeWorkstreamBrief } from "../../../../loom/workstream/brief.ts";
+import { unmadeCheckoutRun } from "../../../../orchestration-v2/Orchestrator.loom.ts";
+import * as Orchestrator from "../../../../orchestration-v2/Orchestrator.ts";
+import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
 import { authoriseTarget, type WorkstreamCaller } from "../authorisation.ts";
 import { LoomToolError, type LoomToolInput } from "../defs.ts";
 import { agentToolName as t } from "../families.ts";
 import { requestKey, stableCommandId } from "../idempotency.ts";
-import { asToolError, childrenOf, committed, dispatch, fail, nowIso } from "./shared.ts";
+import {
+  asToolError,
+  childrenOf,
+  committed,
+  dispatch,
+  fail,
+  nowIso,
+  requireShell,
+} from "./shared.ts";
 
 const AMENDMENT_HEADING =
   "Amendment from your parent orchestrator, added after the brief above was written:";
@@ -76,6 +87,23 @@ export const workstreamPrompt = Effect.fn("LoomToolkit.workstreamPrompt")(functi
     return `Added your message to the brief of Workstream child ${threadId} as an amendment; it has not started (${blocker ?? "its launch is pending"}) and reads the brief with your amendment as its first turn when it launches.`;
   }
 
+  // An isolated child runs nothing before its checkout exists. Behind a launch that failed or was
+  // stopped, the message queues and the launch is retried; while one is under way it cannot land.
+  const failedLaunch =
+    row.isolation === null || (yield* requireShell(threadId)).worktreePath !== null
+      ? null
+      : (unmadeCheckoutRun(
+          (yield* asToolError(
+            Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
+              orchestrator.getThreadRecords(threadId, ["runs"]),
+            ),
+          )).runs,
+        ) ?? "launching");
+  if (failedLaunch === "launching")
+    return yield* fail(
+      `Child ${threadId} has not launched yet: its own checkout is still being made, or its launch is about to be retried after a restart. Prompt it again once it is running.`,
+    );
+
   const id = yield* requestKey(undefined);
   const runs = committed(
     yield* dispatch({
@@ -93,6 +121,18 @@ export const workstreamPrompt = Effect.fn("LoomToolkit.workstreamPrompt")(functi
     }),
     "run.created",
   );
+  if (failedLaunch !== null) {
+    yield* asToolError(
+      Effect.flatMap(ThreadLaunchService.ThreadLaunchService, (launches) =>
+        launches.retryPreparation({
+          commandId: CommandId.make(`server:loom:isolated-retry:${failedLaunch.id}:${id}`),
+          threadId,
+          runId: failedLaunch.id,
+        }),
+      ),
+    );
+    return `Retried the launch of Workstream child ${threadId}, whose own checkout had not been made; your prompt is queued and runs once it has started.`;
+  }
   return `Sent prompt to Workstream child ${threadId} (${
     runs.length === 0
       ? "steered into its running turn"

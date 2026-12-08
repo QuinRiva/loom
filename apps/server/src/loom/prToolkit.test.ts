@@ -232,6 +232,7 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
         creationSource: "mcp",
         parent: parentThread,
         root: parentThread,
+        isolated: false,
         now,
       });
       yield* writeEvents([

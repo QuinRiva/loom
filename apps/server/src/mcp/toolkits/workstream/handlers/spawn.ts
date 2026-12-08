@@ -19,6 +19,8 @@ import {
   anchorError,
   gateReworkRefs,
   gateRoutes,
+  isolatedGateError,
+  isolationRepositoryError,
   nodeShapeError,
   trimmed,
   withImpliedEdges,
@@ -70,6 +72,14 @@ export const workstreamSpawn = Effect.fn("LoomToolkit.workstreamSpawn")(function
         };
   // Deduped after resolution: `x` and `thread:x` pass the shape check as two references.
   const gateRework = [...new Set(gateReworkRefs(input.gate).map(childRef))];
+  const isolationRejection =
+    isolatedGateError(
+      gateRework,
+      (id) => children.some((child) => child.threadId === id && child.isolation !== null),
+      NOTHING,
+    ) ??
+    (yield* isolationRepositoryError(parent.projectId, input.isolation !== undefined, NOTHING));
+  if (isolationRejection !== undefined) return yield* fail(isolationRejection);
   const edges = withImpliedEdges({
     blockedBy: (input.blockedBy ?? []).map(childRef),
     gateRework,
@@ -112,6 +122,7 @@ export const workstreamSpawn = Effect.fn("LoomToolkit.workstreamSpawn")(function
     spawnGeneration: parent.activeRunId ?? threadId,
     ...(forkFrom === undefined ? {} : { forkFromThreadId: forkFrom }),
     ...(input.humanLed === true ? { humanLed: true } : {}),
+    ...(input.isolation === undefined ? {} : { isolation: input.isolation }),
   });
   return appendWarnings(`Spawned Workstream sub-thread ${threadId}: ${title}`, [
     ...edges.warnings,

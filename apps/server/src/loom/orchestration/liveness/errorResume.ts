@@ -2,10 +2,11 @@
  * The liveness sweep's one resume after a provider failure, and failure predicates shared with
  * State A and the quiescence rail. A leaf module so `quiescence.ts` can import it without a cycle.
  */
-import type {
-  LoomThreadWorkstream,
-  OrchestrationV2Run,
-  OrchestrationV2ThreadShell,
+import {
+  type LoomThreadWorkstream,
+  ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  type OrchestrationV2Run,
+  type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
@@ -42,13 +43,15 @@ const ERROR_RESUME_MESSAGE_ID = /^message:server:loom:error-resume:/;
 /**
  * The latest run failed on a provider error and still owes its one resume: it was not itself a
  * resume (persisted `userMessageId`, so a restart cannot grant a second), and nothing else owns the
- * thread: no flag, outcome, later submit, open request, archive, settle or later run.
+ * thread: no flag, outcome, later submit, open request, archive, settle or later run. A launch that
+ * failed making its checkout never ran a turn to resume: retrying the launch is the parent's move.
  */
 export const awaitsErrorResume = (
   shell: Pick<
     OrchestrationV2ThreadShell,
     | "status"
     | "lastErrorClass"
+    | "lastErrorCode"
     | "latestRunId"
     | "latestRunCompletedAt"
     | "updatedAt"
@@ -62,6 +65,7 @@ export const awaitsErrorResume = (
   const failed = runs.find((run) => run.id === shell.latestRunId);
   return (
     isFailedSession(shell) &&
+    shell.lastErrorCode !== ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE &&
     !submitSupersedesFailure(ws, shell) &&
     ws.attention.length === 0 &&
     ws.outcome === null &&

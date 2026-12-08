@@ -315,6 +315,22 @@ export const loomQueuedTurnAttentionClear = Effect.fn("Orchestrator.loomQueuedTu
 );
 
 /**
+ * Upstream's `worktreeMissingRun`: the latest run is a worktree launch that failed or was stopped
+ * before it started, behind which upstream queues a message and whose retry carries it along.
+ */
+export const unmadeCheckoutRun = (runs: ReadonlyArray<OrchestrationV2Run>) => {
+  const latest = runs.reduce<OrchestrationV2Run | undefined>(
+    (found, run) => (found === undefined || run.ordinal > found.ordinal ? run : found),
+    undefined,
+  );
+  return (latest?.status === "failed" || latest?.status === "interrupted") &&
+    latest.startedAt === null &&
+    latest.workspacePreparation?.type === "worktree"
+    ? latest
+    : undefined;
+};
+
+/**
  * The target thread's own rules for an accepted message, called once the delivery mode is final
  * so `startsNow` covers upstream's and Loom's steer conversions. Emits only on `command.threadId`.
  * Rule 0 is `loomContinuationVetoed`, before upstream's unsettle; supersede runs post-commit.
@@ -323,6 +339,8 @@ export const loomTurnStartRules = Effect.fn("loom.turnStartRules")(function* (in
   readonly command: MessageDispatch;
   readonly loom: LoomMessageFields;
   readonly workstream: LoomThreadWorkstream;
+  readonly worktreePath: string | null;
+  readonly runs: ReadonlyArray<OrchestrationV2Run>;
   readonly startsNow: boolean;
   readonly loomStore: LoomStoreV2["Service"];
   readonly emit: Emit;
@@ -334,6 +352,26 @@ export const loomTurnStartRules = Effect.fn("loom.turnStartRules")(function* (in
   if (workstream.deletedAt !== null || workstream.archivedAt !== null) {
     return yield* fail(
       `Thread ${command.threadId} is ${workstream.deletedAt !== null ? "deleted" : "archived"}.`,
+    );
+  }
+  // 1b. An isolated thread runs nothing before its launch makes its checkout: the turn would start
+  //     in the project's main folder. Its launch (`defer_start`) passes, and so does a message
+  //     upstream queues behind a failed or stopped launch, which a retry carries along.
+  if (
+    workstream.isolation !== null &&
+    input.worktreePath === null &&
+    command.dispatchMode.type !== "defer_start" &&
+    unmadeCheckoutRun(input.runs) === undefined
+  ) {
+    if (isServerCommand(command))
+      return yield* new LoomDispatchDeferredError({
+        commandId: command.commandId,
+        commandType: command.type,
+        threadId: command.threadId,
+        reason: "its own checkout is not made yet",
+      });
+    return yield* fail(
+      `Thread ${command.threadId} has not launched yet: its own checkout and branch are made when it launches, and nothing runs before then.`,
     );
   }
   const now = yield* DateTime.now;
@@ -504,6 +542,8 @@ export const makeLoomChildThread = (input: {
     OrchestrationV2AppThread,
     "projectId" | "runtimeMode" | "interactionMode" | "branch" | "worktreePath"
   >;
+  /** Spawned with its own checkout: no branch or path until its launch makes them (upstream reuses a recorded one). */
+  readonly isolated: boolean;
   readonly now: DateTime.Utc;
 }): OrchestrationV2AppThread => {
   const shared = input.parent ?? input.root;
@@ -517,8 +557,8 @@ export const makeLoomChildThread = (input: {
     modelSelection: input.modelSelection,
     runtimeMode: shared.runtimeMode,
     interactionMode: shared.interactionMode,
-    branch: shared.branch,
-    worktreePath: shared.worktreePath,
+    branch: input.isolated ? null : shared.branch,
+    worktreePath: input.isolated ? null : shared.worktreePath,
     activeProviderThreadId: null,
     lineage:
       input.parent === null
@@ -1180,6 +1220,7 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
         creationSource: command.creationSource,
         parent: context?.parent ?? null,
         root: command,
+        isolated: command.isolation !== undefined,
         now,
       });
       yield* emit({
@@ -1206,6 +1247,7 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
         forkFromThreadId: command.forkFromThreadId ?? null,
         continuesThreadId: command.continuesThreadId ?? null,
         ...(command.humanLed === true ? { humanLed: true } : {}),
+        ...(command.isolation === undefined ? {} : { isolation: command.isolation }),
       });
       return {};
     }
@@ -1233,6 +1275,7 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
           creationSource: "mcp",
           parent,
           root: parent,
+          isolated: node.isolation !== undefined,
           now,
         });
         yield* emit({
@@ -1258,6 +1301,7 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
           spawnGeneration: node.spawnGeneration ?? null,
           forkFromThreadId: node.forkFromThreadId ?? null,
           continuesThreadId: null,
+          ...(node.isolation === undefined ? {} : { isolation: node.isolation }),
         });
       }
       return {};

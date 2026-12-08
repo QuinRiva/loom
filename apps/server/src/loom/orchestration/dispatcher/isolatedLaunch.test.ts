@@ -1,0 +1,430 @@
+/**
+ * An isolated child's launch on the real orchestrator, dispatcher, launch service and git, over a
+ * temporary repository with a bare remote: its own checkout of the remote's main branch, a gate
+ * joining it, two launches at a time, restart relaunch, and a failed launch retried by a prompt.
+ */
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { assert, it } from "@effect/vitest";
+import { CommandId, EventId, ProjectId, ThreadId } from "@t3tools/contracts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
+
+import * as ServerConfig from "../../../config.ts";
+import * as GitManager from "../../../git/GitManager.ts";
+import * as GitWorkflowService from "../../../git/GitWorkflowService.ts";
+import * as CheckpointStore from "../../../checkpointing/CheckpointStore.ts";
+import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
+import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
+import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
+import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
+import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
+import * as ProjectService from "../../../project/ProjectService.ts";
+import * as ProjectSetupScriptRunner from "../../../project/ProjectSetupScriptRunner.ts";
+import * as WorktreeSetupTracker from "../../../project/WorktreeSetupTracker.ts";
+import * as ProviderRegistryMock from "../../../provider/testUtils/providerRegistryMock.ts";
+import * as ServerSettings from "../../../serverSettings.ts";
+import * as TerminalManager from "../../../terminal/Manager.ts";
+import * as TextGeneration from "../../../textGeneration/TextGeneration.ts";
+import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
+import * as VcsDriverRegistry from "../../../vcs/VcsDriverRegistry.ts";
+import * as VcsProcess from "../../../vcs/VcsProcess.ts";
+import * as TaskFolders from "../../../workspace/TaskFolders.ts";
+import { LoomStoreV2 } from "../../projection/LoomStore.ts";
+import {
+  awaitStoredEvent,
+  dispatch,
+  spawnChild,
+  testModelSelection,
+  writeEvents,
+} from "../../testkit/loomOrchestratorLayer.ts";
+import { controlMessage, kickoffCommandId } from "./controlMessage.ts";
+import { HandoffDuplicateJudge } from "../../handoff/handoffDuplicates.ts";
+import { LoomThreadConsult } from "../../workstream/consult.ts";
+import {
+  callAs,
+  makeHandlerTestLayer,
+} from "../../../mcp/toolkits/workstream/handlers/handlers.testkit.ts";
+import { WorkstreamDispatcher, WorkstreamDispatcherLive } from "./WorkstreamDispatcher.ts";
+
+const Platform = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
+const ConfigLayer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-loom-isolated-" }).pipe(
+  Layer.provide(Platform),
+);
+const GitLayer = GitWorkflowService.layer.pipe(
+  Layer.provide(
+    Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({
+      resolve: () => Effect.succeed({ kind: "git" } as VcsDriverRegistry.VcsDriverHandle),
+      detect: () => Effect.succeed({ kind: "git" } as VcsDriverRegistry.VcsDriverHandle),
+    }),
+  ),
+  // GitManager's worktree creation is the driver's; the project's main folder is on `main` here.
+  Layer.provide(
+    Layer.effect(
+      GitManager.GitManager,
+      Effect.map(GitVcsDriver.GitVcsDriver, (git) =>
+        GitManager.GitManager.of({
+          createWorktree: git.createWorktree,
+          updateWorktreeSubmodules: () => Effect.void,
+          localStatus: () => Effect.succeed({ refName: "main" } as never),
+          invalidateLocalStatus: () => Effect.void,
+          invalidateRemoteStatus: () => Effect.void,
+          invalidateStatus: () => Effect.void,
+        } as unknown as GitManager.GitManager["Service"]),
+      ),
+    ),
+  ),
+  Layer.provideMerge(GitVcsDriver.layer),
+  Layer.provide(VcsProcess.layer),
+);
+const LaunchLayer = ThreadLaunchService.layer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      WorktreeSetupTracker.layer,
+      Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({ get: () => Effect.succeed(null) }),
+      Layer.mock(TerminalManager.TerminalManager)({ close: () => Effect.void }),
+      Layer.mock(CheckpointStore.CheckpointStore)({
+        isGitRepository: () => Effect.succeed(true),
+      }),
+      Layer.succeed(ProjectSetupScriptRunner.ProjectSetupScriptRunner, {
+        runForThread: () => Effect.succeed({ status: "no-script" as const }),
+      }),
+      Layer.mock(TextGeneration.TextGeneration)({
+        generateBranchName: () => Effect.succeed({ branch: "isolated-work" }),
+        generateThreadTitle: () => Effect.succeed({ title: "Isolated work" }),
+      }),
+      ProviderRegistryMock.layer(),
+      Layer.mock(TaskFolders.TaskFolders)({ plan: () => Effect.succeed(null) }),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        namedProjectsRoot: "/projects",
+        isScratchProject: () => Effect.succeed(false),
+        folderForThread: () => Effect.succeedNone,
+      }),
+      IdAllocator.layer,
+      ProjectionStore.layer,
+    ),
+  ),
+);
+/** The real launch service and git, as the stubbed services of the handler test layer. */
+const TestLayer = WorkstreamDispatcherLive.pipe(
+  // The repositories here are made with the same git driver the launch uses.
+  Layer.provideMerge(
+    GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer), Layer.provide(ConfigLayer)),
+  ),
+  Layer.provideMerge(
+    makeHandlerTestLayer(
+      Layer.mergeAll(
+        LaunchLayer,
+        Layer.mock(HandoffDuplicateJudge)({}),
+        Layer.mock(LoomThreadConsult)({}),
+      ).pipe(
+        Layer.provideMerge(GitLayer),
+        Layer.provide(ConfigLayer),
+        Layer.provide(ServerSettings.layerTest()),
+      ),
+    ),
+  ),
+);
+
+const runPass = Effect.flatMap(WorkstreamDispatcher, (dispatcher) => dispatcher.runPass);
+const projectionOf = (threadId: ThreadId) =>
+  Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
+    orchestrator.getThreadProjection(threadId),
+  );
+const shellOf = (threadId: ThreadId) =>
+  Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
+    Effect.map(orchestrator.getThreadShell(threadId), (shell) => shell!),
+  );
+
+/** A repository on `main` pushed to a bare `origin`, plus a commit that exists only locally. */
+const makeRepository = Effect.fn("test.makeRepository")(function* (label: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const git = yield* GitVcsDriver.GitVcsDriver;
+  const directory = yield* fs.makeTempDirectoryScoped({ prefix: `loom-isolated-${label}-` });
+  const repo = `${directory}/repo`;
+  const remote = `${directory}/remote.git`;
+  yield* fs.makeDirectory(repo);
+  const run = (cwd: string, args: ReadonlyArray<string>) =>
+    Effect.map(git.execute({ operation: "isolated-launch-test", cwd, args: [...args] }), (result) =>
+      result.stdout.trim(),
+    );
+  yield* run(repo, ["init", "-b", "main"]);
+  yield* run(repo, ["config", "user.name", "Test"]);
+  yield* run(repo, ["config", "user.email", "test@example.test"]);
+  yield* run(repo, ["commit", "--allow-empty", "-m", "on the remote"]);
+  yield* run(repo, ["init", "--bare", remote]);
+  yield* run(repo, ["remote", "add", "origin", remote]);
+  yield* run(repo, ["push", "-u", "origin", "main"]);
+  const remoteHead = yield* run(repo, ["rev-parse", "HEAD"]);
+  yield* fs.writeFileString(`${repo}/plan.md`, "the parent's plan\n");
+  yield* run(repo, ["add", "plan.md"]);
+  yield* run(repo, ["commit", "-m", "only on the parent's branch"]);
+  const localHead = yield* run(repo, ["rev-parse", "HEAD"]);
+  return { directory, repo, remote, remoteHead, localHead, run };
+});
+
+/** A project at `repo`, a root thread working in it, and a brief file for its children. */
+const seedProject = Effect.fn("test.seedProject")(function* (label: string, repo: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const projectId = ProjectId.make(`project:isolated-${label}`);
+  yield* (yield* ProjectService.ProjectService).create({
+    commandId: CommandId.make(`command:isolated-project:${label}`),
+    projectId,
+    title: `Isolated ${label}`,
+    workspaceRoot: repo,
+  });
+  const root = ThreadId.make(`isolated-root-${label}`);
+  yield* dispatch({
+    type: "thread.create",
+    createdBy: "user",
+    creationSource: "web",
+    commandId: CommandId.make(`command:isolated-root:${label}`),
+    threadId: root,
+    projectId,
+    title: `Root ${label}`,
+    modelSelection: testModelSelection,
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    branch: "main",
+    worktreePath: repo,
+  });
+  const brief = `${repo}/../brief-${label}.md`;
+  yield* fs.writeFileString(brief, "Fix one independent issue.\n");
+  return { projectId, root, brief };
+});
+
+const launched = (threadId: ThreadId) =>
+  awaitStoredEvent({
+    afterSequence: 0,
+    threadId,
+    predicate: (event) =>
+      event.type === "run.updated" &&
+      (event.payload.status === "starting" || event.payload.status === "failed"),
+  });
+
+it.layer(TestLayer)("isolated child launch", (it) => {
+  it.effect(
+    "launches into its own checkout of the remote's main branch; its gate joins that checkout",
+    () =>
+      Effect.gen(function* () {
+        const { repo, remoteHead, localHead, run } = yield* makeRepository("launch");
+        const { projectId, root, brief } = yield* seedProject("launch", repo);
+        const child = ThreadId.make("isolated-child-launch");
+        const reviewer = ThreadId.make("isolated-reviewer-launch");
+        yield* spawnChild({
+          parentThreadId: root,
+          threadId: child,
+          projectId,
+          isolation: "worktree",
+          kickoffBriefPath: brief,
+          branch: "main",
+          worktreePath: repo,
+        });
+        yield* spawnChild({
+          parentThreadId: root,
+          threadId: reviewer,
+          projectId,
+          role: "reviewer",
+          blockedBy: [child],
+          routes: [
+            { on: ["needs_rework"], kind: "loop", to: child, maxRounds: 2 },
+            { on: ["clean", "fixed_inline"], kind: "resolve" },
+          ],
+          kickoffBriefPath: brief,
+          branch: "main",
+          worktreePath: repo,
+        });
+        const created = yield* shellOf(child);
+        assert.isNull(created.branch);
+        assert.isNull(created.worktreePath);
+        assert.equal((yield* (yield* LoomStoreV2).getWorkstream(child))?.isolation, "worktree");
+
+        yield* runPass;
+        const started = yield* launched(child);
+        assert.equal(started.type === "run.updated" ? started.payload.status : null, "starting");
+
+        const shell = yield* shellOf(child);
+        assert.isNotNull(shell.worktreePath);
+        assert.notEqual(shell.worktreePath, repo);
+        assert.isNotNull(shell.branch);
+        assert.notEqual(shell.branch, "main");
+        const worktree = shell.worktreePath!;
+        assert.equal(yield* run(worktree, ["rev-parse", "HEAD"]), remoteHead);
+        assert.isFalse(yield* (yield* FileSystem.FileSystem).exists(`${worktree}/plan.md`));
+        // The parent's checkout and branch are untouched.
+        assert.equal(yield* run(repo, ["rev-parse", "HEAD"]), localHead);
+        assert.equal(yield* run(repo, ["status", "--porcelain"]), "");
+        assert.equal((yield* shellOf(root)).worktreePath, repo);
+
+        // The reviewer starts once its target is done, and moves into the child's checkout first.
+        yield* dispatch({
+          type: "thread.outcome.set",
+          commandId: CommandId.make("command:isolated-child-done"),
+          threadId: child,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          outcome: "done",
+        });
+        yield* runPass;
+        const joined = yield* shellOf(reviewer);
+        assert.equal(joined.worktreePath, worktree);
+        assert.equal(joined.branch, shell.branch);
+        assert.isNotNull((yield* (yield* LoomStoreV2).getWorkstream(reviewer))?.kickoffAt);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("a launch whose fetch cannot be served fails and flags the child error", () =>
+    Effect.gen(function* () {
+      const { repo, remote, run } = yield* makeRepository("offline");
+      // The remote is unreachable and nothing of it was ever fetched.
+      yield* run(repo, ["remote", "set-url", "origin", `${repo}/../missing.git`]);
+      yield* run(repo, ["update-ref", "-d", "refs/remotes/origin/main"]);
+      const { projectId, root, brief } = yield* seedProject("offline", repo);
+      const child = ThreadId.make("isolated-child-offline");
+      yield* spawnChild({
+        parentThreadId: root,
+        threadId: child,
+        projectId,
+        isolation: "worktree",
+        kickoffBriefPath: brief,
+      });
+      yield* runPass;
+      const ended = yield* launched(child);
+      assert.equal(ended.type === "run.updated" ? ended.payload.status : null, "failed");
+      assert.isNull((yield* shellOf(child)).worktreePath);
+      yield* runPass;
+      assert.deepEqual((yield* (yield* LoomStoreV2).getWorkstream(child))?.attention, ["error"]);
+
+      // The parent's prompt queues behind the failed launch and retries it, now the remote answers.
+      yield* run(repo, ["remote", "set-url", "origin", remote]);
+      const prompted = yield* callAs(root, "workstream_prompt", {
+        threadId: child,
+        message: "The remote is back; carry on.",
+      });
+      assert.isFalse(prompted.isError, prompted.text);
+      assert.include(prompted.text, "Retried the launch");
+      yield* awaitStoredEvent({
+        afterSequence: 0,
+        threadId: child,
+        predicate: (event) => event.type === "run.updated" && event.payload.status === "starting",
+      });
+      assert.isNotNull((yield* shellOf(child)).worktreePath);
+      const { runs } = yield* projectionOf(child);
+      assert.deepEqual(
+        runs.map((candidate) => candidate.status),
+        ["starting", "queued"],
+      );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a launch whose fetch fails starts from the remote-tracking ref it already has", () =>
+    Effect.gen(function* () {
+      const { repo, remoteHead, run } = yield* makeRepository("stale");
+      yield* run(repo, ["remote", "set-url", "origin", `${repo}/../missing.git`]);
+      const { projectId, root, brief } = yield* seedProject("stale", repo);
+      const child = ThreadId.make("isolated-child-stale");
+      yield* spawnChild({
+        parentThreadId: root,
+        threadId: child,
+        projectId,
+        isolation: "worktree",
+        kickoffBriefPath: brief,
+      });
+      yield* runPass;
+      const ended = yield* launched(child);
+      assert.equal(ended.type === "run.updated" ? ended.payload.status : null, "starting");
+      const worktree = (yield* shellOf(child)).worktreePath!;
+      assert.equal(yield* run(worktree, ["rev-parse", "HEAD"]), remoteHead);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("launches two isolated children at a time; the third waits for a later pass", () =>
+    Effect.gen(function* () {
+      const { repo } = yield* makeRepository("fanout");
+      const { projectId, root, brief } = yield* seedProject("fanout", repo);
+      const children = ["a", "b", "c"].map((key) => ThreadId.make(`isolated-fanout-${key}`));
+      for (const threadId of children)
+        yield* spawnChild({
+          parentThreadId: root,
+          threadId,
+          projectId,
+          isolation: "worktree",
+          kickoffBriefPath: brief,
+        });
+      yield* runPass;
+      const runCounts = yield* Effect.forEach(children, (threadId) =>
+        Effect.map(projectionOf(threadId), (projection) => projection.runs.length),
+      );
+      assert.deepEqual(runCounts, [1, 1, 0]);
+      yield* Effect.forEach(children.slice(0, 2), (threadId) => launched(threadId));
+      yield* runPass;
+      const third = yield* launched(children[2]!);
+      assert.equal(third.type === "run.updated" ? third.payload.status : null, "starting");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "a launch a restart cancelled is relaunched with its kickoff; a stopped one stays stopped",
+    () =>
+      Effect.gen(function* () {
+        const { repo, remoteHead, run } = yield* makeRepository("restart");
+        const { projectId, root, brief } = yield* seedProject("restart", repo);
+        const [cut, stopped] = ["cut", "stopped"].map((key) =>
+          ThreadId.make(`isolated-restart-${key}`),
+        );
+        for (const [threadId, status] of [
+          [cut!, "cancelled"],
+          [stopped!, "interrupted"],
+        ] as const) {
+          yield* spawnChild({
+            parentThreadId: root,
+            threadId,
+            projectId,
+            isolation: "worktree",
+            kickoffBriefPath: brief,
+          });
+          // The kickoff landed and the server went down before its checkout was begun.
+          yield* dispatch({
+            ...controlMessage({
+              threadId,
+              id: kickoffCommandId(threadId),
+              tier: "steered",
+              origin: "kickoff",
+              text: `Kickoff of ${threadId}`,
+            }),
+            dispatchMode: {
+              type: "defer_start",
+              workspaceStrategy: { type: "worktree", baseRef: "main", startFromOrigin: true },
+            },
+          });
+          const preparing = (yield* projectionOf(threadId)).runs[0]!;
+          assert.equal(preparing.status, "preparing");
+          yield* writeEvents([
+            {
+              id: EventId.make(`event:isolated-restart:${threadId}`),
+              type: "run.updated",
+              threadId,
+              runId: preparing.id,
+              occurredAt: yield* DateTime.now,
+              payload: { ...preparing, status, completedAt: yield* DateTime.now },
+            },
+          ]);
+        }
+        yield* runPass;
+        const relaunched = (yield* projectionOf(cut!)).messages;
+        assert.deepEqual(
+          relaunched.map((message) => message.text),
+          [`Kickoff of ${cut}`, `Kickoff of ${cut}`],
+        );
+        yield* launched(cut!);
+        assert.equal(
+          yield* run((yield* shellOf(cut!)).worktreePath!, ["rev-parse", "HEAD"]),
+          remoteHead,
+        );
+        assert.lengthOf((yield* projectionOf(stopped!)).runs, 1);
+        assert.isNull((yield* shellOf(stopped!)).worktreePath);
+      }).pipe(Effect.scoped),
+  );
+});

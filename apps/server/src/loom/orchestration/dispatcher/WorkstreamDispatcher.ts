@@ -38,6 +38,9 @@ import {
   OrchestratorV2,
   type OrchestratorV2Error,
 } from "../../../orchestration-v2/Orchestrator.ts";
+import type { GitWorkflowService } from "../../../git/GitWorkflowService.ts";
+import type { ThreadLaunchService } from "../../../orchestration-v2/ThreadLaunchService.ts";
+import type { ProjectService } from "../../../project/ProjectService.ts";
 import { forkParked } from "../../../serverActivation.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import { type LoomStoreError, LoomStoreV2 } from "../../projection/LoomStore.ts";
@@ -59,6 +62,15 @@ import {
 } from "./controlMessage.ts";
 import type { DigestExtra } from "./digest.ts";
 import { makeGateLegComposer } from "./gateLegs.ts";
+import {
+  adoptCheckout,
+  followUpIsolatedLaunch,
+  ISOLATED_LAUNCHES_AT_ONCE,
+  joinedCheckoutOf,
+  launchesIsolated,
+  launchIsolated,
+  preparingIsolated,
+} from "./isolatedLaunch.ts";
 import { queuedSteerPromotion } from "./queuedSteerPromotion.ts";
 import { quiescenceRail } from "./quiescenceRail.ts";
 import { snoozeRail } from "./snoozeRail.ts";
@@ -203,6 +215,9 @@ export const landed = (outcome: PassDispatchOutcome) =>
 /** The services a pass step may read. */
 export type PassServices =
   | OrchestratorV2
+  | ThreadLaunchService
+  | GitWorkflowService
+  | ProjectService
   | LoomStoreV2
   | CommandReceiptStoreV2
   | FileSystem.FileSystem
@@ -268,19 +283,32 @@ const reDrive: PassStep = {
 };
 
 /**
- * Step 2, promotion: every eligible child with a brief is kicked off exactly once (the kickoff's
- * receipt and the arm's `kickoffAt` stamp). A forkFrom child first gets `thread.fork.prepare`: a
- * deferral waits a pass, a rejection is a dead episode. The kickoff carries the brief file's
- * current bytes and no `controlPayload`; an unreadable brief parks the child with `needs_guidance`.
+ * Step 2, promotion: every eligible child with a brief is kicked off exactly once (receipt and
+ * `kickoffAt`). A forkFrom child first gets `thread.fork.prepare` (deferral waits, rejection is
+ * dead). The kickoff carries the brief file's bytes; an unreadable brief parks it `needs_guidance`.
+ * An isolated child launches into its own checkout (`isolatedLaunch.ts`).
  */
 const promotion: PassStep = {
   name: "promotion",
   run: Effect.fn("loom.dispatcher.promotion")(function* (ctx: PassContext) {
     const fs = yield* FileSystem.FileSystem;
     const createdAt = DateTime.formatIso(ctx.now);
+    let preparing = preparingIsolated(ctx);
     for (const row of ctx.rows) {
+      if (row.isolation !== null && row.kickoffAt !== null) {
+        yield* perThread(
+          "promotion",
+          row.threadId,
+          followUpIsolatedLaunch(ctx, row, preparing < ISOLATED_LAUNCHES_AT_ONCE).pipe(
+            Effect.map((started) => void (started && preparing++)),
+          ),
+        );
+        continue;
+      }
       const node = ctx.nodesById.get(row.threadId)!;
       if (!isEligibleToStart(node, ctx.nodesById)) continue;
+      const isolated = launchesIsolated(ctx, row);
+      if (isolated && preparing >= ISOLATED_LAUNCHES_AT_ONCE) continue;
       if (row.forkFromThreadId !== null) {
         const prepared = yield* ctx.dispatch("fork-prepare", {
           type: "thread.fork.prepare",
@@ -291,36 +319,40 @@ const promotion: PassStep = {
         });
         if (!landed(prepared)) continue;
       }
+      const owner = joinedCheckoutOf(row, ctx.nodesById);
+      if (owner !== undefined && !(yield* adoptCheckout(ctx, row, owner))) continue;
       const brief = yield* fs.readFileString(row.kickoffBriefPath!).pipe(Effect.option);
       const context = yield* kickoffContext(row, ctx.nodesById);
-      yield* Option.match(brief, {
-        onNone: () =>
-          ctx.dispatch("brief-read", {
-            type: "thread.attention.raise",
-            commandId: CommandId.make(briefReadParkCommandId(row.threadId)),
-            threadId: row.threadId,
-            createdAt,
-            reason: "needs_guidance",
-          }),
-        onSome: (text) =>
-          ctx.dispatch(
-            "kickoff",
-            controlMessage({
-              threadId: row.threadId,
-              id: kickoffCommandId(row.threadId),
-              tier: "steered",
-              origin: "kickoff",
-              // DL-472: the brief inside its kickoff wrapper (role framing, gate membership and its
-              // target's files, the dependencies' hand-backs, completion contract), not the bare brief.
-              text: kickoffText({
-                role: row.role,
-                brief: text,
-                ...context,
-                humanLed: row.humanLed,
-              }),
-            }),
-          ),
+      if (Option.isNone(brief)) {
+        yield* ctx.dispatch("brief-read", {
+          type: "thread.attention.raise",
+          commandId: CommandId.make(briefReadParkCommandId(row.threadId)),
+          threadId: row.threadId,
+          createdAt,
+          reason: "needs_guidance",
+        });
+        continue;
+      }
+      const kickoff = controlMessage({
+        threadId: row.threadId,
+        id: kickoffCommandId(row.threadId),
+        tier: "steered",
+        origin: "kickoff",
+        // DL-472: the brief inside its kickoff wrapper (role framing, gate membership and its
+        // target's files, the dependencies' hand-backs, completion contract), not the bare brief.
+        text: kickoffText({
+          role: row.role,
+          brief: brief.value,
+          ...context,
+          humanLed: row.humanLed,
+        }),
       });
+      if (!isolated) {
+        yield* ctx.dispatch("kickoff", kickoff);
+        continue;
+      }
+      preparing++;
+      yield* perThread("promotion", row.threadId, launchIsolated(ctx, row, kickoff));
     }
   }),
 };

@@ -24,6 +24,8 @@ import {
   anchorError,
   gateReworkRefs,
   gateRoutes,
+  isolatedGateError,
+  isolationRepositoryError,
   nodeShapeError,
   trimmed,
   withImpliedEdges,
@@ -121,6 +123,21 @@ export const workstreamScaffold = Effect.fn("LoomToolkit.workstreamScaffold")(fu
     }),
   );
 
+  const isolated = new Set<ThreadId>([
+    ...live.flatMap((child) => (child.isolation === null ? [] : [child.threadId])),
+    ...nodes.flatMap((node) => (node.isolation === undefined ? [] : [node.threadId])),
+  ]);
+  for (const { node, gateRework } of resolved) {
+    const rejection = isolatedGateError(gateRework, (id) => isolated.has(id), NOTHING);
+    if (rejection !== undefined) return yield* reject(node.key, rejection);
+  }
+  const repositoryRejection = yield* isolationRepositoryError(
+    parent.projectId,
+    nodes.some((node) => node.isolation !== undefined),
+    NOTHING,
+  );
+  if (repositoryRejection !== undefined) return yield* fail(repositoryRejection);
+
   const anchorRejection = yield* anchorError(
     parentRow,
     nodes.flatMap((node) => (node.anchorTaskId === undefined ? [] : [node.anchorTaskId])),
@@ -199,6 +216,7 @@ export const workstreamScaffold = Effect.fn("LoomToolkit.workstreamScaffold")(fu
           ? identity.anchorTaskId
           : GoalTaskId.make(node.anchorTaskId),
       modelSelection: identity.modelSelection,
+      ...(node.isolation === undefined ? {} : { isolation: node.isolation }),
     });
   }
 

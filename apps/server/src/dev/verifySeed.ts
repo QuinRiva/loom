@@ -16,6 +16,7 @@ import { isEligibleToStart, type StartNode } from "@t3tools/shared/workstreamSta
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as References from "effect/References";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -23,6 +24,9 @@ import {
   WorkstreamDispatcher,
   WorkstreamDispatcherLive,
 } from "../loom/orchestration/dispatcher/WorkstreamDispatcher.ts";
+import * as GitWorkflowService from "../git/GitWorkflowService.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ProjectService from "../project/ProjectService.ts";
 import * as LoomStore from "../loom/projection/LoomStore.ts";
 import { LoomDispatchDeferredError } from "../orchestration-v2/Orchestrator.loom.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -82,7 +86,18 @@ const dispatcherWouldSend = Effect.fn("verifySeed.dispatcherWouldSend")(function
   });
   const clock = yield* Clock.Clock;
   yield* Effect.flatMap(WorkstreamDispatcher, (dispatcher) => dispatcher.runPass).pipe(
-    Effect.provide(WorkstreamDispatcherLive),
+    Effect.provide(
+      WorkstreamDispatcherLive.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            // Isolated launches are not exercised here.
+            Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+            Layer.mock(GitWorkflowService.GitWorkflowService)({}),
+            Layer.mock(ProjectService.ProjectService)({}),
+          ),
+        ),
+      ),
+    ),
     Effect.provideService(Orchestrator.OrchestratorV2, recording),
     Effect.provide(ServerSettings.layerTest()),
     // A Clock is a class instance: its methods are not own properties, so delegate rather than spread.

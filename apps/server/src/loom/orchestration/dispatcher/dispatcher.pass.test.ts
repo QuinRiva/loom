@@ -27,6 +27,8 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import * as GitWorkflowService from "../../../git/GitWorkflowService.ts";
+import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ServerConfig from "../../../config.ts";
 import { CommandReceiptStoreV2 } from "../../../orchestration-v2/CommandReceiptStore.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
@@ -62,6 +64,13 @@ import { LoomHeartbeat } from "../liveness/heartbeat.ts";
 import { WorkstreamDispatcher, WorkstreamDispatcherLive } from "./WorkstreamDispatcher.ts";
 
 const TestLayer = WorkstreamDispatcherLive.pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(
+      // Isolated launches are not exercised here.
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(GitWorkflowService.GitWorkflowService)({}),
+    ),
+  ),
   Layer.provideMerge(LoomOrchestratorTestLayer),
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-loom-dispatcher-" })),
   Layer.provideMerge(ServerSettings.layerTest()),

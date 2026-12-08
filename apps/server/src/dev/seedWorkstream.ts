@@ -54,6 +54,8 @@ import {
   WorkstreamDispatcher,
   WorkstreamDispatcherLive,
 } from "../loom/orchestration/dispatcher/WorkstreamDispatcher.ts";
+import * as GitWorkflowService from "../git/GitWorkflowService.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as LoomStore from "../loom/projection/LoomStore.ts";
 import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
@@ -862,7 +864,19 @@ const seedProgram = Effect.gen(function* () {
   }
   // The one notice owed: the held planner's, through the real dispatcher pass.
   yield* Effect.flatMap(WorkstreamDispatcher, (dispatcher) => dispatcher.runPass).pipe(
-    Effect.provide(WorkstreamDispatcherLive.pipe(Layer.provide(ServerSettings.layerTest()))),
+    Effect.provide(
+      WorkstreamDispatcherLive.pipe(
+        Layer.provide(ServerSettings.layerTest()),
+        Layer.provide(
+          Layer.mergeAll(
+            // Isolated launches are not exercised here.
+            Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+            Layer.mock(GitWorkflowService.GitWorkflowService)({}),
+            Layer.mock(ProjectService.ProjectService)({}),
+          ),
+        ),
+      ),
+    ),
   );
   for (const threadId of Object.values(SEED).filter((id) => id.startsWith("seed-thread-"))) {
     yield* settle(threadId as ThreadId);
