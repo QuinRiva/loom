@@ -35,7 +35,10 @@ interface ReviewBaselineState {
   fileChangeLayout: "split" | "unified";
   /** Tier 2: the Diff panel's Authors toggle, on by default. */
   authorshipOff: boolean;
-  /** Session only, per reviewing thread: the author group the diff is narrowed to. */
+  /**
+   * Session only, per reviewing thread: the author filter the diff is narrowed to; null is everyone.
+   * Absent, a workstream child's panel starts on its own lines (`useLoomAuthorship`).
+   */
   authorFilterByThreadKey: Record<string, string | null>;
   selectInterval: (ref: ScopedThreadRef, intervalId: string | null) => void;
   /** Selects the live interval only when the thread has no choice recorded yet. */

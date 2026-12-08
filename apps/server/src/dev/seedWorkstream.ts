@@ -103,6 +103,10 @@ const SEED_CONSULT_ANSWER = "The loader owns `paths.*` and `limits.*`; the CLI k
 const SEED_EDIT = /\[seed-edit:([^\]]+)\]/g;
 /** `[seed-delete:<path>]` deletes the file, so a branch holds a change with no added line. */
 const SEED_DELETE = /\[seed-delete:([^\]]+)\]/g;
+/** `[seed-stage:<path>]` adds a file another thread wrote to this turn's commit, unedited. */
+const SEED_STAGE = /\[seed-stage:([^\]]+)\]/g;
+/** `[seed-cosign:<threadId>]` adds a second `Loom-Thread` trailer, as a squash or amend does. */
+const SEED_COSIGN = /\[seed-cosign:([^\]]+)\]/g;
 /** `[seed-commit]` commits the turn's edits under the thread's `Loom-Thread` trailer. */
 const SEED_COMMIT = "[seed-commit]";
 
@@ -179,6 +183,8 @@ const seedAdapter: ProviderAdapterV2["Service"] = {
         }
         const edited = [...turn.message.text.matchAll(SEED_EDIT)].map(([, file]) => file!);
         const deleted = [...turn.message.text.matchAll(SEED_DELETE)].map(([, file]) => file!);
+        const staged = [...turn.message.text.matchAll(SEED_STAGE)].map(([, file]) => file!);
+        const cosigners = [...turn.message.text.matchAll(SEED_COSIGN)].map(([, id]) => id!);
         if (cwd !== null) {
           for (const file of deleted) NodeFS.rmSync(NodePath.join(cwd, file), { force: true });
           for (const file of edited) {
@@ -188,14 +194,14 @@ const seedAdapter: ProviderAdapterV2["Service"] = {
               `// ${turn.threadId} run ${turn.runOrdinal}\n`,
             );
           }
-          if (edited.length + deleted.length > 0 && turn.message.text.includes(SEED_COMMIT)) {
-            runGit(cwd, ["add", "-A", "--", ...edited, ...deleted]);
+          const committed = [...edited, ...deleted, ...staged];
+          if (committed.length > 0 && turn.message.text.includes(SEED_COMMIT)) {
+            runGit(cwd, ["add", "-A", "--", ...committed]);
             runGit(cwd, [
               "commit",
               "-m",
               turn.message.text.replace(/\[seed-[^\]]*\]\s*/g, "").split("\n")[0]!,
-              "--trailer",
-              `Loom-Thread: ${turn.threadId}`,
+              ...[turn.threadId, ...cosigners].flatMap((id) => ["--trailer", `Loom-Thread: ${id}`]),
             ]);
           }
         }
@@ -570,6 +576,23 @@ const seedProgram = Effect.gen(function* () {
     [SEED.root, "Deliver the workstream fixture"],
     [SEED.needsGuidanceRoot, "Plan the migration (needs guidance)"],
   ]);
+  // Its code lands in a commit naming it and the orchestrator (a squash), and its plan in one the
+  // orchestrator alone makes: neither leaves a commit naming only this child.
+  yield* message(
+    SEED.coderDone,
+    "seed:config:write",
+    `[seed-edit:src/config.ts] [seed-cosign:${SEED.root}] [seed-commit] Add the config loader.`,
+  );
+  yield* message(
+    SEED.coderDone,
+    "seed:config:plan",
+    "[seed-edit:docs/config-plan.md] Draft the plan.",
+  );
+  yield* message(
+    SEED.root,
+    "seed:root:commit-plan",
+    "[seed-stage:docs/config-plan.md] [seed-commit] Commit the config plan.",
+  );
   yield* submit(
     SEED.coderDone,
     "done",
@@ -645,7 +668,8 @@ const seedProgram = Effect.gen(function* () {
   yield* message(
     SEED.gateCoder,
     "seed:parser:tests",
-    "[seed-edit:src/parser.test.ts] Add parser tests.",
+    // A busy sibling: more uncommitted edit-tool files than the lexer's, sorting ahead of them.
+    "[seed-edit:src/parser.test.ts] [seed-edit:src/ast.ts] [seed-edit:src/ast.test.ts] [seed-edit:src/visitor.ts] Add parser tests.",
   );
   yield* submit(SEED.gateCoder, "done", "# Parser\n\nFirst cut: trims input.\n");
   yield* submit(SEED.gateSibling, "done", "# Lexer\n\nSplits on whitespace and punctuation.\n");

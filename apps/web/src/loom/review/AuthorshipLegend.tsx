@@ -4,16 +4,12 @@
  */
 import { UsersRoundIcon } from "lucide-react";
 
-import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
-
 import { InlineButton } from "../../components/ui/button";
 import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import { Toggle } from "../../components/ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
-import { useEnvironmentQuery } from "../../state/query";
 import { AUTHOR_COLOURS, NEUTRAL_AUTHOR_COLOUR, type AuthorGroup } from "./authorship";
-import { loomReviewQueries } from "./reviewQueries";
-import { NO_AUTHOR, type useLoomAuthorship } from "./useLoomAuthorship";
+import { NO_AUTHOR, OWN_UNCOMMITTED, type useLoomAuthorship } from "./useLoomAuthorship";
 
 type LoomAuthorship = ReturnType<typeof useLoomAuthorship>;
 
@@ -69,16 +65,26 @@ export function AuthorshipLegend({
 }) {
   if (!authors.shown) return null;
   const { authorship, own } = authors;
-  const groups = (authorship?.groups ?? []).flatMap((group) => {
-    const files = [...group.files].filter((path) => paths.has(path)).length;
-    return files > 0 ? [{ group, files }] : [];
-  });
-  // A child narrowed to its own lines with none here still shows its chip, the way back to everyone.
+  // A chip counts the files pressing it shows: a thread's adds the committed files its edit tools
+  // changed, so a file can count under several chips.
+  const count = (key: string) => [...paths].filter((path) => authors.keeps(key, path)).length;
+  const groups = (authorship?.groups ?? []).flatMap((group) =>
+    [...group.files].some((path) => paths.has(path)) ? [{ group, files: count(group.key) }] : [],
+  );
+  // A child with no commit of its own alone still shows its chip: pressed, it is the way back to
+  // everyone; unpressed, the way to the files its shared commits and its edit tools changed.
+  const ownFiles = own === null ? 0 : count(own.key);
   const ownChip =
     authorship !== null &&
     own !== null &&
-    authors.filter === own.key &&
+    (authors.filter === own.key || ownFiles > 0) &&
     !groups.some(({ group }) => group.key === own.key);
+  const special =
+    authors.filter === NO_AUTHOR
+      ? "author not known"
+      : authors.filter === OWN_UNCOMMITTED
+        ? "uncommitted, this thread's"
+        : null;
   return (
     <>
       <div className="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-border/70 px-3 text-2xs text-muted-foreground">
@@ -87,12 +93,12 @@ export function AuthorshipLegend({
           <Toggle
             variant="pill"
             size="xs"
-            pressed
-            onPressedChange={() => authors.setFilter(null)}
-            aria-label={`Show every author's changes, not only ${own.title}'s`}
+            pressed={authors.filter === own.key}
+            onPressedChange={(pressed) => authors.setFilter(pressed ? own.key : null)}
+            aria-label={`Show only ${own.title}'s changes`}
           >
             <span className="max-w-48 truncate">{own.title}</span>
-            <span className="tabular-nums opacity-70">0</span>
+            <span className="tabular-nums opacity-70">{ownFiles}</span>
           </Toggle>
         ) : null}
         {authorship === null ? (
@@ -121,7 +127,7 @@ export function AuthorshipLegend({
             </Toggle>
           ))
         )}
-        {authors.filter === NO_AUTHOR ? (
+        {special === null ? null : (
           <Toggle
             variant="pill"
             size="xs"
@@ -129,13 +135,14 @@ export function AuthorshipLegend({
             onPressedChange={() => authors.setFilter(null)}
             aria-label="Show every author's changes"
           >
-            <span>author not known</span>
+            <span>{special}</span>
           </Toggle>
-        ) : null}
+        )}
         {authorship?.incomplete ? (
           <span className="shrink-0 ps-1">· partial: some files were not checked</span>
         ) : null}
       </div>
+      <CommittedElsewhere authors={authors} paths={paths} />
       <UncommittedApart authors={authors} paths={paths} />
       <UnattributedApart authors={authors} paths={paths} />
     </>
@@ -143,9 +150,48 @@ export function AuthorshipLegend({
 }
 
 /**
+ * Under the reviewed thread's own filter, the files it shows only because the thread's edit tools
+ * changed them: no commit naming it alone wrote their lines (a squash or amend naming several
+ * threads, or an orchestrator committing a child's document), so their lines carry those names.
+ */
+function CommittedElsewhere({
+  authors,
+  paths,
+}: {
+  authors: LoomAuthorship;
+  paths: ReadonlySet<string>;
+}) {
+  const { own, authorship } = authors;
+  if (own === null || authorship === null || authors.filter !== own.key) return null;
+  const files = [...paths].filter(
+    (path) =>
+      authors.keeps(own.key, path) &&
+      !authorship.groups.some((group) => group.files.has(path) && group.key === own.key),
+  );
+  if (files.length === 0) return null;
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-b border-border/70 px-3 text-2xs text-muted-foreground">
+      <span className="shrink-0">
+        Its edit tools changed these; their commits name other threads too, or only others
+      </span>
+      {files.slice(0, 4).map((path) => (
+        <SharedTooltipTrigger
+          key={path}
+          render={<span className="max-w-40 shrink-0 truncate" />}
+          label={path}
+        >
+          {path.split("/").at(-1)}
+        </SharedTooltipTrigger>
+      ))}
+      {files.length > 4 ? <span className="shrink-0">+{files.length - 4}</span> : null}
+    </div>
+  );
+}
+
+/**
  * Under a thread's filter, the uncommitted files it hides. In a shared checkout no commit says
  * whose they are, so each names only the threads whose edit tools changed it while the reviewed
- * thread has existed; a command's edit leaves no such record.
+ * thread has existed; a command's edit leaves no such record. The reviewed thread's own come first.
  */
 function UncommittedApart({
   authors,
@@ -156,34 +202,17 @@ function UncommittedApart({
 }) {
   const group = authors.authorship?.groups.find((candidate) => candidate.kind === "uncommitted");
   const files = [...(group?.files ?? [])].filter((path) => paths.has(path));
-  const { threadRef } = authors;
-  const listed =
-    group !== undefined && threadRef !== null && authors.filter?.startsWith("thread:") === true;
-  const edits = useEnvironmentQuery(
-    listed && files.length > 0
-      ? revisionedQuery(
-          loomReviewQueries.edits({
-            environmentId: threadRef.environmentId,
-            input: { threadId: threadRef.threadId, runId: null },
-          }),
-          authors.diffHash ?? "",
-        )
-      : null,
-  );
-  if (!listed || files.length === 0) return null;
-  const editorsOf = (path: string) =>
-    (edits.data?.threads ?? [])
-      .filter((thread) => thread.files.includes(path))
-      .map((thread) => (thread.threadId === threadRef.threadId ? "this thread" : thread.title));
-  // Files with an edit-tool record first: they are the ones a name can be put to.
-  const ordered = files.toSorted(
-    (left, right) => Number(editorsOf(left).length === 0) - Number(editorsOf(right).length === 0),
-  );
+  if (group === undefined || authors.filter?.startsWith("thread:") !== true || files.length === 0)
+    return null;
+  const rank = (path: string) =>
+    authors.ownEdited(path) ? 0 : authors.editorsOf(path).length > 0 ? 1 : 2;
+  const ordered = files.toSorted((left, right) => rank(left) - rank(right));
+  const owned = files.filter(authors.ownEdited).length;
   return (
     <div className="flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-b border-border/70 px-3 text-2xs text-muted-foreground">
       <span className="shrink-0">Uncommitted, no author yet</span>
       {ordered.slice(0, 4).map((path) => {
-        const editors = editorsOf(path);
+        const editors = authors.editorsOf(path);
         return (
           <SharedTooltipTrigger
             key={path}
@@ -205,7 +234,14 @@ function UncommittedApart({
         );
       })}
       {files.length > 4 ? <span className="shrink-0">+{files.length - 4}</span> : null}
-      <InlineButton onClick={() => authors.setFilter(group.key)}>Show</InlineButton>
+      {owned > 0 ? (
+        <InlineButton onClick={() => authors.setFilter(OWN_UNCOMMITTED)}>
+          Show this thread's {owned}
+        </InlineButton>
+      ) : null}
+      <InlineButton onClick={() => authors.setFilter(group.key)}>
+        {owned > 0 ? "Show all" : "Show"}
+      </InlineButton>
     </div>
   );
 }
@@ -228,7 +264,11 @@ function UnattributedApart({
   if (files.length === 0) return null;
   return (
     <div className="flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-b border-border/70 px-3 text-2xs text-muted-foreground">
-      <span className="shrink-0">Only lines removed (or binary), author not known</span>
+      <span className="shrink-0">
+        {authors.authorship?.incomplete
+          ? "No author found: only lines removed, or not checked (too many files)"
+          : "Only lines removed (or binary), author not known"}
+      </span>
       {files.slice(0, 4).map((path) => (
         <SharedTooltipTrigger
           key={path}

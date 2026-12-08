@@ -2044,9 +2044,11 @@ export default function DiffPanel({
                 <p>
                   {loomAuthors.authorship === null
                     ? gt`Finding who wrote these lines…`
-                    : loomAuthors.filter === loomAuthors.own?.key
-                      ? gt`No added lines on this branch come from this thread's commits yet.`
-                      : gt`No lines here from the author picked under Written by.`}
+                    : loomAuthors.filter !== loomAuthors.own?.key
+                      ? gt`No lines here from the author picked under Written by.`
+                      : loomAuthors.authorship.incomplete
+                        ? gt`Not every file on this branch was checked, so this thread's lines may be among those left out.`
+                        : gt`No committed line on this branch is traced to this thread. Its work may be uncommitted, or committed without its name.`}
                 </p>
               </div>
             ) : shownFileEntries.length === 0 && testFileCount > 0 ? (

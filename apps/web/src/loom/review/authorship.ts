@@ -19,6 +19,8 @@ export interface AuthorGroup {
   readonly kind: "thread" | "threads" | "git" | "uncommitted";
   readonly label: string;
   readonly threadId: ThreadId | null;
+  /** Every thread its commits name: one for `thread`, several for `threads`, none otherwise. */
+  readonly threadIds: ReadonlyArray<ThreadId>;
   /** A thread's colour slot; null draws the neutral edge (dashed when uncommitted). */
   readonly slot: number | null;
   /** Files holding at least one of its lines. */
@@ -140,24 +142,34 @@ function buildAuthorship(result: LoomReviewAuthorshipResult): Authorship {
     return author.kind === "thread"
       ? groupFor(
           `thread:${author.thread.threadId}`,
-          { kind: "thread", label: author.thread.title, threadId: author.thread.threadId },
+          {
+            kind: "thread",
+            label: author.thread.title,
+            threadId: author.thread.threadId,
+            threadIds: [author.thread.threadId],
+          },
           true,
         )
       : author.kind === "threads"
         ? groupFor(
             `threads:${author.threadIds.join(",")}`,
-            { kind: "threads", label: author.threadIds.map(titleOf).join(" + "), threadId: null },
+            {
+              kind: "threads",
+              label: author.threadIds.map(titleOf).join(" + "),
+              threadId: null,
+              threadIds: author.threadIds,
+            },
             false,
           )
         : groupFor(
             `git:${author.name}`,
-            { kind: "git", label: author.name, threadId: null },
+            { kind: "git", label: author.name, threadId: null, threadIds: [] },
             false,
           );
   });
   const uncommitted = groupFor(
     "uncommitted",
-    { kind: "uncommitted", label: "uncommitted", threadId: null },
+    { kind: "uncommitted", label: "uncommitted", threadId: null, threadIds: [] },
     false,
   );
   const runsByPath = new Map(result.files.map((file) => [file.path, file]));

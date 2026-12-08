@@ -17,8 +17,10 @@ import { type CodeQuestion, lineText, marks } from "./codeQueryMarks";
 
 export interface AuthorshipView {
   readonly authorship: Authorship;
-  /** The group the diff is narrowed to; other groups' lines are dimmed. */
+  /** The filter the diff is narrowed to; lines of groups it does not take are dimmed. */
   readonly filter: string | null;
+  /** Whether the filter takes a group's lines; set with `filter`. */
+  readonly takes: (group: AuthorGroup) => boolean;
   /** Live code questions; a line is marked while one of them `marks` it. */
   readonly questions: ReadonlyArray<CodeQuestion>;
   /** The whole-branch answer, unnarrowed: a mark holds on a line any comparison shows unchanged. */
@@ -58,7 +60,7 @@ function stamp(node: HTMLElement, diff: FileDiffMetadata, view: AuthorshipView |
       continue;
     }
     row.setAttribute("data-loom-author", authorMark(owner.group));
-    row.toggleAttribute("data-loom-dim", view!.filter !== null && view!.filter !== owner.group.key);
+    row.toggleAttribute("data-loom-dim", view!.filter !== null && !view!.takes(owner.group));
   }
   const split = root.querySelector("[data-additions]") !== null;
   // Marks: added lines, and unchanged ones (new side only) while a question is on this file or
