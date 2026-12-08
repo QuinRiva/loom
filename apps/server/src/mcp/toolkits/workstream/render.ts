@@ -28,10 +28,10 @@ export const appendWarnings = (text: string, warnings: ReadonlyArray<string> = [
 
 // Isolated children: what the `isolation` parameter leaves out, told once when it applies.
 
-export const ISOLATED_SPAWN_RESULT = ` It works in its own checkout and branch, made at launch from the remote's main branch, so nothing committed or uncommitted here is in it. Its work reaches you only as commits on that branch and nothing merges them here: its brief should say whether it opens a pull request or leaves the branch for you. A gate on it, and children it spawns, work in its checkout. ${t("workstream_list")} shows the checkout and branch.`;
+export const ISOLATED_SPAWN_RESULT = ` It works in its own checkout and branch, made at launch from the remote's main branch, so nothing committed or uncommitted here is in it. Its work reaches you only as commits on that branch and nothing merges them here: its brief should say whether it opens a pull request or leaves the branch for you. A gate on it, and children it spawns, work in its checkout. Any other sibling, a shipper included, stays in this checkout and cannot check out that branch while the child's checkout holds it, so a pull request from it is the child's to open. ${t("workstream_list")} shows the checkout and branch.`;
 
 export const isolatedScaffoldResult = (keys: ReadonlyArray<string>) =>
-  ` Nodes ${keys.join(", ")} each work in their own checkout and branch, made at launch from the remote's main branch, so nothing committed or uncommitted here is in them. Their work reaches you only as commits on those branches and nothing merges them here: each brief should say whether the node opens a pull request or leaves its branch for you. A gate on such a node works in its checkout.`;
+  ` Nodes ${keys.join(", ")} each work in their own checkout and branch, made at launch from the remote's main branch, so nothing committed or uncommitted here is in them. Their work reaches you only as commits on those branches and nothing merges them here: each brief should say whether the node opens a pull request or leaves its branch for you. A gate on such a node works in its checkout. Any other node, a shipper included, stays in this checkout and cannot check out those branches while their checkouts hold them, so a pull request from one is that node's to open.`;
 
 // mcp__t3-code__workstream_list
 
