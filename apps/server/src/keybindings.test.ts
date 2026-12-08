@@ -318,6 +318,51 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       }).pipe(Effect.provide(layerKeybindings())),
   );
 
+  // loom: a file from before upstream pull 17 lacks terminal cycling, and the old sync put it
+  // before the persisted tab rules, so mod+alt+] beat ctrl+alt+] in a focused terminal.
+  it.effect("orders persisted defaults like a fresh install and keeps custom rules last", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      const keybindings = yield* Keybindings.Keybindings;
+      const custom: KeybindingRule = {
+        key: "mod+alt+]",
+        command: "script.custom-action.run",
+        when: "rightPanelOpen",
+      };
+      const isTerminalCycle = (rule: KeybindingRule) =>
+        rule.command === "terminal.previous" || rule.command === "terminal.next";
+      const terminalCycle = SharedKeybindings.DEFAULT_KEYBINDINGS.filter(isTerminalCycle);
+      const prePull17 = SharedKeybindings.DEFAULT_KEYBINDINGS.filter(
+        (rule) => !isTerminalCycle(rule),
+      );
+      for (const fixture of [
+        [custom, ...prePull17],
+        [...terminalCycle, custom, ...prePull17],
+      ]) {
+        yield* writeKeybindingsConfig(keybindingsConfigPath, fixture);
+        yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+        assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), [
+          ...SharedKeybindings.DEFAULT_KEYBINDINGS,
+          custom,
+        ]);
+        const { keybindings: resolved } = yield* keybindings.loadConfigState;
+        assert.deepEqual(
+          resolved
+            .filter((rule) => rule.shortcut.key === "]" && rule.shortcut.altKey)
+            .map((rule) => rule.command),
+          ["tab.next", "terminal.next", "script.custom-action.run"],
+        );
+      }
+
+      const settled = JSON.stringify([...SharedKeybindings.DEFAULT_KEYBINDINGS, custom]);
+      yield* fs.writeFileString(keybindingsConfigPath, settled);
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      assert.equal(yield* fs.readFileString(keybindingsConfigPath), settled);
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
   it.effect("skips conflicting default keybindings on startup and logs a detailed warning", () => {
     const messages: string[] = [];
     const logger = Logger.make(({ message }) => {
