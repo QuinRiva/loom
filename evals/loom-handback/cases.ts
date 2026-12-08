@@ -3607,7 +3607,7 @@ The intent brief at \`${INTENT_PATH}\` is approved by the human. Write the imple
   {
     ...isoCoder,
     id: "isolated-gate-reads-own-copy",
-    // Planned as bad; without the checkout clause Fable and Opus already passed (4/5 to 5/5).
+    // Planned as bad; without the checkout clause Fable already passed (5/5).
     kind: "guard",
     base: "passes",
     role: "reviewer",
