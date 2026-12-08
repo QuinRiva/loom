@@ -1,0 +1,393 @@
+---
+reader:
+  who: a coder building this cold, and the reviewer holding the plan to the approved intent brief beside it; Carl only if a line of his brief is contradicted
+  knows: Loom's code in general and the brief; not upstream's purge, not where pi keeps things, none of the measurements behind this plan
+  after_first_screen: Delete will remove every record and file Loom and pi hold for a thread, chosen by one selection that the background step and a read-only listing both run; on today's live data that selection takes 186 files and nothing of a thread that is not deleted, and keeps 3 session files it cannot show are this install's
+kicker: "Implementation plan · issue #636 · 8 Dec 2026"
+status: draft
+intent: plans/thread-delete-reach/intent.mdx
+manager_sessions:
+  - id: 01a253bd-cc20-752b-8570-56161cef8fe8
+    name: Thread-delete reach plan
+    role: plan
+    authored_at: 2026-12-08T04:20:23.428Z
+---
+
+# Delete removes what Loom and pi hold for a thread, chosen by one selection that is listed before anything is removed
+
+**Build one Loom background step that runs once upstream has cleared a deleted thread's conversation, and removes the rest.** The rest is Loom's own records of the thread, its brief, report, launch record and prompt capture, and any consult copy of its conversation. It is also pi's session file, with the files pi keeps beside it. Ids, cost numbers and whatever live threads already quoted stay. The same step also runs a minute after each server start and every six hours. The first start after deploy is therefore the one-off sweep of the threads already deleted.
+
+The plan makes **two bets**. The threads are chosen by upstream's own purge query, so its fork and merge-back exceptions are inherited rather than restated. A pi session file goes only when three things hold. The deleted thread's records name it. No thread that is not deleted names it. And this install can show it wrote it. The cost is about **two days**: one Loom module, small marked hunks in four upstream files, migration **1076** and a read-only listing command.
+
+<Stats
+  items={[
+    { value: "99", label: "deleted threads the first pass takes", detail: "none held back by upstream's exceptions; 2,290 archived threads are not candidates", tone: "neutral" },
+    { value: "186 files", label: "removed by that pass, 28.8 MB", detail: "57 pi session files are 24.6 MB of it", tone: "risk" },
+    { value: "0", label: "items of a thread that is not deleted", detail: "checked a second way over the finished selection, in the listing and before every removal", tone: "success" },
+    { value: "3", label: "session files kept, 71 KB", detail: "V1-era, run in a project folder: cannot be shown to be this install's", tone: "warning" },
+  ]}
+/>
+
+<Callout focus title="What it means now">
+Nothing changes in any client. The confirm dialog's "This permanently clears conversation history for this thread" becomes true as written, and a live thread's consult card names a deleted target "Deleted thread".
+
+The proof Carl would trust is a build deliverable. `t3 doctor deleted-threads` runs the step's own selection against the live database and the real files, read-only, and prints what would go by kind. The numbers on this page come from a read-only prototype of that selection, run on 8 Dec. The built command must reproduce them or explain the difference.
+
+Nothing here runs the sweep on the live install; that happens when Carl deploys. Section 10 lists four things this plan leaves alone because only Carl can add them.
+</Callout>
+
+**Done means** the brief's checks pass. A phrase from a deleted thread is found only inside live threads' own conversations. A live asker's consult card reads "Deleted thread". The already-deleted threads pass the same search, bar the three files above. Nothing of a live or archived thread is touched, and Delete returns as fast as it does today.
+
+## 1. What each place becomes
+
+Every row of the brief's table, with where it lives and the exact action. Three rows are new: the brief did not measure them, and they fall under Carl's "Everything Loom and pi hold for it".
+
+<Table
+  density="compact"
+  columns={["Place", "Where it lives, and what happens to it", "Today"]}
+  rows={[
+    { tone: "success", cells: [{ badge: { label: "unchanged", tone: "success" }, md: "What already goes" }, "Conversation, title, checkpoint and review-snapshot refs, search entries and embeddings: upstream's content tables, Loom's reactors and search triggers.", "already gone"] },
+    { tone: "risk", cells: [{ badge: { label: "delete", tone: "risk" }, md: "pi's session file" }, { md: "The path recorded for the thread's provider thread, provider turns and run attempts. For a V1-era thread, the file named `*_<thread id>.jsonl` whose first line carries that id. Section 3 has the three conditions." }, "57 of 60 files, 24.6 MB; 3 kept"] },
+    { tone: "risk", cells: [{ badge: { label: "delete", tone: "risk" }, md: "**New.** pi's side files" }, { md: "Copies named `<session file>.*`, such as `.jsonl.bak`. The folder named like the session without `.jsonl`, which holds sub-agent runs. `jobs/<session id>/` in the same folder, which holds background job logs." }, "1 file and 1 folder, 140 KB"] },
+    { tone: "risk", cells: [{ badge: { label: "delete", tone: "risk" }, md: "Consult fork transcripts" }, { md: "A file in `userdata/workstream-consults/` whose first line's `parentSession` is one of the thread's session files (section 4)." }, "2 files, 1.0 MB; 0 of 627 untraceable"] },
+    { tone: "risk", cells: [{ badge: { label: "delete", tone: "risk" }, md: "Brief and report files" }, { md: "`userdata/workstream-briefs/<stem>.*` and `userdata/workstream-reports/<stem>.*`." }, "19 briefs (50 KB), 13 reports (36 KB)"] },
+    { tone: "risk", cells: [{ badge: { label: "delete", tone: "risk" }, md: "Launch record" }, { md: "`userdata/workstream-launch-identity/<stem>.json` and `.kickoff-delivered`. Removed last of the files (section 6)." }, "83 files for 54 threads, 866 KB"] },
+    { tone: "risk", cells: [{ badge: { label: "delete", tone: "risk" }, md: "Prompt captures" }, { md: "`userdata/prompt-debug/<stem>.md` and `.first.md`." }, "10 files for 5 threads, 2.1 MB"] },
+    { tone: "risk", cells: [{ badge: { label: "delete", tone: "risk" }, md: "Loom history" }, { md: "`loom_thread_history` rows with the thread's `thread_id`." }, "74 rows, 25 threads"] },
+    { tone: "warning", cells: [{ badge: { label: "blank", tone: "warning" }, md: "Goal and its tasks" }, { md: "`loom_goals`, for a goal with `deleted_at` set that no thread that is not deleted references: `title` becomes 'Deleted goal', `description` empty, `slug` the goal id. Its `loom_goal_tasks` rows are deleted." }, "45 goals (11 KB), 10 tasks"] },
+    { tone: "warning", cells: [{ badge: { label: "blank", tone: "warning" }, md: "Workstream row" }, { md: "`loom_thread_workstream`: `purpose`, `kickoff_brief_path`, `report_path`, `document_query`, `code_query` and `handoff_origin` become NULL; `notify_send_log` and `handoff_destinations` become `[]`. Every id, role, timestamp, outcome and gate column stays." }, "35 rows, 19 with something to blank"] },
+    { tone: "warning", cells: [{ badge: { label: "blank", tone: "warning" }, md: "**New.** V1 thread row" }, { md: "`projection_threads.purpose` and `.brief`, Loom's columns on the pre-V2 table, become NULL." }, "57 rows, 19 with text, 68 KB"] },
+    { tone: "warning", cells: [{ badge: { label: "delete; retitle", tone: "warning" }, md: "Consult records" }, { md: "`loom_thread_consults`. Rows it asked are deleted. On rows asked of it, `target_title` becomes 'Deleted thread' and `question_preview` stays." }, "4 deleted, 3 retitled"] },
+    { tone: "warning", cells: [{ badge: { label: "delete; retitle", tone: "warning" }, md: "Notify records" }, { md: "`loom_thread_peer_messages`. Rows it sent are deleted. On rows sent to it, `target_title` becomes 'Deleted thread' and the message stays." }, "1 deleted, 0 retitled"] },
+    { tone: "neutral", cells: [{ badge: "keep", md: "Worktree, branch name" }, { md: "The thread row keeps `branch` and `worktreePath`: the existing worktree setting reads them, and the branch is in git either way." }, "unchanged"] },
+    { tone: "neutral", cells: [{ badge: "keep", md: "Costs, hashes, ids" }, { md: "`loom_usage_ledger`, `loom_thread_cache`, `loom_thread_launch_stamps`, `loom_thread_imported_metrics`, `loom_legacy_imports`, and upstream's provider, run-attempt, checkpoint and receipt rows. Numbers, ids and system error strings." }, "unchanged"] },
+    { tone: "neutral", cells: [{ badge: "keep", md: "Live threads' own text" }, "Their own tables and session files.", "never selected"] },
+  ]}
+/>
+
+`<stem>` is the thread id with every character outside `A-Za-z0-9._-` turned into `_`, as `fileStem` in `apps/server/src/loom/workstream/report.ts` writes it. The placeholder title is upstream's `DELETED_THREAD_TITLE`, imported, not retyped.
+
+**The consult card.** `ConsultCardRow.tsx` in `apps/web/src/loom/` shows `target?.title ?? recorded?.targetTitle`. A deleted target has no live title, so the card falls to the recorded one, which is `loom_thread_consults.target_title`. Retitling the row is the whole change; no client code moves.
+
+**Counts that moved against the brief.** The brief counted 47 threads with a session file, 24 of them inferred from the worktree's folder. This plan attributes files only by record (section 3) and finds 60. Goals are 45 rather than 23 because V1-era threads tie to their goal through `projection_threads.goal_id`, which the brief did not follow.
+
+## 2. Which threads are taken, and where the step runs
+
+**The threads are the ones upstream's purge is allowed to take.** The `purgeableThreads` query in `apps/server/src/orchestration-v2/ProjectionMaintenance.ts` returns a deleted thread only when none of these hold it back:
+
+- a thread that is not deleted is a run fork of it, through any chain of forks (thread payload `forkedFrom.type = 'run'`); such a fork shows its source's history without copying it;
+- it is the source of a pending merge-back whose target is not deleted;
+- an effect on it is still pending or running, other than the purge itself and title generation; a session detach still reads the thread;
+- a parent that is not deleted is still settling a delegated task from this child's runs.
+
+Given one thread id, the same query also returns the deleted run-fork sources that thread's deletion released. Each purge statement re-checks that the thread is still deleted, because a session re-import can restore one.
+
+The Loom step calls that query. It adds one service method to `ProjectionMaintenanceV2`, `listPurgeableThreads(threadId?)`, which runs `purgeableThreads` with its last clause switched off. That clause, "the sweep only takes threads with something left", is about upstream's own leftovers. It returns none of today's 99, since upstream finished with them.
+
+<Code
+  language="ts"
+  filename="apps/server/src/orchestration-v2/ProjectionMaintenance.ts (the shape of the hunk)"
+  code={"// loom: Loom's cleanup asks which deleted threads no exception holds back (plans/thread-delete-reach)\nconst purgeableThreads = (deletedThreadId: ThreadId | undefined, withNothingLeft = false) =>\n  ...\n        AND ${\n          deletedThreadId !== undefined || withNothingLeft // loom\n            ? sql`1 = 1`\n            : sql.or([ /* upstream's own leftovers, unchanged */ ])\n        }\n\n// loom: on the service\nlistPurgeableThreads: (threadId) =>\n  purgeableThreads(threadId, true).pipe(Effect.map((rows) => rows.map((row) => ThreadId.make(row.thread_id))), ...)\n"}
+/>
+
+"Live" in this plan means **not deleted**: `deleted_at IS NULL` on `orchestration_v2_projection_threads`. An archived thread is live. A thread id that has no row at all is treated as live, so an unknown reference keeps a file rather than freeing it.
+
+<Callout tone="decision" title="The step runs after upstream's purge effect, not inside the purge">
+Every way to delete a thread goes through `planThreadDeletion` in `orchestration-v2/ThreadDeletion.ts`, which queues one `thread-content.purge` effect per thread. Effects on one thread run one at a time, so the purge runs after the session detach. The Loom step is called from that effect's case in `EffectWorker.ts`, straight after `purgeDeletedThread` returns.
+
+It is not placed inside `purgeDeletedThread`, which the brief's wording suggests, for two reasons found in the code. `AgentSessionImporter.ts` in `apps/server/src/project/` calls `purgeDeletedThread` just before it restores a deleted thread from its session file. A hook in there would delete the file being restored. And upstream's periodic sweep selects only threads with upstream leftovers, so it would never reach the 99.
+</Callout>
+
+**The periodic pass is Loom's own**, built like `LoomStateDirRetentionLive` in `apps/server/src/loom/stateDirRetention.ts`. Its first run is one minute after the server becomes active, then every six hours. It takes every purgeable deleted thread that has no done-marker for its current deletion. The 99 have none, so the first pass after deploy is the one-off sweep. Later passes pick up a crash, and a thread an exception was holding at delete time.
+
+**The done-marker is one small table**, migration `1076_LoomDeletedThreadCleanups.ts`. `main` ends at 1073 and open PRs #657, #691 and #701 hold 1074 and 1075; re-check before writing it and take the next free number.
+
+<DataModel
+  entities={[
+    {
+      id: "cleanup",
+      name: "loom_deleted_thread_cleanups",
+      change: "added",
+      note: "one row per deleted thread whose leftovers are gone",
+      fields: [
+        { name: "thread_id", type: "TEXT", pk: true },
+        { name: "deleted_at", type: "TEXT", note: "the thread's deleted_at when cleaned; a thread restored and deleted again has a new value, so it is cleaned again" },
+        { name: "cleaned_at", type: "TEXT" },
+      ],
+    },
+  ]}
+/>
+
+A thread is done when its row's `deleted_at` equals the thread's. The row is written in the same transaction as the thread's database changes. It is written only when every file removal succeeded and no file was kept because a live thread still names it (section 3). A file kept because it cannot be shown to be this install's does not block the row: that will not change.
+
+<Columns>
+<Card heading="A marker table" tone="success" badge="CHOSEN" meta={["migration 1076", "3 columns"]}>
+
+The pass costs nothing once the backlog is done, and "is the one-off finished" is one query: 99 rows.
+
+</Card>
+<Card heading="No marker: treat an empty selection as done" tone="neutral" badge="REJECTED">
+
+Every pass would list pi's 2,400 session folders and read 600 consult headers for every deleted thread, for ever, and the one-off would have no recorded end.
+
+</Card>
+<Card heading="A term added to upstream's sweep query" tone="neutral" badge="REJECTED">
+
+Upstream's purge would re-run over all 99, the offline `compact` path would need Loom's table, and the importer problem above stays.
+
+</Card>
+</Columns>
+
+## 3. Which pi session files, and the check before one is deleted
+
+This is the part that cannot be undone, so it is three conditions, all required.
+
+**Condition 1: the deleted thread's own records name the file.** One of two ways.
+
+- **By path.** A row of the thread holds the file's path in `payload_json`: `orchestration_v2_projection_provider_threads` for driver `pi` at `$.nativeThreadRef.nativeId`, `orchestration_v2_projection_provider_turns` at the same key, or `orchestration_v2_projection_run_attempts` at `$.nativeThreadId`.
+- **By id, for V1-era threads only.** The thread has a row in `loom_legacy_imports`, and the file is named `*_<thread id>.jsonl` with `id` equal to the thread id in its first line. V1 launched pi with the thread id as the session id: all 4,116 V1 threads with a recorded session path have exactly that name and header.
+
+The `loom_legacy_imports` requirement is not decoration. A deleted thread called `seed-thread-orchestrator` matches 53 session files written by dev instances. None is taken, because that thread is not in the V1 ledger.
+
+**Condition 2: no thread that is not deleted names the file.** Checked against every place a session path is recorded. Where a check needs a session file's first line, it reads that line only.
+
+<Table
+  density="compact"
+  columns={["Possible sharing", "What the code does", "Where a live thread's claim is read", "Live data, 8 Dec"]}
+  rows={[
+    ["A thread's own session", "one provider thread per thread", { md: "provider thread row" }, "8,504 files, each named by one thread"],
+    ["Rollback, or an extension moving the session", "pi writes a new file; earlier turns keep the old path", { md: "provider turn rows, run attempt rows" }, "0 threads with more than one file"],
+    ["Thread fork and run fork", { md: "`pi --fork` writes a new file; the adapter fails on 'Pi fork did not create a distinct session file'" }, { md: "the fork's context transfer row: `$.sourcePoint`, `$.basePoint` and `$.resolution`, each `.providerThreadRef.nativeId`, read for the transfer's **target** thread" }, "254 forks; 0 with a deleted source"],
+    ["Pending merge-back", "the target reads the source", "same transfer row; upstream also holds the whole source thread", "0 pending"],
+    ["Continued session, goal handoff", "a new thread with a new session", "provider thread row", "0 shared"],
+    ["Consult", { md: "`pi --fork` into `workstream-consults/`: a copy, read from the target only while starting" }, "none needed", "627 copies"],
+    ["Session import", { md: "the event sink refuses a second owner (`unlessNativeThreadOwned`)" }, "provider thread row", "0 imported sessions on the cockpit"],
+    ["V1 import", "same file as the provider thread", { md: "`loom_legacy_imports.session_path`" }, "4,116"],
+  ]}
+/>
+
+A fork's transfer row gives the fork a claim on its source's file for as long as the fork is not deleted. That holds whether or not pi has made the copy yet. That is stricter than pi needs once the copy exists, and it costs nothing, because the fork's own file holds the same conversation. A thread with a file kept this way gets no done-marker, so the source's file goes on the first pass after the fork is deleted.
+
+**Condition 3: this install can show it wrote the file.** pi's session folder is shared by every Loom home on the machine. A dev instance's database is a slice of the live one, so it names the live install's session files. A thread deleted in a dev instance must not cost the live thread its session. So a file is taken only with one of two proofs:
+
+- its first line's `cwd` is inside this home's `worktreesDir`; or
+- this home holds the thread's launch record, `workstream-launch-identity/<stem>.json`. Only a home that launched the thread writes one, and the slice tool copies no files.
+
+Three plain guards sit beside the proof. The file is inside one of pi's session folders, as `resolvePiSessionsDir` and `piLaunchSessionDir` in `packages/provider-pi/src/server/usage.ts` resolve them. It is a regular file. And `refuseForeignHomeSideEffect` in `apps/server/src/workspace/foreignHomeGuard.loom.ts` does not refuse it.
+
+Today 57 of the 60 files pass. The 3 that do not are V1 sessions run in `/home/Carl/loom` and `/home/Carl/loom-slack-bridge` with no launch record. Every thread launched since launch records exist passes.
+
+The side files of row 3 in section 1 go with their session file and never without it. `jobs/<session id>/` goes only when every session file with that id in the folder goes.
+
+<Columns>
+<Card heading="Attribute by record, prove by home" tone="success" badge="CHOSEN">
+
+Every file taken is named by the deleted thread's own rows or carries its id. It is tied to this home by where it ran, or by a file only this home writes.
+
+</Card>
+<Card heading="Take whatever is in the worktree's session folder" tone="neutral" badge="REJECTED" meta={["how the brief reached 24 of its 47"]}>
+
+A folder holds every session run in that directory: children sharing the worktree, and pi run by hand there. A live child's session could be in it.
+
+</Card>
+<Card heading="Trust the existing foreign-home guard alone" tone="neutral" badge="REJECTED">
+
+It switches off as soon as a copied home provisions one worktree of its own, which dev instances do. It stays as a second check, not the only one.
+
+</Card>
+</Columns>
+
+## 4. Loom's own files, and consult copies
+
+**Files under the state directory** belong to a thread by name. A file in `workstream-briefs`, `workstream-reports`, `workstream-launch-identity` or `prompt-debug` is the thread's when its name starts with the thread's stem followed by a dot. That covers `.md`, `.round-2.md`, `.quiescent-ordinal_3.md`, `.first.md`, `.json`, `.kickoff-delivered` and a stray `.tmp-…` sibling. It is the rule `collectFiles` in `apps/server/src/cli/loomMigrate.loom.ts` already uses to move a thread's files between machines.
+
+Two guards. No thread that is not deleted may have the same stem, or a stem that begins with this one plus a dot; none of 8,826 does today. And the directory's real path must be inside the state directory's, as `pruneExpired` in `stateDirRetention.ts` requires.
+
+**Consult fork transcripts are traceable by their own first line**, not by the consult record, which names no file. `pi --fork` writes the source session's path there as `parentSession`. All 627 files in `workstream-consults/` have it, and each parent is one thread's recorded session file. A fork file is taken when its `parentSession` is a session file that condition 1 attributes to the deleted thread. One with no readable first line, or with a parent no thread records, is left to the existing 30-day expiry, as the brief accepts.
+
+**The brief's three unknowns, settled.** Whether two threads ever share a session file: not once in 8,504, and condition 2 holds if one ever does. How consult copies are found: by their own first line, above. Whether the Welcome page's import lists a deleted thread's session: dropped, because it mattered only if pi's file were kept as an undo, and Carl chose otherwise.
+
+## 5. One selection, two uses
+
+The step is split so that the code that chooses is the code the listing runs.
+
+- **`selectLeftovers`** is new, in `apps/server/src/loom/deletedThreads/leftovers.ts`. It takes thread ids and returns a list. It reads the database and the file system and changes neither. Each entry has a `kind`, a `threadId`, an `action`, a `target` and, for files, `bytes`. The actions are `delete-file`, `delete-folder`, `delete-row`, `blank` and `retitle`. A second list holds what it kept, each with one of four reasons. They are: named by a thread not deleted, not provably this install's, outside pi's session folders, and stem shared with a thread not deleted.
+- **`verifySelection`**, beside it, re-derives ownership for every entry of the finished list by a different route. A row entry's thread column must hold a deleted thread. A state-directory file's name must be a deleted thread's stem and no other thread's. No session path in the list may appear in any of condition 2's sources for a thread that is not deleted. Every consult copy's parent must be a session file in the list. Its result is the listing's last line. In the server it runs before any removal: on one violation that thread is skipped whole and logged at error.
+- **`DeletedThreadCleanup`** is the new service, in the same folder. It has `list`, `afterDelete(threadId)` and `sweep`. `list` puts every purgeable deleted thread through `selectLeftovers`. `afterDelete` asks `listPurgeableThreads(threadId)` and cleans what comes back, marker or not. `sweep` asks `listPurgeableThreads()` and drops the threads already marked. Both then call `selectLeftovers`, `verifySelection` and apply, one thread at a time.
+
+**The listing** is `t3 doctor deleted-threads`, a Loom subcommand registered beside `reclaim-tool-images` in `apps/server/src/cli/doctor.ts`. It has no flag that removes anything. It opens the database with `NodeSqliteClient.layer({ filename, readonly: true })` and resolves its config with `prepareDirectories: false`. It takes no server ownership and runs no migration, so it is safe beside the running server. It also works before migration 1076 exists: it reports "already cleaned" only when the marker table is there. Against the live install, from this branch's checkout:
+
+<Code
+  language="bash"
+  wrap
+  code={"node apps/server/src/bin.ts doctor deleted-threads --base-dir \"$T3CODE_HOME\"            # the table below\nnode apps/server/src/bin.ts doctor deleted-threads --base-dir \"$T3CODE_HOME\" --json out.json  # every entry: kind, thread, action, target, bytes\n"}
+/>
+
+<Code
+  language="text"
+  filename="what it prints: today's numbers, from the read-only prototype"
+  code={"Home: /home/Carl/.t3/cockpit    pi session folders: /home/Carl/.pi/agent/sessions\nDeleted threads: 99    held back by upstream: 0    already cleaned: 0    to clean: 99\n\nkind                               action     items       bytes\npi session file                    delete        57    24593977\npi session side file or folder     delete         2      139533\nconsult fork transcript            delete         2      990698\nbrief file                         delete        19       49621\nreport file                        delete        13       35520\nlaunch record file                 delete        83      866141\nprompt capture file                delete        10     2138946\nloom_thread_history row            delete        74\nloom_thread_consults row           delete         4\nloom_thread_consults row           retitle        3\nloom_thread_peer_messages row      delete         1\nloom_thread_workstream row         blank         19\nprojection_threads row (V1)        blank         19\nloom_goals row                     blank         45\nloom_goal_tasks row                delete        10\n\nkept                                                   items       bytes\npi session file: not provably this install's               3       71460\npi session file: named by a thread not deleted             0\n\nCheck: entries owned by a thread that is not deleted: 0\n"}
+/>
+
+The PR quotes this output, run within a day of asking Carl to deploy. After the deploy the first pass logs one line, `loom.deletedThreads.cleaned`, with the same kinds and counts, and the listing run again prints `to clean: 0`.
+
+## 6. Order of work for one thread, and what a failure leaves
+
+<Steps>
+  <Step at="1" title="Take the thread's command lock and re-read it.">
+    `ThreadCommandExecutor.withLock(threadId, …)`, the lock the session importer restores a deleted thread under. If the thread is no longer deleted, stop.
+  </Step>
+  <Step at="2" title="Select, then verify.">
+    Inside the lock, so a live thread's claim is current.
+  </Step>
+  <Step at="3" title="Remove files: session files and their side files, consult copies, briefs, reports, prompt captures, and the launch record last.">
+    The launch record is half of condition 3, so it outlives the session files it vouches for. A file already missing counts as removed.
+  </Step>
+  <Step at="4" title="One database transaction: the row changes of section 1, each guarded by 'the thread is still deleted', then the done-marker.">
+    The marker is left out if a file removal failed or a file was kept because a live thread names it.
+  </Step>
+</Steps>
+
+Everything the step removes can be found again from records it keeps: upstream's provider rows, the thread id, the consult copy's own header. So any interruption is repaired by running it again.
+
+<Table
+  density="compact"
+  columns={["What happens", "What it leaves", "How it ends"]}
+  rows={[
+    ["The server dies part-way through a thread", "some files gone, no marker", "the pass one minute after restart repeats the thread; every action is safe to repeat"],
+    ["A file is already missing", "nothing", "counts as removed"],
+    ["A file cannot be removed, or the transaction fails", "no marker, a warning in the log", "the next pass retries"],
+    ["The Loom step throws", "the purge effect still succeeds: the hook catches and logs", "the next pass retries. Upstream reads a failed effect on a deleted thread as 'keep its worktree', so the hook must never fail the purge"],
+    ["A thread is deleted while a child of it is live", "the child's own brief, report, session and goal are untouched; the goal is blanked only when no live thread references it; the parent's row keeps its ids, so the child's graph still resolves", "nothing further"],
+    ["A deleted child's parent is still settling its delegated task, or a live run fork shows it", "upstream holds the whole thread, so the Loom step is not offered it", "a later pass, once upstream lets go"],
+    ["A root is deleted with its workstream", "one purge effect per thread, each cleaned on its own; all are marked deleted before any effect runs, so the first one blanks the goal", "nothing further"],
+    ["A consult is running against the thread as it is deleted", "the consult may fail for the asker; a copy pi re-creates without its first line cannot be traced", "the 30-day expiry"],
+    ["The deploy is rolled back after the sweep ran", "the old database returns with the Loom rows; the files stay gone", "the sweep repeats on the next deploy. A thread deleted during the release's watch window comes back without its session file"],
+  ]}
+/>
+
+**Delete does not wait.** The command commits and returns as today; everything here runs in the effect worker or the periodic pass. One thread costs a handful of indexed statements, a dozen removals and about 630 small header reads of the consult folder. A V1-era thread adds one listing of pi's session folders.
+
+## 7. Every way in, and every surface
+
+<Table
+  density="compact"
+  columns={["Surface", "What applies"]}
+  rows={[
+    ["Entry points", { md: "Sidebar delete, multi-select delete, the thread action menu, the empty-draft delete (`onlyIfUnused`), a root delete's cascade to side chats, nested threads and its workstream, and project delete (`ProjectService.deleteChildThread`) all reach `planThreadDeletion`. Hooking its purge effect covers them all." }],
+    ["Clients", "Web, desktop and mobile send the same command. No client code changes; mobile's 'permanently deleted, including its terminal history' also becomes true."],
+    ["Agents and scheduled paths", "No MCP tool or scheduled task deletes a thread. The cleanup is a service method, so one that does later inherits it."],
+    ["Providers", "Session files are removed for driver `pi` only. Another driver's native id is not a path, and is skipped."],
+    ["Contracts", "No wire change."],
+    ["Reverse states", "None, by Carl's decision: Delete cannot be undone. Archive is untouched and stays the way to keep a thread."],
+    ["Connection modes and other machines", "Server-side only. Each machine cleans its own copy, as the brief assumes."],
+    ["Docs", { md: "One paragraph in `docs/internals` for the two traps a maintainer would otherwise repeat: why the step is not inside `purgeDeletedThread`, and why a pi session file needs proof of which home wrote it." }],
+  ]}
+/>
+
+**Four upstream files are touched**, each hunk marked `// loom:` as `AGENTS.md` requires.
+
+- `ProjectionMaintenance.ts`: the method and the parameter of section 2.
+- `EffectWorker.ts`: resolve the Loom service with `Effect.serviceOption`, as `ProviderSessionManager.ts` does for `LoomStoreV2`, and call it after the purge.
+- `runtimeLayer.ts`: provide the layer. It already carries Loom lines.
+- `cli/doctor.ts`: one more subcommand on an existing Loom line.
+
+`Effect.serviceOption` keeps `layerExecutor`'s type and upstream's tests as they are. The price is that a missed wiring is silent, which is why section 9 has a test that deletes a thread through the real runtime layer.
+
+## 8. Build order
+
+Ordered so nothing that removes a file exists before the selection is proven.
+
+1. `selectLeftovers`, `verifySelection` and their tests (section 9), against temporary directories and a migrated test database. No removal code yet.
+2. `listPurgeableThreads` on `ProjectionMaintenanceV2`, with a test that it honours each exception.
+3. `t3 doctor deleted-threads`. Run it against a dev slice, then read-only against the live home. Reconcile its output with the table in section 5 and record any difference in the report.
+4. Migration 1076, the apply half of `DeletedThreadCleanup`, and its tests.
+5. Wire the purge-effect hook and the periodic pass; the wiring test.
+6. One end-to-end pass in a dev instance (section 9), then the docs paragraph.
+
+<Callout tone="risk" title="For the coder: your dev database names real session files">
+A dev instance's database is a slice of the live one, and its copied threads record paths under `/home/Carl/.pi/agent/sessions` that live threads are using. Condition 3 exists for exactly this. Until step 1's tests for it pass, do not start a dev server with the cleanup wired. Never delete a copied thread in a dev instance to see what happens: delete only threads you created there.
+</Callout>
+
+## 9. Verification
+
+**Tests.** This is the rare case where they are warranted: the selection cannot be undone, and its exclusions are precisely what a test pins. Four files, real SQLite and temporary directories, no mocks of the file system.
+
+<Table
+  density="compact"
+  columns={["File", "What it pins"]}
+  rows={[
+    [{ md: "`loom/deletedThreads/leftovers.test.ts`: what is taken" }, { md: "One fixture thread with every kind: the list is exactly section 1's rows. An **archived** thread and a live thread yield nothing. State-directory names: `.round-2.md` and `.first.md` are taken, `<stem>_1.md` and a longer stem are not. A consult copy is taken by its parent. The V1 rule takes a header-id match only for a thread in `loom_legacy_imports`." }],
+    ["the same file: what is kept", { md: "A session file named by a thread that is not deleted is kept, once per source in section 3: provider thread, provider turn, run attempt, V1 import path, a fork's transfer. Condition 3: kept with a foreign `cwd` and no launch record, taken with either. A consult copy whose parent is a live thread's is kept. A goal is blanked only when no live thread references it through either table. A path outside pi's session folders, or reached through a symlink out of them, is kept." }],
+    ["the same file: the cross-check", { md: "`verifySelection` fails a list into which a live thread's file or row was inserted by hand." }],
+    [{ md: "`orchestration-v2/ProjectionMaintenance.loom.test.ts`" }, { md: "`listPurgeableThreads` omits a deleted source shown by a live run fork, the source of a pending merge-back, a thread with a pending detach effect and a child whose live parent is mid-task; returns the source once its fork is deleted; returns a thread upstream has nothing left to purge." }],
+    [{ md: "`loom/deletedThreads/DeletedThreadCleanup.test.ts`" }, { md: "Apply twice gives the same end state and one marker. A second pass selects nothing. A failed file removal leaves no marker and the next pass finishes. A thread restored between selection and apply loses nothing. Consult and notify rows: asked-by deleted, asked-of retitled with the question intact. **Wiring:** delete a thread, then a root with children, through the real runtime layer, drain `OrchestrationEffectWorkerV2`, and assert the files and rows." }],
+    [{ md: "`cli/deletedThreads.loom.test.ts`" }, { md: "The listing leaves the database bytes and the directory tree unchanged; a write on its connection fails; its `--json` entries equal what the apply then removes on the same fixture. **Schema guard:** every table with a `thread_id` or `*_thread_id` column is in exactly one of three lists (purged by upstream, changed by this step, kept with a stated reason), so a new Loom table cannot be silently left behind." }],
+  ]}
+/>
+
+**Against real data.**
+
+- The listing, read-only against the live home (step 3), reproducing section 5's table. This is the proof of the one-off, and its last line must read 0.
+- The listing against a dev slice: copied threads' session files appear under "kept: not provably this install's", none under delete.
+- One end-to-end pass in a dev instance, using the dev-verify recipe in `docs/dev-site-testing.md`. Start a pi thread on the cheapest model with a made-up phrase in its first message, and have it spawn one child so a brief and a report exist. Delete the root. Within a minute, `rg` for the phrase finds nothing under the dev home's `userdata/` or under `/home/Carl/.pi/agent/sessions`, and the listing shows the two threads as already cleaned. This is the brief's first check, on a thread that is safe to lose.
+- `vp check`, `vp run typecheck`, `vp run check:changed`, and the four test files.
+
+**Not verifiable before deploy:** the sweep itself on the live install. The read-only listing stands in for it; the acceptance check is the listing printing `to clean: 0` afterwards, and Carl's own search.
+
+## 10. Left alone on purpose: four things only Carl can add
+
+None is built by this plan. Each deletes something more for good, on evidence weaker than a deleted thread's own record, so each is his decision and goes to him separately. The brief's search check ("search the Loom data folder") will still find text in the first two until he decides.
+
+<Table
+  density="compact"
+  columns={["What", "Size", "Why this plan does not take it", "Recommendation"]}
+  rows={[
+    { tone: "warning", cells: [{ md: "Five database backups from 3 to 10 July in `userdata/backups/` (`state-before-activity-compaction-*.sqlite`, `state-pre-cleanup-2026-07-03.sqlite.zst`)" }, "3.2 GB", "They hold 13 of the 99 deleted threads, 9 with conversation text, and also every thread that was live in July. Removing them deletes a backup, not a thread.", "Delete all five by hand: five months stale, pre-V2, and 3.2 GB on a disk at 99%"] },
+    { tone: "warning", cells: [{ md: "155 report files and 9 brief files in the state directory whose thread has no row in the database at all" }, "689 KB", "No tombstone to attribute them to; taking them would be deleting by absence of a record.", "Delete in a follow-up, after Carl sees the list"] },
+    { tone: "neutral", cells: ["The 3 V1-era session files of section 3", "71 KB", "Cannot be shown to be this install's; the listing prints their paths.", "Carl removes them by hand if he wants them gone"] },
+    { tone: "neutral", cells: ["5 goals deleted in July that no thread references", "1 KB", "Not tied to any deleted thread, so no thread's cleanup reaches them.", "Leave"] },
+  ]}
+/>
+
+Two more places are outside this plan's reach, and outside the brief's search. The deploy tool keeps three rollback copies of the database on `/mnt/fast/loom-deploy/kept`; each rotates out after three further deploys. Dev instances hold slices of the live database.
+
+<Details summary="The file map">
+
+<FileTree
+  title="Changes, in build order"
+  entries={[
+    { path: "apps/server/src/loom/deletedThreads/", note: "new Loom folder" },
+    { path: "apps/server/src/loom/deletedThreads/leftovers.ts", change: "added", note: "selectLeftovers, verifySelection, the three table lists the schema guard checks" },
+    { path: "apps/server/src/loom/deletedThreads/leftovers.test.ts", change: "added" },
+    { path: "apps/server/src/loom/deletedThreads/DeletedThreadCleanup.ts", change: "added", note: "service (list, afterDelete, sweep), its layer, and the periodic-pass layer" },
+    { path: "apps/server/src/loom/deletedThreads/DeletedThreadCleanup.test.ts", change: "added" },
+    { path: "apps/server/src/orchestration-v2/ProjectionMaintenance.ts", change: "modified", note: "upstream file: listPurgeableThreads and one parameter, marked // loom:" },
+    { path: "apps/server/src/orchestration-v2/ProjectionMaintenance.loom.test.ts", change: "added" },
+    { path: "apps/server/src/orchestration-v2/EffectWorker.ts", change: "modified", note: "upstream file: call afterDelete after the purge effect, marked // loom:" },
+    { path: "apps/server/src/orchestration-v2/runtimeLayer.ts", change: "modified", note: "upstream file: provide the Loom layer" },
+    { path: "apps/server/src/loom/serverLayers.ts", change: "modified", note: "the periodic pass beside LoomStateDirRetentionLive" },
+    { path: "apps/server/src/persistence/Migrations/1076_LoomDeletedThreadCleanups.ts", change: "added", note: "re-check the number against main and open PRs first" },
+    { path: "apps/server/src/persistence/LoomMigrations.ts", change: "modified", note: "register 1076" },
+    { path: "apps/server/src/cli/deletedThreads.loom.ts", change: "added", note: "t3 doctor deleted-threads, read-only" },
+    { path: "apps/server/src/cli/deletedThreads.loom.test.ts", change: "added", note: "read-only proof and the schema guard" },
+    { path: "apps/server/src/cli/doctor.ts", change: "modified", note: "upstream file: one more subcommand on the existing Loom line" },
+    { path: "docs/internals/", note: "one paragraph on the page that covers thread deletion, or the architecture page if none does" },
+  ]}
+/>
+
+</Details>
+
+<Details summary="How the numbers were measured">
+
+All read-only, on the cockpit, 8 Dec 2026, with `sqlite3 "file:$T3CODE_HOME/userdata/statev2.sqlite?mode=ro"` and directory listings.
+
+- 99 threads have `deleted_at` set. 57 date from V1: a row in `projection_threads`, none in the provider-thread table. 42 date from V2: 35 have a provider thread, 23 of those a session path, and all 23 files are present.
+- Session paths across provider threads, provider turns, run attempts and V1 imports name 8,504 distinct files. None is named by two threads.
+- Of pi's 10,755 top-level session files, 10,753 are named `<time>_<header id>.jsonl`.
+- Upstream's four exceptions hold none of the 99.
+- The state-directory counts match the brief's exactly: 19 briefs, 13 reports, 83 launch files, 10 prompt captures.
+
+Threads are deleted most weeks, so every figure will have moved by the time the listing is run for the PR.
+
+</Details>
