@@ -2,7 +2,7 @@
 reader:
   who: the reviewer checking this plan against the approved intent brief beside it, then the two coders who build from it with nothing but this file and the brief
   knows: the brief; not the row editor's code, and nothing the planner read
-  after_first_screen: the two pills become items placed by one Loom rule (directly after the title, on whichever line a layout keeps it), for 7 new marked edits in 3 upstream files; a saved layout gains only the two chips; one coder builds the shared list and web, a second the phone after it; nothing is left for Carl to decide
+  after_first_screen: the two pills become items placed by one Loom rule (directly after the title, on whichever line a layout keeps it), for 7 new marked edits in 3 upstream files; a saved layout gains only the two chips; one must-not bends on web layouts set to wrap and Fit, where a card can grow a line; one coder builds the shared list and web, a second the phone after it; nothing is left for Carl to decide
 kicker: "Implementation plan · issue #635 · draft for the review gate · 8 Dec 2026"
 status: draft
 intent: plans/sidebar-workstream-row-item/intent.mdx
@@ -29,7 +29,13 @@ The cost is **7 new marked edits in 3 upstream files**, one or two lines each. T
 />
 
 <Callout focus title="What it means">
-Every line under Decided, You'll know it works when and Must not in the brief holds as written. A saved layout changes only by gaining the two chips, no layout gains a line, and the phone's time stays in its corner. **One mechanism differs from the brief's §4**, in the brief's favour: a new item joins the title's line, not the line upstream's defaults name. §1 shows the saved layout where the brief's mechanism would have made a card taller. There are no questions for Carl.
+Every line under Decided and You'll know it works when in the brief holds as written. A saved layout changes only by gaining the two chips, no layout gains a line, and the phone's time stays in its corner.
+
+**One must-not bends, in one corner.** The brief says a workstream card gets no taller. On web, a saved layout with the title set to wrap and row height set to Fit can now show a taller card. The pills share the title's line, so the title wraps onto its second line sooner.
+
+This follows directly from Carl's "Always on the title line, after the title" and cannot be avoided without contradicting it. It is the trade-off the brief already accepts on the phone. The default web layout is not affected. Carl should be told; §10 has the detail.
+
+**One mechanism differs from the brief's §4**, in the brief's favour: a new item joins the title's line, not the line upstream's defaults name. §1 shows the saved layout where the brief's mechanism would have opened a third line on every card. There are no questions for Carl.
 </Callout>
 
 <Columns>
@@ -123,7 +129,7 @@ One new Loom-owned file holds the two items and the rule. `SidebarRowToken` is u
 <Code
   filename="packages/client-runtime/src/threadRowLayout.loom.ts (new)"
   language="ts"
-  code={'/**\n * loom: the two workstream pills as items of the upstream row editor (#635). They are not in\n * the upstream default layout lists: placeLoomRowItems puts each one a layout does not hold yet\n * directly after the title. That is their default place and how a saved layout takes them in.\n */\nimport { msg } from "gt-i18n";\n\nimport type { SidebarRowToken } from "./threadRowLayout.ts";\n\n// Ids are stored in client settings, so never rename one.\nexport const LOOM_SIDEBAR_ROW_ITEMS = [\n  { id: "subThreads", label: msg("Sub-threads") },\n  { id: "goalTasks", label: msg("Goal tasks") },\n] as const;\n\nexport function placeLoomRowItems(\n  layout: Record<"top" | "middle" | "bottom", SidebarRowToken[]>,\n  placed: Set<string>,\n): void {\n  const missing = LOOM_SIDEBAR_ROW_ITEMS.filter((item) => !placed.has(item.id));\n  const line = (["top", "middle", "bottom"] as const).find((name) =>\n    layout[name].some((token) => token.id === "title"),\n  );\n  if (missing.length === 0 || line === undefined) return;\n  layout[line].splice(\n    layout[line].findIndex((token) => token.id === "title") + 1,\n    0,\n    ...missing.map((item) => ({ id: item.id, form: null, key: item.id })),\n  );\n  for (const item of missing) placed.add(item.id);\n}\n'}
+  code={'/**\n * loom: the two workstream pills as items of the upstream row editor (#635). They are not in\n * the upstream default layout lists: placeLoomRowItems puts each one a layout does not hold yet\n * directly after the title. That is their default place and how a saved layout takes them in.\n */\nimport { msg } from "gt-i18n";\n\nimport type { SidebarRowToken } from "./threadRowLayout.ts";\n\n// Ids are stored in client settings, so never rename one.\nexport const LOOM_SIDEBAR_ROW_ITEMS = [\n  { id: "subThreads", label: msg("Sub-threads") },\n  { id: "goalTasks", label: msg("Goal tasks") },\n] as const;\n\nexport function placeLoomRowItems(\n  layout: Record<"top" | "middle" | "bottom", SidebarRowToken[]>,\n  placed: ReadonlySet<string>,\n): void {\n  const missing = LOOM_SIDEBAR_ROW_ITEMS.filter((item) => !placed.has(item.id));\n  const line = (["top", "middle", "bottom"] as const).find((name) =>\n    layout[name].some((token) => token.id === "title"),\n  );\n  if (missing.length === 0 || line === undefined) return;\n  layout[line].splice(\n    layout[line].findIndex((token) => token.id === "title") + 1,\n    0,\n    ...missing.map((item) => ({ id: item.id, form: null, key: item.id })),\n  );\n}\n'}
 />
 
 The three edits in upstream's file. The call goes last because upstream's second loop is what guarantees the title is placed, even for a stored layout that is junk.
@@ -207,13 +213,13 @@ The preview above the lanes is drawn by `SidebarThreadRow` itself with `preview`
 <Code
   filename="apps/mobile/src/features/threads/WorkstreamBadge.loom.tsx (Loom-owned): the contract"
   language="ts"
-  code={'/** The two pills of a row, each null when the thread has none. */\nexport interface LoomRowPills {\n  readonly subThreads: ReactNode;\n  readonly goalTasks: ReactNode;\n}\n\n/** Live pills for a list row; inert sample pills from previewRowPillsOf when preview is set. */\nexport function useLoomRowPills(\n  thread: EnvironmentThreadShell,\n  badge: WorkstreamBadge | null, // the existing useWorkstreamBadge result of the row\n  look: { preview: boolean; selected: boolean; mutedTextClassName: string; mutedTintClassName: string },\n): LoomRowPills;\n\n/** Inert sample pills (those of preview-thread-0) for the lane chips of the editor. No hooks. */\nexport function sampleLoomRowPills(look: { mutedTextClassName: string; mutedTintClassName: string }): LoomRowPills;\n\n/** One pill as a row item: centred on the first line of the title unless alignToTitleLine is false. */\nexport function loomRowItemNode(\n  pill: ReactNode,\n  titleLineHeight: number,\n  options?: { readonly alignToTitleLine?: boolean },\n): ReactNode;\n'}
+  code={'/** The two pills of a row, each null when the thread has none. */\nexport interface LoomRowPills {\n  readonly subThreads: ReactNode;\n  readonly goalTasks: ReactNode;\n}\n\n/** Live pills for a list row; inert sample pills from previewRowPillsOf when preview is set. */\nexport function useLoomRowPills(\n  thread: EnvironmentThreadShell,\n  badge: WorkstreamBadge | null, // the existing useWorkstreamBadge result of the row\n  look: { preview: boolean; selected: boolean; mutedTextClassName: string; mutedTintClassName: string },\n): LoomRowPills;\n\n/** Inert sample pills (those of preview-thread-0) for the lane chips of the editor. No hooks. */\nexport function sampleLoomRowPills(look: { mutedTextClassName: string; mutedTintClassName: string }): LoomRowPills;\n\n/**\n * One pill as a row item: centred on the first line of the title unless alignToTitleLine is false.\n * A null pill returns null itself, never a wrapper, because line folding tests each item for null.\n */\nexport function loomRowItemNode(\n  pill: ReactNode,\n  titleLineHeight: number,\n  options?: { readonly alignToTitleLine?: boolean },\n): ReactNode;\n'}
 />
 
 Inside that file:
 
 - `useLoomRowPills` reads the goal's count with the existing `useGoalTaskCount`, for a top-level thread with a goal as today, so the goal pill is `null` when there is no count.
-- `GoalTasksCountView` takes the count as a prop and keeps its error boundary.
+- `GoalTasksCountView` takes the count as a prop and keeps its error boundary and its `ml-1`. Today's wrapper around the pills has the same `gap-2` a row line has, so the space between the two pills should come out unchanged. The live pass compares it.
 - Both pills get an inert face for the preview and the chips: a plain view with no press handler.
 - `WorkstreamRowEntries` is deleted, since nothing calls it any more.
 - `loomRowItemNode` copies what `threadRowItemNode` does for the project icon on the title's line: a centred box as tall as `metrics.titleLineHeight`. The title's line is top-aligned so that a title can wrap beneath.
@@ -323,12 +329,12 @@ Everything lands as **one pull request**, per the repository's rule that one req
     ["`{}`", "web", "Middle is title, subThreads, goalTasks; saving it gives `{}` again"],
     ["`{}`", "phone", "Top is projectIcon, title, subThreads, goalTasks, time; time is last; saving gives `{}`"],
     ["a saved web layout written before the change, Provider on the bottom line", "web", "the two ids follow title on its line; every other line is token-for-token what was stored"],
-    ["the same with `agents` in hidden", "web", "the two ids follow title; `agents` is still hidden; neither Loom id is hidden"],
     ["a saved phone layout written before the change, top line ending in time, `pullRequest` hidden", "phone", "the two ids sit between title and time; time is still the last top item; `pullRequest` still hidden"],
-    ["a saved web layout with title on the top line", "web", "the two ids follow title on the top line; Middle is empty"],
-    ["a layout saved after the change with `subThreads` in hidden", "web and phone", "it stays hidden after a save and reload; goalTasks stays where it was"]
+    ["a saved web layout with title on the top line", "web", "the two ids follow title on the top line; Middle is empty"]
   ]}
 />
+
+Two cases are left out on purpose. A saved layout with Provider hidden runs the same path as the third row, since the rule never reads Provider. A hidden Loom item staying hidden through a save and reload is already covered by upstream's random edit-sequence test. That test now moves the two ids into Hidden like any other item.
 
 No render-and-assert tests: what a row looks like is proved by the images below.
 
@@ -355,13 +361,14 @@ The before states have to be saved by the old code, because the old editor is wh
 2. Make the saved layouts and take the before images.
 3. Run `git checkout HEAD --` on the same list, reload, and take the after images.
 
-The saved layouts survive the reload, which is the point. Do not make a second checkout for this: the disk is 99% full.
+The saved layouts survive the reload, which is the point. Do not make a second checkout for this: the disk is 99% full. On the phone this recipe is the only route to a true before image once step 1 of §8 has landed. The shared list alone already gives the phone the two empty slots.
 
 **Surfaces walked.** Entry points: the one editor on each client, and every place a row is drawn (web cards, folder rows, settled-shelf rows; the phone's home list and the tablet sidebar). Clients: web, desktop (the same bundle), phone; the second phone app is §5. Reverse states: Hidden and back, another line and back, Reset. Contracts, server, agents, connection modes: nothing crosses the wire. Docs: no user or internals page describes the row editor's items, so none changes.
 
 ## 10. Risks, and the brief's two unknowns
 
-- **A title that wraps sooner.** The pills take width from the title. On the phone the brief accepts that more titles wrap onto two lines. On web the same can happen only on a saved layout that set the title to wrap and row height to Fit. The default web title stays on one line, so its card height cannot change. No layout gains a line of items.
+- **A title that wraps sooner, and on one kind of web layout a taller card.** The pills take width from the title. On the phone the brief accepts that more titles wrap onto two lines. On web the same happens only on a saved layout that set the title to wrap and row height to Fit. There a card grows by a line when its title newly needs the second one, which bends the brief's "no taller" must-not.
+- **Where that does not reach.** Roots whose line under the title already folded had their pills on the title's line before, so they do not change. The default web title stays on one line, so its card height cannot change. No layout gains a line of items.
 - **Upstream rewrites how a layout is resolved.** The brief's second unknown, carried forward. The exposure is now one call at the end of `resolveSidebarRowLayout`; the Loom test file is the tripwire at the next pull.
 - **Whether any of Carl's devices has a saved layout.** The brief's first unknown. It no longer needs settling: §1 states what each kind of layout shows, and the test covers each.
 - **A sample pill that reacts to a click in the web preview.** Upstream's preview swallows clicks before they reach a row; the first coder confirms it for the sub-thread pill's popover and draws the face without the popover if not.
