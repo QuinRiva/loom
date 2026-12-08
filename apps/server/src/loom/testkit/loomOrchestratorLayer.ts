@@ -168,7 +168,7 @@ export const LoomOrchestratorTestLayer = Layer.mergeAll(
   Layer.provide(McpProviderSessions.layer),
   Layer.provideMerge(SqlitePersistence.layerMemory),
   Layer.provide(CheckpointStoreTestLayer),
-  Layer.provide(ServerConfigLayer),
+  Layer.provideMerge(ServerConfigLayer),
   Layer.provide(ServerSettings.layerTest()),
   Layer.provide(ModelManifest.layerTest),
   Layer.provide(

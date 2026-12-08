@@ -44,6 +44,11 @@ export interface ProjectionMaintenanceV2Shape {
   readonly purgeDeletedThread: (
     threadId: ThreadId,
   ) => Effect.Effect<number, ProjectionMaintenanceError>;
+  // loom: the deleted threads no exception holds back, purged or not (plans/thread-delete-reach)
+  readonly listPurgeableThreads: () => Effect.Effect<
+    ReadonlyArray<ThreadId>,
+    ProjectionMaintenanceError
+  >;
 }
 
 export class ProjectionMaintenanceV2 extends Context.Service<
@@ -300,7 +305,8 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
     // A run fork shows its source's history without copying it, through any chain of forks, and a
     // pending merge-back still reads its source. Such a deleted thread keeps its content until
     // every live thread that shows it is deleted too.
-    const purgeableThreads = (deletedThreadId: ThreadId | undefined) =>
+    // loom: `withNothingLeft` lets Loom's cleanup list threads upstream has finished with
+    const purgeableThreads = (deletedThreadId: ThreadId | undefined, withNothingLeft = false) =>
       sql<{
         readonly thread_id: string;
       }>`
@@ -356,7 +362,7 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
         )
         -- The delete's own purge always runs; the sweep only takes threads with something left.
         AND ${
-          deletedThreadId !== undefined
+          deletedThreadId !== undefined || withNothingLeft // loom
             ? sql`1 = 1`
             : sql.or([
                 sql`thread.title <> ${DELETED_THREAD_TITLE}`,
@@ -615,6 +621,20 @@ export const layer: Layer.Layer<ProjectionMaintenanceV2, never, SqlClient.SqlCli
       ),
     );
 
-    return ProjectionMaintenanceV2.of({ pruneEventStore, purgeDeletedThread });
+    // loom: Loom's cleanup step and its listing (plans/thread-delete-reach §2)
+    const listPurgeableThreads = () =>
+      purgeableThreads(undefined, true).pipe(
+        Effect.map((rows) => rows.map((row) => row.thread_id as ThreadId)),
+        Effect.withSpan("ProjectionMaintenance.listPurgeableThreads"),
+        Effect.mapError(
+          (cause) => new ProjectionMaintenanceError({ operation: "list purgeable threads", cause }),
+        ),
+      );
+
+    return ProjectionMaintenanceV2.of({
+      pruneEventStore,
+      purgeDeletedThread,
+      listPurgeableThreads, // loom
+    });
   }),
 );

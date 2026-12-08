@@ -9,6 +9,7 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Metric from "effect/Metric";
 import * as Option from "effect/Option";
+import { DeletedThreadCleanup } from "../loom/deletedThreads/DeletedThreadCleanup.ts"; // loom
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlError from "effect/sql/SqlError";
@@ -121,6 +122,8 @@ export const layerExecutor: Layer.Layer<
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const projectionMaintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
+    // loom: Loom's cleanup runs after upstream's purge (plans/thread-delete-reach §2)
+    const deletedThreadCleanup = yield* Effect.serviceOption(DeletedThreadCleanup);
     const settings = yield* ServerSettings.ServerSettingsService;
     const startRun = (
       effect: EffectOutbox.OrchestrationEffectV2,
@@ -720,6 +723,13 @@ export const layerExecutor: Layer.Layer<
           case "thread-content.purge":
             return projectionMaintenance.purgeDeletedThread(effect.threadId).pipe(
               Effect.asVoid,
+              // loom: waking the cleanup never fails the purge
+              Effect.tap(() =>
+                Option.match(deletedThreadCleanup, {
+                  onNone: () => Effect.void,
+                  onSome: (cleanup) => cleanup.wake,
+                }),
+              ),
               Effect.mapError(
                 (cause) =>
                   new OrchestrationEffectExecutionError({

@@ -46,6 +46,21 @@ The event log retains only a bounded replay window, so projections cannot be reb
 from the log. Retained events must remain decodable across upgrades: schema changes affect stored
 history at startup, not just live RPC traffic.
 
+<!-- loom: thread-delete-reach -->
+
+## Deleting a thread
+
+Upstream's purge removes a deleted thread's conversation; Loom's
+[cleanup](../../apps/server/src/loom/deletedThreads/DeletedThreadCleanup.ts) then removes the rest,
+pi's session file included. It is woken by the purge effect, not placed inside
+`purgeDeletedThread`: the session importer calls that just before restoring a deleted thread from
+its session file, and upstream's periodic sweep never revisits a thread it has finished. pi's
+session folder is shared by every Loom home on the machine, and a dev home's database is a copy of
+the live one, so a session file goes only when it is provably this home's: the database holds no
+thread from another home's worktrees, and the file ran in this home's worktrees or this home
+launched the thread (`adoptedSession` marks a launch record written for a session the home did
+not create). `t3 doctor deleted-threads` lists what the cleanup would remove, read-only.
+
 ## Turn completion and checkpoints
 
 A provider turn ending and follow-up work settling (checkpoints, diffs, PR sync) are separate

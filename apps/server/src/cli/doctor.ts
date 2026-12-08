@@ -13,6 +13,7 @@ import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntim
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
 import * as CliService from "./service.ts";
 import { reclaimToolImagesCommand } from "./reclaimToolImages.loom.ts"; // loom: one-off image reclaim
+import { deletedThreadsCommand } from "./deletedThreads.loom.ts"; // loom: thread-delete-reach listing
 
 const formatBytes = DatabaseMaintenance.formatDatabaseBytes;
 
@@ -222,5 +223,5 @@ export const doctorCommand = Command.make("doctor", {
       );
     }),
   ),
-  Command.withSubcommands([reclaimToolImagesCommand]), // loom: one-off image reclaim
+  Command.withSubcommands([reclaimToolImagesCommand, deletedThreadsCommand]), // loom: image reclaim, deleted-thread listing
 );

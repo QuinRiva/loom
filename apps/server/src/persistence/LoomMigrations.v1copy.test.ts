@@ -67,7 +67,6 @@ it.effect(
         const loomLedger = yield* sql<{ readonly id: number; readonly name: string }>`
         SELECT migration_id AS id, name FROM ${sql(loomMigrationsTable)} ORDER BY migration_id`;
         assert.deepEqual(loomLedger.slice(-10), [
-          { id: 1064, name: "ThreadSearchTextGuard" },
           { id: 1065, name: "DropUpstreamMessageSearch" },
           { id: 1066, name: "DropHumanMessageDigestItems" },
           { id: 1067, name: "LoomMultiSiblingGate" },
@@ -77,6 +76,7 @@ it.effect(
           { id: 1071, name: "LoomHumanLed" },
           { id: 1072, name: "LoomThreadCodeQuery" },
           { id: 1073, name: "LoomUsageReadings" },
+          { id: 1074, name: "LoomDeletedThreadCleanups" },
         ]);
         const upstreamLedger = yield* sql<{ readonly id: number; readonly name: string }>`
         SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id`;
