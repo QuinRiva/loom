@@ -1,0 +1,370 @@
+---
+reader:
+  who: the reviewer checking this plan against the approved intent brief beside it, then the two coders who build from it with nothing but this file and the brief
+  knows: the brief; not the row editor's code, and nothing the planner read
+  after_first_screen: the two pills become items placed by one Loom rule (directly after the title, on whichever line a layout keeps it), for 7 new marked edits in 3 upstream files; a saved layout gains only the two chips; one coder builds the shared list and web, a second the phone after it; nothing is left for Carl to decide
+kicker: "Implementation plan · issue #635 · draft for the review gate · 8 Dec 2026"
+status: draft
+intent: plans/sidebar-workstream-row-item/intent.mdx
+manager_sessions:
+  - id: 01a253d7-5fe0-735b-9abb-abe8016d47c3
+    name: Row-item pills implementation plan
+    role: plan
+    authored_at: 2026-12-08T04:28:53.903Z
+---
+
+# Sub-threads and Goal tasks as row editor items: how to build it
+
+Build it as **one rule in one Loom file**. The two items, **Sub-threads** and **Goal tasks**, join upstream's shared item list. Any layout that does not hold them yet gets them **directly after the title, on whichever line that layout keeps the title**. That one rule is their default place on both clients and also how a saved layout takes them in, so upstream's two default layouts are not edited.
+
+The cost is **7 new marked edits in 3 upstream files**, one or two lines each. The pill edits already in the two row files are reshaped, not added to. One coder builds the shared list and web; a second builds the phone after it.
+
+<Stats
+  items={[
+    { "value": "7", "label": "new Loom edits in upstream files", "detail": "3 files that carry none today; the brief estimated about 6", "tone": "warning" },
+    { "value": "9 → 9", "label": "pill edits in the two row files", "detail": "4 on web, 5 on the phone: reshaped, same count", "tone": "info" },
+    { "value": "0", "label": "edits in upstream's second phone app", "detail": "it builds as it is; Loom does not run it", "tone": "success" },
+    { "value": "1", "label": "new test file", "detail": "the rule that places the pills in a saved layout", "tone": "info" }
+  ]}
+/>
+
+<Callout focus title="What it means">
+Every line under Decided, You'll know it works when and Must not in the brief holds as written. A saved layout changes only by gaining the two chips, no layout gains a line, and the phone's time stays in its corner. **One mechanism differs from the brief's §4**, in the brief's favour: a new item joins the title's line, not the line upstream's defaults name. §1 shows the saved layout where the brief's mechanism would have made a card taller. There are no questions for Carl.
+</Callout>
+
+<Columns>
+<Column label="Before">
+<Screen
+  surface="panel"
+  caption="Web sidebar today, default layout: the pills are drawn inside the Provider item"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">A root with a pull request: pills on the line under the title, before the provider icon</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Overnight backlog burn-down</strong><span style="flex:1"></span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10 &#183; 2!</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div><small class="wf-muted">A root with nothing else for that line: it folds, and pills and provider join the title</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Sidebar pills as editor items</strong><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+<Column label="After">
+<Screen
+  surface="panel"
+  caption="Web, never-edited layout, after the change: each pill is its own item, after the title"
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">A root with a pull request: pills move up beside the title</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Overnight backlog burn-down</strong><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10 &#183; 2!</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="flex:1"></span><span class="wf-muted" style="white-space:nowrap">&#8645; #651</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div><small class="wf-muted">A root with nothing else for the line under it: unchanged</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><span class="wf-muted">loom</span><span style="flex:1"></span><span class="wf-muted">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Sidebar pills as editor items</strong><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+</Columns>
+
+**In this plan:** the shared item list, the web row and editor, the phone row and editor, one test file, and the live proof on both clients. **Not in it**, as the brief rules: the phone's search rows, the goal-task pill on the web sidebar's one-line rows, Loom's other row additions, and syncing a layout between devices. **Done** means the brief's checks pass on web and on the phone, with the before and after images of §9 on the pull request.
+
+Two words used throughout. An **upstream-owned file** is one that also exists in upstream T3 Code. Every Loom change inside it carries a `// loom:` comment and is re-applied by hand when an upstream pull touches those lines, so each one is a standing cost. A **Loom-owned file** exists only in Loom (`apps/web/src/loom/`, `*.loom.ts`, `state/loom/`) and costs nothing at a pull. An **edit** below is one such marked change.
+
+## 1. One rule places the pills
+
+<Callout tone="decision" title="Decided: a layout that does not hold a Loom item yet gets it directly after the title">
+`resolveSidebarRowLayout` in `packages/client-runtime/src/threadRowLayout.ts` is the one function both clients call to turn a stored layout into the lines a row draws. Its last act becomes one Loom call that inserts each Loom item the layout has not placed straight after the Thread title token, sub-threads first, then goal tasks. Nothing is written to storage: the stored layout changes only when its owner next saves an edit in the editor.
+</Callout>
+
+How each client reads a layout today, which the rule builds on:
+
+<Table
+  columns={["", "Web and desktop", "Phone"]}
+  rows={[
+    ["Where the layout is stored", "the `sidebarRowLayout` client setting, kept per browser or desktop app", "`threadRowLayout` in the phone's own preferences"],
+    ["What never-edited looks like", "`{}`: both editors save a layout equal to the default as `{}`, so later default changes still reach it", "the same; absent or `{}`"],
+    ["Where it is read", "`apps/web/src/components/Sidebar.tsx` and the editor, `apps/web/src/components/settings/SidebarRowLayoutRow.tsx`", "`useThreadRowLayout` in `apps/mobile/src/features/threads/thread-row-layout.ts` and the editor, `SettingsThreadRowsRouteScreen.tsx`"],
+    ["How upstream handles an item a saved layout never mentions", "appends it to the end of the line the default layout names for it", "the same, against the phone's own default layout"]
+  ]}
+/>
+
+What a user sees on first load after the change. The stored value is untouched in every row of this table.
+
+<Table
+  columns={["The layout on that device", "Web and desktop", "Phone"]}
+  rows={[
+    ["**Never edited**", "The pills leave the line under the title and sit on the title's line, after the title, at the right-hand end. The editor shows Sub-threads and Goal tasks after Thread title in the Middle lane. Nothing else moves. Still stored as `{}`.", "The pills leave their place before the pull request and sit on the top line between the title and the time. The time stays in the top-right corner."],
+    ["**Saved, with Provider (web) or Pull request (phone) still visible**", "Every saved placement is kept. The two chips appear directly after Thread title, on whichever line that layout has it. The pills move from beside the provider icon to after the title.", "The same. On a saved top line that ends with the time, the pills go between the title and the time, so the time is still last and still in its corner."],
+    ["**Saved, with Provider or Pull request hidden or moved**", "The pills, which were hidden or moved along with Provider, come back directly after the title. Provider stays hidden or where it was put.", "The same, for Pull request."]
+  ]}
+/>
+
+In no case does a layout gain a line: the title's line is always drawn. The pills coming back in the third row is a seed, not an override, as the brief already reads Loom's rule for automatic defaults. The user hid Provider, never Sub-threads. Dragging either chip to Hidden then saves that choice, and it holds. <Sidenote>The rule is the write policy in `docs/architecture/loom-ui-state-tiers.md`: an automatic default seeds a choice and never overrides one.</Sidenote>
+
+**Where this departs from the brief's §4, and why.** The brief described the mechanism as two edits. The first adds the items to upstream's two default layouts. The second patches upstream's append rule, so that a new item joining a line that ends with the time goes before the time. That works for a saved layout whose title is still on its default line.
+
+It fails when the title was moved. A web user who dragged the title up to the top line would get the pills on the Middle line by themselves. That opens a third line on every workstream card and breaks the brief's own must-not.
+
+<Columns columns={3}>
+<Column label="Saved layout, today">
+<Screen
+  surface="panel"
+  caption="A saved web layout with the title dragged to the top line. Two lines."
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Today: pills ride with the provider icon</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Backlog burn-down</strong><span style="flex:1"></span><span class="wf-muted" style="font-size:11px">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span class="wf-muted">loom</span><span style="flex:1"></span><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+<Column label="The brief's mechanism">
+<Screen
+  surface="panel"
+  caption="Items join the line the defaults name (Middle). Three lines: a taller card."
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Rejected: the pills open a line of their own</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Backlog burn-down</strong><span style="flex:1"></span><span class="wf-muted" style="font-size:11px">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span style="color:var(--wf-accent);white-space:nowrap">&#8916; 4/10</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap">&#10003; 2/6</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span class="wf-muted">loom</span><span style="flex:1"></span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+<Column label="This plan's rule">
+<Screen
+  surface="panel"
+  caption="Items join the title, wherever it is. Two lines, as before."
+  html={'<div style="box-sizing:border-box;height:100%;padding:14px;display:flex;flex-direction:column;gap:8px"><small class="wf-muted">Chosen: the pills follow the title</small><div style="border:1px solid var(--wf-line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:3px"><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-height:16px"><span style="width:12px;height:12px;border-radius:3px;background:var(--wf-accent-soft)"></span><strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis">Backlog burn-down</strong><span style="color:var(--wf-accent);white-space:nowrap;font-size:11px">&#8916; 4/10</span><span style="color:var(--wf-accent);border:1px solid var(--wf-accent);border-radius:999px;padding:0 5px;white-space:nowrap;font-size:11px">&#10003; 2/6</span><span style="flex:1"></span><span class="wf-muted" style="font-size:11px">4m</span></div><div style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px;min-height:16px"><span class="wf-muted">loom</span><span style="flex:1"></span><span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:4px;background:var(--wf-line);font-size:9px">&#960;</span></div></div></div>'}
+/>
+</Column>
+</Columns>
+
+Placing the items by the title covers that layout. It covers the phone's time without a second special case, because the pills go in before whatever follows the title. It matches the words Carl chose: "Always on the title line, after the title". It is also cheaper to carry: one call in upstream's function in place of two changed default lists and a patched loop. On every layout whose title is still on its default line the two mechanisms give the same picture, so the brief's pictures and its saved-layout paragraph stay true.
+
+The order on the title's line is the brief's: title, sub-thread pill, goal-task pill, then the provider icon. The icon joins that line only when the line under the title folds. Upstream's folding rule already appends it after everything else on the title's line, so it needs no edit.
+
+## 2. The shared item list (first coder)
+
+One new Loom-owned file holds the two items and the rule. `SidebarRowToken` is upstream's existing type for one item on a line.
+
+<Code
+  filename="packages/client-runtime/src/threadRowLayout.loom.ts (new)"
+  language="ts"
+  code={'/**\n * loom: the two workstream pills as items of the upstream row editor (#635). They are not in\n * the upstream default layout lists: placeLoomRowItems puts each one a layout does not hold yet\n * directly after the title. That is their default place and how a saved layout takes them in.\n */\nimport { msg } from "gt-i18n";\n\nimport type { SidebarRowToken } from "./threadRowLayout.ts";\n\n// Ids are stored in client settings, so never rename one.\nexport const LOOM_SIDEBAR_ROW_ITEMS = [\n  { id: "subThreads", label: msg("Sub-threads") },\n  { id: "goalTasks", label: msg("Goal tasks") },\n] as const;\n\nexport function placeLoomRowItems(\n  layout: Record<"top" | "middle" | "bottom", SidebarRowToken[]>,\n  placed: Set<string>,\n): void {\n  const missing = LOOM_SIDEBAR_ROW_ITEMS.filter((item) => !placed.has(item.id));\n  const line = (["top", "middle", "bottom"] as const).find((name) =>\n    layout[name].some((token) => token.id === "title"),\n  );\n  if (missing.length === 0 || line === undefined) return;\n  layout[line].splice(\n    layout[line].findIndex((token) => token.id === "title") + 1,\n    0,\n    ...missing.map((item) => ({ id: item.id, form: null, key: item.id })),\n  );\n  for (const item of missing) placed.add(item.id);\n}\n'}
+/>
+
+The three edits in upstream's file. The call goes last because upstream's second loop is what guarantees the title is placed, even for a stored layout that is junk.
+
+<Code
+  filename="packages/client-runtime/src/threadRowLayout.ts (upstream-owned, 3 edits)"
+  language="diff"
+  code={' import { msg } from "gt-i18n";\n+import { LOOM_SIDEBAR_ROW_ITEMS, placeLoomRowItems } from "./threadRowLayout.loom.ts"; // loom: #635 the two workstream pills\n\n   { id: "spacer", label: msg({ context: "flexible empty space in a layout" })`Spacer` },\n+  ...LOOM_SIDEBAR_ROW_ITEMS, // loom: #635 Sub-threads and Goal tasks\n ] as const;\n\n       if (token && token.id !== "spacer") place(line, token);\n     }\n   }\n+  placeLoomRowItems(layout, placed); // loom: #635 pills a layout never mentions go right after its title\n   return layout;\n }\n'}
+/>
+
+What follows from those three lines with no further edit:
+
+- `SidebarRowItemId` gains the two ids, so a stored `"subThreads"` parses.
+- Both editors list the two chips with their labels.
+- Hidden, drag and Reset work as for any item.
+- A layout equal to the new default still saves as `{}`.
+
+`DEFAULT_STORED_LAYOUT` and `MOBILE_DEFAULT_STORED_LAYOUT` are not touched. The labels are wrapped in `msg()` as upstream's are. Loom does not generate translation catalogues, so they read in English in every language, like Loom's other strings.
+
+**Sample pills for both editors' previews.** The preview's sample threads come from upstream's `threadRowPreviewThreads.ts` and have ids `preview-thread-0` to `preview-thread-7`. Rather than edit that upstream file, add one function to the Loom-owned `packages/client-runtime/src/state/loom/rollup.ts`, which both clients already import:
+
+<Code
+  filename="packages/client-runtime/src/state/loom/rollup.ts (Loom-owned, addition)"
+  language="ts"
+  code={'/** Sample pills for the preview threads of the row editor, which have no workstream behind them. */\nexport function previewRowPillsOf(threadId: string): {\n  readonly rollup: WorkstreamRollup;\n  readonly goalTasks: { readonly done: number; readonly total: number } | null;\n} | null;\n'}
+/>
+
+<Table
+  columns={["Sample thread", "Sub-thread pill, as workstreamBadgeOf reads the sample", "Goal-task pill"]}
+  rows={[
+    ["`preview-thread-0`", "4/10 with 2 waiting on the human (amber, `· 2!`)", "2/6"],
+    ["`preview-thread-2`", "6/6, all settled (grey)", "6/6 (green, complete)"],
+    ["`preview-thread-5`", "1/3, one running (blue)", "none"],
+    ["every other id", "none", "none"]
+  ]}
+/>
+
+## 3. Web (first coder)
+
+**The row.** `apps/web/src/components/sidebar/SidebarThreadRow.tsx` draws each item through the `itemNode` switch, and upstream's line folding asks every item whether this thread has anything to show for it (a `null` node means no). Today the two pills are a fragment inside the Provider item. They become two cases that return a pill or `null`, fed by one new Loom hook.
+
+<Code
+  filename="apps/web/src/loom/LoomRowPills.tsx (new, Loom-owned): the contract"
+  language="ts"
+  code={'type LoomRowItemId = Extract<SidebarRowItemId, "subThreads" | "goalTasks">;\n\n/** The chip icons for the editor: the same glyphs the pills draw. */\nexport const LOOM_ROW_ITEM_ICONS: Record<LoomRowItemId, LucideIcon>; // NetworkIcon, ListChecksIcon\n\n/**\n * The two pills of a row, each null when this thread has none, so a line holding only a pill can fold.\n * In the editor preview: inert sample pills from previewRowPillsOf(thread.id).\n */\nexport function useLoomRowPills(\n  threadKey: string,\n  thread: SidebarThreadSummary,\n  preview: boolean,\n): Readonly<Record<LoomRowItemId, ReactNode>>;\n'}
+/>
+
+The hook needs to know, at row level, whether each pill exists. Add two small hooks beside the atoms that already hold the data:
+
+- in `LoomRollupBadge.tsx`, true when the root's rollup has at least one sub-thread, which is the badge's own condition for drawing;
+- in `LoomGoalCountBadge.tsx`, true when the goal's count is not null.
+
+Each selects a boolean, so the row re-renders only when a pill appears or disappears and never when a count changes. `useLoomSubThreadsUnsettled` already does this on the same row. `LoomRollupBadge` and `LoomGoalCountBadge` keep drawing the live pills unchanged.
+
+For the preview, the goal pill's face is split from its atom read so it can take a sample count. Both sample pills are inert: no popover, no navigation. Upstream's preview list already swallows clicks; check that a click on a sample pill opens nothing.
+
+<Code
+  filename="apps/web/src/components/sidebar/SidebarThreadRow.tsx (upstream-owned, 4 edits, the same 4 reshaped)"
+  language="diff"
+  code={'-import { LoomRollupBadge, useLoomSubThreadsUnsettled } from "../../loom/LoomRollupBadge";\n-import { LoomGoalCountBadge } from "../../loom/LoomGoalCountBadge"; // loom: goal task count\n+import { useLoomSubThreadsUnsettled } from "../../loom/LoomRollupBadge";\n+import { useLoomRowPills } from "../../loom/LoomRowPills"; // loom: #635 the two pills as row items\n\n   const loomSubThreadsUnsettled = useLoomSubThreadsUnsettled(threadKey); // loom: badge Q5\n+  const loomRowPills = useLoomRowPills(threadKey, thread, props.preview === true); // loom: #635\n\n-  // loom: 3d-3 rollup and goal task count ride with the provider icons; ...\n-  const loomRowBadges = (\n-    <>\n-      <LoomRollupBadge threadKey={threadKey} />\n-      <LoomGoalCountBadge thread={thread} />\n-    </>\n-  );\n\n       case "agents":\n         return (\n-          <>\n-            {loomRowBadges /* loom */}\n-            <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">\n-              {providerIcon}\n-            </span>\n-          </>\n+          <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">\n+            {providerIcon}\n+          </span>\n         );\n+      // loom: #635 each pill is its own item; null when the thread has none, so its line can fold\n+      case "subThreads":\n+      case "goalTasks":\n+        return loomRowPills[token.id];\n\n-            {multiline ? null : (\n-              <LoomRollupBadge threadKey={threadKey} /> /* loom: 3d-3 sub-thread rollup */\n-            )}\n+            {/* loom: 3d-3 sub-thread rollup on one-line rows, unless Sub-threads is hidden (#635) */}\n+            {multiline || !shows("subThreads") ? null : loomRowPills.subThreads}\n'}
+/>
+
+The Provider case goes back to upstream's exact text. The last hunk is the one-line rows lower in the sidebar: the settled shelf's rows and the rows inside a project folder. They draw the sub-thread pill outside the layout, so they read Hidden through the row's existing `shows` helper, as upstream's own one-line items do. They do not gain the goal-task pill.
+
+The placement comes out as the brief pictures it with no CSS edit. With no spacer on the title's line, the title already takes the line's free width, so items after it sit at the right-hand end. Folder rows that draw the title themselves already render the title line's other items straight after it.
+
+**The editor.** `apps/web/src/components/settings/SidebarRowLayoutRow.tsx` types its chip icons as a record over every item id, so it stops compiling until the two ids have icons. Two edits:
+
+<Code
+  filename="apps/web/src/components/settings/SidebarRowLayoutRow.tsx (upstream-owned, 2 new edits)"
+  language="diff"
+  code={'+import { LOOM_ROW_ITEM_ICONS } from "../../loom/LoomRowPills"; // loom: #635 chip icons\n\n   agents: CpuIcon,\n   time: ClockIcon,\n+  ...LOOM_ROW_ITEM_ICONS, // loom: #635 Sub-threads and Goal tasks\n };\n'}
+/>
+
+The preview above the lanes is drawn by `SidebarThreadRow` itself with `preview` set, so it shows the sample pills through the row's hook and the editor file needs nothing more.
+
+## 4. Phone (second coder)
+
+**The row.** `apps/mobile/src/features/threads/thread-list-v2-items.tsx` draws items through `threadRowItemNode`, from a `ThreadRowItemContent` value that the list and the editor both build. Today the row hands `ThreadRowLines` a `loomEntries` prop that is drawn wrapped around the Pull request item. That prop and the wrap go; the pills travel in the content value and are drawn by two cases.
+
+<Code
+  filename="apps/mobile/src/features/threads/WorkstreamBadge.loom.tsx (Loom-owned): the contract"
+  language="ts"
+  code={'/** The two pills of a row, each null when the thread has none. */\nexport interface LoomRowPills {\n  readonly subThreads: ReactNode;\n  readonly goalTasks: ReactNode;\n}\n\n/** Live pills for a list row; inert sample pills from previewRowPillsOf when preview is set. */\nexport function useLoomRowPills(\n  thread: EnvironmentThreadShell,\n  badge: WorkstreamBadge | null, // the existing useWorkstreamBadge result of the row\n  look: { preview: boolean; selected: boolean; mutedTextClassName: string; mutedTintClassName: string },\n): LoomRowPills;\n\n/** Inert sample pills (those of preview-thread-0) for the lane chips of the editor. No hooks. */\nexport function sampleLoomRowPills(look: { mutedTextClassName: string; mutedTintClassName: string }): LoomRowPills;\n\n/** One pill as a row item: centred on the first line of the title unless alignToTitleLine is false. */\nexport function loomRowItemNode(\n  pill: ReactNode,\n  titleLineHeight: number,\n  options?: { readonly alignToTitleLine?: boolean },\n): ReactNode;\n'}
+/>
+
+Inside that file:
+
+- `useLoomRowPills` reads the goal's count with the existing `useGoalTaskCount`, for a top-level thread with a goal as today, so the goal pill is `null` when there is no count.
+- `GoalTasksCountView` takes the count as a prop and keeps its error boundary.
+- Both pills get an inert face for the preview and the chips: a plain view with no press handler.
+- `WorkstreamRowEntries` is deleted, since nothing calls it any more.
+- `loomRowItemNode` copies what `threadRowItemNode` does for the project icon on the title's line: a centred box as tall as `metrics.titleLineHeight`. The title's line is top-aligned so that a title can wrap beneath.
+
+The pressable pills, their touch areas, colours and what a press opens are untouched.
+
+<Code
+  filename="apps/mobile/src/features/threads/thread-list-v2-items.tsx (upstream-owned, 5 edits, the same 5 reshaped)"
+  language="diff"
+  code={'-import { useWorkstreamBadge, WorkstreamRowEntries } from "./WorkstreamBadge.loom"; // loom: 3d-3, goal tasks count\n+import { loomRowItemNode, useLoomRowPills, useWorkstreamBadge, type LoomRowPills } from "./WorkstreamBadge.loom"; // loom: 3d-3, #635\n\n   const workstreamBadge = useWorkstreamBadge(thread.environmentId, thread.id); // loom: 3d-3\n+  const loomRowPills = useLoomRowPills(thread, workstreamBadge, {\n+    // loom: #635 the two pills as row items\n+    preview: props.preview === true,\n+    selected,\n+    mutedTextClassName: rowAppearance.mutedForegroundClassName,\n+    mutedTintClassName: rowAppearance.mutedIconTintClassName,\n+  });\n\n   const rowItemContent: ThreadRowItemContent = {\n+    loom: loomRowPills, // loom: #635\n\n-      loomEntries={ ...the WorkstreamRowEntries block... }\n\n export interface ThreadRowItemContent {\n+  readonly loom?: LoomRowPills; // loom: #635 the two pills, null where the thread has none\n\n     case "terminals":\n       return null;\n+    // loom: #635 each pill is its own item\n+    case "subThreads":\n+    case "goalTasks":\n+      return loomRowItemNode(content.loom?.[token.id] ?? null, content.metrics.titleLineHeight, options);\n\n-  readonly loomEntries?: ReactNode; // loom: 3d-3 ...\n\n-      ) : token.id === "pullRequest" && props.loomEntries ? ( // loom: 3d-3\n-        <View className="flex-row items-center gap-2">\n-          {props.loomEntries}\n-          {threadRowItemNode(token, content, { alignToTitleLine: onTitleLine })}\n-        </View>\n'}
+/>
+
+`ThreadRowLines` goes back to upstream's exact text. The row's spoken label that adds "N sub-threads need you" is a separate Loom edit lower in the same file, and it stays as it is. Nothing else in the row changes for the brief's phone picture. On the title's line the title already takes the free width and non-text items keep their size. The time sits in the trailing slot as long as it is the last item of the top line, which the rule in §1 preserves. The phone's home list and the tablet's sidebar share this row, so both follow.
+
+**The editor.** The preview card rows are `ThreadListV2Row` with `preview` set, so they show sample pills through the row's hook. The lane chips are different on the phone. Each chip is a small drawing of its item, taken from one sample content value, so that value needs the pills or the two chips would be empty. Two edits:
+
+<Code
+  filename="apps/mobile/src/features/settings/SettingsThreadRowsRouteScreen.tsx (upstream-owned, 2 new edits)"
+  language="diff"
+  code={'+import { sampleLoomRowPills } from "../threads/WorkstreamBadge.loom"; // loom: #635 chips for the two pills\n\n     subagents: 2,\n+    // loom: #635 the Sub-threads and Goal tasks chips\n+    loom: sampleLoomRowPills({\n+      mutedTextClassName: "text-foreground-tertiary",\n+      mutedTintClassName: "accent-foreground-tertiary",\n+    }),\n     timeLabel: relativeTime(new Date(SAMPLE_NOW - 3 * HOUR).toISOString(), SAMPLE_NOW, m),\n'}
+/>
+
+A screen reader names the two chips "Sub-threads" and "Goal tasks" from the shared list with no edit. `ThreadRowLayoutLanes.tsx` needs none.
+
+## 5. Upstream's second phone app builds with no edit
+
+`apps/mobile-nitro` is upstream's trial of a second phone app. Loom does not run or ship it, and the brief says it gets no edit. The code confirms that this is safe:
+
+- Its only switch over item ids, `renderThreadRowToken` in `apps/mobile-nitro/src/features/home/ThreadRowLines.tsx`, has no default branch and no exhaustiveness guard, and its declared return type already admits falling through. No tsconfig in the repository sets `noImplicitReturns`. Nothing in the app is typed as a record over every item id.
+- The package has no `typecheck` script, so `vp run typecheck` never reaches it; lint does, but it is not type-aware. Its one test that mentions the row layout touches only the stored shape, which does not change.
+- Its editor would list the two chips by label. Its rows would draw nothing for them: each takes an empty slot after the title, about two small gaps wide.
+
+So the smallest thing that keeps it building is nothing. If Loom ever runs this app, the fix is the same three-line case as §4.
+
+## 6. What stays exactly as it is
+
+- **The pills.** Counts, colours, the popover of flagged sub-threads on web, what a click or press opens. The live components are the same ones, called from a different place.
+- **What a row says about its sub-threads.** A root with unfinished sub-threads still reads Waiting, never Done, and the phone still speaks "N sub-threads need you", whether or not the Sub-threads item is hidden. Hiding the item hides the pill only.
+- **Loom's other row additions**: the waiting-question line, the agent-started stripe, the prompt-cache ring, the side-thread rows.
+- **Storage and the wire.** No setting, schema, contract or server change. Row layout is a per-device preference in the terms of `docs/architecture/loom-ui-state-tiers.md`, and this adds no state to it.
+- **Upstream's tests.** `packages/client-runtime/src/threadRowLayout.test.ts` and the card-height cases in `apps/web/src/components/Sidebar.browser.test.tsx` pass unedited. Loom's cases go in a new file (§9).
+
+## 7. Every edit, by file
+
+<Table
+  columns={["Upstream-owned file", "Loom edits, today → after", "What they are"]}
+  rows={[
+    { "tone": "warning", "cells": ["`packages/client-runtime/src/threadRowLayout.ts`", "0 → **3**", "import; the two items spread into the list; the placement call"] },
+    { "tone": "warning", "cells": ["`apps/web/src/components/settings/SidebarRowLayoutRow.tsx`", "0 → **2**", "import; the two chip icons"] },
+    { "tone": "warning", "cells": ["`apps/mobile/src/features/settings/SettingsThreadRowsRouteScreen.tsx`", "0 → **2**", "import; sample pills for the lane chips"] },
+    ["`apps/web/src/components/sidebar/SidebarThreadRow.tsx`", "4 → 4, for the pills", "import; one hook line; two item cases; the one-line rows. The Provider case returns to upstream's text"],
+    ["`apps/mobile/src/features/threads/thread-list-v2-items.tsx`", "5 → 5, for the pills", "import; one hook call; a content field; its type; two item cases. `ThreadRowLines` returns to upstream's text"],
+    ["`packages/client-runtime/src/threadRowPreviewThreads.ts`, `apps/mobile/src/features/settings/ThreadRowLayoutLanes.tsx`, all of `apps/mobile-nitro`, upstream's test files", "0 → 0", "untouched"]
+  ]}
+/>
+
+Against the brief's §4 estimate of about six, the real count is seven. It has no edits to the two default layouts, where the brief counted two. It has one line where the brief expected a three-line patch to upstream's rule. It has three import lines the brief did not count. The edit to watch at an upstream pull is still the one the brief named, now a single call. If upstream rewrites `resolveSidebarRowLayout`, the call must stay its last act, and the new test file fails loudly if it is lost.
+
+<Details summary="All touched files, in build order">
+<FileTree
+  entries={[
+    { "path": "packages/client-runtime/src/threadRowLayout.loom.ts", "change": "added", "note": "Loom-owned. The two items and the rule that places them (§2)" },
+    { "path": "packages/client-runtime/src/threadRowLayout.loom.test.ts", "change": "added", "note": "Loom-owned. The cases of §9" },
+    { "path": "packages/client-runtime/src/threadRowLayout.ts", "change": "modified", "note": "upstream-owned, 3 new edits" },
+    { "path": "packages/client-runtime/src/state/loom/rollup.ts", "change": "modified", "note": "Loom-owned. previewRowPillsOf, the sample pills both editors draw" },
+    { "path": "apps/web/src/loom/LoomRowPills.tsx", "change": "added", "note": "Loom-owned. useLoomRowPills and the chip icons" },
+    { "path": "apps/web/src/loom/LoomRollupBadge.tsx", "change": "modified", "note": "Loom-owned. A has-sub-threads hook; an inert face for the preview" },
+    { "path": "apps/web/src/loom/LoomGoalCountBadge.tsx", "change": "modified", "note": "Loom-owned. A has-goal-tasks hook; the face split from the atom read" },
+    { "path": "apps/web/src/components/sidebar/SidebarThreadRow.tsx", "change": "modified", "note": "upstream-owned, 4 edits reshaped" },
+    { "path": "apps/web/src/components/settings/SidebarRowLayoutRow.tsx", "change": "modified", "note": "upstream-owned, 2 new edits" },
+    { "path": "apps/mobile/src/features/threads/WorkstreamBadge.loom.tsx", "change": "modified", "note": "Loom-owned. useLoomRowPills, sampleLoomRowPills, loomRowItemNode; WorkstreamRowEntries removed" },
+    { "path": "apps/mobile/src/features/threads/thread-list-v2-items.tsx", "change": "modified", "note": "upstream-owned, 5 edits reshaped" },
+    { "path": "apps/mobile/src/features/settings/SettingsThreadRowsRouteScreen.tsx", "change": "modified", "note": "upstream-owned, 2 new edits" }
+  ]}
+/>
+</Details>
+
+## 8. Build order: two coders, one after the other
+
+The split follows the files. Nothing in the first coder's list is in the second's, and the only thing the second needs from the first is the shared list and `previewRowPillsOf`.
+
+<Steps>
+<Step at="1" title="First coder: the shared item list and its test">
+The two new files in `packages/client-runtime/src/`, the three edits in `threadRowLayout.ts`, and `previewRowPillsOf` in `state/loom/rollup.ts`. Committed on its own, so the rule and its test stand before any row draws the items.
+</Step>
+<Step at="2" title="First coder: web">
+`LoomRowPills.tsx`, the two badge files, `SidebarThreadRow.tsx`, `SidebarRowLayoutRow.tsx`. Web typecheck fails between step 1 and this step, because the editor's icon record is missing two ids, so the first coder does not hand back until both are in.
+</Step>
+<Step at="3" title="Second coder: phone, after the first has handed back">
+`WorkstreamBadge.loom.tsx`, `thread-list-v2-items.tsx`, `SettingsThreadRowsRouteScreen.tsx`. It imports `previewRowPillsOf` and the item ids from step 1 and touches no file from steps 1 and 2.
+</Step>
+</Steps>
+
+Run them in sequence, not side by side. The files do not collide, but both coders share one checkout and one machine. The web coder runs a dev server; the phone coder runs the phone's bundler and a device. Two such stacks at once is the load this machine could not take two nights ago. Sequenced, two coders cost the same wall-clock time as one, and each keeps a smaller context.
+
+Between steps 2 and 3 the phone is in a half-way state that never ships. Its pills still ride with Pull request, and the two new items take empty slots after the title.
+
+Everything lands as **one pull request**, per the repository's rule that one request is one PR.
+
+## 9. How it is proved
+
+**One test file**, `packages/client-runtime/src/threadRowLayout.loom.test.ts`, for the only logic here that is easy to get wrong and invisible in a default-layout screenshot: how a saved layout takes the items in. Plain calls to `resolveSidebarRowLayout` and `storedSidebarRowLayout`, no rendering:
+
+<Table
+  columns={["Stored layout", "Defaults", "Asserts"]}
+  rows={[
+    ["`{}`", "web", "Middle is title, subThreads, goalTasks; saving it gives `{}` again"],
+    ["`{}`", "phone", "Top is projectIcon, title, subThreads, goalTasks, time; time is last; saving gives `{}`"],
+    ["a saved web layout written before the change, Provider on the bottom line", "web", "the two ids follow title on its line; every other line is token-for-token what was stored"],
+    ["the same with `agents` in hidden", "web", "the two ids follow title; `agents` is still hidden; neither Loom id is hidden"],
+    ["a saved phone layout written before the change, top line ending in time, `pullRequest` hidden", "phone", "the two ids sit between title and time; time is still the last top item; `pullRequest` still hidden"],
+    ["a saved web layout with title on the top line", "web", "the two ids follow title on the top line; Middle is empty"],
+    ["a layout saved after the change with `subThreads` in hidden", "web and phone", "it stays hidden after a save and reload; goalTasks stays where it was"]
+  ]}
+/>
+
+No render-and-assert tests: what a row looks like is proved by the images below.
+
+**Gates.** `vp test run packages/client-runtime/src/threadRowLayout.test.ts packages/client-runtime/src/threadRowLayout.loom.test.ts`; `vp test run apps/web/src/components/Sidebar.browser.test.tsx` once after step 2, because it measures card heights across layouts; then `vp run check:changed`, `vp check` and `vp run typecheck`. `bash docs/upstream-sync/pull7-tools/unmarkedsweep.sh` must pass, which it does when every edit in §7 carries its `// loom:` comment.
+
+**Live, with before and after images.** Carl judges this by looking at a row. Web uses the dev-verify recipe in `docs/dev-site-testing.md`, whose seeded workstream has a root with both pills. A row that also has a pull request comes from a dev instance seeded with the slice of real data that plain `vp run dev` takes. The phone uses the `test-t3-mobile` skill against the same backend. The change is JavaScript only, so the cached dev client installs without a native build.
+
+<Table
+  columns={["State to capture", "Web", "Phone"]}
+  rows={[
+    ["**Default layout**: a root with both pills and a pull request, a root with nothing under the title, a thread with no workstream", "before and after", "before and after"],
+    ["**Provider hidden (web), Pull request hidden (phone)**, hidden in the editor before the change", "before: pills gone. After: pills after the title, Provider still hidden", "the same for Pull request; the time still top-right"],
+    ["**A previously saved layout taking the items in**: any edit saved before the change with Provider and Pull request left visible", "before and after: only the pills move", "before and after: only the pills move, time still top-right"],
+    ["**One item hidden**: Goal tasks to Hidden, then Sub-threads to Hidden, then both back", "after; include a one-line row from the settled shelf losing and regaining its sub-thread pill", "after"],
+    ["**The editor**: the two chips after Thread title, and sample pills in the preview", "before and after", "before and after"],
+    ["**Dragged to another line**: Sub-threads on the bottom line", "after: it draws there, and a row with no sub-threads is no taller", "after"],
+    ["**A saved layout with the title on the top line**", "before and after: the card keeps its height", "not needed: the title starts there"]
+  ]}
+/>
+
+The before states have to be saved by the old code, because the old editor is what writes a layout without the two ids. Simplest is to capture them before the first edit. If the proof runs after the build, do one before pass with the branch's changed files put back to their base. Use the same dev instance and browser profile, or the same installed phone app, for both passes:
+
+1. With nothing uncommitted and no other thread editing, run `git checkout $(git merge-base origin/main HEAD) -- $(git diff --name-only --diff-filter=M $(git merge-base origin/main HEAD) HEAD -- apps packages)`.
+2. Make the saved layouts and take the before images.
+3. Run `git checkout HEAD --` on the same list, reload, and take the after images.
+
+The saved layouts survive the reload, which is the point. Do not make a second checkout for this: the disk is 99% full.
+
+**Surfaces walked.** Entry points: the one editor on each client, and every place a row is drawn (web cards, folder rows, settled-shelf rows; the phone's home list and the tablet sidebar). Clients: web, desktop (the same bundle), phone; the second phone app is §5. Reverse states: Hidden and back, another line and back, Reset. Contracts, server, agents, connection modes: nothing crosses the wire. Docs: no user or internals page describes the row editor's items, so none changes.
+
+## 10. Risks, and the brief's two unknowns
+
+- **A title that wraps sooner.** The pills take width from the title. On the phone the brief accepts that more titles wrap onto two lines. On web the same can happen only on a saved layout that set the title to wrap and row height to Fit. The default web title stays on one line, so its card height cannot change. No layout gains a line of items.
+- **Upstream rewrites how a layout is resolved.** The brief's second unknown, carried forward. The exposure is now one call at the end of `resolveSidebarRowLayout`; the Loom test file is the tripwire at the next pull.
+- **Whether any of Carl's devices has a saved layout.** The brief's first unknown. It no longer needs settling: §1 states what each kind of layout shows, and the test covers each.
+- **A sample pill that reacts to a click in the web preview.** Upstream's preview swallows clicks before they reach a row; the first coder confirms it for the sub-thread pill's popover and draws the face without the popover if not.
+- **This plan replaces one earlier ruling and no earlier plan.** At upstream pull 17 Carl ruled that the pills ride with Provider for now, with their own items as a follow-up. The brief quotes that ruling and his answer to it. `plans/sidebar-workstream-badge/plan.mdx` is about what the sub-thread pill says, not where it sits, and stands.
+
+No questions are open. Each of the brief's Assumed lines holds in the code: the labels, the pill order, and sample pills in both previews. On web the pills do sit at the right-hand end of the title's line.
