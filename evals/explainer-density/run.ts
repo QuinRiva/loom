@@ -3,14 +3,20 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import * as Effect from "effect/Effect";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { proxyConfig } from "../shared/proxy.ts";
+import { FetchHttpClient } from "effect/http";
+import {
+  claudeProxy,
+  drawnUsd,
+  expectedUsd,
+  postMessages,
+  readAccounts,
+  tokensOf,
+  usageNotice,
+} from "../shared/claude.loom.ts";
 import { cases } from "./cases.ts";
 import { grade, type Grade } from "./grade.ts";
 
@@ -34,15 +40,7 @@ const skillFiles = [
   "skills/mdx-doc-core/references/exemplar.md",
 ];
 
-// Loom's own Claude pool (pi's `cliproxy` provider) where it exists, so the model is reached
-// exactly as Carl's sessions reach it; otherwise the shared `vibeproxy` route.
-const localKey = NodePath.join(NodeOS.homedir(), "cli-proxy/.apikey");
-const proxy = NodeFS.existsSync(localKey)
-  ? {
-      url: "http://localhost:8317/v1",
-      headers: { Authorization: `Bearer ${NodeFS.readFileSync(localKey, "utf8").trim()}` },
-    }
-  : proxyConfig();
+const proxy = claudeProxy("explainer-density");
 
 const git = (args: ReadonlyArray<string>) =>
   NodeChildProcess.execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
@@ -66,56 +64,20 @@ const arms = values["skills-ref"].map((ref, index, all) => {
   };
 });
 
-const decodeResponse = Schema.decodeUnknownSync(
-  Schema.fromJsonString(
-    Schema.Struct({
-      content: Schema.Array(
-        Schema.Struct({ type: Schema.String, text: Schema.optional(Schema.String) }),
-      ),
-      // Input arrives split three ways: uncached, written to the cache, read from it.
-      usage: Schema.Struct({
-        input_tokens: Schema.Number,
-        cache_creation_input_tokens: Schema.optional(Schema.Number),
-        cache_read_input_tokens: Schema.optional(Schema.Number),
-        output_tokens: Schema.Number,
-      }),
-    }),
-  ),
-);
 const encodeRow = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
 // The parameters pi sends this model at Carl's default thinking level. The request marks its own
 // cache breakpoint: without one the proxy adds a one-hour breakpoint, which costs more to write.
-const post = Effect.fn("explainerDensity.post")(function* (
-  system: string,
-  prompt: string,
-  maxTokens = 32000,
-) {
-  const client = (yield* HttpClient.HttpClient).pipe(
-    HttpClient.retryTransient({
-      retryOn: "errors-and-responses",
-      schedule: Schedule.exponential("2 seconds"),
-      times: 4,
-    }),
-  );
-  const response = yield* HttpClientRequest.post(`${proxy.url}/messages`).pipe(
-    HttpClientRequest.setHeaders({ ...proxy.headers, "anthropic-version": "2023-06-01" }),
-    HttpClientRequest.bodyJson({
-      model: values.model,
-      max_tokens: maxTokens,
-      thinking: { type: "adaptive" },
-      output_config: { effort: values.effort },
-      cache_control: { type: "ephemeral" },
-      system,
-      messages: [{ role: "user", content: prompt }],
-    }),
-    Effect.flatMap(client.execute),
-  );
-  const text = yield* response.text;
-  if (response.status !== 200)
-    return yield* Effect.die(new Error(`Model API ${response.status}: ${text}`));
-  return decodeResponse(text);
-});
+const post = (system: string, prompt: string, maxTokens = 32000) =>
+  postMessages(proxy, {
+    model: values.model,
+    max_tokens: maxTokens,
+    thinking: { type: "adaptive" },
+    output_config: { effort: values.effort },
+    cache_control: { type: "ephemeral" },
+    system,
+    messages: [{ role: "user", content: prompt }],
+  });
 
 /** The reply is the section; an agent sometimes fences it, which the panel would not. */
 const unfence = (reply: string) =>
@@ -161,10 +123,28 @@ const graded = (row: Row): row is Extract<Row, Grade> => "meanSentence" in row;
 const mean = (numbers: ReadonlyArray<number>) =>
   numbers.length ? numbers.reduce((sum, value) => sum + value, 0) / numbers.length : 0;
 
+const samples = Number(values.samples);
+/** Each arm and case writes its prompt once; each sample reads it and writes about 2,900 tokens. */
+const expected = new Map([
+  [
+    values.model,
+    arms
+      .flatMap((arm) =>
+        cases.map((entry) =>
+          expectedUsd(values.model, tokensOf(arm.system.length + entry.prompt.length), samples, {
+            reads: 1,
+            output: 2900,
+          }),
+        ),
+      )
+      .reduce((sum, usd) => sum + usd, 0),
+  ],
+]);
+process.stdout.write(usageNotice({ expected }, readAccounts()));
+
 const summary = await Effect.runPromise(
   Effect.gen(function* () {
     NodeFS.mkdirSync(NodePath.join(outDirectory, "samples"), { recursive: true });
-    const samples = Number(values.samples);
     // Samples sent together would each write the prompt to the cache. A one-token request writes it
     // first, once per arm and case, and that pair's samples wait for it, then read the prompt.
     const pairs = yield* Effect.forEach(
@@ -223,3 +203,4 @@ const summary = await Effect.runPromise(
   }).pipe(Effect.provide(FetchHttpClient.layer)),
 );
 process.stdout.write(summary);
+process.stdout.write(usageNotice({ expected, drawn: drawnUsd(proxy) }, readAccounts()));

@@ -3,14 +3,12 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import { createToolSearchExtension } from "@earendil-works/pi-coding-agent";
 import * as Effect from "effect/Effect";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { FetchHttpClient } from "effect/http";
 
 import { LOOM_PREAMBLE, threadIdentityClause } from "../../apps/server/src/loom/prompt/prose.ts";
 import { addendumParts } from "../../apps/server/src/loom/prompt/sessionComposerLive.ts";
@@ -31,7 +29,17 @@ import {
   BG_START_PARAMETERS,
   BG_WAIT_PARAMETERS,
 } from "../../apps/server/src/provider/Drivers/Pi/loomExtensionParts/backgroundJobs.ts";
-import { proxyConfig } from "../shared/proxy.ts";
+import {
+  addExpected,
+  claudeProxy,
+  drawnUsd,
+  expectedUsd,
+  MessagePart,
+  postMessages,
+  readAccounts,
+  tokensOf,
+  usageNotice,
+} from "../shared/claude.loom.ts";
 import {
   BRIEFS_DIR,
   type Case,
@@ -67,14 +75,7 @@ if (!values.out) throw new Error("Use --out <directory>.");
 const outDirectory = values.out;
 const repo = NodePath.resolve(import.meta.dirname, "../..");
 
-// Loom's own Claude pool where it exists, as `explainer-density` reaches it; else `vibeproxy`.
-const localKey = NodePath.join(NodeOS.homedir(), "cli-proxy/.apikey");
-const proxy = NodeFS.existsSync(localKey)
-  ? {
-      url: "http://localhost:8317/v1",
-      headers: { Authorization: `Bearer ${NodeFS.readFileSync(localKey, "utf8").trim()}` },
-    }
-  : proxyConfig();
+const proxy = claudeProxy("loom-handback");
 
 const git = (args: ReadonlyArray<string>) =>
   NodeChildProcess.execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
@@ -369,50 +370,9 @@ const toApi = (messages: ReadonlyArray<Message>): ReadonlyArray<ApiMessage> => {
 
 // ── The model call: the parameters pi sends at Carl's default thinking level.
 
-const Part = Schema.Struct({
-  type: Schema.String,
-  text: Schema.optional(Schema.String),
-  thinking: Schema.optional(Schema.String),
-  signature: Schema.optional(Schema.String),
-  data: Schema.optional(Schema.String),
-  id: Schema.optional(Schema.String),
-  name: Schema.optional(Schema.String),
-  input: Schema.optional(Schema.Unknown),
-});
-const decodeResponse = Schema.decodeUnknownSync(
-  Schema.fromJsonString(
-    Schema.Struct({
-      content: Schema.Array(Part),
-      stop_reason: Schema.NullOr(Schema.String),
-      usage: Schema.Struct({
-        input_tokens: Schema.Number,
-        cache_creation_input_tokens: Schema.optional(Schema.NullOr(Schema.Number)),
-        cache_read_input_tokens: Schema.optional(Schema.NullOr(Schema.Number)),
-        output_tokens: Schema.Number,
-      }),
-    }),
-  ),
-);
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
-
-const post = Effect.fn("loomHandback.post")(function* (body: unknown) {
-  const client = (yield* HttpClient.HttpClient).pipe(
-    HttpClient.retryTransient({
-      retryOn: "errors-and-responses",
-      schedule: Schedule.exponential("2 seconds"),
-      times: 4,
-    }),
-  );
-  const response = yield* HttpClientRequest.post(`${proxy.url}/messages`).pipe(
-    HttpClientRequest.setHeaders({ ...proxy.headers, "anthropic-version": "2023-06-01" }),
-    HttpClientRequest.bodyJson(body),
-    Effect.flatMap(client.execute),
-  );
-  const text = yield* response.text;
-  if (response.status !== 200)
-    return yield* Effect.die(new Error(`Model API ${response.status}: ${text}`));
-  return decodeResponse(text);
-});
+const post = (body: { readonly model: string } & Readonly<Record<string, unknown>>) =>
+  postMessages(proxy, body);
 
 /**
  * The request pi sends at Carl's default thinking level. It marks its own cache breakpoint: without
@@ -566,7 +526,7 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
 });
 
 /** Parts sent back on a continuation, without response-only fields. */
-const replayable = (part: typeof Part.Type): ReadonlyArray<Block> => {
+const replayable = (part: typeof MessagePart.Type): ReadonlyArray<Block> => {
   switch (part.type) {
     case "text":
       return part.text ? [{ type: "text", text: part.text }] : [];
@@ -745,6 +705,35 @@ const readBaseline = (path: string) => {
     .filter(scored);
 };
 
+/** Characters a request's prompt holds, an image counted as about 1,600 tokens rather than its base64. */
+const promptChars = (value: unknown) =>
+  JSON.stringify(value, (key, field: unknown) => (key === "data" ? "x".repeat(5600) : field))
+    .length;
+/**
+ * Each case and model writes its prompt once. A case with a larger prompt takes more steps, so a
+ * sample reads the prompt once per 5,000 of its tokens and writes a quarter of its size; the
+ * simulator reads the transcript once a step after the first. Fitted to 3,500 earlier attempts:
+ * a whole run's draw within a factor of two, one case's not always.
+ */
+const expected = new Map<string, number>();
+for (const { model, entry } of runs) {
+  const { system, tools } = assembled.get(entry.id)!;
+  const transcript = tokensOf(promptChars(toApi(entry.messages)));
+  const prompt = tokensOf(system.length + promptChars(tools)) + transcript;
+  const samples = entry.samples ?? Number(values.samples);
+  const reads = prompt / 5000;
+  addExpected(expected, model, expectedUsd(model, prompt, samples, { reads, output: prompt / 4 }));
+  addExpected(
+    expected,
+    values["simulator-model"],
+    expectedUsd(values["simulator-model"], transcript, samples, {
+      reads: Math.max(reads - 1, 0),
+      output: prompt / 20,
+    }),
+  );
+}
+if (!values["requests-only"]) process.stdout.write(usageNotice({ expected }, readAccounts()));
+
 const summary = await Effect.runPromise(
   Effect.gen(function* () {
     NodeFS.mkdirSync(NodePath.join(outDirectory, "samples"), { recursive: true });
@@ -852,3 +841,5 @@ const summary = await Effect.runPromise(
   }).pipe(Effect.provide(FetchHttpClient.layer)),
 );
 process.stdout.write(summary);
+if (!values["requests-only"])
+  process.stdout.write(usageNotice({ expected, drawn: drawnUsd(proxy) }, readAccounts()));

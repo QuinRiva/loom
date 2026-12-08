@@ -1,7 +1,8 @@
 /**
  * `loom.topSpend`: spend of threads in `orchestration_v2_projection_threads` (one with no workstream
  * record is its own root, no goal), each under its own goal. A turn begun before the start counts for
- * its share of time inside the period. Not a layer: a new service needs a mock in upstream's ws.test.
+ * its share of time inside the period. A thread's off-turn calls (`loom_off_turn_usage`) add in whole,
+ * scripts and consults also as shares. Not a layer: a new service needs a mock in upstream's ws.test.
  */
 import type {
   LoomSpendRow,
@@ -26,6 +27,8 @@ interface GroupRow {
   readonly threadCount: number;
   readonly lastActivityAt: string;
   readonly costUsd: number;
+  readonly scriptCostUsd: number;
+  readonly consultCostUsd: number;
 }
 
 export const makeLoomSpendTable = Effect.gen(function* () {
@@ -46,7 +49,7 @@ export const makeLoomSpendTable = Effect.gen(function* () {
       // Running turns at their live cost; two have been marked running since October, hence the day.
       const groups = yield* sql<GroupRow>`
           WITH spend AS (
-            SELECT l.thread_id, l.created_at AS at, l.cost_usd * CASE
+            SELECT l.thread_id, l.created_at AS at, NULL AS kind, l.cost_usd * CASE
                 WHEN p.started_at IS NULL OR p.started_at >= ${since} THEN 1.0
                 ELSE (julianday(l.created_at) - julianday(${since}))
                   / (julianday(l.created_at) - julianday(p.started_at)) END AS cost
@@ -55,7 +58,7 @@ export const makeLoomSpendTable = Effect.gen(function* () {
               ON p.provider_turn_id = l.provider_turn_id
             WHERE l.created_at >= ${since}
             UNION ALL
-            SELECT p.thread_id, ${now}, json_extract(p.payload_json, '$.tokenUsage.costUsd') * CASE
+            SELECT p.thread_id, ${now}, NULL, json_extract(p.payload_json, '$.tokenUsage.costUsd') * CASE
                 WHEN p.started_at >= ${since} THEN 1.0
                 ELSE (julianday(${now}) - julianday(${since}))
                   / (julianday(${now}) - julianday(p.started_at)) END
@@ -64,10 +67,15 @@ export const makeLoomSpendTable = Effect.gen(function* () {
               AND json_extract(p.payload_json, '$.tokenUsage.costUsd') > 0
               AND NOT EXISTS (SELECT 1 FROM loom_usage_ledger l
                 WHERE l.provider_turn_id = p.provider_turn_id)
+            UNION ALL
+            SELECT thread_id, occurred_at, kind, cost_usd FROM loom_off_turn_usage
+            WHERE occurred_at >= ${since} AND thread_id IS NOT NULL
           ),
           threads AS (
             SELECT s.thread_id, coalesce(w.root_thread_id, s.thread_id) AS root_id, w.goal_id,
-              w.role, total(s.cost) AS cost, max(s.at) AS last_at
+              w.role, total(s.cost) AS cost, max(s.at) AS last_at,
+              total(CASE s.kind WHEN 'script' THEN s.cost END) AS script_cost,
+              total(CASE s.kind WHEN 'consult' THEN s.cost END) AS consult_cost
             FROM spend s
             JOIN orchestration_v2_projection_threads t ON t.thread_id = s.thread_id
             LEFT JOIN loom_thread_workstream w ON w.thread_id = s.thread_id
@@ -81,6 +89,7 @@ export const makeLoomSpendTable = Effect.gen(function* () {
             SELECT CASE ${groupBy} WHEN 'thread' THEN thread_id WHEN 'workstream' THEN root_id
                 ELSE goal_id END AS id,
               count(*) AS "threadCount", max(last_at) AS "lastActivityAt", total(cost) AS "costUsd",
+              total(script_cost) AS "scriptCostUsd", total(consult_cost) AS "consultCostUsd",
               max(thread_id) AS "onlyThreadId", max(role) AS role
             FROM threads GROUP BY 1
           ) g
@@ -99,8 +108,6 @@ export const makeLoomSpendTable = Effect.gen(function* () {
           ...group,
           kind,
           role: kind === "thread" ? group.role : null,
-          scriptCostUsd: 0,
-          consultCostUsd: 0,
         };
       });
       const rest = groups.slice(input.limit);

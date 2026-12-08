@@ -12,10 +12,10 @@ pnpm explainer-density --out runs/<name> --skills-ref <base> --skills-ref <chang
 ```
 
 - Model: `claude-fable-5-1`, the default in Carl's pi settings, at effort `high` with adaptive thinking, as pi sends it. Override with `--model` and `--effort`.
-- Route: loom's local CLIProxyAPI pool (`localhost:8317`, key in `~/cli-proxy/.apikey`) when that key exists, which is how pi reaches Claude on the cockpit machine; otherwise the `vibeproxy` provider in `~/.codex/config.toml`. Either way a run costs proxy quota, not a key.
+- Route: `claudeProxy` in `evals/shared/claude.loom.ts`: loom's local CLIProxyAPI pool (`localhost:8317`, key in `~/cli-proxy/.apikey`) when that key exists, which is how pi reaches Claude on the cockpit machine; otherwise the `vibeproxy` provider in `~/.codex/config.toml`. Either way a run costs proxy quota, not a key. Each call names this eval and the launching thread, so Loom counts the run against that thread.
 - Flags: `--samples <n>` per arm (default 5), `--concurrency <n>` (default 5).
 - Output: `samples/<arm>-<case>-<n>.mdx` (the section each sample wrote), `results.ndjson` (one graded row per sample) and `summary.md` (one row per arm).
-- Cost: the shared Claude subscription pool's five-hour quota, the same quota Carl's sessions draw on. Each arm and case has a prompt of about 20k tokens: a one-token request writes it to the prompt cache first, and that pair's samples, sent after it, read it at a tenth of the price or less. A four-arm run of five samples (20 samples on the one case) draws about 80k input tokens written to the cache, 400k read from it and 40k to 60k output, about $3 to $4 at pi's prices, most of it output; before the cache was shared it wrote all 400k, about $7 to $8. `summary.md` records the actual split.
+- Cost: the shared Claude subscription pool's five-hour quota, the same quota Carl's sessions draw on. Each arm and case has a prompt of about 20k tokens: a one-token request writes it to the prompt cache first, and that pair's samples, sent after it, read it at a tenth of the price or less. A four-arm run of five samples (20 samples on the one case) draws about 80k input tokens written to the cache, 400k read from it and 40k to 60k output, about $3 to $4 at pi's prices, most of it output; before the cache was shared it wrote all 400k, about $7 to $8. `summary.md` records the actual split. Before its first call the run prints what it expects to draw at pi's prices and where the five accounts stand, and after the summary what it drew.
 
 ## The grader
 

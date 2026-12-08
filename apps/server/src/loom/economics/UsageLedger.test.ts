@@ -1,12 +1,11 @@
 /**
  * The usage ledger on the real orchestrator: terminal provider turns become `loom_usage_ledger` rows,
  * a replay adds nothing, a live turn update adds no row (its cost still counts in `threadSpend`),
- * and the spend queries sum and rank.
+ * and `threadSpend` sums a thread's turns and its script calls, each once.
  */
 import { assert, it } from "@effect/vitest";
 import {
   EventId,
-  type IsoDateTime,
   type OrchestrationV2DomainEvent,
   ProviderInstanceId,
   type ThreadId,
@@ -209,12 +208,14 @@ it.layer(Layer.provideMerge(LoomUsageLedgerLayer, LoomOrchestratorTestLayer))(
           inputTokens: 320,
           outputTokens: 40,
           cachedTokens: 680,
+          scriptCostUsd: 0,
         });
         assert.deepEqual(spend.get(bare), {
           costUsd: 0.25,
           inputTokens: 330,
           outputTokens: 45,
           cachedTokens: 683,
+          scriptCostUsd: 0,
         });
         // A running turn has no ledger row yet: its live cost counts, and a
         // ledgered turn's own live cost (opus) is not counted twice.
@@ -223,30 +224,34 @@ it.layer(Layer.provideMerge(LoomUsageLedgerLayer, LoomOrchestratorTestLayer))(
           inputTokens: 0,
           outputTokens: 0,
           cachedTokens: 0,
+          scriptCostUsd: 0,
         });
         assert.equal((yield* ledger.threadSpend([])).size, 0);
 
-        const epoch = "1969-01-01T00:00:00.000Z" as IsoDateTime;
-        assert.deepEqual(
-          (yield* ledger.topSpend(10, epoch)).map((row) => [row.threadId, row.costUsd]),
-          [
-            [opus, 0.5],
-            [bare, 0.25],
-          ],
-        );
-        assert.deepEqual(
-          (yield* ledger.topSpend(1, epoch)).map((row) => row.threadId),
-          [opus],
-        );
-        // `since` drops the older V1 row.
-        const today = DateTime.formatIso(yield* DateTime.now) as IsoDateTime;
-        assert.deepEqual(
-          (yield* ledger.topSpend(10, today)).map((row) => [row.threadId, row.costUsd]),
-          [
-            [opus, 0.5],
-            [bare, 0],
-          ],
-        );
+        // A thread's script calls add to its one ledgered turn once; calls tied to no thread
+        // (a script run from a plain terminal, an untagged caller) count against no thread.
+        const scripted = ThreadIdSchema.make("ledger-scripted");
+        const scriptedTurn = yield* turnEnds({
+          threadId: scripted,
+          status: "completed",
+          costUsd: 1,
+        });
+        yield* react(start, scriptedTurn.eventId);
+        yield* (yield* SqlClient.SqlClient)`
+          INSERT INTO loom_off_turn_usage (id, kind, thread_id, occurred_at, input_tokens,
+            cache_read_tokens, cache_write_tokens, cache_write_1h_tokens, output_tokens, cost_usd)
+          VALUES
+            ('proxy:a', 'script', ${scripted}, '2026-12-02T03:00:00.000Z', 10, 100, 20, 5, 7, 2),
+            ('proxy:b', 'script', ${scripted}, '1969-12-31T00:00:00.000Z', 10, 100, 20, 5, 7, 0.5),
+            ('proxy:c', 'script', NULL, '2026-12-02T03:02:00.000Z', 1, 1, 1, 0, 1, 50),
+            ('proxy:d', 'unknown', NULL, '2026-12-02T03:03:00.000Z', 1, 1, 1, 0, 1, 50)`;
+        assert.deepEqual((yield* ledger.threadSpend([scripted])).get(scripted), {
+          costUsd: 3.5,
+          inputTokens: 340,
+          outputTokens: 54,
+          cachedTokens: 920,
+          scriptCostUsd: 2.5,
+        });
       }),
     );
 
@@ -299,14 +304,6 @@ it.layer(Layer.provideMerge(LoomUsageLedgerLayer, LoomOrchestratorTestLayer))(
         assert.deepEqual(
           [spend.get(exited)?.costUsd, spend.get(cut)?.costUsd, spend.get(unpriced)],
           [3, 2, undefined],
-        );
-        const top = yield* ledger.topSpend(10, "1969-01-01T00:00:00.000Z" as IsoDateTime);
-        assert.includeDeepMembers(
-          top.map((row) => [row.threadId, row.costUsd]),
-          [
-            [exited, 3],
-            [cut, 2],
-          ],
         );
       }),
     );
