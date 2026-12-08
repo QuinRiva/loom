@@ -4,7 +4,7 @@ reader:
   knows: the brief; not the row editor's code, and nothing the planner read
   after_first_screen: the two pills become items placed by one Loom rule (directly after the title, on whichever line a layout keeps it), for 7 new marked edits in 3 upstream files; a saved layout gains only the two chips; one must-not bends on web layouts set to wrap and Fit, where a card can grow a line; one coder builds the shared list and web, a second the phone after it; nothing is left for Carl to decide
 kicker: "Implementation plan · issue #635 · passed the review gate · 8 Dec 2026"
-status: approved
+status: done
 intent: plans/sidebar-workstream-row-item/intent.mdx
 manager_sessions:
   - id: 01a253d7-5fe0-735b-9abb-abe8016d47c3
@@ -375,3 +375,17 @@ The saved layouts survive the reload, which is the point. Do not make a second c
 - **This plan replaces one earlier ruling and no earlier plan.** At upstream pull 17 Carl ruled that the pills ride with Provider for now, with their own items as a follow-up. The brief quotes that ruling and his answer to it. `plans/sidebar-workstream-badge/plan.mdx` is about what the sub-thread pill says, not where it sits, and stands.
 
 No questions are open. Each of the brief's Assumed lines holds in the code: the labels, the pill order, and sample pills in both previews. On web the pills do sit at the right-hand end of the title's line.
+
+## As built
+
+Built as planned, in four commits on `t3/sidebar-row-subthread-goal-items`, with these departures.
+
+- **The phone was never run.** The machine the build ran on cannot boot an Android emulator (no hardware virtualisation) and has no Mac linked, so §9's phone column has no images. The phone rests on the placement test, the static gates and a reviewer's reading of the code. Still to look at on a device: how many titles now wrap, and whether on a narrow pane (a tablet sidebar, a small phone or large text) a row with both pills and a run status keeps its time in the top-right corner. Nothing on the phone's top line shrinks below the title's minimum width, so there the time could be pushed past the edge. If it is, the fix is to let the two pill items shrink and clip in the phone row's `renderItems`.
+- **No image of a web root whose line under the title folds.** Every row in the data slice used for the live pass shows an environment label, so that line never folds. The plan's own pictures show that case unchanged.
+- **Code comments carry no issue number.** The plan's snippets had "#635" in their `loom:` comments; the lint rule `t3code/no-low-value-comments` rejects that.
+- **`previewRowPillsOf` is a lookup table** keyed on the three preview thread ids, with one helper that builds a sample rollup, not a bare function. Its result has the shape the plan gave.
+- **The badge files were split into a face and a wrapper** on both clients (`RollupFace`, `WorkstreamBadgeFace`, `GoalTasksCountFace` and the preview pills), so the editor's sample pills share the live pills' drawing without their click or tap. The live pills are unchanged.
+- **Web asks "does this row have a pill" through two boolean hooks** (`useLoomHasSubThreads`, `useLoomHasGoalTasks`), so a count change does not re-render the row.
+- **On the phone the goal count is read in the row, outside the pill's error boundary.** A pill that is missing has to be nothing at all for the line to fold, which the read inside the pill could not give. The read is a map lookup, as on web.
+
+Two things seen live on web that the plan did not picture, both following from the pills sharing the title's line. At the default 256px sidebar the pills take about half that line, so workstream titles truncate much sooner. On a saved layout with the title on the top line there is not room for everything, and the goal-task pill is clipped at the right. The edit count held: 7 new marked edits in 3 upstream files, and the pill edits in the two row files reshaped at the same count (4 on web, 5 on the phone).
