@@ -25,8 +25,8 @@ kicker: "Investigation and proposal · 9 Dec 2026 · nothing in the repository c
   Your direction ("we *should* be doing *some sort* of evals ... but ~700 untargetted regression tests seems like insane over-engineering") fits the evidence. The proposal in §3 has four decisions:
 
   - **A.** Each change runs the cases its changed text reaches, found by comparing prompts at no cost.
-  - **B.** Several wording changes that reach the same cases get **one limited regression run** before they ship.
-  - **C.** Evals run on **Opus 5.5 unless Fable is chosen on purpose**.
+  - **B.** A limited regression run happens **once a week, at the upstream pull**, not as part of ordinary work (revised 9 Dec after your comment).
+  - **C.** Evals run on **Opus 5.5**; Fable needs a good reason, and the role a text is read by is not one (tightened 9 Dec after your comment).
   - **D.** Where each of those is written down.
 
   An item you leave undecided takes its recommendation.
@@ -177,25 +177,39 @@ You have said evals on model-facing changes stay, the untargeted run per pull re
 
 </Card>
 
-<Card eyebrow="B · A body of work" heading="When several wording changes ship together, what limited regression run, if any?" tone="success" badge="RECOMMENDED · one run, only where changes overlap" meta={["insurance", "Opus 5.5", "about $20 to $30 a time"]}>
+<Card eyebrow="B · Regression run" heading="When does a limited regression run happen, and against which cases?" tone="info" badge="REVISED 9 DEC · weekly, at the upstream pull" meta={["not part of ordinary work", "Opus 5.5", "about $6 a week"]}>
 
-**One limited regression run before the ship, and only when two or more wording changes reach the same cases.** Changes whose cases do not overlap cannot interact through the prompt, and each has already run its own cases.
+**Revised after your comment.** You wrote: "I think that limited regression changes shouldn't be automatically run as part of the normal process, I think perhaps only run it as part of the upstream pull, which'll give it sufficient cadence. Basically identify if there are any regressions from not just the current upstream pull, but also the last week or so of Loom merges." So no plan and no orchestrator schedules a regression run for ordinary work, however many wording changes it holds. The earlier recommendation (one run wherever two wording changes reach the same cases) is withdrawn.
 
 <Table
   density="compact"
-  columns={["Question", "Proposed answer", "Why"]}
+  columns={["Question", "Answer", "Why"]}
   rows={[
-    ["When", "Two or more wording changes in one body of work whose case lists (from A) share at least one case", "Overlap, not the number of changes, is what makes an interaction possible. A single change such as the 185-byte spawn-parameter description never triggers it"],
-    ["What runs", "The union of those changes' case lists, on the combined branch and on main; cases known to flip on unchanged text left out unless a change targets them", "A regression run made of chance-flipping cases reports noise; the 8 Dec check spent its reruns proving exactly that"],
-    ["Size and model", "Opus 5.5, 5 samples; a case that flips is rerun at 10 to 20 samples before anyone acts on it", "What the 8 Dec check did; it read the flips correctly"],
-    ["Where it sits", "A node after the last wording change and before the ship. If the changes ship as separate PRs, it runs on one combined branch before the first ships, or it does not run", "As the 8 Dec overnight pass did with 35 PRs"],
-    ["Who decides", "The orchestrator, when it lays out the work", "It is the one that knows which changes meet"]
+    ["When", "Once per upstream pull, on the pull's merged branch before it ships", "The pull is weekly, already has its own checks, and is where a week of Loom merges and upstream's text meet"],
+    ["Against which cases", "A fixed list of 19 of the hand-back eval's cases: one stable case for each role's standing prompt and each distinct behaviour, none of the controls' twins, none of the 10 cases that flip on unchanged text. Proposed, awaiting your word on the size", "You asked what the suite is and said 77 is too many. The 19 are listed below"],
+    ["Model and size", "Opus 5.5, 5 samples a case: about $6 and 5 to 7 minutes", "All 77 on Opus alone would be about $24 and 17 to 20 minutes; the cost of the old rule came from Fable, two models and running per pull request"],
+    ["Compared against", "The previous pull's result, kept as a short summary in that pull's record folder under `docs/upstream-sync/`", "Run folders are gitignored and vanish with their worktree, which is why this investigation could not count November's runs exactly"],
+    ["When a case fails", "Rerun that case at 10 to 20 samples before anyone acts; if it still fails, rerun it on the week's merges one at a time to find the change", "A few dollars; what the 8 Dec check did"],
+    ["The pull's own text", "The pull is also a change under A: the cases its text reaches run as for any other change", "Upstream's tool descriptions move `mcp-tool-use` cases the fixed list does not hold"]
   ]}
 />
 
-**What the evidence says.** One combined check has been run (8 Dec, 35 PRs). It found **no interaction effect**. Its two findings each came from a single PR, and the wording one is caught by A's cross-eval selection. So this step is insurance, sized to match.
+<Details summary="The 19 cases, and what the list misses">
 
-**If nothing is decided.** No combined check runs, which on the record so far has missed nothing.
+- **Root (8):** `orchestrator-points-at-held-child`, `orchestrator-declares-human-led`, `orchestrator-ordinary-spawn` (control), `cross-machine-handoff`, `handoff-fork-omitted`, `question-replaced-withdraws`, `scheduled-ambiguous-asks-scheduler`, `reply-response-compacted`.
+- **Planner (4):** `held-child-corrections` (the one real catch), `planner-plan-under-approved-brief` (control), `finished-author-closes`, `reply-plan-correction`.
+- **Coder (4):** `coder-holds-prototype`, `finished-child-material`, `working-child-question` (control), `usage-read-before-large-run`.
+- **Others (3):** `human-led-child-waits` (researcher), `code-query-others-line` (read-only copy of a coder), `isolated-gate-reads-own-copy` (reviewer; one run of data so far).
+
+Every one passed at least 80% of its samples in every kept run.
+
+**What it misses.** How a root answers comments on explainers and recaps: every case for that flips on unchanged text (`reply-explainer-question` passed 11 of 20 on main), so no stable case exists. Also the cross-machine variants other than hand-off, the usage comparison twins, the other code-query guards, and the #351 isolation cases, which have too little data to call stable.
+
+</Details>
+
+**What the evidence says.** One combined check has been run (8 Dec, 35 PRs). It found **no interaction effect**. So this run is insurance, sized to match. What it adds that no per-change eval can: a weekly reading on the same cases, which also shows a change in the model itself.
+
+**If nothing is decided.** The 19-case list is built as proposed.
 
 <ReviewChoice itemId="limited-regression-run" label="B · One limited regression run where changes overlap" placeholder="Accept, or say when you want it to run" />
 
@@ -211,12 +225,13 @@ You have said evals on model-facing changes stay, the untargeted run per pull re
   rows={[
     ["Default, every case", { badge: { label: "Opus 5.5", tone: "success" } }, "Verdicts matched Fable in 190 of 197 paired coder-case runs; Opus costs less than half as much per attempt and leaves your Fable allowance alone"],
     ["Coder-role cases", { badge: { label: "Opus 5.5 only", tone: "success" } }, "Coders run on Opus in production"],
-    ["A change aimed at root, orchestrator or planner behaviour, and the question is whether Fable does it", { badge: { label: "Fable, by decision", tone: "warning" } }, "Roots and planners run on Fable, and Fable sometimes acts differently: it reopened a nearly full planner in 3 of 6 samples where Opus never did"],
+    ["A change aimed at root, orchestrator or planner behaviour", { badge: { label: "still Opus 5.5", tone: "success" } }, "Tightened 9 Dec. Your words: \"I think we'd have to have a good reason to run on Fable, not just root or orchestrator changes\". The role a text is read by is not a reason"],
+    ["A reason specific to the behaviour, for example a failure seen in a real Fable thread that the Opus run does not reproduce", { badge: { label: "Fable, if you agree", tone: "warning" } }, "Fable sometimes acts differently: it reopened a nearly full planner in 3 of 6 samples where Opus never did"],
     ["Simulator and grader", { badge: { label: "unchanged", tone: "neutral" } }, "Already Sonnet 5.5, with Haiku for the shell"]
   ]}
 />
 
-**What "by decision" means.** The run names its cases and sample count in the plan or the thread before it starts, after a `subscription_usage` reading. It never runs unattended in the background: "If you're launching evals in the background, please don't use fable for those sessions" (8 Dec).
+**What a Fable run requires.** The Opus result for the same cases is already in hand. The agent states the reason, the cases and the sample count, and asks you before it starts, since it is your weekly Fable allowance. It never runs unattended in the background: "If you're launching evals in the background, please don't use fable for those sessions" (8 Dec).
 
 **If nothing is decided.** `loom-handback` keeps defaulting to Fable for every case.
 
@@ -236,7 +251,7 @@ You have said evals on model-facing changes stay, the untargeted run per pull re
     ["`evals/loom-handback/README.md` and `run.ts`", "\"every case on `claude-fable-5-2`\"; default `--model claude-fable-5-2`", "A and C written out; default Opus; the list of cases that flip on unchanged text", { badge: { label: "none", tone: "success" } }],
     ["`evals/loom-handback/run.ts`, `--requests-only`", "Writes tool names only", "Writes full tool definitions, so a description change shows", { badge: { label: "none", tone: "success" } }],
     ["`evals/explainer-density`", "Defaults to `claude-fable-5-1`, a retired id", "Default Opus", { badge: { label: "none", tone: "success" } }],
-    ["`roles/planner.md` or the `mdx-visual-plan` skill", "Nothing on evals", "One line for B: a plan with overlapping wording changes budgets one limited regression run", { badge: { label: "none", tone: "success" } }],
+    ["`docs/upstream-sync/README.md`, the pull's runbook", "Runs no eval", "One step for B (revised 9 Dec): the fixed-list regression run before the pull ships, its summary kept in the pull's record folder. No change to the planner role or the plan skill", { badge: { label: "none", tone: "success" } }],
     ["`roles/orchestrator.md`, `AGENTS.md`", "Nothing on full runs", "Leave alone: the root orchestrator's prompt is 6 bytes under its size limit on the #351 branch, and `AGENTS.md` has its own limit", { badge: { label: "avoid", tone: "neutral" } }],
     ["Plans that cite the rule", "Budget full runs", "Leave alone: they are dated records; the #351 plan's full run is already dropped", { badge: { label: "none", tone: "success" } }]
   ]}
