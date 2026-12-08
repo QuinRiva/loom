@@ -18,6 +18,7 @@ tools:
     fetch_content,
     get_search_content,
     capture_lesson,
+    sign_document,
   ]
 toolsets: [history, usage]
 ---
