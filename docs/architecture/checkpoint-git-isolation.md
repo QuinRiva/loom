@@ -79,8 +79,9 @@ Loom also snapshots a thread's worktree each time a human message lands, for
 any git repository nested inside the worktree go through the same
 `captureCheckpoint` above, run with the nested repo as cwd, so a nested repo gets
 hidden refs and objects in its own store and nothing else: never its index, its
-branches or its `index.lock`. A declared artefact folder (`.artifacts/` by
-default) is gitignored, so it is `git add -f -A`'d into a persistent private
+branches or its `index.lock`. An artefact folder is captured only when declared
+in `.t3code/review.json` (there is no default: ignored folders hold private
+data); it is gitignored, so it is `git add -f -A`'d into a persistent private
 index under the worktree's own git dir (`loom-review-<source>.index`), never
 `.git/index`. The refs live in their own namespace,
 `refs/t3/loom-review/<thread>/<source>/<message>` plus one `…/live` per source,

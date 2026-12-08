@@ -56,11 +56,13 @@ whoever made the change. **Earlier** steps back through the spans between your p
 it lists only messages after which something changed, and each entry can jump to that message in
 the chat. A reply relayed from Slack counts as a message and shows its sender's name.
 
-The review covers repositories nested inside the worktree and folders declared for review
-(`.artifacts/` by default, or the `sources` listed in `.t3code/review.json`). Use **Sources** in
-the same menu to switch between **Repo code** and **Everything**; the choice is remembered on this
-device. The view refreshes when you open it, when you refresh it, and whenever a thread working in
-the same worktree finishes.
+The review covers repositories nested inside the worktree. A git-ignored folder, such as
+`.artifacts/`, is included only when you list it in `.t3code/review.json`:
+`{"sources": [{"path": ".artifacts", "kind": "artifact_path"}]}`. Loom keeps copies of a listed
+folder's files (up to 5 MB each) in the repository's git data, so list only folders that hold no
+private data. Use **Sources** in the same menu to switch between **Repo code** and **Everything**;
+the choice is remembered on this device. The view refreshes when you open it, when you refresh it,
+and whenever a thread working in the same worktree finishes.
 
 ## See which thread wrote each change
 
