@@ -163,8 +163,8 @@ import { IssueGlyph, issueStatePresentation } from "../issue/issuePresentation";
 import { useThreadIntentPrefetch } from "./useThreadIntentPrefetch";
 // loom: 3d-3 — attention override, rollup badge, agent-started cue, prompt-cache liveness, S4.
 import { loomTopStatus } from "../Sidebar.logic.loom";
-import { LoomRollupBadge, useLoomSubThreadsUnsettled } from "../../loom/LoomRollupBadge";
-import { LoomGoalCountBadge } from "../../loom/LoomGoalCountBadge"; // loom: goal task count
+import { useLoomSubThreadsUnsettled } from "../../loom/LoomRollupBadge";
+import { useLoomRowPills } from "../../loom/LoomRowPills"; // loom: #635 the two pills as row items
 import { LoomSideThreadRows } from "../../loom/SideThreadRows"; // loom: side-thread sub-rows
 import { CacheFuelRing } from "../../loom/CacheFuelRing"; // loom: prompt-cache liveness
 import { CacheHoverBlock } from "../../loom/CacheHoverBlock"; // loom: prompt-cache liveness
@@ -921,6 +921,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     thread.settledOverride !== "settled";
   const loomAttention = rowAttentionOf(thread); // loom: 3d-3
   const loomSubThreadsUnsettled = useLoomSubThreadsUnsettled(threadKey); // loom: badge Q5
+  const loomRowPills = useLoomRowPills(threadKey, thread, props.preview === true); // loom: #635
   const shouldRecede =
     loomAttention === null && // loom: 3d-3 — a flagged row never recedes
     shouldRecedeThreadListRow({
@@ -1510,13 +1511,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       providerEntryByInstanceId={props.providerEntryByInstanceId}
     />
   );
-  // loom: 3d-3 rollup and goal task count ride with the provider icons; a folded bottom line takes them to the title line (DL-1721)
-  const loomRowBadges = (
-    <>
-      <LoomRollupBadge threadKey={threadKey} />
-      <LoomGoalCountBadge thread={thread} />
-    </>
-  );
   const activityTime = <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />;
   const runningSubagents = thread.runningSubagentCount ?? 0;
   const subagentsLabel = gt`${plural(
@@ -1665,16 +1659,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return issueBadge;
       case "agents":
         return (
-          <>
-            {loomRowBadges /* loom */}
-            <span
-              aria-hidden
-              className="pointer-events-none inline-flex shrink-0 items-center gap-1"
-            >
-              {providerIcon}
-            </span>
-          </>
+          <span aria-hidden className="pointer-events-none inline-flex shrink-0 items-center gap-1">
+            {providerIcon}
+          </span>
         );
+      // loom: #635 each pill is its own item; null when the thread has none, so its line can fold
+      case "subThreads":
+      case "goalTasks":
+        return loomRowPills[token.id];
       case "spacer":
         return <span className={sidebarRowItemFlexClassName(token, titleStretches)} />;
       case "time":
@@ -1869,9 +1861,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
-            {multiline ? null : (
-              <LoomRollupBadge threadKey={threadKey} /> /* loom: 3d-3 sub-thread rollup */
-            )}
+            {/* loom: 3d-3 sub-thread rollup on one-line rows, unless Sub-threads is hidden (#635) */}
+            {multiline || !shows("subThreads") ? null : loomRowPills.subThreads}
             {isRegeneratingTitle ? (
               <span role="status" className="sr-only">
                 <T>Regenerating title</T>

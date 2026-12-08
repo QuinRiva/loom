@@ -49,12 +49,51 @@ const NO_COUNT_ATOM = Atom.make<GoalTaskCount | null>(null).pipe(
   Atom.withLabel("loom-goal-count:none"),
 );
 
-export function LoomGoalCountBadge({ thread }: { thread: SidebarThreadSummary }) {
+const goalCountKey = (thread: SidebarThreadSummary) => {
   const goalId =
     thread.lineage.parentThreadId === null ? thread.source.workstream?.goalId : undefined;
-  const count = useAtomValue(
-    goalId == null ? NO_COUNT_ATOM : goalCountAtom(JSON.stringify([thread.environmentId, goalId])),
+  return goalId == null ? null : JSON.stringify([thread.environmentId, goalId]);
+};
+
+const hasGoalCountAtom = Atom.family((key: string) =>
+  Atom.make((get) => get(goalCountAtom(key)) !== null).pipe(
+    Atom.withLabel(`loom-has-goal-count:${key}`),
+  ),
+);
+
+const NO_GOAL_COUNT_ATOM = Atom.make(false).pipe(Atom.withLabel("loom-has-goal-count:none"));
+
+/** Whether the row has a goal-task pill; a boolean, so the row re-renders only when it flips. */
+export function useLoomHasGoalTasks(thread: SidebarThreadSummary) {
+  const key = goalCountKey(thread);
+  return useAtomValue(key === null ? NO_GOAL_COUNT_ATOM : hasGoalCountAtom(key));
+}
+
+const pillClassName = (complete: boolean) =>
+  cn(
+    "inline-flex h-4 shrink-0 items-center gap-0.5 rounded-full border px-1 font-mono text-xs tabular-nums",
+    complete
+      ? "border-success/50 text-success-foreground"
+      : "border-muted-foreground/40 text-secondary-label",
   );
+
+/** The pill's face alone, inert: the row editor's preview draws it with a sample count. */
+export function LoomGoalCountPreviewPill({
+  count,
+}: {
+  count: { readonly done: number; readonly total: number };
+}) {
+  return (
+    <span className={pillClassName(count.done === count.total)}>
+      <ListChecksIcon className="size-3" aria-hidden />
+      {count.done}/{count.total}
+    </span>
+  );
+}
+
+export function LoomGoalCountBadge({ thread }: { thread: SidebarThreadSummary }) {
+  const key = goalCountKey(thread);
+  const count = useAtomValue(key === null ? NO_COUNT_ATOM : goalCountAtom(key));
   const navigate = useNavigate();
   if (count === null) return null;
   const complete = count.done === count.total;
@@ -72,10 +111,8 @@ export function LoomGoalCountBadge({ thread }: { thread: SidebarThreadSummary })
       data-loom-goal-count={complete ? "complete" : "open"}
       aria-label={`Open tasks, ${count.done} of ${count.total} done`}
       className={cn(
-        "inline-flex h-4 shrink-0 cursor-pointer items-center gap-0.5 rounded-full border px-1 font-mono text-xs tabular-nums hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
-        complete
-          ? "border-success/50 text-success-foreground"
-          : "border-muted-foreground/40 text-secondary-label",
+        pillClassName(complete),
+        "cursor-pointer hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring",
       )}
       onClick={open}
       onDoubleClick={stop}
