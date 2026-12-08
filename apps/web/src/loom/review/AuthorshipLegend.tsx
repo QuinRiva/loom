@@ -83,7 +83,7 @@ export function AuthorshipLegend({
     authors.filter === NO_AUTHOR
       ? "author not known"
       : authors.filter === OWN_UNCOMMITTED
-        ? "uncommitted, this thread's"
+        ? "uncommitted, edited only by this thread"
         : null;
   return (
     <>
@@ -205,9 +205,15 @@ function UncommittedApart({
   if (group === undefined || authors.filter?.startsWith("thread:") !== true || files.length === 0)
     return null;
   const rank = (path: string) =>
-    authors.ownEdited(path) ? 0 : authors.editorsOf(path).length > 0 ? 1 : 2;
+    authors.onlyOwnEdited(path)
+      ? 0
+      : authors.ownEdited(path)
+        ? 1
+        : authors.editorsOf(path).length > 0
+          ? 2
+          : 3;
   const ordered = files.toSorted((left, right) => rank(left) - rank(right));
-  const owned = files.filter(authors.ownEdited).length;
+  const owned = files.filter(authors.onlyOwnEdited).length;
   return (
     <div className="flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-b border-border/70 px-3 text-2xs text-muted-foreground">
       <span className="shrink-0">Uncommitted, no author yet</span>
@@ -236,7 +242,7 @@ function UncommittedApart({
       {files.length > 4 ? <span className="shrink-0">+{files.length - 4}</span> : null}
       {owned > 0 ? (
         <InlineButton onClick={() => authors.setFilter(OWN_UNCOMMITTED)}>
-          Show this thread's {owned}
+          Show the {owned} only it edited
         </InlineButton>
       ) : null}
       <InlineButton onClick={() => authors.setFilter(group.key)}>

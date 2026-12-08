@@ -148,7 +148,7 @@ export function useLoomAuthorship({
             environmentId: threadRef.environmentId,
             input: { threadId: threadRef.threadId, runId: null },
           }),
-          `${hash ?? ""}:${workspaceMutationId ?? ""}`,
+          `${hash}:${workspaceMutationId ?? ""}`,
         )
       : null,
   );
@@ -166,7 +166,14 @@ export function useLoomAuthorship({
     editors.get(path)?.some((editor) => editor.key === key) === true;
   const ownEdited = (path: string) =>
     threadRef !== null && editedBy(`thread:${threadRef.threadId}`, path);
-  const groupsOf = (path: string) => latest?.groups.filter((group) => group.files.has(path)) ?? [];
+  // An uncommitted file is the reviewed thread's to claim only when no other thread's edit tools
+  // touched it since it began: a sibling may be editing a file it once changed and committed.
+  const onlyOwnEdited = (path: string) => ownEdited(path) && editors.get(path)?.length === 1;
+  const groupsByPath = new Map<string, Array<AuthorGroup>>();
+  for (const group of latest?.groups ?? [])
+    for (const path of group.files)
+      groupsByPath.set(path, [...(groupsByPath.get(path) ?? []), group]);
+  const groupsOf = (path: string) => groupsByPath.get(path) ?? [];
   /**
    * Whether a filter keeps a file. A thread's keeps the files a commit naming it alone wrote lines
    * in, and the committed files its edit tools changed: a squash or amend naming several threads,
@@ -177,7 +184,7 @@ export function useLoomAuthorship({
     const groups = groupsOf(path);
     if (key === NO_AUTHOR) return groups.length === 0;
     if (key === OWN_UNCOMMITTED)
-      return groups.some((group) => group.kind === "uncommitted") && ownEdited(path);
+      return groups.some((group) => group.kind === "uncommitted") && onlyOwnEdited(path);
     return (
       groups.some((group) => group.key === key) ||
       (key.startsWith("thread:") &&
@@ -248,6 +255,8 @@ export function useLoomAuthorship({
     editorsOf: (path: string) => (editors.get(path) ?? []).map((editor) => editor.name),
     /** Whether the reviewed thread's edit tools changed the file. */
     ownEdited,
+    /** Whether only the reviewed thread's edit tools changed the file since it began. */
+    onlyOwnEdited,
     onPostRender: stamps.onPostRender,
     // Always appended: it paints only stamped rows, and a CSS change would re-render the viewer.
     css: AUTHORSHIP_CSS,
