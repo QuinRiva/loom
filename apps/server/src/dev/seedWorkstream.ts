@@ -32,6 +32,7 @@ import {
 } from "@t3tools/contracts";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
@@ -85,19 +86,38 @@ const instanceId = ProviderInstanceId.make("pi");
 const MODEL_SELECTION = { instanceId, model: PI_DEFAULT_MODEL };
 const taskId = (n: number) => GoalTaskId.make(`00000000-0000-4000-8000-00000000000${n}`);
 
+// LOOM_THREAD_ID cleared: an agent's git shim would add the seeding agent's own trailer.
 const runGit = (cwd: string, args: ReadonlyArray<string>) =>
-  NodeChildProcess.execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+  NodeChildProcess.execFileSync("git", args, {
+    cwd,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, LOOM_THREAD_ID: "" },
+  });
 
 /** A turn whose message carries `[seed-consult:<threadId>]` answers it with a consult card. */
 const SEED_CONSULT = /\[seed-consult:([^\]]+)\]/g;
 const SEED_CONSULT_QUESTION = "Which config keys does the loader own, and which stay with the CLI?";
 const SEED_CONSULT_ANSWER = "The loader owns `paths.*` and `limits.*`; the CLI keeps its flags.";
 
+/** `[seed-edit:<path>]` appends a line to the file with a recorded edit-tool call. */
+const SEED_EDIT = /\[seed-edit:([^\]]+)\]/g;
+/** `[seed-commit]` commits the turn's edits under the thread's `Loom-Thread` trailer. */
+const SEED_COMMIT = "[seed-commit]";
+
+/**
+ * A turn held open after it starts, so a sibling's turn can edit the shared checkout inside it
+ * (plans/sub-thread-diffs-and-isolation/intent.mdx §2). Keyed by thread; the seed registers it.
+ */
+const seedHolds = new Map<
+  ThreadId,
+  { readonly started: Deferred.Deferred<void>; readonly release: Deferred.Deferred<void> }
+>();
+
 /**
  * An in-process pi stand-in: every turn appends a line to `seed-notes/<thread>.md`
- * in the run's checkout (so its checkpoint has a real diff), then completes
- * with one assistant message, after a `consult_thread` call per consult marker.
- * No provider process exists.
+ * in the run's checkout (so its checkpoint has a real diff), applies its edit and
+ * commit markers, then completes with one assistant message, after a
+ * `consult_thread` call per consult marker. No provider process exists.
  */
 const seedAdapter: ProviderAdapterV2["Service"] = {
   instanceId,
@@ -155,6 +175,26 @@ const seedAdapter: ProviderAdapterV2["Service"] = {
             `- run ${turn.runOrdinal}: ${turn.message.text.split("\n")[0]}\n`,
           );
         }
+        const edited = [...turn.message.text.matchAll(SEED_EDIT)].map(([, file]) => file!);
+        if (cwd !== null) {
+          for (const file of edited) {
+            NodeFS.mkdirSync(NodePath.dirname(NodePath.join(cwd, file)), { recursive: true });
+            NodeFS.appendFileSync(
+              NodePath.join(cwd, file),
+              `// ${turn.threadId} run ${turn.runOrdinal}\n`,
+            );
+          }
+          if (edited.length > 0 && turn.message.text.includes(SEED_COMMIT)) {
+            runGit(cwd, ["add", "--", ...edited]);
+            runGit(cwd, [
+              "commit",
+              "-m",
+              turn.message.text.replace(/\[seed-[^\]]*\]\s*/g, "").split("\n")[0]!,
+              "--trailer",
+              `Loom-Thread: ${turn.threadId}`,
+            ]);
+          }
+        }
         const at = yield* DateTime.now;
         const providerTurnId = ProviderTurnId.make(
           `provider-turn:seed:${turn.threadId}:${turn.runOrdinal}`,
@@ -186,8 +226,23 @@ const seedAdapter: ProviderAdapterV2["Service"] = {
             output: SEED_CONSULT_ANSWER,
           },
         }));
-        yield* PubSub.publishAll(events, [
+        const edits = edited.map((file, index) => ({
+          type: "turn_item.updated" as const,
+          driver,
+          turnItem: {
+            ...item(30 + index),
+            type: "file_change" as const,
+            title: "edit",
+            fileName: file,
+            additions: 1,
+            deletions: 0,
+          },
+        }));
+        const hold = seedHolds.get(turn.threadId);
+        if (hold !== undefined) yield* Deferred.succeed(hold.started, undefined);
+        const finish = PubSub.publishAll(events, [
           ...consults,
+          ...edits,
           // A context-window reading, so the web's context chip has a value (3d-4).
           {
             type: "provider_thread.updated",
@@ -238,6 +293,8 @@ const seedAdapter: ProviderAdapterV2["Service"] = {
             threadDisposition: "reusable",
           },
         ]);
+        if (hold === undefined) yield* finish;
+        else yield* Effect.forkDetach(Deferred.await(hold.release).pipe(Effect.andThen(finish)));
       }),
       steerTurn: unused,
       interruptTurn: () => Effect.void,
@@ -548,8 +605,45 @@ const seedProgram = Effect.gen(function* () {
     ],
   });
   yield* kickoff(SEED.gateCoder);
-  yield* submit(SEED.gateCoder, "done", "# Parser\n\nFirst cut: trims input.\n");
   yield* kickoff(SEED.gateSibling);
+  // Siblings in one checkout: the lexer commits, then edits during the parser's held turn, so
+  // the parser's turn diff holds the lexer's files and its whole-branch diff the lexer's lines.
+  yield* message(
+    SEED.gateSibling,
+    "seed:lexer:write",
+    "[seed-edit:src/lexer.ts] [seed-commit] Write the lexer.",
+  );
+  const parserHold = {
+    started: yield* Deferred.make<void>(),
+    release: yield* Deferred.make<void>(),
+  };
+  seedHolds.set(SEED.gateCoder, parserHold);
+  yield* dispatch({
+    type: "message.dispatch",
+    commandId: CommandId.make("seed:parser:write"),
+    threadId: SEED.gateCoder,
+    messageId: MessageId.make("message:seed:parser:write"),
+    text: "[seed-edit:src/parser.ts] [seed-commit] Write the parser.",
+    attachments: [],
+    createdBy: "agent",
+    creationSource: "server",
+    dispatchMode: { type: "queue_after_active" },
+  });
+  yield* Deferred.await(parserHold.started);
+  yield* message(
+    SEED.gateSibling,
+    "seed:lexer:tests",
+    "[seed-edit:src/lexer.test.ts] [seed-edit:src/tokens.ts] Add lexer tests.",
+  );
+  yield* Deferred.succeed(parserHold.release, undefined);
+  seedHolds.delete(SEED.gateCoder);
+  yield* settle(SEED.gateCoder);
+  yield* message(
+    SEED.gateCoder,
+    "seed:parser:tests",
+    "[seed-edit:src/parser.test.ts] Add parser tests.",
+  );
+  yield* submit(SEED.gateCoder, "done", "# Parser\n\nFirst cut: trims input.\n");
   yield* submit(SEED.gateSibling, "done", "# Lexer\n\nSplits on whitespace and punctuation.\n");
   yield* kickoff(SEED.gateReviewer);
   yield* submit(
@@ -843,6 +937,8 @@ const main = Effect.gen(function* () {
     NodeFS.writeFileSync(NodePath.join(workspaceRoot, "README.md"), "# Seed Fixture Project\n");
     runGit(workspaceRoot, ["add", "README.md"]);
     runGit(workspaceRoot, ["commit", "-m", "Initial"]);
+    // A workstream's branch, so the whole-branch diff has commits to attribute.
+    runGit(workspaceRoot, ["checkout", "-b", "seed/fixture"]);
     yield* projects.create({
       commandId: CommandId.make("seed:project"),
       projectId: SEED.projectId,

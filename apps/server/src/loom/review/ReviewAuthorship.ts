@@ -10,6 +10,8 @@ import type {
   LoomReviewAuthorshipInput,
   LoomReviewAuthorshipResult,
   LoomReviewAuthorshipThread,
+  LoomReviewEditsInput,
+  LoomReviewEditsResult,
   LoomReviewLineHistoryInput,
   LoomReviewLineHistoryResult,
 } from "@t3tools/contracts";
@@ -20,7 +22,9 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
@@ -104,6 +108,11 @@ const parseCommits = (stdout: string): Array<LoomReviewAuthorshipCommit> =>
       };
     });
 
+/** A `file_change` item's `changes`: the files beyond `fileName` a provider's one edit touched. */
+const decodeChanges = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Array(Schema.Struct({ path: Schema.String }))),
+);
+
 /** A few working-tree lines of a thread's checkout, blamed without the branch's bound. */
 interface LineBlameInput {
   readonly threadId: ThreadId;
@@ -121,6 +130,10 @@ export class ReviewAuthorship extends Context.Service<
     readonly lineHistory: (
       input: LoomReviewLineHistoryInput,
     ) => Effect.Effect<LoomReviewLineHistoryResult, ReviewAuthorshipError>;
+    /** Files changed with edit tools in this thread's checkout, per thread (`loom.review.edits`). */
+    readonly edits: (
+      input: LoomReviewEditsInput,
+    ) => Effect.Effect<LoomReviewEditsResult, ReviewAuthorshipError>;
     readonly lineBlame: (
       input: LineBlameInput,
     ) => Effect.Effect<LoomReviewLineHistoryResult, ReviewAuthorshipError>;
@@ -152,6 +165,8 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectStore.ProjectStoreV2;
   const git = yield* GitVcsDriver.GitVcsDriver;
   const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const sql = yield* SqlClient.SqlClient;
 
   const run = (
     cwd: string,
@@ -167,8 +182,8 @@ const make = Effect.gen(function* () {
       ...options,
     });
 
-  /** The repository root of the checkout the Diff panel reads for this thread, or null. */
-  const rootOf = Effect.fn("ReviewAuthorship.rootOf")(function* (threadId: ThreadId) {
+  /** The checkout the Diff panel reads for this thread and its repository root, or null. */
+  const checkoutOf = Effect.fn("ReviewAuthorship.checkoutOf")(function* (threadId: ThreadId) {
     const shell = yield* orchestrator.getThreadShell(threadId);
     if (shell === null) return null;
     const cwd =
@@ -178,8 +193,10 @@ const make = Effect.gen(function* () {
       );
     if (cwd === null || !(yield* fs.exists(cwd))) return null;
     const top = yield* run(cwd, ["rev-parse", "--show-toplevel"]);
-    return top.exitCode === 0 ? top.stdout.trim() : null;
+    return top.exitCode === 0 ? { shell, cwd, root: top.stdout.trim() } : null;
   });
+  const rootOf = (threadId: ThreadId) =>
+    checkoutOf(threadId).pipe(Effect.map((checkout) => checkout?.root ?? null));
 
   /**
    * HEAD and the merge base of the diff the panel shows, resolved by the driver the diff itself
@@ -230,10 +247,10 @@ const make = Effect.gen(function* () {
           stdin: `${shas.join("\n")}\n`,
         }).pipe(Effect.map((result) => parseCommits(result.stdout)));
 
-  /** The threads the commits name that exist here and are not deleted, in first-commit order. */
-  const readThreads = (commits: ReadonlyArray<LoomReviewAuthorshipCommit>) =>
+  /** The threads named that exist here and are not deleted, in first-named order. */
+  const readThreads = (threadIds: ReadonlyArray<ThreadId>) =>
     Effect.forEach(
-      [...new Set(commits.flatMap((commit) => commit.threadIds))],
+      [...new Set(threadIds)],
       (threadId) =>
         orchestrator.getThreadShell(threadId).pipe(
           Effect.map((shell): ReadonlyArray<LoomReviewAuthorshipThread> =>
@@ -344,7 +361,7 @@ const make = Effect.gen(function* () {
         mergeBase: branch.mergeBase,
         headSha: branch.headSha,
         commits,
-        threads: yield* readThreads(commits),
+        threads: yield* readThreads(commits.flatMap((commit) => commit.threadIds)),
         files,
         incomplete:
           failed || Option.isNone(finished) || changed.length + untracked.length > MAX_FILES,
@@ -383,7 +400,10 @@ const make = Effect.gen(function* () {
       ]);
       if (log.exitCode !== 0) return none;
       const commits = parseCommits(log.stdout);
-      return { commits, threads: yield* readThreads(commits) };
+      return {
+        commits,
+        threads: yield* readThreads(commits.flatMap((commit) => commit.threadIds)),
+      };
     },
     (effect, input) =>
       effect.pipe(
@@ -393,6 +413,76 @@ const make = Effect.gen(function* () {
               threadId: input.threadId,
               detail: typeof cause === "string" ? cause : "git failed",
               ...(typeof cause === "string" ? {} : { cause }),
+            }),
+        ),
+      ),
+  );
+
+  /**
+   * Edit-tool file changes by every thread sharing this one's checkout, between the turn's start
+   * and end (or the thread's creation and now). A shell edit leaves no item, so it is not here.
+   */
+  const edits = Effect.fn("ReviewAuthorship.edits")(
+    function* (input: LoomReviewEditsInput) {
+      const checkout = yield* checkoutOf(input.threadId);
+      if (checkout === null) return { threads: [] };
+      const [window] =
+        input.runId === null
+          ? yield* sql<{ readonly from: string; readonly to: string | null }>`
+              SELECT created_at AS "from", NULL AS "to"
+              FROM orchestration_v2_projection_threads WHERE thread_id = ${input.threadId}`
+          : yield* sql<{ readonly from: string; readonly to: string | null }>`
+              SELECT COALESCE(json_extract(payload_json, '$.startedAt'), requested_at) AS "from",
+                completed_at AS "to"
+              FROM orchestration_v2_projection_runs
+              WHERE run_id = ${input.runId} AND thread_id = ${input.threadId}`;
+      if (window === undefined) return { threads: [] };
+      const worktreePath = sql`CASE WHEN json_valid(t.payload_json)
+        THEN json_extract(t.payload_json, '$.worktreePath') END`;
+      const rows = yield* sql<{
+        readonly threadId: ThreadId;
+        readonly fileName: string | null;
+        readonly changes: string | null;
+      }>`SELECT t.thread_id AS "threadId", json_extract(i.payload_json, '$.fileName') AS "fileName",
+          json_extract(i.payload_json, '$.changes') AS "changes"
+        FROM orchestration_v2_projection_threads t
+        JOIN orchestration_v2_projection_turn_items i
+          ON i.thread_id = t.thread_id AND i.type = 'file_change'
+        WHERE t.deleted_at IS NULL
+          AND ${
+            checkout.shell.worktreePath === null
+              ? sql`t.project_id = ${checkout.shell.projectId} AND ${worktreePath} IS NULL`
+              : sql`${worktreePath} = ${checkout.shell.worktreePath}`
+          }
+          AND i.updated_at >= ${window.from} AND i.updated_at <= ${window.to ?? "9999"}`;
+      // Recorded paths are absolute or relative to the checkout; anything outside the repository is dropped.
+      const filesByThread = new Map<ThreadId, Set<string>>();
+      for (const row of rows) {
+        const changes = decodeChanges(row.changes ?? "[]").pipe(Option.getOrElse(() => []));
+        for (const name of [row.fileName, ...changes.map((change) => change.path)]) {
+          if (!name) continue;
+          const relative = path.relative(checkout.root, path.resolve(checkout.cwd, name));
+          if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) continue;
+          const files = filesByThread.get(row.threadId) ?? new Set();
+          filesByThread.set(row.threadId, files.add(relative));
+        }
+      }
+      const threads = yield* readThreads([...filesByThread.keys()]);
+      return {
+        threads: threads.map((thread) => ({
+          ...thread,
+          files: [...(filesByThread.get(thread.threadId) ?? [])].toSorted(),
+        })),
+      };
+    },
+    (effect, input) =>
+      effect.pipe(
+        Effect.mapError(
+          (cause) =>
+            new ReviewAuthorshipError({
+              threadId: input.threadId,
+              detail: "the edit record could not be read",
+              cause,
             }),
         ),
       ),
@@ -421,7 +511,10 @@ const make = Effect.gen(function* () {
         .toSorted((left, right) => left[0] - right[0]);
       // `--no-walk=unsorted` keeps the order given: the lines' order.
       const commits = yield* readCommits(root, [...new Set(owners.map(([, sha]) => sha))]);
-      return { commits, threads: yield* readThreads(commits) };
+      return {
+        commits,
+        threads: yield* readThreads(commits.flatMap((commit) => commit.threadIds)),
+      };
     },
     (effect, input) =>
       effect.pipe(
@@ -475,7 +568,7 @@ const make = Effect.gen(function* () {
       return {
         commit: bySha.get(input.commitSha) ?? null,
         owners: input.ownerShas.map((sha) => bySha.get(sha) ?? null),
-        threads: yield* readThreads(commits),
+        threads: yield* readThreads(commits.flatMap((commit) => commit.threadIds)),
         changedFile,
       };
     },
@@ -492,7 +585,7 @@ const make = Effect.gen(function* () {
       ),
   );
 
-  return ReviewAuthorship.of({ authorship, lineHistory, lineBlame, commitAuthor });
+  return ReviewAuthorship.of({ authorship, lineHistory, edits, lineBlame, commitAuthor });
 });
 
 export const layer = Layer.effect(ReviewAuthorship, make);

@@ -101,6 +101,7 @@ import {
 } from "../loom/review/AuthorshipLegend"; // loom: diff author query
 import { useAuthorCardSlot } from "../loom/review/AuthorCard"; // loom: diff author query
 import { ReviewFollowLabel } from "../loom/review/ReviewFollowBack"; // loom: diff author query
+import { TurnEditsNote } from "../loom/review/TurnEditsNote"; // loom: per-child diffs
 import { useReviewFollow } from "../loom/review/useReviewFollow"; // loom: diff author query
 import { useClientSettings, updateClientSettings } from "../hooks/useSettings";
 import { formatRelativeTimeLabel, formatShortTimestamp } from "../timestampFormat";
@@ -986,6 +987,11 @@ export default function DiffPanel({
     loaded: !isRefreshingDiff,
     workspaceMutationId,
     intervalPatch: loomReview?.source?.diff ?? null,
+    // loom: per-child diffs — a workstream child's panel starts on its own lines
+    own:
+      routeThreadRef && serverThread?.lineage.relationshipToParent === "subagent"
+        ? { threadId: routeThreadRef.threadId, title: serverThread.title }
+        : null,
   });
   const repeatedStatPaths = new Set<string>();
   if (lazySource) {
@@ -1939,6 +1945,7 @@ export default function DiffPanel({
     </>
   );
 
+  const loomShownPaths = new Set(renderableFiles.map(resolveFileDiffPath)); // loom: diff author query
   return (
     <DiffPanelShell mode={mode} header={headerRow}>
       {!activeThread ? (
@@ -1966,9 +1973,12 @@ export default function DiffPanel({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
             {/* loom: diff author query */}
             <ReviewFollowLabel routed={routedThreadRef} follow={loomFollow} />
-            <AuthorshipLegend
-              authors={loomAuthors}
-              paths={new Set(renderableFiles.map(resolveFileDiffPath))}
+            <AuthorshipLegend authors={loomAuthors} paths={loomShownPaths} />
+            {/* loom: per-child diffs */}
+            <TurnEditsNote
+              threadRef={routeThreadRef}
+              runId={toolCallSelection ? null : selectedRunId}
+              paths={loomShownPaths}
             />
             {preview?.incomplete && (selectedPatchError || !isLoadingSelectedPatch) && (
               <p className="shrink-0 border-b border-border/70 bg-muted/40 px-3 py-1.5 text-2xs text-muted-foreground">

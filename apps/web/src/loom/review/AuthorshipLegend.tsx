@@ -4,9 +4,15 @@
  */
 import { UsersRoundIcon } from "lucide-react";
 
+import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
+
+import { InlineButton } from "../../components/ui/button";
+import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import { Toggle } from "../../components/ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
+import { useEnvironmentQuery } from "../../state/query";
 import { AUTHOR_COLOURS, NEUTRAL_AUTHOR_COLOUR, type AuthorGroup } from "./authorship";
+import { loomReviewQueries } from "./reviewQueries";
 import type { useLoomAuthorship } from "./useLoomAuthorship";
 
 type LoomAuthorship = ReturnType<typeof useLoomAuthorship>;
@@ -62,41 +68,135 @@ export function AuthorshipLegend({
   paths: ReadonlySet<string>;
 }) {
   if (!authors.shown) return null;
-  const { authorship } = authors;
+  const { authorship, own } = authors;
   const groups = (authorship?.groups ?? []).flatMap((group) => {
     const files = [...group.files].filter((path) => paths.has(path)).length;
     return files > 0 ? [{ group, files }] : [];
   });
+  // A child narrowed to its own lines with none here still shows its chip, so the empty diff reads.
+  const ownChip =
+    authorship !== null &&
+    own !== null &&
+    authors.filter === own.key &&
+    !groups.some(({ group }) => group.key === own.key);
   return (
-    <div className="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-border/70 px-3 text-2xs text-muted-foreground">
-      <span className="shrink-0 pe-1">Written by</span>
-      {authorship === null ? (
-        <span className="truncate">
-          {authors.error
-            ? `Authors unavailable: ${authors.error}`
-            : "Finding who wrote these lines…"}
-        </span>
-      ) : groups.length === 0 ? (
-        <span className="truncate">no added lines here to attribute</span>
-      ) : (
-        groups.map(({ group, files }) => (
-          <Toggle
-            key={group.key}
-            variant="pill"
-            size="xs"
-            pressed={authors.filter === group.key}
-            onPressedChange={(pressed) => authors.setFilter(pressed ? group.key : null)}
-            aria-label={`Show only ${group.label}'s changes`}
+    <>
+      <div className="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b border-border/70 px-3 text-2xs text-muted-foreground">
+        <span className="shrink-0 pe-1">Written by</span>
+        {ownChip ? (
+          <>
+            <Toggle
+              variant="pill"
+              size="xs"
+              pressed
+              onPressedChange={() => authors.setFilter(null)}
+              aria-label={`Show every author's changes, not only ${own.title}'s`}
+            >
+              <span className="max-w-48 truncate">{own.title}</span>
+              <span className="tabular-nums opacity-70">0</span>
+            </Toggle>
+            <span className="shrink-0 ps-1">no committed lines from this thread here</span>
+          </>
+        ) : null}
+        {authorship === null ? (
+          <span className="truncate">
+            {authors.error
+              ? `Authors unavailable: ${authors.error}`
+              : "Finding who wrote these lines…"}
+          </span>
+        ) : groups.length === 0 ? (
+          ownChip ? null : (
+            <span className="truncate">no added lines here to attribute</span>
+          )
+        ) : (
+          groups.map(({ group, files }) => (
+            <Toggle
+              key={group.key}
+              variant="pill"
+              size="xs"
+              pressed={authors.filter === group.key}
+              onPressedChange={(pressed) => authors.setFilter(pressed ? group.key : null)}
+              aria-label={`Show only ${group.label}'s changes`}
+            >
+              <AuthorDot group={group} />
+              <span className="max-w-48 truncate">{group.label}</span>
+              <span className="tabular-nums opacity-70">{files}</span>
+            </Toggle>
+          ))
+        )}
+        {authorship?.incomplete ? (
+          <span className="shrink-0 ps-1">· partial: some files were not checked</span>
+        ) : null}
+      </div>
+      <UncommittedApart authors={authors} paths={paths} />
+    </>
+  );
+}
+
+/**
+ * Under a thread's filter, the uncommitted files it hides. In a shared checkout no commit says
+ * whose they are, so each names only the threads whose edit tools changed it while the reviewed
+ * thread has existed; a command's edit leaves no such record.
+ */
+function UncommittedApart({
+  authors,
+  paths,
+}: {
+  authors: LoomAuthorship;
+  paths: ReadonlySet<string>;
+}) {
+  const group = authors.authorship?.groups.find((candidate) => candidate.kind === "uncommitted");
+  const files = [...(group?.files ?? [])].filter((path) => paths.has(path));
+  const { threadRef } = authors;
+  const listed =
+    group !== undefined && threadRef !== null && authors.filter?.startsWith("thread:") === true;
+  const edits = useEnvironmentQuery(
+    listed && files.length > 0
+      ? revisionedQuery(
+          loomReviewQueries.edits({
+            environmentId: threadRef.environmentId,
+            input: { threadId: threadRef.threadId, runId: null },
+          }),
+          authors.diffHash ?? "",
+        )
+      : null,
+  );
+  if (!listed || files.length === 0) return null;
+  const editorsOf = (path: string) =>
+    (edits.data?.threads ?? [])
+      .filter((thread) => thread.files.includes(path))
+      .map((thread) => (thread.threadId === threadRef.threadId ? "this thread" : thread.title));
+  // Files with an edit-tool record first: they are the ones a name can be put to.
+  const ordered = files.toSorted(
+    (left, right) => Number(editorsOf(left).length === 0) - Number(editorsOf(right).length === 0),
+  );
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-3 overflow-x-auto border-b border-border/70 px-3 text-2xs text-muted-foreground">
+      <span className="shrink-0">Uncommitted, no author yet</span>
+      {ordered.slice(0, 4).map((path) => {
+        const editors = editorsOf(path);
+        return (
+          <SharedTooltipTrigger
+            key={path}
+            render={<span className="inline-flex min-w-0 shrink-0 items-center gap-1" />}
+            label={
+              <span className="whitespace-pre-line">
+                {editors.length > 0
+                  ? `${path}\nChanged with edit tools by ${editors.join(", ")}`
+                  : `${path}\nNo edit-tool record: changed by a command, or before this thread`}
+              </span>
+            }
           >
             <AuthorDot group={group} />
-            <span className="max-w-48 truncate">{group.label}</span>
-            <span className="tabular-nums opacity-70">{files}</span>
-          </Toggle>
-        ))
-      )}
-      {authorship?.incomplete ? (
-        <span className="shrink-0 ps-1">· partial: some files were not checked</span>
-      ) : null}
+            <span className="max-w-40 truncate">{path.split("/").at(-1)}</span>
+            {editors.length > 0 ? (
+              <span className="max-w-40 truncate opacity-70">{editors.join(", ")}</span>
+            ) : null}
+          </SharedTooltipTrigger>
+        );
+      })}
+      {files.length > 4 ? <span className="shrink-0">+{files.length - 4}</span> : null}
+      <InlineButton onClick={() => authors.setFilter(group.key)}>Show</InlineButton>
     </div>
   );
 }

@@ -21,6 +21,7 @@ import {
   type LoomMobileApkUrlInput,
   type LoomPromptCaptureInput,
   type LoomReviewAuthorshipInput,
+  type LoomReviewEditsInput,
   type LoomReviewDiffInput,
   type LoomReviewFileContentsInput,
   type LoomReviewIntervalsInput,
@@ -288,6 +289,8 @@ export const makeLoomWsHandlers = Effect.gen(function* () {
       reviewRead(LOOM_WS_METHODS.reviewAuthorship)(reviewAuthorship.authorship(input)),
     [LOOM_WS_METHODS.reviewLineHistory]: (input: LoomReviewLineHistoryInput) =>
       reviewRead(LOOM_WS_METHODS.reviewLineHistory)(reviewAuthorship.lineHistory(input)),
+    [LOOM_WS_METHODS.reviewEdits]: (input: LoomReviewEditsInput) =>
+      reviewRead(LOOM_WS_METHODS.reviewEdits)(reviewAuthorship.edits(input)),
     // Context-viz experiment: the thread's pi session file, attributed per call and item.
     [LOOM_WS_METHODS.contextUsage]: (input: LoomContextUsageInput) =>
       contextUsageReport(input.threadId).pipe(

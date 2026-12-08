@@ -6,7 +6,7 @@
  * @module loom/review/useLoomAuthorship
  */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { LoomReviewAuthorshipResult, ScopedThreadRef } from "@t3tools/contracts";
+import type { LoomReviewAuthorshipResult, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { useLayoutEffect, useState } from "react";
 
 import { useEnvironmentQuery } from "../../state/query";
@@ -27,6 +27,7 @@ export function useLoomAuthorship({
   workspaceMutationId,
   intervalPatch,
   filterable = true,
+  own = null,
 }: {
   threadRef: ScopedThreadRef | null;
   /** The base the panel asked its diff for: the user's pick, or null for the automatic one. */
@@ -44,11 +45,23 @@ export function useLoomAuthorship({
   intervalPatch: string | null;
   /** False where the Diff panel's "Written by" filter has no control: its lines are not dimmed. */
   filterable?: boolean;
+  /**
+   * The thread under review when it is a workstream child: the filter starts on its own lines
+   * until the user picks (plans/sub-thread-diffs-and-isolation/intent.mdx §2).
+   */
+  own?: { readonly threadId: ThreadId; readonly title: string } | null;
 }) {
   const off = useReviewBaselineStore((state) => state.authorshipOff);
   const threadKey = threadRef ? scopedThreadKey(threadRef) : null;
+  const ownGroup = own === null ? null : { key: `thread:${own.threadId}`, title: own.title };
+  const ownKey = ownGroup?.key ?? null;
+  // Seeded, never overriding: a recorded pick, "everyone" (null) included, outranks the default.
   const filter = useReviewBaselineStore((state) =>
-    threadKey === null || !filterable ? null : (state.authorFilterByThreadKey[threadKey] ?? null),
+    threadKey === null || !filterable
+      ? null
+      : threadKey in state.authorFilterByThreadKey
+        ? (state.authorFilterByThreadKey[threadKey] ?? null)
+        : ownKey,
   );
   const eligible = threadRef !== null && inView;
   const shown = eligible && !off;
@@ -86,9 +99,10 @@ export function useLoomAuthorship({
     readonly result: LoomReviewAuthorshipResult;
     readonly at: number;
     readonly asked: typeof asked;
+    readonly threadKey: string | null;
   } | null>(null);
   if (query.data && !query.isPending && query.dataUpdatedAt !== answer?.at)
-    setAnswer({ result: query.data, at: query.dataUpdatedAt, asked });
+    setAnswer({ result: query.data, at: query.dataUpdatedAt, asked, threadKey });
   const current =
     answer !== null &&
     diffHash !== null &&
@@ -103,8 +117,26 @@ export function useLoomAuthorship({
   // Unnarrowed: who wrote a line on the branch, even where "Since your message" shows it unchanged.
   const branch = shown && current && answer !== null ? authorshipOf(answer.result) : null;
   const questions = useCodeQuestions(threadRef?.environmentId ?? null);
+  // Which files the filter keeps comes from the latest answer, even one a refresh is replacing, so
+  // a narrowed diff does not flash every file while blame reruns.
+  const latest =
+    shown && answer !== null && answer.threadKey === threadKey
+      ? authorshipOf(
+          intervalPatch === null ? answer.result : narrowAuthorship(answer.result, intervalPatch),
+        )
+      : null;
+  // The thread's own filter holds with no answer yet, or none of its lines: an empty diff, not
+  // everyone's lines. A failed first answer shows everything, with the error in the legend.
   const activeFilter =
-    authorship?.groups.some((group) => group.key === filter) === true ? filter : null;
+    !shown || filter === null
+      ? null
+      : latest === null
+        ? filter === ownKey && !query.error
+          ? filter
+          : null
+        : filter === ownKey || latest.groups.some((group) => group.key === filter)
+          ? filter
+          : null;
   // A layout effect, so stale marks are cleared in the commit that draws new rows, before paint.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- restamps the viewer's already-rendered rows (DOM outside React) when the answer or filter changes
   useLayoutEffect(() => {
@@ -127,20 +159,23 @@ export function useLoomAuthorship({
     questions,
     /** The whole-branch authorship, unnarrowed by "Since your message"; null with `authorship`. */
     branch,
+    /** The thread whose authorship this is. */
+    threadRef,
     /** The base the answer was asked against, for the author card's line history. */
     baseRef,
     /** The shown diff's hash: the line history is re-asked when the content changes. */
     diffHash,
     filter: activeFilter,
+    /** The reviewed child's own group key and title; null for a thread with no parent. */
+    own: ownGroup,
     setFilter: (group: string | null) => {
       if (threadRef) useReviewBaselineStore.getState().setAuthorFilter(threadRef, group);
     },
     setOff: (next: boolean) => useReviewBaselineStore.getState().setAuthorshipOff(next),
     /** A file is shown under the filter when the filtered author has a line in it. */
     isFileShown: (path: string) =>
-      authorship === null ||
       activeFilter === null ||
-      authorship.groups.some((group) => group.key === activeFilter && group.files.has(path)),
+      latest?.groups.some((group) => group.key === activeFilter && group.files.has(path)) === true,
     onPostRender: stamps.onPostRender,
     // Always appended: it paints only stamped rows, and a CSS change would re-render the viewer.
     css: AUTHORSHIP_CSS,
