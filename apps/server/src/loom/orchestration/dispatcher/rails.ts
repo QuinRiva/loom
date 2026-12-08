@@ -43,7 +43,6 @@ import {
   wedgeHealCommandId,
   yieldCommandId,
 } from "./controlMessage.ts";
-import { inFlightTool } from "../liveness/inFlightTool.ts";
 import { isWedgeFlagged } from "../wedgeFlag.ts";
 import { buildDeadlockMessage, deadlockEpisode } from "./deadlock.ts";
 import {
@@ -576,10 +575,9 @@ export const deadlockRail: PassStep = {
 };
 
 /**
- * The FYI digest: each parent's withheld items as ONE `start_if_idle` message once its workstream
- * is quiet or the oldest item is `FYI_DIGEST_FLUSH_MS` old. A busy parent defers it (no receipt,
- * recorded in `deferredWakes`) until idle, the next pass recomputing the same items; one waiting in
- * `bg_wait` is steered it instead, since a message ends that wait by design.
+ * The FYI digest: each parent's withheld items as ONE steered message once its workstream is quiet
+ * or the oldest item is `FYI_DIGEST_FLUSH_MS` old: into a running turn, or starting one on an idle
+ * parent. Held until idle, it never reached a parent that submitted in that turn.
  */
 export const digestFlush: PassStep = {
   name: "digestFlush",
@@ -600,21 +598,8 @@ export const digestFlush: PassStep = {
         })
       )
         continue;
-      yield* perThread(
-        "digestFlush",
-        parentId,
-        Effect.gen(function* () {
-          const waiting =
-            ctx.shells.get(parentId)?.activityRunStatus === "running" &&
-            (yield* inFlightTool(parentId))?.toolName === "bg_wait";
-          const outcome = yield* ctx.dispatch(
-            "digest",
-            digestMessage(parentId, items, waiting ? "steered" : "fyi"),
-            items.length,
-          );
-          if (landed(outcome)) settle(ctx, parentId, items);
-        }),
-      );
+      const outcome = yield* ctx.dispatch("digest", digestMessage(parentId, items), items.length);
+      if (landed(outcome)) settle(ctx, parentId, items);
     }
   }),
 };

@@ -54,8 +54,6 @@ import {
   notifyCommandId,
   notifyExpireCommandId,
   notifyMarkCommandId,
-  wakeDeferredCommandId,
-  wedgeHealCommandId,
   yieldCommandId,
 } from "./controlMessage.ts";
 import { LoomHeartbeat } from "../liveness/heartbeat.ts";
@@ -627,25 +625,23 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
       assert.equal((yield* row(c!)).updatedAt, before);
     }),
   );
-  it.effect("FYI digest: deferred while the parent runs, then ONE coalesced card, once", () =>
+  it.effect("FYI digest: ONE coalesced card steered into the busy parent, once (#570)", () =>
     Effect.gen(function* () {
       const [root, a, b] = ["digest-root", "digest-a", "digest-b"].map((id) => ThreadId.make(id));
       yield* seedThread({ threadId: root! });
       yield* spawnChild({ parentThreadId: root!, threadId: a!, graphKey: "a" });
       yield* spawnChild({ parentThreadId: root!, threadId: b!, graphKey: "b" });
-      yield* seedRunningRun({ threadId: root!, live: true });
+      const { runId } = yield* seedRunningRun({ threadId: root!, live: true });
+      yield* writeEvents([yield* runningToolCall(root!, "bash")]);
       yield* submit(a!, undefined, "/reports/digest-a.md");
       yield* submit(b!, undefined, "/reports/digest-b.md");
 
       yield* runPass;
-      assert.isEmpty(yield* withPayload(root!, "digest"));
-      const deferred = yield* Effect.flatMap(WorkstreamDispatcher, (d) => d.deferredWakes);
-      assert.equal(deferred.get(root!)?.get("digest"), 2);
-
-      yield* completeSeededRun({ threadId: root! });
-      yield* runPass;
       const [digest, ...rest] = yield* withPayload(root!, "digest");
       assert.isEmpty(rest);
+      // Steered into the running turn, whatever tool it is in, not queued behind it.
+      assert.equal(digest?.runId, runId);
+      assert.isEmpty((yield* projection(root!)).runs.filter((run) => run.status === "queued"));
       assert.equal(digest?.loom?.origin, "control_notice");
       assert.isDefined(digest?.notification);
       const items = digest!.loom!.controlPayload!.items;
@@ -667,7 +663,6 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
       const c = ThreadId.make("digest-c");
       yield* spawnChild({ parentThreadId: root!, threadId: c, graphKey: "c" });
       yield* submit(c);
-      yield* completeOpenRuns(root!);
       yield* runFreshPass;
       const later = (yield* withPayload(root!, "digest")).find((m) => m.id !== digest!.id);
       assert.deepEqual(
@@ -675,49 +670,6 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
         [c],
       );
     }),
-  );
-
-  it.effect(
-    "FYI digest: a parent waiting in bg_wait is steered it; one in another tool waits (#570)",
-    () =>
-      Effect.gen(function* () {
-        const [waiting, waitingChild, working, workingChild] = [
-          "bg-wait-root",
-          "bg-wait-child",
-          "bg-work-root",
-          "bg-work-child",
-        ].map((id) => ThreadId.make(id));
-        const runs = new Map<ThreadId, string>();
-        for (const [parent, child, tool] of [
-          [waiting!, waitingChild!, "bg_wait"],
-          [working!, workingChild!, "read"],
-        ] as const) {
-          yield* seedThread({ threadId: parent });
-          yield* spawnChild({ parentThreadId: parent, threadId: child, graphKey: "child" });
-          runs.set(parent, (yield* seedRunningRun({ threadId: parent, live: true })).runId);
-          yield* writeEvents([yield* runningToolCall(parent, tool)]);
-          yield* submit(child);
-        }
-
-        yield* runPass;
-        const [digest, ...rest] = yield* withPayload(waiting!, "digest");
-        assert.isEmpty(rest);
-        assert.deepEqual(
-          digest!.loom!.controlPayload!.items.map((item) => item.threadId),
-          [waitingChild!],
-        );
-        // Steered into the running turn (which ends the wait), not queued behind it.
-        assert.equal(digest?.runId, runs.get(waiting!));
-        assert.isEmpty((yield* projection(waiting!)).runs.filter((run) => run.status === "queued"));
-
-        assert.isEmpty(yield* withPayload(working!, "digest"));
-        const deferred = yield* Effect.flatMap(WorkstreamDispatcher, (d) => d.deferredWakes);
-        assert.equal(deferred.get(working!)?.get("digest"), 1);
-        assert.isUndefined(deferred.get(waiting!));
-
-        yield* runPass;
-        assert.lengthOf(yield* withPayload(waiting!, "digest"), 1);
-      }),
   );
 
   it.effect("advise: a slow-tool advisory joins the next digest once", () =>
@@ -1300,55 +1252,6 @@ const finishedToolCall = (threadId: ThreadId, ordinal: number) =>
   });
 
 it.layer(TestLayer)("deferred-wake rail (issue #392)", (it) => {
-  it.effect(
-    "a thread working through tool calls is never flagged; a silent one is, and heals on its next beat",
-    () =>
-      Effect.gen(function* () {
-        const [root, child] = ["wedge-root", "wedge-child"].map((id) => ThreadId.make(id));
-        yield* seedThread({ threadId: root! });
-        yield* spawnChild({ parentThreadId: root!, threadId: child!, graphKey: "c" });
-        yield* seedRunningRun({ threadId: root!, live: true });
-        yield* submit(child!);
-        const heartbeat = yield* LoomHeartbeat;
-        let ordinal = 1;
-        const beat = Effect.gen(function* () {
-          yield* writeEvents([yield* finishedToolCall(root!, ++ordinal)]);
-          yield* heartbeat.awaitBeat(root!, DateTime.toEpochMillis(yield* DateTime.now));
-        });
-
-        // Busy past the silence window with the digest waiting, but beating: no flag.
-        for (let minute = 1; minute <= 12; minute++) {
-          yield* TestClock.adjust("1 minute");
-          yield* beat;
-          yield* runPass;
-          assert.deepEqual((yield* row(root!)).attention, [], `minute ${minute}`);
-        }
-        const deferred = yield* Effect.flatMap(WorkstreamDispatcher, (d) => d.deferredWakes);
-        assert.equal(deferred.get(root!)?.get("digest"), 1);
-
-        // Silent for the window: flagged, keyed on its last beat.
-        const lastBeat = yield* DateTime.now;
-        yield* TestClock.adjust("10 minutes");
-        yield* runPass;
-        const flagged = yield* row(root!);
-        assert.deepEqual(flagged.attention, ["needs_guidance"]);
-        assert.equal(
-          (yield* receipt(wakeDeferredCommandId(root!, DateTime.formatIso(lastBeat))))?.status,
-          "accepted",
-        );
-        yield* runPass;
-        assert.deepEqual((yield* row(root!)).attention, ["needs_guidance"]);
-
-        // Its next beat heals the flag.
-        yield* TestClock.adjust("1 minute");
-        yield* beat;
-        yield* runPass;
-        assert.deepEqual((yield* row(root!)).attention, []);
-        const episode = flagged.attentionEpisodes.needs_guidance!;
-        assert.equal((yield* receipt(wedgeHealCommandId(root!, episode)))?.status, "accepted");
-      }),
-  );
-
   it.effect("a needs_guidance the rail did not raise does not heal on a beat", () =>
     Effect.gen(function* () {
       const [root, child] = ["unhealed-root", "unhealed-child"].map((id) => ThreadId.make(id));

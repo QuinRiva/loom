@@ -149,7 +149,7 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
   const untold = completes ? yield* asToolError(untoldTerminalItems(caller.threadId, tree)) : [];
   if (
     untold.length > 0 &&
-    (yield* dispatch(digestMessage(caller.threadId, untold, "steered")).pipe(
+    (yield* dispatch(digestMessage(caller.threadId, untold)).pipe(
       Effect.as(true),
       Effect.catch((error) =>
         Effect.logWarning("loom.submit.untold-digest-failed", {

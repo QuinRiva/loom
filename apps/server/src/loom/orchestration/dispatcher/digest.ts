@@ -1,6 +1,6 @@
 /**
  * The FYI digest, ported from V1: terminal children, gate resolutions and advisories are withheld
- * into one per-parent digest delivered `start_if_idle` or piggybacked on the next decision-bearing
+ * into one per-parent digest delivered steered or piggybacked on the next decision-bearing
  * wake. One traversal yields both the model-visible text and the `controlPayload` items, so the two
  * cannot drift.
  */

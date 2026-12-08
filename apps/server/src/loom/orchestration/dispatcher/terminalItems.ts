@@ -13,12 +13,7 @@ import { OrchestratorV2 } from "../../../orchestration-v2/Orchestrator.ts";
 import { resolveThreadAnchor } from "../../goals/goalTaskTree.ts";
 import { LoomStoreV2 } from "../../projection/LoomStore.ts";
 import { readWorkstreamReportAt } from "../../workstream/report.ts";
-import {
-  controlMessage,
-  digestCommandId,
-  type WakeTier,
-  wakeNotification,
-} from "./controlMessage.ts";
+import { controlMessage, digestCommandId, wakeNotification } from "./controlMessage.ts";
 import {
   buildDigestPayload,
   buildStandaloneDigest,
@@ -167,17 +162,13 @@ export const untoldTerminalItems = Effect.fn("loom.dispatcher.untoldTerminalItem
   return items.filter((item) => item !== null);
 });
 
-/** The standalone digest of `items` to `parentId`, under the id their episode keys hash to. */
-export const digestMessage = (
-  parentId: ThreadId,
-  items: ReadonlyArray<PendingDigestItem>,
-  tier: WakeTier,
-) => {
+/** The standalone steered digest of `items` to `parentId`, under the id their episode keys hash to. */
+export const digestMessage = (parentId: ThreadId, items: ReadonlyArray<PendingDigestItem>) => {
   const { members, extras } = splitPending(items);
   return controlMessage({
     threadId: parentId,
     id: digestCommandId(parentId, digestEpisodeHash(items.map((item) => item.key))),
-    tier,
+    tier: "steered",
     origin: "control_notice",
     text: buildStandaloneDigest(members, extras),
     payload: buildDigestPayload(members, extras),
