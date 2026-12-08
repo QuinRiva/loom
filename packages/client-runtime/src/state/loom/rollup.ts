@@ -375,3 +375,52 @@ export function workstreamRollupOf(
     attention: attentionRollup(descendants, byId, index),
   };
 }
+
+const sampleRollup = (
+  done: number,
+  total: number,
+  active: number,
+  flagged: number,
+): WorkstreamRollup => ({
+  plan: {
+    total,
+    columns: {
+      held: 0,
+      blocked: 0,
+      ready: total - done - active,
+      in_progress: active,
+      done,
+      cancelled: 0,
+    },
+    settled: done === total,
+    deadlocked: null,
+  },
+  activity: { running: active, active },
+  attention: {
+    count: flagged,
+    highest: flagged > 0 ? "needs_guidance" : null,
+    nodes: Array.from({ length: flagged }, (_, index) => ({
+      id: `preview-sub-thread-${index}` as ThreadId,
+      title: "Sample sub-thread",
+      reason: "needs_guidance" as const,
+      withAgents: false,
+    })),
+  },
+});
+
+const PREVIEW_ROW_PILLS: Readonly<
+  Record<
+    string,
+    {
+      readonly rollup: WorkstreamRollup;
+      readonly goalTasks: { readonly done: number; readonly total: number } | null;
+    }
+  >
+> = {
+  "preview-thread-0": { rollup: sampleRollup(4, 10, 0, 2), goalTasks: { done: 2, total: 6 } },
+  "preview-thread-2": { rollup: sampleRollup(6, 6, 0, 0), goalTasks: { done: 6, total: 6 } },
+  "preview-thread-5": { rollup: sampleRollup(1, 3, 1, 0), goalTasks: null },
+};
+
+/** Sample pills for the preview threads of the row editor, which have no workstream behind them. */
+export const previewRowPillsOf = (threadId: string) => PREVIEW_ROW_PILLS[threadId] ?? null;
