@@ -437,6 +437,8 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
       }
       for (const { name } of message.toolsRemoved ?? []) retire(`tool:${name}`, null);
       for (const { name, description, parameters } of message.toolsAdded ?? []) {
+        // pi records T3's hidden aliases (provider-pi's ALIAS_PREFIX) but never sends them to the model.
+        if (name.startsWith("mcp__t3_code__")) continue;
         retire(`tool:${name}`, `${entry.id}:${name}`);
         pending.push({
           ...item,
