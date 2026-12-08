@@ -373,10 +373,10 @@ describe("ProjectSetupScriptRunner (loom)", () => {
   it.effect("a run that fails holding a setup turn gives it back", () =>
     Effect.gen(function* () {
       const turns = makeSetupTurns(1);
-      const call = {};
-      const failed = yield* turns
-        .guard(call, turns.take(call).pipe(Effect.andThen(Effect.fail("terminal did not open"))))
-        .pipe(Effect.flip);
+      const run = turns.guarded((input: object) =>
+        turns.take(input).pipe(Effect.andThen(Effect.fail("terminal did not open"))),
+      );
+      const failed = yield* run({}).pipe(Effect.flip);
       expect(failed).toBe("terminal did not open");
       // The only turn is free again, so this does not wait.
       yield* turns.take({});

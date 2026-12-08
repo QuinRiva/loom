@@ -24,9 +24,9 @@ native/**/target/
 __pycache__/
 .DS_Store
 # A dev instance's state, seeded from a copy of real data.
-.t3/
+/.t3/
 # The .env the setup script links in.
-.env
+/.env
 # Pages and slices lint-plan.mjs renders beside a document.
 render.html
 render-*.png

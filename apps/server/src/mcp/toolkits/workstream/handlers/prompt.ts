@@ -8,11 +8,13 @@
 import { CommandId, MessageId } from "@t3tools/contracts";
 import { describeUnsatisfiedDependency } from "@t3tools/shared/workstreamDependencies";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 
 import { readWorkstreamBriefAt, writeWorkstreamBrief } from "../../../../loom/workstream/brief.ts";
-import { diskRoomRefusal } from "../../../../loom/workstream/isolatedCheckout.ts";
+import {
+  checkRecreationRoom,
+  diskRoomRefusal,
+} from "../../../../loom/workstream/isolatedCheckout.ts";
 import { unmadeCheckoutRun } from "../../../../orchestration-v2/Orchestrator.loom.ts";
 import * as Orchestrator from "../../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
@@ -91,7 +93,8 @@ export const workstreamPrompt = Effect.fn("LoomToolkit.workstreamPrompt")(functi
 
   // An isolated child runs nothing before its checkout exists. Behind a launch that failed or was
   // stopped, the message queues and the launch is retried; while one is under way it cannot land.
-  const { worktreePath } = yield* requireShell(threadId);
+  const shell = yield* requireShell(threadId);
+  const { worktreePath } = shell;
   const failedLaunch =
     row.isolation === null || worktreePath !== null
       ? null
@@ -108,13 +111,13 @@ export const workstreamPrompt = Effect.fn("LoomToolkit.workstreamPrompt")(functi
     );
 
   // A retried launch, or a removed checkout recreated at the next turn, needs room on the disk.
-  const remakes =
-    failedLaunch !== null ||
-    (worktreePath !== null &&
-      !(yield* Effect.flatMap(FileSystem.FileSystem, (fs) => fs.exists(worktreePath)).pipe(
-        Effect.orElseSucceed(() => true),
-      )));
-  const noRoom = remakes ? yield* diskRoomRefusal(1) : undefined;
+  const noRoom =
+    failedLaunch !== null
+      ? yield* diskRoomRefusal(1)
+      : yield* checkRecreationRoom(shell).pipe(
+          Effect.as(undefined),
+          Effect.catchTags({ CheckoutNoRoomError: (error) => Effect.succeed(error.refusal) }),
+        );
   if (noRoom !== undefined)
     return yield* fail(
       `Nothing was sent to child ${threadId}, whose checkout would have to be made again for this prompt. ${noRoom} Prompt it again once a finished isolated child's checkout has been removed.`,

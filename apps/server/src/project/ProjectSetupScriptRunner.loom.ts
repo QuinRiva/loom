@@ -176,8 +176,10 @@ export const makeSetupTurns = (limit: number) => {
           return release;
         }),
       ),
-    /** Releases the turn `call` took when the run fails or is interrupted before its settling owns it. */
-    guard: <A, E, R>(call: object, run: Effect.Effect<A, E, R>) =>
-      run.pipe(Effect.onError(() => held.get(call) ?? Effect.void)),
+    /** `run`, giving back the turn its input took when it fails or is cut before its settling owns it. */
+    guarded:
+      <I extends object, A, E, R>(run: (input: I) => Effect.Effect<A, E, R>) =>
+      (input: I) =>
+        run(input).pipe(Effect.onError(() => held.get(input) ?? Effect.void)),
   };
 };

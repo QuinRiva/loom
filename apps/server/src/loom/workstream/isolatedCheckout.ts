@@ -50,7 +50,10 @@ const GB = 1024 ** 3;
  * `T3CODE_ISOLATION_DISK_FLOOR_GB` to see the refusals in a dev instance.
  */
 export const DiskFloorBytes = Context.Reference<number>("loom/IsolationDiskFloorBytes", {
-  defaultValue: () => Number(process.env.T3CODE_ISOLATION_DISK_FLOOR_GB ?? 5) * GB,
+  defaultValue: () => {
+    const floor = Number(process.env.T3CODE_ISOLATION_DISK_FLOOR_GB ?? 5);
+    return (Number.isFinite(floor) ? floor : 5) * GB;
+  },
 });
 /** What one checkout is allowed: about 0.5 GB of tracked files and 1.5 GB of installed and built files. */
 export const CHECKOUT_BYTES = 2 * GB;
