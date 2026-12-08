@@ -1063,7 +1063,7 @@ export const layer: Layer.Layer<
           signal: "worktree-recreate-failure",
           title: "Couldn't recreate thread workspace",
           error: recreateResult.failure,
-          ...(stillMissing
+          ...(stillMissing && recreateResult.failure._tag !== "CheckoutNoRoomError" // loom: say why
             ? { code: WORKSPACE_MISSING_ERROR_CODE, message: missingWorkspaceMessage(worktreePath) }
             : { message: recreateResult.failure.message }),
         });

@@ -11,6 +11,8 @@ import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
+import type { LoomStoreV2 } from "../loom/projection/LoomStore.ts"; // loom: isolated child restore
+import { makeIsolatedOwnerExemption } from "./CheckpointRestoreSafety.loom.ts"; // loom
 import type { ProjectionStoreV2 } from "./ProjectionStore.ts";
 import type * as ProjectStore from "./ProjectStore.ts";
 
@@ -33,6 +35,8 @@ export const isCheckpointRestoreIsolated = Effect.fn("orchestrationV2.isCheckpoi
       readonly projections: ProjectionStoreV2["Service"];
       readonly projects: ProjectStore.ProjectStoreV2["Service"];
       readonly path: Path.Path;
+      /** loom: an isolated child's own checkout (CheckpointRestoreSafety.loom.ts) */
+      readonly loom?: Pick<LoomStoreV2["Service"], "getWorkstream">;
     },
   ) {
     const { fileSystem, projections, projects, path } = dependencies;
@@ -87,6 +91,12 @@ export const isCheckpointRestoreIsolated = Effect.fn("orchestrationV2.isCheckpoi
           ReadonlyArray<OrchestrationV2ProviderThread>
         >();
         const checkedPaths = new Set<string>();
+        // loom: isolated child restore
+        const restingInOwnCheckout = yield* makeIsolatedOwnerExemption(
+          thread.id,
+          dependencies.loom,
+          projections,
+        );
         for (const otherThread of threads) {
           if (otherThread.id === thread.id || otherThread.deletedAt !== null) continue;
           // An idle side chat that only answered questions never touched the shared worktree.
@@ -105,6 +115,11 @@ export const isCheckpointRestoreIsolated = Effect.fn("orchestrationV2.isCheckpoi
             if (turnItems.length === 0) continue;
           }
           const other = yield* projections.getCheckpointContext(otherThread.id);
+          if (
+            otherThread.worktreePath === worktreePath &&
+            (yield* restingInOwnCheckout(otherThread, other.runs)) // loom: isolated child restore
+          )
+            continue;
           const nativeSubagent = isProviderNativeSubagentThread(otherThread);
           const ancestors = subagentAncestors(otherThread);
           // Native children can be runless; their completion lives on the parent's task record.

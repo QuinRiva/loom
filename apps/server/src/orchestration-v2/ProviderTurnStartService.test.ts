@@ -84,6 +84,7 @@ import * as RunExecutionService from "./RunExecutionService.ts";
 import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
+import { DiskFloorBytes } from "../loom/workstream/diskFloor.ts"; // loom: disk floor
 
 const isDomainEvent = Schema.is(OrchestrationV2DomainEvent);
 
@@ -115,6 +116,7 @@ function startWithMissingWorktree(
     [`${managedWorktreesDir}/project`]: `${managedWorktreesDir}/project`,
   },
   createWorktreeFailure?: GitCommandError,
+  diskFloorBytes?: number, // loom: disk floor
 ) {
   const threadId = ThreadId.make("thread_provider_turn_start_projection_failure");
   const runId = RunId.make("run_provider_turn_start_projection_failure");
@@ -270,7 +272,12 @@ function startWithMissingWorktree(
     return yield* (yield* ProviderTurnStart.ProviderTurnStartServiceV2)
       .start({ threadId, runId, willRetry: true })
       .pipe(Effect.flip);
-  }).pipe(Effect.provide(layer), Effect.runPromise);
+  }).pipe(
+    Effect.provide(layer),
+    // loom: disk floor
+    Effect.provideService(DiskFloorBytes, diskFloorBytes ?? 0),
+    Effect.runPromise,
+  );
   const startOnce = Effect.gen(function* () {
     return yield* (yield* ProviderTurnStart.ProviderTurnStartServiceV2).start({ threadId, runId });
   }).pipe(Effect.provide(layer), Effect.runPromiseExit);
@@ -326,6 +333,18 @@ it.each([
   const harness = startWithMissingWorktree(input.worktreePath, input.realPaths);
   await harness.start;
   expect(harness.createWorktree).toHaveBeenCalledTimes(input.recreated ? 1 : 0);
+});
+
+// loom: a missing checkout is made again only when the disk has room (diskFloor.ts)
+it("leaves a missing worktree missing when the disk has no room for it", async () => {
+  const harness = startWithMissingWorktree(
+    `${managedWorktreesDir}/project/feature-restore`,
+    undefined,
+    undefined,
+    Number.MAX_SAFE_INTEGER,
+  );
+  expect((await harness.start).cause).toMatchObject({ _tag: "CheckoutNoRoomError" });
+  expect(harness.createWorktree).not.toHaveBeenCalled();
 });
 
 const restoreLeaseExists = vi.fn(() => Effect.succeed(false));

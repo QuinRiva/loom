@@ -236,6 +236,7 @@ const layerCheckpointRollbackServiceProvided = CheckpointRollbackService.layer.p
       layerProviderSessionManagerProvided,
       ThreadCommandExecutor.layer,
       layerRuntimePolicyProvided,
+      LoomStore.layer, // loom: "Restore files" in an isolated child's own checkout
     ),
   ),
 );

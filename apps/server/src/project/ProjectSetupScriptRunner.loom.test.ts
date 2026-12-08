@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "@effect/vitest";
 import { ProjectId, type ProjectScript, type TerminalEvent } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -23,7 +24,11 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as ProjectService from "./ProjectService.ts";
 import * as ProjectSetupScriptRunner from "./ProjectSetupScriptRunner.ts";
-import { WORKTREE_SETUP_STATE_FILE, WorktreeSetupState } from "./ProjectSetupScriptRunner.loom.ts";
+import {
+  makeSetupTurns,
+  WORKTREE_SETUP_STATE_FILE,
+  WorktreeSetupState,
+} from "./ProjectSetupScriptRunner.loom.ts";
 
 const makeProject = (
   command: string,
@@ -323,5 +328,142 @@ describe("ProjectSetupScriptRunner (loom)", () => {
         detail: "Setup script timed out after 30 minutes.",
       });
     }),
+  );
+
+  it.effect(
+    "setup turns go first come, first served, and a cancelled waiter gives up its place",
+    () =>
+      Effect.gen(function* () {
+        const turns = makeSetupTurns(2);
+        const queued = yield* Queue.unbounded<string>();
+        const started = yield* Queue.unbounded<string>();
+        const take = (name: string) =>
+          turns
+            .take({ name }, (line) => Queue.offer(queued, `${name}: ${line}`).pipe(Effect.asVoid))
+            .pipe(Effect.tap(() => Queue.offer(started, name)));
+        const releaseA = yield* take("a");
+        const releaseB = yield* take("b");
+        const c = yield* Effect.forkChild(take("c"));
+        expect(yield* Queue.take(queued)).toBe(
+          "c: Waiting for 1 other setup script to finish (2 run at once).",
+        );
+        const d = yield* Effect.forkChild(take("d"));
+        expect(yield* Queue.take(queued)).toBe(
+          "d: Waiting for 2 other setup scripts to finish (2 run at once).",
+        );
+        const e = yield* Effect.forkChild(take("e"));
+        expect(yield* Queue.take(queued)).toBe(
+          "e: Waiting for 3 other setup scripts to finish (2 run at once).",
+        );
+        expect([yield* Queue.take(started), yield* Queue.take(started)]).toEqual(["a", "b"]);
+
+        yield* Fiber.interrupt(d);
+        yield* releaseA;
+        yield* releaseA; // a release is idempotent: it frees one turn, not two
+        expect(yield* Queue.take(started)).toBe("c");
+        const releaseC = yield* Fiber.join(c);
+        yield* releaseB;
+        expect(yield* Queue.take(started)).toBe("e");
+        yield* releaseC;
+        yield* yield* Fiber.join(e);
+        expect(yield* Queue.size(started)).toBe(0);
+      }),
+  );
+
+  it.effect("a run that fails holding a setup turn gives it back", () =>
+    Effect.gen(function* () {
+      const turns = makeSetupTurns(1);
+      const run = turns.guarded((input: object) =>
+        turns.take(input).pipe(Effect.andThen(Effect.fail("terminal did not open"))),
+      );
+      const failed = yield* run({}).pipe(Effect.flip);
+      expect(failed).toBe("terminal did not open");
+      // The only turn is free again, so this does not wait.
+      const release = yield* turns.take({});
+      yield* release;
+    }),
+  );
+
+  // Two setup scripts still running hold both turns: a third waits with a line on its setup card
+  // and opens its terminal only when one settles. A settle script never waits.
+  it.effect("a third setup run waits for a turn; a settle run does not", () =>
+    Effect.gen(function* () {
+      const listeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
+      const opened = yield* Queue.unbounded<string>();
+      const writes = yield* Queue.unbounded<{ threadId: string; data: string }>();
+      const lines = yield* Queue.unbounded<string>();
+      const worktreePath = "/repo/worktree";
+      yield* runWith(
+        makeProject("echo setup", "/repo/project", [
+          {
+            id: "clean",
+            name: "Clean",
+            command: "echo clean",
+            icon: "configure",
+            runOnWorktreeCreate: false,
+            runOnSettle: true,
+          },
+        ]),
+        {
+          open: (input) =>
+            Queue.offer(opened, `${input.threadId}:${input.terminalId.split("-")[0]}`).pipe(
+              Effect.as(terminalSession(worktreePath)),
+            ),
+          write: (input) => Queue.offer(writes, input).pipe(Effect.asVoid),
+          subscribe: (next) =>
+            Effect.sync(() => {
+              listeners.add(next);
+              return () => listeners.delete(next);
+            }),
+        },
+        Effect.gen(function* () {
+          const runner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
+          const setup = (threadId: string) =>
+            runner.runForThread({
+              threadId,
+              projectCwd: "/repo/project",
+              worktreePath,
+              observeCompletion: {
+                onOutputLine: (line) =>
+                  Queue.offer(lines, `${threadId}: ${line}`).pipe(Effect.asVoid),
+              },
+            });
+          yield* setup("thread-1");
+          yield* setup("thread-2");
+          expect([yield* Queue.take(opened), yield* Queue.take(opened)]).toEqual([
+            "thread-1:setup",
+            "thread-2:setup",
+          ]);
+          const third = yield* Effect.forkChild(setup("thread-3"));
+          expect(yield* Queue.take(lines)).toBe(
+            "thread-3: Waiting for 1 other setup script to finish (2 run at once).",
+          );
+          yield* runner.runForThread({
+            threadId: "thread-4",
+            projectCwd: "/repo/project",
+            worktreePath,
+            trigger: "settle",
+          });
+          expect(yield* Queue.take(opened)).toBe("thread-4:settle");
+
+          // thread-1's script settles: its sentinel, then the prompt redraw.
+          yield* TestClock.adjust("3 seconds");
+          let written = yield* Queue.take(writes);
+          while (written.threadId !== "thread-1") written = yield* Queue.take(writes);
+          const sentinel = /__T3_SETUP_DONE___[0-9a-f]{32}:/.exec(written.data)?.[0];
+          expect(sentinel).toBeDefined();
+          const output: TerminalEvent = {
+            type: "output",
+            threadId: "thread-1",
+            terminalId: "setup-setup",
+            sequence: 1,
+            data: `${sentinel}0\r\n$ `,
+          };
+          yield* Effect.forEach([...listeners], (listener) => listener(output), { discard: true });
+          expect(yield* Queue.take(opened)).toBe("thread-3:setup");
+          expect((yield* Fiber.join(third)).status).toBe("started");
+        }),
+      );
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });

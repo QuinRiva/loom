@@ -43,6 +43,7 @@ import { ServerSettingsService } from "../../serverSettings.ts";
 import { RETRO_REVIEWER_OVERLAY_PROMPT, RETRO_REVIEWER_TOOLS } from "../handoff/retroDraft.ts";
 import { RETRO_REVIEWER_ROLE } from "../handoff/retroRole.ts";
 import { loomPaths } from "../loomPaths.ts";
+import { joinedCheckoutOf } from "../orchestration/dispatcher/isolatedLaunch.ts";
 import { agentGitEnv, materializeGitShim } from "../workstream/agentGitIdentity.ts";
 import * as LoomStore from "../projection/LoomStore.ts";
 import {
@@ -55,6 +56,8 @@ import { launchStamp } from "./launchStamp.ts";
 import {
   CHILD_READERSHIP_CLAUSE,
   deferredCapabilitiesClause,
+  JOINED_CHECKOUT_CLAUSE,
+  OWN_CHECKOUT_CLAUSE,
   relocationClause,
   threadIdentityClause,
   WORK_MODEL_ADDENDUM,
@@ -105,6 +108,8 @@ export const addendumParts = (input: {
   readonly mergeAuthorityCeiling: "human" | undefined;
   readonly threadIdentity: string;
   readonly goalContext: string | undefined;
+  /** An isolated child's own checkout, or one it shares with the isolated child it gates or forks. */
+  readonly checkout?: "own" | "joined" | undefined;
 }) => {
   const { projectRoot } = input;
   const overlay: RoleOverlay =
@@ -126,6 +131,12 @@ export const addendumParts = (input: {
       childReadership: input.isChild ? CHILD_READERSHIP_CLAUSE : undefined,
       threadIdentity: input.threadIdentity,
       role: overlay.prompt,
+      checkout:
+        input.checkout === "own"
+          ? OWN_CHECKOUT_CLAUSE
+          : input.checkout === "joined"
+            ? JOINED_CHECKOUT_CLAUSE
+            : undefined,
       shipPolicy: shipPolicyPromptBlock(
         resolveMergeAuthority(projectRoot, input.mergeAuthorityCeiling),
       ),
@@ -154,6 +165,26 @@ export const makeLoomSessionComposer = Effect.gen(function* () {
     (yield* Path.Path).join(config.providerStatusCacheDir, "loom-bin"),
   );
 
+  /** Whose checkout the thread works in, when not its parent's; read only for an isolated row, a gate or a fork. */
+  const checkoutOf = Effect.fn("sessionComposerLive.checkoutOf")(function* (
+    row: LoomThreadWorkstream | null,
+  ) {
+    if (row === null) return undefined;
+    if (row.isolation !== null) return "own" as const;
+    if (
+      row.parentThreadId === null ||
+      (row.forkFromThreadId === null && !row.routes.some((route) => route.kind === "loop"))
+    )
+      return undefined;
+    const siblings = yield* loomStore.listChildren(row.parentThreadId, { includeArchived: true });
+    return joinedCheckoutOf(
+      row,
+      new Map(siblings.map((sibling) => [sibling.threadId, sibling])),
+    ) === undefined
+      ? undefined
+      : ("joined" as const);
+  });
+
   /** The thread's identity from scratch: its role, ship policy, catalogue and goal as of now. */
   const composeIdentity = Effect.fn("sessionComposerLive.composeIdentity")(function* (
     thread: OrchestrationV2AppThread,
@@ -178,6 +209,7 @@ export const makeLoomSessionComposer = Effect.gen(function* () {
         isChild ? thread.lineage.parentThreadId : null,
         loomPaths(config),
       ),
+      checkout: yield* checkoutOf(workstream),
       // A root the human or a handoff starts has said nothing yet that a goal could
       // summarise; only a root joining work in progress (its goal already has tasks) needs it.
       goalContext:

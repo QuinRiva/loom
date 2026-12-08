@@ -26,6 +26,8 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { refuseForeignHomeSideEffect } from "../workspace/foreignHomeGuard.loom.ts"; // loom
 import {
+  makeSetupTurns,
+  SETUP_SCRIPTS_AT_ONCE,
   SETUP_STATE_TIMEOUT,
   settledWorktreeSetupState,
   setupInstallCommand,
@@ -286,6 +288,7 @@ export const make = Effect.gen(function* () {
   const serviceScope = yield* Effect.scope;
   const fs = yield* FileSystem.FileSystem; // loom: breadcrumb
   const path = yield* Path.Path; // loom: breadcrumb
+  const setupTurns = makeSetupTurns(SETUP_SCRIPTS_AT_ONCE); // loom: setup scripts take turns
 
   const observeTerminalCompletion = Effect.fn("ProjectSetupScriptRunner.observeTerminalCompletion")(
     function* (input: {
@@ -602,6 +605,10 @@ export const make = Effect.gen(function* () {
       breadcrumb ? writeWorktreeSetupState(fs, path, cwd, state) : Effect.void;
     const setupStateBase = { scriptId: script.id, scriptName: script.name }; // loom: breadcrumb
     yield* writeSetupState({ ...setupStateBase, status: "pending" }); // loom
+    // loom: setup scripts take turns; a settle run does not wait (ProjectSetupScriptRunner.loom.ts)
+    const releaseTurn = breadcrumb
+      ? yield* setupTurns.take(input, observe?.onOutputLine)
+      : Effect.void;
     const readiness = yield* watchShellReadiness({
       threadId: input.threadId,
       terminalId,
@@ -760,9 +767,10 @@ export const make = Effect.gen(function* () {
         Effect.onInterrupt(() =>
           writeSetupState({ ...setupStateBase, status: "failed", detail: "Setup was cancelled." }),
         ),
+        Effect.ensuring(releaseTurn), // loom: setup scripts take turns
         Effect.forkDetach,
       );
-    }
+    } else yield* releaseTurn; // loom: setup scripts take turns
 
     return {
       status: "started",
@@ -782,7 +790,8 @@ export const make = Effect.gen(function* () {
     } as const;
   });
 
-  return ProjectSetupScriptRunner.of({ runForThread });
+  // loom: a run that fails or is cut before its settling owns its setup turn gives it back
+  return ProjectSetupScriptRunner.of({ runForThread: setupTurns.guarded(runForThread) });
 });
 
 export const layer = Layer.effect(ProjectSetupScriptRunner, make);

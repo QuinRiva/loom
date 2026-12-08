@@ -5,7 +5,7 @@
 
 import type { WorkstreamRollup } from "@t3tools/client-runtime/state/loom/rollup";
 import type { ThreadId } from "@t3tools/contracts";
-import { GitForkIcon, MaximizeIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
+import { GitBranchIcon, GitForkIcon, MaximizeIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -70,6 +70,7 @@ const FORK_STROKE = "color-mix(in srgb, var(--color-foreground) 26%, transparent
 const WAITS_ON_STROKE = COLUMN_STYLES.blocked.color;
 const CONSULT_STROKE = "var(--color-info)";
 const FORKED_FROM_STROKE = "var(--color-primary)";
+const OWN_CHECKOUT_STROKE = "var(--color-primary)";
 const LOOP_STROKE = "var(--color-primary)";
 const QUERY_STROKE = "var(--color-primary)";
 // Done/cancelled cards recede so the live front reads first: their border and
@@ -1434,7 +1435,9 @@ function GraphNode({
   const step = getStep(node, now);
   const stepAge = step && formatStepAge(step.since, now);
   // The footer's age ends left of the corner badges; both lines lift clear of a verdict pill.
-  const footerEnd = x + w - 10 - (node.forkFromThreadId ? 20 : 0) - (externalConsult ? 20 : 0);
+  // A fork works in its source's checkout, so one card never carries both corner badges.
+  const cornered = node.forkFromThreadId !== null || node.isolation !== null;
+  const footerEnd = x + w - 10 - (cornered ? 20 : 0) - (externalConsult ? 20 : 0);
   const footerY = y + h - (verdict ? 11 : 8);
   // 22 characters on the default card; a widened card takes more per line.
   const titleLines = wrapLabel(node.title, Math.max(22, Math.floor((w - 20) / 6.9)), 2);
@@ -1446,7 +1449,7 @@ function GraphNode({
   const badgeK = full ? 1 : k;
   const badgeY = full ? y + h - 12 : y;
   const forkBadgeX = x + w - 12 * badgeK;
-  const consultBadgeX = forkBadgeX - (node.forkFromThreadId ? 20 * badgeK : 0);
+  const consultBadgeX = forkBadgeX - (cornered ? 20 * badgeK : 0);
   const showBadges = tier !== "minimal";
   return (
     <g
@@ -1585,9 +1588,7 @@ function GraphNode({
                 shape={shape}
                 stateWord={stateWord}
                 recede={recede}
-                badgesPx={
-                  showBadges ? (node.forkFromThreadId ? 20 : 0) + (externalConsult ? 20 : 0) : 0
-                }
+                badgesPx={showBadges ? (cornered ? 20 : 0) + (externalConsult ? 20 : 0) : 0}
               />
               {verdict ? (
                 // The gate pill folds to a dot in its tone on the bottom border; the verdict on hover.
@@ -1618,6 +1619,27 @@ function GraphNode({
                 width={10 * badgeK}
                 height={10 * badgeK}
                 color={legibleHue(FORKED_FROM_STROKE)}
+              />
+            </CornerBadge>
+          ) : null}
+          {node.isolation !== null && showBadges ? (
+            <CornerBadge
+              cx={forkBadgeX}
+              cy={badgeY}
+              k={badgeK}
+              stroke={OWN_CHECKOUT_STROKE}
+              title={
+                node.branch === null
+                  ? "Own checkout, created at launch"
+                  : `Own checkout on branch ${node.branch}`
+              }
+            >
+              <GitBranchIcon
+                x={forkBadgeX - 5 * badgeK}
+                y={badgeY - 5 * badgeK}
+                width={10 * badgeK}
+                height={10 * badgeK}
+                color={legibleHue(OWN_CHECKOUT_STROKE)}
               />
             </CornerBadge>
           ) : null}

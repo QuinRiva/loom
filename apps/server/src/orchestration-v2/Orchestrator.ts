@@ -8522,6 +8522,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         command,
         loom: loomFields,
         workstream: loomWorkstream,
+        worktreePath: projection.thread.worktreePath,
+        runs: projection.runs,
         startsNow:
           dispatchMode.type === "steer_active" ||
           dispatchMode.type === "restart_active" ||
@@ -16208,6 +16210,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             path,
             fileSystem,
             projections: projectionStore,
+            loom: loomStore, // loom: isolated child restore
           },
         ).pipe(
           Effect.mapError(

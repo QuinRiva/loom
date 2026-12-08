@@ -27,6 +27,7 @@ import { isWithinRoot } from "./KnownWorkspaces.ts";
 import { withWorkspaceLease } from "./workspaceLease.ts";
 import * as TaskFolders from "./TaskFolders.ts";
 import { TerminalCwdRecovery } from "../terminal/Manager.ts";
+import { checkRecreationRoom, type CheckoutNoRoomError } from "../loom/workstream/diskFloor.ts"; // loom: disk floor
 
 export class WorktreeRecreateError extends Schema.TaggedError<WorktreeRecreateError>()(
   "WorktreeRecreateError",
@@ -351,6 +352,11 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
         Effect.mapError((cause) => new WorktreeRecreateError({ worktreePath, branch, cause })),
       );
     } else if (!setupOwed) {
+      // loom: a missing checkout is made again only when the disk has room (diskFloor.ts)
+      yield* checkRecreationRoom(thread).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      );
       yield* Effect.logWarning("recreating missing worktree", {
         threadId: thread.id,
         worktreePath,
@@ -383,7 +389,8 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
 type RestoreError =
   | WorktreeRecreateError
   | WorktreeRecreateNoBaseError
-  | TaskFolders.TaskFolderCheckoutBlockedError;
+  | TaskFolders.TaskFolderCheckoutBlockedError
+  | CheckoutNoRoomError; // loom: disk floor
 
 export class ThreadWorktreeRestore extends Context.Service<
   ThreadWorktreeRestore,

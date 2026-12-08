@@ -12,9 +12,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 
-import * as GitWorkflowService from "../../git/GitWorkflowService.ts";
 import { LoomToolError } from "../../mcp/toolkits/workstream/defs.ts";
 import {
   asToolError,
@@ -24,6 +22,7 @@ import {
 } from "../../mcp/toolkits/workstream/handlers/shared.ts";
 import * as ThreadLaunchService from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as LoomStore from "../projection/LoomStore.ts";
+import { freshWorktreeStrategy } from "../workstream/isolatedCheckout.ts";
 import { findHandoffDuplicates } from "./handoffDuplicates.ts";
 
 const slugifyTitle = (title: string): string => {
@@ -117,23 +116,8 @@ export const handOffRoot = Effect.fn("loom.handOffRoot")(function* (input: {
       origin: input.linked.origin,
     });
 
-  // A fresh worktree based on the project checkout's current branch, or the folder itself when the
-  // project is a plain folder with nothing to check out.
-  const baseRef = yield* (yield* GitWorkflowService.GitWorkflowService)
-    .localStatus({ cwd: project.workspaceRoot })
-    .pipe(
-      Effect.map((status) => Option.fromNullishOr(status.refName)),
-      Effect.orElseSucceed(() => Option.none<string>()),
-    );
+  const workspaceStrategy = yield* freshWorktreeStrategy(project);
   const launches = yield* ThreadLaunchService.ThreadLaunchService;
-  const workspaceStrategy = yield* launches.resolveClientWorkspaceStrategy({
-    projectId: project.id,
-    workspaceStrategy: {
-      type: "worktree",
-      baseRef: Option.getOrElse(baseRef, () => "HEAD"),
-      startFromOrigin: true,
-    },
-  });
   yield* launches
     .launch({
       commandId: commandId("launch"),

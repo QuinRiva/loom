@@ -63,6 +63,7 @@ const foldWorkstream = (
       }),
       ...payload,
       humanLed: payload.humanLed ?? false,
+      isolation: payload.isolation ?? null,
       heldSince: payload.held ? at : null,
       dependenciesSince: payload.blockedBy.length > 0 ? at : null,
     };

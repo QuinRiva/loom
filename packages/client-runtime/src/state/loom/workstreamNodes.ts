@@ -44,6 +44,8 @@ export interface WorkstreamNode extends LoomThreadShellFields {
   readonly preview: string | null;
   readonly lastActivityAt: string;
   readonly archived: boolean;
+  /** The branch its checkout is on (`shell.branch`): an isolated child's own, once launched. */
+  readonly branch: string | null;
 }
 
 export type WorkstreamNodeIndex = ReadonlyMap<ThreadId, WorkstreamNode>;
@@ -89,6 +91,7 @@ export function buildWorkstreamNodes(
         preview: shell.latestVisibleMessage?.text.trim() || null,
         lastActivityAt: iso(lastActivity),
         archived: shell.archivedAt !== null,
+        branch: shell.branch,
       };
       return [[shell.id, node] as const];
     }),

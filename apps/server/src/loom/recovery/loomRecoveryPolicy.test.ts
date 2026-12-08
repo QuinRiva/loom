@@ -26,6 +26,11 @@ import * as TestClock from "effect/testing/TestClock";
 
 import { CommandReceiptStoreV2 } from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import * as GitWorkflowService from "../../git/GitWorkflowService.ts";
+import * as WorktreeSetupTracker from "../../project/WorktreeSetupTracker.ts";
+import * as GitVcsDriver from "../../vcs/GitVcsDriver.ts";
+import * as TerminalManager from "../../terminal/Manager.ts";
+import * as ThreadLaunchService from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as ServerConfig from "../../config.ts";
 import { ProviderRuntimeRecoveryService } from "../../orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import { OrchestrationEffectWorkerV2 } from "../../orchestration-v2/EffectWorker.ts";
@@ -189,6 +194,16 @@ it.layer(LoomOrchestratorTestLayer)("Loom restart recovery", (it) => {
 });
 
 const StashTestLayer = WorkstreamDispatcherLive.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      // Isolated launches are not exercised here.
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
+      Layer.mock(GitWorkflowService.GitWorkflowService)({}),
+      Layer.mock(GitVcsDriver.GitVcsDriver)({}),
+      Layer.mock(TerminalManager.TerminalManager)({}),
+      Layer.mock(WorktreeSetupTracker.WorktreeSetupTracker)({}),
+    ),
+  ),
   Layer.provideMerge(LoomOrchestratorTestLayer),
   // The live adapter hooks, whose stash read upstream's restart continuation makes (DL-690).
   Layer.provideMerge(LoomProviderHealthLive),
