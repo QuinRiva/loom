@@ -226,6 +226,8 @@ and `git branch -d` against sibling worktrees of this clone. The server now
 detects that by itself: a database whose recorded worktree paths all sit outside
 the running home's `worktreesDir` did not come from this home, and the
 first-class side effects refuse (`apps/server/src/workspace/foreignHomeGuard.loom.ts`).
+The first plain `vp run dev` in a worktree lands in the same posture: it seeds its
+empty database from a slice of the live one, recorded worktree paths included.
 Expect this at boot:
 
 ```
@@ -238,8 +240,11 @@ checkpoint capture/restore/delete, provider session start and recovery/resume,
 project setup-script runs, and the boot `projects.auto-pull` phase's `git pull`.
 Everything read-only — the sidebar, threads, timelines,
 diffs of existing checkpoints — works normally, which is what a data-shaped
-verification needs. If you need to drive an agent, use the seed instance
-instead; a copy-DB instance is deliberately incapable of it.
+verification needs. The one provider that still runs is the dev server's own
+`Replay (dev)`: it only plays recorded turns back, so a free turn streams and
+completes but leaves no checkpoint (it shows the turn, not a diff). Every real
+provider is refused, and the thread says how to get one: a dev server on its
+own data, from the seed recipe above or `vp run dev --no-seed` on a fresh home.
 
 The guard keys off recorded worktree paths, so a copied database that records
 **no** worktree at all is indistinguishable from this home's own and stays

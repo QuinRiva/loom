@@ -10,6 +10,7 @@ import {
   ProviderInstanceId,
   ThreadId,
   type OrchestrationV2AppThread,
+  type ProviderInstanceConfig,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -57,6 +58,11 @@ import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import {
+  FOREIGN_HOME_PROVIDER_REFUSAL_DETAIL,
+  recordDevReplayLaunch,
+  setForeignDatabaseForTest,
+} from "../workspace/foreignHomeGuard.loom.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
 const DEFAULT_IDLE_MS = 30 * 60_000;
@@ -103,6 +109,7 @@ const mcpRegistry = Layer.effect(
 const recordingAdapter = (
   opens: Ref.Ref<ReadonlyArray<ProviderAdapterV2OpenSessionInput>>,
   closes: Ref.Ref<number>,
+  instanceId: ProviderInstanceId,
 ) =>
   ({
     instanceId,
@@ -135,16 +142,25 @@ const recordingAdapter = (
       }),
   }) as ProviderAdapterV2["Service"];
 
-/** With `loomStore`, the opened thread is a child of another thread and the store is its sidecar. */
+/**
+ * With `loomStore`, the opened thread is a child of another thread and the store is its sidecar.
+ * `instance` swaps the provider instance opened and the server settings the manager reads.
+ */
 const openWith = (
   composer: Layer.Layer<never> | undefined,
   afterOpen: (closes: Ref.Ref<number>) => Effect.Effect<void> = () => Effect.void,
   loomStore?: Layer.Layer<LoomStoreV2>,
+  instance: {
+    readonly id: ProviderInstanceId;
+    readonly settings?: Layer.Layer<ServerSettings.ServerSettingsService>;
+  } = { id: instanceId },
 ) =>
   Effect.gen(function* () {
     const opens = yield* Ref.make<ReadonlyArray<ProviderAdapterV2OpenSessionInput>>([]);
     const closes = yield* Ref.make(0);
-    const registry = ProviderAdapterRegistry.layerSingle(recordingAdapter(opens, closes));
+    const registry = ProviderAdapterRegistry.layerSingle(
+      recordingAdapter(opens, closes, instance.id),
+    );
     const ingestor = ProviderEventIngestor.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
@@ -176,6 +192,7 @@ const openWith = (
           ThreadCommandExecutor.layer,
           ...(composer === undefined ? [] : [composer]),
           ...(loomStore === undefined ? [] : [loomStore]),
+          ...(instance.settings === undefined ? [] : [instance.settings]),
         ),
       ),
     );
@@ -225,10 +242,10 @@ const openWith = (
       const opened = yield* (yield* ProviderSessionManager.ProviderSessionManagerV2).open({
         threadId,
         providerSessionId: yield* ids.allocate.providerSession({
-          providerInstanceId: instanceId,
+          providerInstanceId: instance.id,
           threadId,
         }),
-        modelSelection,
+        modelSelection: { ...modelSelection, instanceId: instance.id },
         runtimePolicy,
       });
       yield* afterOpen(closes);
@@ -386,4 +403,94 @@ it.effect.each([
       assert.isTrue(Exit.isSuccess(exit));
       assert.equal(issued, subagent);
     }),
+);
+
+// On a server booted on a copied database only the dev server's own Replay (dev) instance
+// opens a session; a real provider, or one dressed up as Replay, gets the way-out refusal.
+const replayLaunch = {
+  instanceId: "devReplay",
+  commandPath: "/usr/bin/node",
+  agentPath: "/repo/apps/server/scripts/dev-replay-agent.ts",
+};
+const replayInstance: ProviderInstanceConfig = {
+  driver: ProviderDriverKind.make("acpRegistry"),
+  displayName: "Replay (dev)",
+  config: {
+    source: "local",
+    commandPath: replayLaunch.commandPath,
+    commandArgs: [replayLaunch.agentPath],
+  },
+};
+const openOnCopiedDatabase = (id: string, instances: Record<string, ProviderInstanceConfig>) =>
+  Effect.gen(function* () {
+    setForeignDatabaseForTest({
+      worktreesDir: "/dev-home/worktrees",
+      recordedExample: "/live-home/worktrees/loom/ws-1",
+    });
+    recordDevReplayLaunch(replayLaunch);
+    return yield* openWith(undefined, undefined, undefined, {
+      id: ProviderInstanceId.make(id),
+      settings: ServerSettings.layerTest({ providerInstances: instances }).pipe(Layer.orDie),
+    });
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        setForeignDatabaseForTest(null);
+        recordDevReplayLaunch(null);
+      }),
+    ),
+  );
+
+it.effect("opens the dev server's own Replay (dev) session on a copied database", () =>
+  Effect.gen(function* () {
+    const { exit, opens } = yield* openOnCopiedDatabase("devReplay", {
+      devReplay: replayInstance,
+    });
+    assert.isTrue(Exit.isSuccess(exit));
+    assert.lengthOf(opens, 1);
+  }),
+);
+
+it.effect.each([
+  { name: "a real provider", id: "codex", instances: {} },
+  {
+    name: "Replay's id running another script",
+    id: "devReplay",
+    instances: {
+      devReplay: {
+        ...replayInstance,
+        config: { ...(replayInstance.config as object), commandArgs: ["/tmp/agent.ts"] },
+      },
+    },
+  },
+  {
+    name: "Replay's launch with an extra environment",
+    id: "devReplay",
+    instances: {
+      devReplay: {
+        ...replayInstance,
+        environment: [{ name: "NODE_OPTIONS", value: "-r x", sensitive: false }],
+      },
+    },
+  },
+  {
+    name: "Replay's launch under another id",
+    id: "myReplay",
+    instances: { myReplay: replayInstance },
+  },
+])("refuses $name on a copied database with the way out", ({ id, instances }) =>
+  Effect.gen(function* () {
+    const { exit, opens } = yield* openOnCopiedDatabase(
+      id,
+      instances as Record<string, ProviderInstanceConfig>,
+    );
+    const reason = Exit.isFailure(exit) ? exit.cause.reasons[0] : undefined;
+    const failure = reason?._tag === "Fail" ? reason.error : undefined;
+    assert.instanceOf(failure, ProviderSessionManager.ProviderSessionOpenError);
+    assert.equal(
+      (failure as ProviderSessionManager.ProviderSessionOpenError).cause,
+      FOREIGN_HOME_PROVIDER_REFUSAL_DETAIL,
+    );
+    assert.lengthOf(opens, 0);
+  }),
 );

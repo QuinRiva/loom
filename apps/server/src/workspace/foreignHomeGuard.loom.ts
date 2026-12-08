@@ -24,12 +24,20 @@
 // cost far more plumbing than one boot-time fact is worth.
 import * as NodePath from "node:path";
 
+import type { ProviderInstanceConfig } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
 /** The one refusal sentence every guarded call site reports. */
 export const FOREIGN_HOME_REFUSAL_DETAIL =
   "refused: this server's home does not own that checkout (foreign-home guard)";
+
+/**
+ * What a real provider sees when it is refused. Shown in the thread, so it names the way to a
+ * real turn; true for both the default seeded dev server and the database-copy recipe.
+ */
+export const FOREIGN_HOME_PROVIDER_REFUSAL_DETAIL =
+  "Real providers do not run here: this server's database was copied from another T3 home (foreign-home guard). Replay (dev) still runs. For a real turn, use a dev server with its own data: vp run dev --no-seed on a fresh home (delete this one's userdata first), or the vp run dev:seed recipe in docs/dev-site-testing.md.";
 
 /** Set once at boot; `null` means "this database belongs to this home". */
 let foreignHome: {
@@ -130,6 +138,42 @@ export const refuseForeignHomeSideEffect = Effect.fn(
   }
   return true;
 });
+
+/** The launch the registry seed writes for the dev server's own Replay (dev) instance. */
+let devReplayLaunch: {
+  readonly instanceId: string;
+  readonly commandPath: string;
+  readonly agentPath: string;
+} | null = null;
+
+/** Called by the registry seed at boot (and by tests); `null` means this server has none. */
+export const recordDevReplayLaunch = (launch: typeof devReplayLaunch): void => {
+  devReplayLaunch = launch;
+};
+
+/**
+ * The dev server's own Replay (dev) instance only plays recorded turns back, so it may run on a
+ * copied database. Matched on its whole launch (id, driver, this node running the repository's
+ * replay script, no extra arguments or environment) so a user-configured provider cannot claim it.
+ */
+export const isDevReplayInstance = (
+  instanceId: string,
+  instance: ProviderInstanceConfig | undefined,
+): boolean => {
+  const config = instance?.config as Record<string, unknown> | undefined;
+  const args = config?.commandArgs;
+  return (
+    devReplayLaunch !== null &&
+    instanceId === devReplayLaunch.instanceId &&
+    instance?.driver === "acpRegistry" &&
+    (instance.environment ?? []).length === 0 &&
+    config?.source === "local" &&
+    config.commandPath === devReplayLaunch.commandPath &&
+    Array.isArray(args) &&
+    args.length === 1 &&
+    args[0] === devReplayLaunch.agentPath
+  );
+};
 
 /** Test seam: drive the boot-time decision directly. */
 export const setForeignDatabaseForTest = (
