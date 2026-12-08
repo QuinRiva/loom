@@ -1,0 +1,140 @@
+---
+reader:
+  who: Carl, deciding what Delete on a thread should remove before anything is built (issue 636)
+  knows: Loom as its daily user (threads, roots, children, consults, notify, archive vs delete); not the code, not what upstream's purge does, not tonight's measurements
+  after_first_screen: Delete today leaves most deleted threads' text on disk, including the agent's full transcript; the recommendation is that Delete removes every copy Loom or pi holds, except what live threads already quoted; he says go, or narrows it to Loom's own records
+kicker: "Intent brief · issue #636 · approved 8 Dec 2026"
+status: approved
+manager_sessions:
+  - id: 01a25193-0599-7140-9a50-244540829422
+    name: Issue 636 intent brief
+    role: intent
+    authored_at: 2026-12-07T17:44:36.646Z
+---
+
+# Make Delete mean gone: a deleted thread's text leaves the machine, not just the sidebar
+
+**Recommendation: Delete also removes Loom's own records of the thread and pi's file of its full conversation.** Only ids, cost numbers and what live threads already quoted stay. Today **77 of the 99 threads you have deleted still have text on disk**, and for **47** of them it is the whole conversation. The confirm dialog promises "This permanently clears conversation history for this thread", which is not true. About a day's work, in one background step after upstream's own purge. Your decision: whether "gone" includes pi's file, which is also the only way a deleted thread could come back.
+
+<Stats
+  items={[
+    { value: "99", label: "threads deleted since July", detail: "against 2,289 archived; you delete rarely, about 2 to 6 a week", tone: "neutral" },
+    { value: "77 of 99", label: "still have some of their text on disk", tone: "risk" },
+    { value: "47", label: "still have the full conversation in pi's session file", detail: "about 21 MB", tone: "risk" },
+    { value: "23", label: "deleted roots whose goal text survives", detail: "one reads \"Mirvac Pilot 2026 is live with Mirvac's team…\"", tone: "warning" },
+  ]}
+/>
+
+<Callout focus title="What it means now">
+Who hits this: you, a few times a week, when you delete a thread or a whole workstream expecting it gone. Nothing in the app shows the leftovers, so you would not notice; the cost is that a thread holding a client's documents is not actually gone. The fix changes nothing you see, except that a consult card in a live thread names a deleted thread "Deleted thread" rather than its old title. Two questions at the end: how far Delete reaches, and whether it also sweeps the 99 threads already deleted.
+</Callout>
+
+**Goal.** Issue 636: "Deleting a thread leaves its text in Loom's own records … and its brief and report files." When upstream's purge reached the threads you had already deleted, you said: "Nah, I deleted them, I thought they were already deleted." So Delete should do what you thought it did: the thread's text stops existing on this machine, while every live thread keeps working and keeps its own history.
+
+**You'll know it works when.**
+
+- You delete a thread, or a root (which takes its workstream with it). A minute later, search the Loom data folder and pi's session folder for a distinctive phrase from its conversation, brief, report or goal. It turns up only inside live threads' own conversations.
+- A live thread that consulted or messaged the deleted one still opens, and its consult card reads "Deleted thread" where the old title was.
+- If you answer yes to the sweep: the 99 already-deleted threads pass the same search.
+- **Must not** remove anything from a live thread's own conversation, such as a report summary its parent received or a consult question it asked.
+- **Must not** delete a session file a live thread still uses, such as a run fork still showing its source.
+- **Must not** touch archived threads, which stay fully restorable, or make Delete wait in the UI.
+
+## 1. What is left today, place by place
+
+Read-only counts on the cockpit on 8 Dec, for the 99 deleted threads. Upstream already removes the conversation; Loom already removes review snapshots and search entries. What remains is Loom's own bookkeeping, Loom's files, and pi's session file.
+
+<Table
+  density="compact"
+  columns={["Where", "What it holds", "Left for deleted threads today", "Proposed"]}
+  rows={[
+    { tone: "success", cells: ["Conversation: messages, tool calls, runs, events", "the thread itself", { badge: { label: "removed by upstream", tone: "success" } }, "unchanged"] },
+    { tone: "success", cells: ["Title", "first message, by default", { badge: { label: "now \"Deleted thread\"", tone: "success" } }, "unchanged"] },
+    { tone: "success", cells: ["Checkpoint and review-snapshot git refs", "copies of the worktree's files", { badge: { label: "removed", tone: "success" } }, "unchanged; review snapshots also go on archive (#662's case)"] },
+    { tone: "success", cells: ["Thread search and its embeddings", "titles, reports, goals", { badge: { label: "removed", tone: "success" } }, "unchanged"] },
+    { tone: "risk", cells: ["pi's session file", "the full conversation, every prompt and tool output", "47 threads, about 21 MB", { badge: { label: "delete", tone: "risk" } }] },
+    { tone: "risk", cells: ["Goal title, description and tasks of a deleted root", "what the workstream was for", "23 threads, 5.5 KB", { badge: { label: "blank", tone: "risk" } }] },
+    { tone: "risk", cells: ["Brief and report files", "the work handed in and handed back", "19 briefs (50 KB), 13 reports (36 KB)", { badge: { label: "delete", tone: "risk" } }] },
+    { tone: "risk", cells: ["Launch record (system prompt as launched)", "role, skills, the goal's objective", "54 threads, 0.9 MB, never expires", { badge: { label: "delete", tone: "risk" } }] },
+    { tone: "warning", cells: ["Loom history: outcomes, report links, plan lanes, flags", "summaries of what it did", "25 threads, 74 rows, 8 KB", { badge: { label: "delete", tone: "risk" } }] },
+    { tone: "warning", cells: ["Workstream row: purpose, report and brief paths, notify log", "its place in the graph", "12 threads with text, about 1 KB", { badge: { label: "blank text, keep ids", tone: "warning" } }] },
+    { tone: "warning", cells: ["Consult records", "question previews, the target's title", "7 rows, 6 threads; 3 show in a live thread's consult card under the old title", { badge: { label: "delete; retitle", tone: "warning" } }] },
+    { tone: "warning", cells: ["Notify records", "messages sent", "1 row, sent to a live thread", { badge: { label: "delete", tone: "warning" } }] },
+    { tone: "warning", cells: ["Prompt captures and consult fork transcripts", "system prompt; a copy of a consulted thread's conversation", "5 threads (2.1 MB); forks not traceable to a thread; both expire after 30 days", { badge: { label: "delete at once", tone: "warning" } }] },
+    { tone: "neutral", cells: ["Worktree folder", "the code and any untracked files", "16 still on disk", "unchanged: your existing setting decides (below)"] },
+    { tone: "neutral", cells: ["Cost ledger, cache state, launch hashes, graph ids", "numbers and ids, no text", "684 cost rows and a few others", "keep: the Usage page and a live parent's graph read them"] },
+    { tone: "neutral", cells: ["Live threads' own conversations", "a report summary the parent received, a consult answer, a delivered notify", "0 deleted threads have a live parent today", "keep: that text is now the live thread's history"] },
+  ]}
+/>
+
+Not on that list because nothing holds them: terminal logs, provider event logs, attachments and scheduled tasks all go with upstream's delete. The database is compacted (no free pages), so purged rows do not linger inside the file. The issue listed review snapshots as left behind; they are not (0 rows), because Loom removes them on delete and on archive.
+
+## 2. Why pi's session file is the decision
+
+<Callout tone="decision" title="Upstream keeps the provider's own transcript on purpose">
+Upstream treats a provider's session file as the provider's, not the app's: its import scanner reads a deleted thread's transcript again, so the thread can come back as an import. For pi on this machine that file is the whole conversation. One from a deleted thread in a lease-extraction worktree opens with your prompt: "I'd like to do a quick cheap test to see if we've configured OpenRouter correctly - I've saved the api key in .env file…".
+</Callout>
+
+<Columns>
+<Column label="Delete reaches pi's file (recommended)">
+
+Delete means gone. Loom launched these sessions and pi is the only provider it runs, so the file is Loom's thread in all but location. The only way back it removes is a session import that nothing in Loom offers as an undo. You archive (2,289 times) when you want to keep something, and delete (99 times) when you do not.
+
+</Column>
+<Column label="Loom's records only (the issue's option)">
+
+Clears what the issue lists, about 100 KB of text plus the 0.9 MB of launch records, and leaves 21 MB of full conversations where they are. Wins only if you want pi's file kept as an undo for Delete. Then the dialog's "permanently clears conversation history" should say so.
+
+</Column>
+</Columns>
+
+**Approaches in play.**
+
+- One Loom background step that runs right after upstream's purge finishes with a thread. It also runs in upstream's periodic sweep, which picks up a crash or the existing backlog. It inherits upstream's exceptions: a thread a live fork still shows keeps everything until that fork is deleted too. _Recommended._
+- Dropped: doing it as the delete event is recorded. That runs inside the database write, where deleting files does not belong, and it would ignore the fork exception.
+- Dropped: relying on the 30-day expiry that already prunes prompt captures and consult forks. It is late, and it never reaches briefs, reports, launch records or pi's file.
+
+**Decided.** "Nah, I deleted them, I thought they were already deleted" (your ruling when upstream's purge first ran).
+Delete reaches "Everything Loom and pi hold for it, including pi's session file" (your answer, 8 Dec). The 99 threads already deleted are cleaned too: "Yes, sweep them once after deploy" (your answer, 8 Dec).
+
+- _Assumed:_ worktrees stay under your existing setting, "Delete worktrees with deleted threads" (Settings → Worktrees → Cleanup), which is off on the cockpit. That is why 16 deleted threads' worktrees are still on disk. Turn it on if "gone" should include them; redirect if you want Delete to force it.
+- _Assumed:_ a live thread's consult card keeps the question it asked (its own words) and shows "Deleted thread" as the target, like the sidebar.
+- _Assumed:_ each machine deletes its own copy. A thread deleted on the cockpit is not chased onto a linked machine.
+
+**Not doing.** Archive behaviour. Git history, pushed branches and pull requests. Rewriting any live thread's conversation. Secure overwrite of disk blocks.
+
+**Questions for you.**
+
+<QuestionForm
+  questions={[
+    {
+      id: "reach",
+      title: "When you delete a thread, what should go?",
+      subtitle: "Turns on whether pi's session file, the full conversation, goes too; it is also the only way a deleted thread could be imported back.",
+      mode: "single",
+      refs: [{ label: "2. Why pi's session file is the decision", anchor: "2-why-pi-s-session-file-is-the-decision" }],
+      options: [
+        { id: "everything", label: "Everything Loom and pi hold for it, including pi's session file", detail: "Keeps only ids, cost numbers, and what live threads already quoted. Delete cannot be undone.", recommended: true },
+        { id: "loom-only", label: "Loom's own records and files only; keep pi's session file", detail: "About 21 MB of full conversations stay on disk as a possible undo; the confirm dialog's wording changes to match." },
+        { id: "nothing", label: "Nothing more; close the issue", detail: "Delete keeps meaning 'gone from the app's conversation tables'." },
+      ],
+    },
+    {
+      id: "sweep",
+      title: "Should the 99 threads you already deleted be cleaned the same way?",
+      subtitle: "Irreversible. Done once by the background sweep after the change deploys; no copy is taken first.",
+      mode: "single",
+      refs: [{ label: "1. What is left today, place by place", anchor: "1-what-is-left-today-place-by-place" }],
+      options: [
+        { id: "yes", label: "Yes, sweep them once after deploy", detail: "Matches what you said when upstream's purge ran: you thought they were already gone.", recommended: true },
+        { id: "no", label: "No, only threads deleted from now on" },
+      ],
+    },
+  ]}
+/>
+
+**Still unknown.**
+
+- Whether the Welcome page's session import lists a deleted Loom thread's pi file today. Upstream's code says a deleted thread's transcript becomes importable again; nobody has checked it in the app. It matters only if you pick "Loom's records only" and want that undo to work; a dev instance settles it.
+- Whether a pi session file is ever shared by two threads (a handoff or a run fork reusing it). The plan checks every file against live threads' recorded sessions before deleting, and keeps any match.
+- Consult fork transcripts are named by date, not by the thread consulted. The plan finds them through the consult record where it names the file; any it cannot trace still expire after 30 days.
