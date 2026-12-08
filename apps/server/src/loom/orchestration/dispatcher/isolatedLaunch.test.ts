@@ -12,11 +12,13 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../../../config.ts";
 import * as GitManager from "../../../git/GitManager.ts";
 import * as GitWorkflowService from "../../../git/GitWorkflowService.ts";
 import * as CheckpointStore from "../../../checkpointing/CheckpointStore.ts";
+import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
@@ -205,6 +207,18 @@ const launched = (threadId: ThreadId) =>
       (event.payload.status === "starting" || event.payload.status === "failed"),
   });
 
+/** Waits for the `count`th failed run update on `threadId`. */
+const failures = (threadId: ThreadId, count: number) =>
+  Effect.flatMap(EventSink.EventSinkV2, (sink) =>
+    sink.stream({ afterSequence: 0, threadId }).pipe(
+      Stream.filter(
+        (stored) => stored.event.type === "run.updated" && stored.event.payload.status === "failed",
+      ),
+      Stream.take(count),
+      Stream.runDrain,
+    ),
+  );
+
 it.layer(TestLayer)("isolated child launch", (it) => {
   it.effect(
     "launches into its own checkout of the remote's main branch; its gate joins that checkout",
@@ -297,14 +311,17 @@ it.layer(TestLayer)("isolated child launch", (it) => {
       yield* runPass;
       assert.deepEqual((yield* (yield* LoomStoreV2).getWorkstream(child))?.attention, ["error"]);
 
-      // The parent's prompt queues behind the failed launch and retries it, now the remote answers.
+      // A prompt while the remote is still down queues behind the launch, whose retry fails again.
+      const prompt = (message: string) =>
+        callAs(root, "workstream_prompt", { threadId: child, message });
+      const first = yield* prompt("Try again.");
+      assert.include(first.text, "Retried the launch");
+      yield* failures(child, 2);
+      // The queued prompt does not hide the failed launch: the next prompt retries it again.
       yield* run(repo, ["remote", "set-url", "origin", remote]);
-      const prompted = yield* callAs(root, "workstream_prompt", {
-        threadId: child,
-        message: "The remote is back; carry on.",
-      });
-      assert.isFalse(prompted.isError, prompted.text);
-      assert.include(prompted.text, "Retried the launch");
+      const second = yield* prompt("The remote is back; carry on.");
+      assert.isFalse(second.isError, second.text);
+      assert.include(second.text, "Retried the launch");
       yield* awaitStoredEvent({
         afterSequence: 0,
         threadId: child,
@@ -314,7 +331,7 @@ it.layer(TestLayer)("isolated child launch", (it) => {
       const { runs } = yield* projectionOf(child);
       assert.deepEqual(
         runs.map((candidate) => candidate.status),
-        ["starting", "queued"],
+        ["starting", "queued", "queued"],
       );
     }).pipe(Effect.scoped),
   );

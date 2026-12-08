@@ -40,6 +40,7 @@ import {
   routeWorkSubmit,
   workSubmitRefusal,
 } from "@t3tools/shared/workstreamGraph";
+import { latestExecutedRun } from "@t3tools/shared/orchestrationV2ThreadError";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
@@ -319,10 +320,7 @@ export const loomQueuedTurnAttentionClear = Effect.fn("Orchestrator.loomQueuedTu
  * before it started, behind which upstream queues a message and whose retry carries it along.
  */
 export const unmadeCheckoutRun = (runs: ReadonlyArray<OrchestrationV2Run>) => {
-  const latest = runs.reduce<OrchestrationV2Run | undefined>(
-    (found, run) => (found === undefined || run.ordinal > found.ordinal ? run : found),
-    undefined,
-  );
+  const latest = latestExecutedRun(runs);
   return (latest?.status === "failed" || latest?.status === "interrupted") &&
     latest.startedAt === null &&
     latest.workspacePreparation?.type === "worktree"

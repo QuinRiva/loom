@@ -110,9 +110,13 @@ export const launchIsolated = Effect.fn("loom.dispatcher.launchIsolated")(functi
       // A missing or unreadable project fails this child's launch only (the pass logs it, retries next).
       .pipe(Effect.map(Option.getOrThrow), Effect.orDie)
   );
+  const workspaceStrategy = yield* freshWorktreeStrategy(project);
+  // A project no longer a repository resolves to its main folder; never launch an isolated child there.
+  if (workspaceStrategy.type !== "worktree")
+    return yield* Effect.die(`Project ${project.id} has no repository to check out.`);
   const outcome = yield* ctx.dispatch("kickoff", {
     ...kickoff,
-    dispatchMode: { type: "defer_start", workspaceStrategy: yield* freshWorktreeStrategy(project) },
+    dispatchMode: { type: "defer_start", workspaceStrategy },
   });
   if (outcome.status === "accepted") yield* prepareLaunch(row.threadId, kickoff.messageId);
   return outcome;
