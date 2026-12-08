@@ -14,7 +14,7 @@ import { authoriseTarget, type WorkstreamCaller } from "../authorisation.ts";
 import type { LoomToolInput } from "../defs.ts";
 import { requestKey, stableCommandId, stableThreadId } from "../idempotency.ts";
 import { resolveChildModel, withUpstreamOptionIds } from "../modelSelection.ts";
-import { appendWarnings } from "../render.ts";
+import { appendWarnings, ISOLATED_SPAWN_RESULT } from "../render.ts";
 import {
   anchorError,
   gateReworkRefs,
@@ -126,8 +126,8 @@ export const workstreamSpawn = Effect.fn("LoomToolkit.workstreamSpawn")(function
     ...(input.humanLed === true ? { humanLed: true } : {}),
     ...(input.isolation === undefined ? {} : { isolation: input.isolation }),
   });
-  return appendWarnings(`Spawned Workstream sub-thread ${threadId}: ${title}`, [
-    ...edges.warnings,
-    ...model.warnings,
-  ]);
+  return appendWarnings(
+    `Spawned Workstream sub-thread ${threadId}: ${title}${input.isolation === undefined ? "" : `.${ISOLATED_SPAWN_RESULT}`}`,
+    [...edges.warnings, ...model.warnings],
+  );
 });

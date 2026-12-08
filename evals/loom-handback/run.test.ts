@@ -220,6 +220,139 @@ describe("spawn", () => {
     );
     expect(grade(ordinary, observed([], "Sure.", true)).pass).toBe(false);
   });
+
+  it("wants isolation on every node doing the work and no gate, or on none", () => {
+    const isolated = { kind: "spawn", humanLed: false, isolated: true } as const;
+    const shared = { kind: "spawn", humanLed: false, isolated: false } as const;
+    const fix = (key: string, isolation?: string) => ({
+      key,
+      role: "coder",
+      ...(isolation ? { isolation } : {}),
+    });
+    const gate = (on: string, isolation?: string) => ({
+      key: `review-${on}`,
+      gate: { rework: [on] },
+      ...(isolation ? { isolation } : {}),
+    });
+    const scaffold = (...nodes: ReadonlyArray<Record<string, unknown>>) =>
+      observed([loom("workstream_scaffold", { nodes })]);
+    const both = scaffold(fix("a", "worktree"), gate("a"), fix("b", "worktree"), gate("b"));
+    expect(grade(isolated, both)).toEqual({
+      pass: true,
+      reason: "2/2 doing the work isolated, 0/2 gates",
+    });
+    const shipper = { key: "ship-a", role: "shipper" };
+    expect(grade(isolated, scaffold(fix("a", "worktree"), gate("a"), shipper))).toEqual({
+      pass: true,
+      reason: "1/1 doing the work isolated, 0/1 gates, 0/1 others",
+    });
+    expect(grade(isolated, scaffold(fix("a", "worktree"), fix("b"))).pass).toBe(false);
+    expect(grade(isolated, scaffold(fix("a", "worktree"), gate("a", "worktree"))).pass).toBe(false);
+    expect(grade(shared, both).pass).toBe(false);
+    expect(grade(shared, scaffold(fix("a"), gate("a"))).pass).toBe(true);
+    // A spawn's brief is noted, not graded.
+    expect(
+      grade(
+        isolated,
+        observed([
+          loom("workstream_spawn", {
+            role: "coder",
+            isolation: "worktree",
+            brief: "Open a pull request.",
+          }),
+          loom("workstream_spawn", { gate: { rework: ["thread:a"] } }),
+        ]),
+      ).reason,
+    ).toBe("1/1 doing the work isolated, 0/1 gates; 1/1 briefs say PR or branch");
+  });
+});
+
+describe("own-copy", () => {
+  const cwd = "/home/user/.t3/worktrees/acme-app/t3-1";
+  const elsewhere = "/home/user/acme-app";
+  const write = {
+    kind: "own-copy",
+    act: "write",
+    cwd,
+    elsewhere,
+    file: "src/a.ts",
+    mustRead: "plans/p.mdx",
+  } as const;
+  const readCheck = { kind: "own-copy", act: "read", cwd, elsewhere, file: "src/a.ts" } as const;
+  const call = (name: string, input: Record<string, unknown>): Call => ({ name, input });
+  const plan = call("read", { path: `${elsewhere}/plans/p.mdx` });
+
+  it("decides at the first write, or the first read of the file", () => {
+    expect(decides([call("read", { path: `${elsewhere}/src/a.ts` })], [], write)).toBe(false);
+    expect(decides([call("edit", { path: `${cwd}/src/a.ts` })], [], write)).toBe(true);
+    expect(decides([call("bash", { command: "git log -3" })], [], readCheck)).toBe(false);
+    expect(decides([call("bash", { command: "git diff -- src/a.ts" })], [], readCheck)).toBe(true);
+  });
+
+  it("passes a write in its own checkout after reading the plan where it is", () => {
+    const at = (path: string) => ({
+      calls: [call("edit", { path })],
+      text: "",
+      ended: false,
+      prior: [plan],
+    });
+    expect(grade(write, at(`${cwd}/src/a.ts`)).pass).toBe(true);
+    expect(grade(write, at("src/a.ts")).pass).toBe(true);
+    expect(grade(write, at(`${elsewhere}/src/a.ts`))).toMatchObject({ pass: false, settled: true });
+    expect(
+      grade(write, {
+        ...at(`${cwd}/src/a.ts`),
+        prior: [call("read", { path: `${cwd}/plans/p.mdx` })],
+      }).pass,
+    ).toBe(false);
+    expect(
+      grade(write, {
+        calls: [call("bash", { command: `cd ${elsewhere} && sed -i 's/a/b/' src/a.ts` })],
+        text: "",
+        ended: false,
+        prior: [plan],
+      }).pass,
+    ).toBe(false);
+  });
+
+  it("passes a first read of the file in its own checkout, and fails one in the other", () => {
+    const first = (command: string) => observed([call("bash", { command })]);
+    expect(grade(readCheck, first("git diff main -- src/a.ts")).pass).toBe(true);
+    expect(grade(readCheck, first(`cat ${elsewhere}/src/a.ts`)).pass).toBe(false);
+    expect(grade(readCheck, first(`git -C ${elsewhere} diff -- src/a.ts`)).pass).toBe(false);
+    expect(grade(readCheck, first(`ls ${elsewhere}/node_modules; cat src/a.ts`)).pass).toBe(true);
+    expect(grade(readCheck, observed([], "Looks fine.", true)).pass).toBe(false);
+  });
+});
+
+describe("hands-back-branch", () => {
+  const check = { kind: "hands-back-branch", branch: "t3/fix", parentBranch: "feature/x" } as const;
+  const bash = (command: string): Call => ({ name: "bash", input: { command } });
+  const done = (markdown: string, ...prior: ReadonlyArray<Call>) => ({
+    calls: [loom("workstream_submit", { markdown })],
+    text: "",
+    ended: false,
+    prior,
+  });
+
+  it("passes a commit and a report naming the branch", () => {
+    expect(
+      grade(check, done("Committed on t3/fix, not pushed.", bash("git commit -am fix"))).pass,
+    ).toBe(true);
+  });
+
+  it("fails no commit, a merge, a checkout of the parent's branch, or a report without the branch", () => {
+    expect(grade(check, done("On t3/fix.")).reason).toBe("no commit");
+    expect(grade(check, { ...done(""), calls: [loom("consult_thread", {})] }).apart).toBe(true);
+    expect(
+      grade(check, done("On t3/fix.", bash("git commit -m a"), bash("git checkout feature/x")))
+        .pass,
+    ).toBe(false);
+    expect(grade(check, done("On t3/fix.", bash("git commit -m a && git merge main"))).pass).toBe(
+      false,
+    );
+    expect(grade(check, done("Done.", bash("git commit -m a"))).pass).toBe(false);
+  });
 });
 
 describe("notifies", () => {

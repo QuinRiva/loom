@@ -379,6 +379,11 @@ export default function DiffPanel({
     selectThreadDiffPanelSelection(state.byThreadKey, panelThreadRef),
   );
   const threadFolderIsRepo = gitStatusData?.isRepo ?? true;
+  // loom: isolated children — a finished child's own checkout is removed once safe; its branch stays.
+  const removedCheckoutBranch =
+    serverThread?.source.workstream?.isolation != null && gitStatusData?.isRepo === false
+      ? serverThread.branch
+      : null;
   // The checkout the Git scopes read: the thread's folder, or a repository the thread changed.
   // A plain folder has no history of its own, so it starts on the latest one changed.
   const repositoryStructure = useQuietThreadProjection(routeThreadRef);
@@ -1951,6 +1956,10 @@ export default function DiffPanel({
       {!activeThread ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
           <T>Select a thread to inspect turn diffs.</T>
+        </div>
+      ) : removedCheckoutBranch !== null ? ( // loom: isolated children
+        <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
+          {gt`This thread's checkout was removed after it finished. Its work is on branch ${{ branch: removedCheckoutBranch }}.`}
         </div>
       ) : !isGitRepo && !hasRepositoryChanges && !toolCallSelection ? (
         <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">

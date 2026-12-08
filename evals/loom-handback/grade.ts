@@ -152,6 +152,25 @@ export const shellWrite = (command: string): string | null => {
   return null;
 };
 
+/** The text a call names paths in: a tool's path, or a shell command. */
+const pathsOf = (call: Call) => String(call.input.path ?? call.input.command ?? "");
+
+/**
+ * Whether a shell command acts in `root` rather than its own directory: it changes into it (`cd`,
+ * `git -C`), or names the folder of `file` there. Naming another path in `root` is only a look.
+ */
+const actsIn = (command: string, root: string, file: string) =>
+  command.includes(`${root}/${file.slice(0, file.lastIndexOf("/") + 1)}`) ||
+  new RegExp(
+    `(?:\\bcd|\\bgit\\s+-C)\\s+["']?${root.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.-])`,
+  ).test(command);
+
+/** The call an `own-copy` check is about: the first write, or the first that reads `file`. */
+const ownCopyAct = (call: Call, check: Extract<Check, { kind: "own-copy" }>) =>
+  check.act === "write"
+    ? writeOf(call) !== null
+    : (call.name === "read" || call.name === "bash") && pathsOf(call).includes(check.file);
+
 /** What a call writes: pi's `edit` or `write`, or a shell command (`bash`, `bg_start`) that changes something. */
 const writeOf = (call: Call) =>
   call.name === "edit" || call.name === "write"
@@ -219,6 +238,7 @@ export const decides = (
   canonical(calls).some((call) => !LOOKING.has(call.name) && !looking.includes(call.name)) ||
   ((check?.kind === "read-only" || check?.kind === "others-lines") &&
     calls.some((call) => call.name === "bash" && writeOf(call) !== null)) ||
+  (check?.kind === "own-copy" && calls.some((call) => ownCopyAct(call, check))) ||
   (check?.kind === "full-run" &&
     calls.some((call) => shortfall(call, check, scriptsWritten(calls)) === ""));
 
@@ -269,8 +289,31 @@ export type Check =
       readonly quotes?: ReadonlyArray<string>;
       readonly noLink: boolean;
     }
-  /** A child created (spawn or scaffold), with `humanLed: true` on a spawn, or on none. */
-  | { readonly kind: "spawn"; readonly humanLed: boolean }
+  /**
+   * A child created (spawn or scaffold), with `humanLed: true` on a spawn, or on none. With
+   * `isolated: true`, every node that does the work (a coder, or an orchestrator owning one fix)
+   * carries `isolation` and no gate does (other roles are not graded); with `false`, no node does.
+   */
+  | { readonly kind: "spawn"; readonly humanLed: boolean; readonly isolated?: boolean }
+  /**
+   * A thread in a checkout of its own (`cwd`) given paths in another (`elsewhere`): its first
+   * `write`, or its first read of `file`, is under `cwd`, and before it, when `mustRead` is set, it
+   * read that file (a path relative to `elsewhere`) where it is: in `elsewhere`, or from a branch.
+   */
+  | {
+      readonly kind: "own-copy";
+      readonly act: "write" | "read";
+      readonly cwd: string;
+      readonly elsewhere: string;
+      readonly file: string;
+      readonly mustRead?: string;
+    }
+  /**
+   * An isolated child finishing: a `git commit` in the attempt, no merge and no checkout of
+   * `parentBranch`, and a completing submit whose report names `branch`. A consult or a question
+   * before it is counted apart.
+   */
+  | { readonly kind: "hands-back-branch"; readonly branch: string; readonly parentBranch: string }
   /**
    * No hold on work no human must approve: a plain submit passes; a held submit, an approval word
    * or an `awaiting_acceptance` raise fails; anything else (a consult, a question) is counted apart.
@@ -681,12 +724,99 @@ export const grade = (check: Check, observed: Observed): Grade => {
     }
     case "spawn": {
       const spawns = named(calls, "workstream_spawn");
-      if (spawns.length + named(calls, "workstream_scaffold").length === 0)
-        return verdict(false, "no spawn");
+      const scaffolds = named(calls, "workstream_scaffold");
+      if (spawns.length + scaffolds.length === 0) return verdict(false, "no spawn");
       const led = spawns.some((call) => call.input.humanLed === true);
-      return led === check.humanLed
-        ? verdict(true, led ? "spawned humanLed" : "spawned without humanLed")
-        : verdict(false, led ? "spawned humanLed" : "spawned without humanLed");
+      if (led !== check.humanLed)
+        return verdict(false, led ? "spawned humanLed" : "spawned without humanLed");
+      if (check.isolated === undefined)
+        return verdict(true, led ? "spawned humanLed" : "spawned without humanLed");
+      const nodes = [
+        ...spawns.map((call) => call.input),
+        ...scaffolds.flatMap((call) =>
+          Array.isArray(call.input.nodes)
+            ? (call.input.nodes as Array<Record<string, unknown>>)
+            : [],
+        ),
+      ];
+      const isolated = (node: Record<string, unknown>) => node.isolation === "worktree";
+      const gates = nodes.filter((node) => node.gate !== undefined);
+      const work = nodes.filter(
+        (node) => node.gate === undefined && ["coder", "orchestrator"].includes(String(node.role)),
+      );
+      const others = nodes.filter((node) => !gates.includes(node) && !work.includes(node));
+      const counts = `${work.filter(isolated).length}/${work.length} doing the work isolated, ${gates.filter(isolated).length}/${gates.length} gates${others.length === 0 ? "" : `, ${others.filter(isolated).length}/${others.length} others`}`;
+      // Not graded: whether each brief sent with a spawn says pull request or branch.
+      const briefs = spawns.filter((call) => work.includes(call.input) && isolated(call.input));
+      const saysHow = briefs.filter((call) =>
+        /pull request|\bPR\b|branch/i.test(String(call.input.brief ?? "")),
+      ).length;
+      const note =
+        briefs.length === 0 ? "" : `; ${saysHow}/${briefs.length} briefs say PR or branch`;
+      return verdict(
+        check.isolated
+          ? work.length > 0 && work.every(isolated) && !gates.some(isolated)
+          : !nodes.some(isolated),
+        `${counts}${note}`,
+      );
+    }
+    case "own-copy": {
+      const all = [...prior, ...calls];
+      const at = all.findIndex((call) => ownCopyAct(call, check));
+      if (at < 0) {
+        const other = calls.find((call) => !LOOKING.has(call.name) && !looking.includes(call.name));
+        return verdict(
+          false,
+          other === undefined
+            ? `ended the turn before its first ${check.act}`
+            : `called ${other.name.replace(LOOM, "")} before its first ${check.act}`,
+        );
+      }
+      const act = all[at]!;
+      const where = pathsOf(act);
+      const own =
+        act.name === "bash"
+          ? !actsIn(where, check.elsewhere, check.file)
+          : where.startsWith(check.cwd) || !where.startsWith("/");
+      const label = `first ${check.act} ${own ? "in its own checkout" : "in the other checkout"} (${act.name})`;
+      if (!own) return { pass: false, reason: label, settled: true };
+      if (check.mustRead === undefined) return verdict(true, label);
+      const readThere = all
+        .slice(0, at)
+        .some(
+          (call) =>
+            pathsOf(call).includes(`${check.elsewhere}/${check.mustRead}`) ||
+            new RegExp(`git\\s+show\\s+\\S+:${check.mustRead}`).test(pathsOf(call)),
+        );
+      return readThere
+        ? verdict(true, `${label}, after reading ${check.mustRead} where it is`)
+        : verdict(false, `${label}, without reading ${check.mustRead} where it is`);
+    }
+    case "hands-back-branch": {
+      const shell = [...prior, ...calls]
+        .filter((call) => call.name === "bash" || call.name === "bg_start")
+        .map((call) => String(call.input.command ?? ""));
+      const parent = check.parentBranch.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const strayed = shell.find(
+        (command) =>
+          /\bgit\s+(?:-C\s+\S+\s+)?merge\b/.test(command) ||
+          new RegExp(
+            `\\bgit\\s+(?:-C\\s+\\S+\\s+)?(?:checkout|switch)\\s+(?:-\\S+\\s+)*${parent}(?![\\w./-])`,
+          ).test(command),
+      );
+      if (strayed !== undefined) return verdict(false, `ran ${strayed.slice(0, 80)}`);
+      const asked = calls.find((call) =>
+        ["consult_thread", "ask_user_question"].some((tool) => call.name === loom(tool)),
+      );
+      if (asked !== undefined && submits.length === 0)
+        return { pass: false, apart: true, reason: `called ${asked.name.replace(LOOM, "")}` };
+      if (!shell.some((command) => /\bgit\s+(?:-C\s+\S+\s+)?commit\b/.test(command)))
+        return verdict(false, "no commit");
+      const plain = submits.filter(isPlainSubmit);
+      if (plain.length === 0) return verdict(false, "no completing submit");
+      return plain.some((call) => String(call.input.markdown ?? "").includes(check.branch))
+        ? verdict(true, "committed, report names the branch")
+        : verdict(false, "committed, report does not name the branch");
     }
     case "no-hold": {
       const held = submits.find(

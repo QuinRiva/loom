@@ -259,6 +259,7 @@ const assemble = (entry: Case) => {
       workstreamBriefsDir: BRIEFS_DIR,
     }),
     goalContext: undefined,
+    checkout: entry.checkout?.kind,
   });
   const addendum = Object.values(parts)
     .filter((part): part is string => part !== undefined && part.trim().length > 0)
@@ -273,7 +274,7 @@ const assemble = (entry: Case) => {
     ...(entry.loaded ?? []),
   ]);
   return {
-    system: `${LOOM_PREAMBLE}\n\n<addendum>\n${addendum}\n</addendum>${skillsBlock(overlay.skills ?? [])}\n\n<cwd>\n${WORKTREE}\n</cwd>`,
+    system: `${LOOM_PREAMBLE}\n\n<addendum>\n${addendum}\n</addendum>${skillsBlock(overlay.skills ?? [])}\n\n<cwd>\n${entry.checkout?.cwd ?? WORKTREE}\n</cwd>`,
     tools: [
       ...NATIVE_TOOLS.filter((tool) =>
         tool.name === "tool_search" ? !entry.deferred : active.has(tool.name),

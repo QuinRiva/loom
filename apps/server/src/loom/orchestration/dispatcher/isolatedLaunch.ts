@@ -22,7 +22,7 @@ import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchServ
 import * as ProjectService from "../../../project/ProjectService.ts";
 import { WorktreeSetupTracker } from "../../../project/WorktreeSetupTracker.ts";
 import { diskRoomRefusal, freshWorktreeStrategy } from "../../workstream/isolatedCheckout.ts";
-import { landed, type PassContext, type WorkstreamNode } from "./WorkstreamDispatcher.ts";
+import { landed, type PassContext } from "./WorkstreamDispatcher.ts";
 
 /** Isolated children whose checkouts are being made at once; the rest wait unlaunched. */
 export const ISOLATED_LAUNCHES_AT_ONCE = 2;
@@ -47,10 +47,12 @@ export const launchesIsolated = (ctx: PassContext, row: LoomThreadWorkstream) =>
  * The isolated sibling whose checkout `row` works in: the one its gate reviews, or the first source
  * of its fork chain. No other child is ever moved, and an isolated child keeps its own.
  */
-export const joinedCheckoutOf = (
+export const joinedCheckoutOf = <
+  Node extends Pick<LoomThreadWorkstream, "forkFromThreadId" | "isolation">,
+>(
   row: LoomThreadWorkstream,
-  nodesById: ReadonlyMap<ThreadId, WorkstreamNode>,
-) => {
+  nodesById: ReadonlyMap<ThreadId, Node>,
+): Node | undefined => {
   if (row.isolation !== null) return undefined;
   const reviewed = row.routes.flatMap((route) =>
     route.kind === "loop" && route.to !== undefined ? [route.to] : [],

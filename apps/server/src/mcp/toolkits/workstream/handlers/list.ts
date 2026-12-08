@@ -13,13 +13,14 @@ import type {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";
 import * as Orchestrator from "../../../../orchestration-v2/Orchestrator.ts";
 import { piSessionPathOf } from "../../../../loom/prompt/childPrompt.ts";
 import type { WorkstreamCaller } from "../authorisation.ts";
 import type { LoomToolInput } from "../defs.ts";
-import { renderWorkstreamList } from "../render.ts";
+import { checkoutDiffers, renderWorkstreamList } from "../render.ts";
 import { asToolError, requireShell } from "./shared.ts";
 
 const flatten = (tasks: ReadonlyArray<LoomGoalTask>): ReadonlyArray<LoomGoalTask> =>
@@ -98,14 +99,31 @@ export const workstreamList = Effect.fn("LoomToolkit.workstreamList")(function* 
   input: LoomToolInput<"workstream_list">,
   caller: WorkstreamCaller,
 ) {
+  const callerShell = yield* requireShell(caller.threadId);
   const { threads, sessionPaths, anchorTexts } = yield* asToolError(
-    workstreamTreeView(yield* requireShell(caller.threadId), { lean: input.detail !== "full" }),
+    workstreamTreeView(callerShell, { lean: input.detail !== "full" }),
+  );
+  const fs = yield* FileSystem.FileSystem;
+  // Only checkouts other than the caller's are named, so only those are looked for on disk.
+  const missingCheckouts = new Set(
+    yield* Effect.filter(
+      threads.filter((thread) => checkoutDiffers(thread, callerShell)),
+      (thread) =>
+        thread.worktreePath === null
+          ? Effect.succeed(false)
+          : Effect.map(
+              fs.exists(thread.worktreePath).pipe(Effect.orElseSucceed(() => true)),
+              (exists) => !exists,
+            ),
+      { concurrency: 8 },
+    ).pipe(Effect.map((missing) => missing.map((thread) => thread.id))),
   );
   return renderWorkstreamList({
     callerId: caller.threadId,
     threads,
     sessionPaths,
     anchorTexts,
+    missingCheckouts,
     ...(input.detail === undefined ? {} : { detail: input.detail }),
   });
 });
