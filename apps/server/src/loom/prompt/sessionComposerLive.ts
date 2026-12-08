@@ -24,6 +24,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../../config.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
@@ -150,6 +151,7 @@ export const makeLoomSessionComposer = Effect.gen(function* () {
   const extensionPath = yield* LoomExtensionPath;
   const identityDir = loomPaths(config).workstreamLaunchIdentityDir;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const sql = yield* SqlClient.SqlClient;
   const gitShimDir = yield* materializeGitShim(
     (yield* Path.Path).join(config.providerStatusCacheDir, "loom-bin"),
   );
@@ -204,6 +206,36 @@ export const makeLoomSessionComposer = Effect.gen(function* () {
     } satisfies LaunchIdentityRecord;
   });
 
+  /** Whether the thread already names a session file, so this home did not create it. */
+  const hasRecordedSession = (threadId: ThreadId) =>
+    sql<{ readonly recorded: number }>`
+      SELECT EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_provider_threads
+        WHERE thread_id = ${threadId}
+          AND json_extract(payload_json, '$.nativeThreadRef.nativeId') LIKE '/%'
+      ) OR EXISTS (
+        SELECT 1 FROM loom_legacy_imports
+        WHERE thread_id = ${threadId} AND session_path IS NOT NULL
+      ) AS recorded
+    `.pipe(Effect.map((rows) => rows[0]?.recorded === 1));
+
+  /**
+   * The record as written for this thread: a source's adoption mark is the source's, so it is
+   * dropped; the thread keeps its own, set on its first record in this home when it already had a
+   * session (`adoptedSession`).
+   */
+  const ownAdoption = Effect.fn("sessionComposerLive.ownAdoption")(function* (
+    thread: OrchestrationV2AppThread,
+    own: Option.Option<LaunchIdentityRecord>,
+    record: LaunchIdentityRecord,
+  ) {
+    const { adoptedSession: _, ...rest } = record;
+    const adopted = Option.isSome(own)
+      ? own.value.adoptedSession === true
+      : yield* hasRecordedSession(thread.id);
+    return adopted ? { ...rest, adoptedSession: true } : rest;
+  });
+
   /**
    * Own record → the fork source's record verbatim → a fresh composition; the first one is written.
    * A replayed record serves the fork's first launch only. The source is a `forkFrom` child's
@@ -224,11 +256,11 @@ export const makeLoomSessionComposer = Effect.gen(function* () {
           threadId: thread.id,
           sourceThreadId: author,
         });
-      const record: LaunchIdentityRecord = {
+      const record = yield* ownAdoption(thread, yield* readLaunchIdentity(identityDir, thread.id), {
         ...source.value,
         env: { ...source.value.env, [LOOM_QUERY_FORK_ENV]: "1" },
         replayedFrom: author,
-      };
+      });
       // Written so the session-profile route serves the author's tools as this thread's.
       yield* writeLaunchIdentity(identityDir, thread.id, record);
       return record;
@@ -254,9 +286,13 @@ export const makeLoomSessionComposer = Effect.gen(function* () {
         threadId: thread.id,
         sourceThreadId: forkFrom,
       });
-    const record = Option.isSome(source)
-      ? source.value
-      : yield* composeIdentity(thread, workstream, projectRoot, longShare);
+    const record = yield* ownAdoption(
+      thread,
+      own,
+      Option.isSome(source)
+        ? source.value
+        : yield* composeIdentity(thread, workstream, projectRoot, longShare),
+    );
     yield* writeLaunchIdentity(identityDir, thread.id, record);
     // loom: a composed (not replayed) identity's provenance; never worth failing a launch over.
     if (Option.isNone(source)) {

@@ -20,6 +20,12 @@ export const LaunchIdentityRecord = Schema.Struct({
   tools: Schema.Array(Schema.String),
   /** Set on a fork's first-launch replay of this source's record: valid for that launch only. */
   replayedFrom: Schema.optional(ThreadId),
+  /**
+   * Set when this home's first record for the thread came after its session already existed (a
+   * copied database relaunching another home's thread): the record then proves nothing about which
+   * home owns the thread's pi session files (`loom/deletedThreads/leftovers.ts`).
+   */
+  adoptedSession: Schema.optional(Schema.Boolean),
 });
 export type LaunchIdentityRecord = typeof LaunchIdentityRecord.Type;
 

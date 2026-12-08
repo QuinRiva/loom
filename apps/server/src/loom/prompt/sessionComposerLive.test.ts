@@ -15,6 +15,7 @@ import {
   GoalTaskId,
   HANDOFF_DRAFTER_ROLE,
   ProjectId,
+  ProviderDriverKind,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -386,6 +387,57 @@ it.layer(LoomOrchestratorTestLayer)("LoomSessionComposer", (it) => {
             (yield* stamps).map((stamp) => stamp.thread_id),
             [fork, source],
           );
+        }),
+      ),
+  );
+
+  it.effect(
+    "marks a thread's first record as adopted only when it already had a session, and a rewrite keeps the thread's own mark",
+    () =>
+      withComposer(0, (composer, identityDir) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const adopted = (threadId: ThreadId) =>
+            Effect.map(
+              Effect.flatMap(fs.readFileString(identityFile(identityDir, threadId)), decodeSidecar),
+              (record) => record.adoptedSession,
+            );
+          const withSession = (threadId: ThreadId) =>
+            seedRunningRun({
+              threadId,
+              driver: ProviderDriverKind.make("pi"),
+              nativeThreadId: `/sessions/--x--/2026-01-01T00-00-00-000Z_${threadId}.jsonl`,
+            });
+          const { threadId: fresh, projectId } = yield* seedRoot("adopt-fresh", tempCheckout());
+          yield* composer.compose(fresh);
+          assert.isUndefined(yield* adopted(fresh));
+
+          const { threadId: copied } = yield* seedRoot("adopt-copied", tempCheckout());
+          yield* withSession(copied);
+          yield* composer.compose(copied);
+          assert.isTrue(yield* adopted(copied));
+
+          // Forks replay the marked record on their first launch and rewrite it on the second.
+          const spawnFork = (name: string) =>
+            Effect.as(
+              spawnChild({
+                parentThreadId: fresh,
+                threadId: ThreadId.make(`thread:composer-adopt-${name}`),
+                projectId,
+                role: "researcher",
+                forkFromThreadId: copied,
+              }),
+              ThreadId.make(`thread:composer-adopt-${name}`),
+            );
+          const unmarked = yield* spawnFork("unmarked");
+          const marked = yield* spawnFork("marked");
+          yield* withSession(marked);
+          for (const launch of [1, 2]) {
+            yield* composer.compose(unmarked);
+            yield* composer.compose(marked);
+            assert.isUndefined(yield* adopted(unmarked), `launch ${launch}`);
+            assert.isTrue(yield* adopted(marked), `launch ${launch}`);
+          }
         }),
       ),
   );
