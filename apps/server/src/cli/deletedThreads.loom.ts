@@ -90,11 +90,11 @@ export const deletedThreadsCommand = Command.make("deleted-threads", {
             }),
         ),
         "",
-        `${"kept".padEnd(49)}${pad("items", 6)}${pad("bytes", 12)}`,
+        `${"kept".padEnd(66)}${pad("items", 6)}${pad("bytes", 12)}`,
         ...Object.entries(KEPT_REASONS).map(([reason, { label }]) => {
           const items = selection.kept.filter((item) => item.reason === reason);
           const kinds = [...new Set(items.map((item) => LEFTOVER_KINDS[item.kind]))].join(", ");
-          return `${`${label}${kinds === "" ? "" : ` (${kinds})`}`.padEnd(49)}${pad(items.length, 6)}${pad(sum(items), 12)}`;
+          return `${`${label}${kinds === "" ? "" : ` (${kinds})`}`.padEnd(66)}${pad(items.length, 6)}${pad(sum(items), 12)}`;
         }),
         ...(selection.kept.length === 0 ? [] : ["", "kept files and rows:"]),
         ...selection.kept.map(
