@@ -14,7 +14,8 @@ automation system. For native mobile testing, use
 
 Reuse this task's healthy dev server. Otherwise run `vp run dev` from the
 repository root and retain its terminal session. Use the worktree's ignored
-`.t3` state and read the actual ports and pairing URL from the dev-runner output.
+`.t3` state and read the actual ports, `baseDir` and pairing URL from the
+dev-runner output; CLI commands need `--base-dir <baseDir>` to find the server. <!-- loom: dev-instance home -->
 Never run against `~/.t3/userdata` or set `VITE_HTTP_URL` or `VITE_WS_URL`.
 
 Test with meaningful project and thread data. Read
@@ -30,7 +31,7 @@ through the real adapter and orchestration. Its models are scenarios:
 Press `Ctrl+Alt+Shift+R` for a picker (GNOME takes that key for screen
 recording), call `window.t3dev.replay("showcase")`
 with `preview_evaluate`, or run
-`node apps/server/src/bin.ts thread start --base-dir .t3 --provider devReplay --model showcase <project> "go"`.
+`node apps/server/src/bin.ts thread start --base-dir <baseDir> --provider devReplay --model showcase <project> "go"`.
 When the test needs real provider behavior, use that provider's cheapest
 model, such as Haiku for Claude or Luna for Codex.
 
@@ -44,8 +45,8 @@ Stop verification and explain the blocker only if the tools are absent or
 
 Navigate to the complete startup pairing URL once with
 `preview_navigate`, then use `preview_snapshot` and T3's interaction tools.
-If the token was consumed or expired, run `node apps/server/src/bin.ts pair`
-for a fresh one. Keep using the same tab.
+If the token was consumed or expired, run
+`node apps/server/src/bin.ts pair --base-dir <baseDir>` for a fresh one. Keep using the same tab.
 
 ## Verify and retain
 
