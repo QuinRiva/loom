@@ -203,8 +203,8 @@ The lint stage includes the duplicate `<ReviewChoice itemId>` check, and the
 render stage prints the block types that mounted; confirm every
 `<ReviewChoice>` is there. Fix all `error` findings and read each `warning`.
 Exit code 0 means the recap compiles and renders, so it will display in-app.
-`--out --png` writes the rendered page and PNG slices of it beside the recap,
-for you to `read` and look at (§10 of `document-quality.md`).
+`--out --png` writes the rendered page and PNG slices of it beside the recap;
+§10 of `document-quality.md` says which slices to `read` and look at.
 
 A reader reporting the recap as broken (JSX shown as literal escaped text)
 after a passing check is seeing the plain markdown fallback: a view or

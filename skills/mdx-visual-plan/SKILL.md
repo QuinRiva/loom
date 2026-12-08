@@ -240,7 +240,7 @@ canvas ids, ragged tables and sanitiser-stripped HTML degrade silently. Fix
 all `error` findings; read each `warning` and fix it unless the degradation is
 intended. Exit code 0 means the document compiles and renders, so it will
 display in-app. `--out --png` also writes the rendered page and PNG slices of
-it beside the plan, for you to `read` and look at. How, why they sit beside
+it beside the plan. Which slices to `read` and look at, why they sit beside
 the document, and what the page cannot show (a `<Mermaid>` draws only
 in-app) is §10 of `document-quality.md`.
 

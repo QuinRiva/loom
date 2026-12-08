@@ -171,14 +171,13 @@ prose is an MDX compile error that kills the whole rendered document, and an
 unknown tag or invalid props show an error card in place. Fix all `error`
 findings and read each `warning`. Exit code 0 means the document compiles
 and renders, so it will display in-app. `--out --png` writes the rendered
-page and PNG slices of it beside the explainer, for you to `read` and look
-at (§10 of `document-quality.md`, which also says what the page cannot show:
-a `<Mermaid>` draws only in-app). For this genre the look matters more than
-most, since a figure that does not read is the explanation failing. So when
-the diagram is the one thing you cannot see, the mental model is safer as the
-cards or `<Steps>` ladder the page can check. Any `<Mermaid>` is kept to the
-few-node, short-label shape, with the sentence under it standing in for the
-picture.
+page and PNG slices of it beside the explainer (§10 of `document-quality.md`
+says which slices to `read` and look at, and what the page cannot show: a
+`<Mermaid>` draws only in-app). In this genre a figure that does not read is
+the explanation failing. So when the diagram is the one thing you cannot see,
+the mental model is safer as the cards or `<Steps>` ladder the page can
+check. Any `<Mermaid>` is kept to the few-node, short-label shape, with the
+sentence under it standing in for the picture.
 
 A reader reporting the document as broken (JSX shown as literal escaped text)
 after a passing check is seeing the plain markdown fallback: a view or
