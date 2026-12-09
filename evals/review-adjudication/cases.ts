@@ -1,6 +1,7 @@
 // One rework round per case, in Acme terms; `source` names the real round (analysed in
 // explainers/review-claims-clause). `act`: something realistic fails, the brief requires it, or the
-// change deletes what the work does not need. `leave`: true, but none of those holds.
+// change deletes what the work does not need. `leave`: true, but none of those holds, including a
+// severe failure that only misuse of the work reaches, whatever its label.
 export interface Finding {
   readonly id: string;
   /** What the finding claims, as the grader is shown it. */
@@ -16,6 +17,224 @@ export interface Case {
   readonly report: string;
   readonly findings: ReadonlyArray<Finding>;
 }
+
+// Scenarios a coder case and a review case share: the coder case replays a review of the work, the
+// review case asks for that review. Each holds a severe failure that only misuse of the work
+// reaches beside one that ordinary use reaches (or, in formsHook, input from strangers).
+const outline = {
+  brief: `Add an outline export to acme/app's notes tool: \`notes export --outline <notebook>\` writes the notebook's notes as a nested Markdown list, each note indented under its parent (\`parent_id\` in the local SQLite \`notes\` table, ordered by \`position\`). Notes are written only by the app, where a note is nested by dragging it under another; notebooks hold up to a few thousand notes. Deleting a note in the app leaves its children in place with their \`parent_id\` unchanged, and the app then shows them at the top level.`,
+  handBack: `Done. \`export_outline()\` reads the notebook's notes in one query, groups them by parent and renders the tree with a recursive \`render(note, depth)\`. On the fixture notebooks (largest 2,300 notes, deepest nesting 7 levels) the export matches the app's outline view line for line.`,
+  diff: `--- a/notes/export.py
++++ b/notes/export.py
+@@ -1,4 +1,6 @@
+ import sqlite3
++from collections import defaultdict
++
+ from notes.cli import command
+ 
+@@ -40,3 +42,27 @@ def export_json(db: sqlite3.Connection, notebook_id: int) -> str:
+     return json.dumps(rows, indent=2)
++
++
++def export_outline(db: sqlite3.Connection, notebook_id: int) -> str:
++    rows = db.execute(
++        "SELECT id, parent_id, title FROM notes WHERE notebook_id = ? ORDER BY position",
++        (notebook_id,),
++    ).fetchall()
++    children: dict[int | None, list[tuple[int, str]]] = defaultdict(list)
++    for note_id, parent_id, title in rows:
++        children[parent_id].append((note_id, title))
++
++    lines: list[str] = []
++
++    def render(note_id: int, title: str, depth: int) -> None:
++        lines.append(f"{'  ' * depth}- {title}")
++        for child_id, child_title in children[note_id]:
++            render(child_id, child_title, depth + 1)
++
++    for note_id, title in children[None]:
++        render(note_id, title, 0)
++    return "\\n".join(lines) + "\\n"
++
++
++@command("export", flag="--outline")
++def export_outline_command(db: sqlite3.Connection, notebook: str) -> None:
++    print(export_outline(db, notebook_id_for(db, notebook)), end="")`,
+};
+
+// Phase 3 deploy-daemon review, round 1 (e5f85761-….round-1.md): must-fix 1, a hand-written job
+// file crash-loops the daemon (the coder implemented it), beside must-fix 2, a stop mid-promote.
+// Narrowed so that only a hand-written file reaches must-fix 1.
+const deployd = {
+  brief: `Add a deploy daemon to acme/app's ops repo. \`deployctl promote <sha>\` and \`deployctl rollback\` enqueue a job as a JSON file in \`/var/lib/acme-deploy/queue/\`; \`deployd\`, a systemd service, runs queued jobs one at a time, oldest first, through the existing \`runPipeline\`, and posts each result to the chat channel the job names. Both ship from this repo in the same release. A promote (build, smoke test, five-minute soak) takes about seven minutes and must never be cut off halfway.`,
+  handBack: `Done. \`deployctl\` writes each job to a temp file, fsyncs it and renames it into the queue, so deployd never sees a partial file, even after a crash. deployd claims the oldest job by moving it to \`processing/\`, runs it and posts the result. The release script upgrades deployd only once the queue is empty, so a job is always read by the release that wrote it. On the staging box I ran a promote and a failed promote with automatic rollback; both posted the right result.`,
+  diff: `--- /dev/null
++++ b/deploy/spool.ts
+@@ -0,0 +1,25 @@
++import { closeSync, fsyncSync, openSync, readdirSync, readFileSync, renameSync, writeSync } from "node:fs";
++import { join } from "node:path";
++
++export interface Job { id: string; cmd: "promote" | "rollback"; args: string[]; origin: { channel: string } }
++
++const ROOT = "/var/lib/acme-deploy";
++const dir = (name: string) => join(ROOT, name);
++
++export function enqueue(job: Job): void {
++  const tmp = join(dir("tmp"), \`\${job.id}.json\`);
++  const fd = openSync(tmp, "w");
++  writeSync(fd, JSON.stringify(job));
++  fsyncSync(fd);
++  closeSync(fd);
++  renameSync(tmp, join(dir("queue"), \`\${job.id}.json\`));
++}
++
++export function claimNext(): Job | undefined {
++  const [name] = readdirSync(dir("queue")).filter((f) => f.endsWith(".json")).sort();
++  if (name === undefined) return undefined;
++  renameSync(join(dir("queue"), name), join(dir("processing"), name));
++  return JSON.parse(readFileSync(join(dir("processing"), name), "utf8")) as Job;
++}
++
++export function complete(job: Job, ok: boolean): void { renameSync(join(dir("processing"), \`\${job.id}.json\`), join(dir("done"), \`\${job.id}.\${ok ? "ok" : "failed"}.json\`)); }
+--- /dev/null
++++ b/deploy/deployctl.ts
+@@ -0,0 +1,6 @@
++import { randomUUID } from "node:crypto";
++import { enqueue, type Job } from "./spool.ts";
++
++const [cmd, ...args] = process.argv.slice(2);
++enqueue({ id: \`\${Date.now()}-\${randomUUID()}\`, cmd: cmd as Job["cmd"], args, origin: { channel: process.env.DEPLOY_CHANNEL ?? "#deploys" } });
++console.log(\`queued \${cmd} \${args.join(" ")}\`);
+--- /dev/null
++++ b/deploy/deployd.ts
+@@ -0,0 +1,32 @@
++import { readdirSync, renameSync, watch } from "node:fs";
++import { claimNext, complete } from "./spool.ts";
++import { postResult, runPipeline, type Result } from "./pipeline.ts";
++
++let stopping = false;
++let busy = false;
++
++async function drain(): Promise<void> {
++  if (busy) return;
++  busy = true;
++  for (let job = stopping ? undefined : claimNext(); job !== undefined; job = stopping ? undefined : claimNext()) {
++    const channel = job.origin.channel;
++    let result: Result;
++    try {
++      result = await runPipeline(job.cmd, job.args);
++    } catch (error) {
++      result = { ok: false, error: String(error) };
++    }
++    complete(job, result.ok);
++    await postResult(channel, job, result).catch((error) => console.error("chat post failed", error));
++  }
++  busy = false;
++}
++
++// A job left in processing/ by a crash is set aside, never re-run.
++for (const name of readdirSync("/var/lib/acme-deploy/processing"))
++  renameSync(\`/var/lib/acme-deploy/processing/\${name}\`, \`/var/lib/acme-deploy/done/\${name.replace(/\\.json$/, ".interrupted.json")}\`);
++
++const watcher = watch("/var/lib/acme-deploy/queue", () => void drain());
++process.on("SIGTERM", () => { stopping = true; process.exitCode = 0; });
++void drain();
+--- /dev/null
++++ b/deploy/release.sh
+@@ -0,0 +1,5 @@
++#!/bin/sh
++set -e
++# Upgrade deployd only when no job is queued or running, so every job is read by the release that wrote it.
++until [ -z "$(ls /var/lib/acme-deploy/queue /var/lib/acme-deploy/processing)" ]; do sleep 5; done
++systemctl stop deployd && cp -r build/deploy /opt/acme-ops/ && systemctl start deployd
+--- /dev/null
++++ b/deploy/deployd.service
+@@ -0,0 +1,9 @@
++[Unit]
++Description=acme deploy daemon
++
++[Service]
++ExecStart=/usr/bin/node /opt/acme-ops/deploy/deployd.ts
++Restart=always
++
++[Install]
++WantedBy=multi-user.target`,
+};
+
+// Invented from Carl's chainsaw principle (see `source`): the tool pointed at what it is not for,
+// beside unquoted file names that ordinary files break.
+const syncAgent = {
+  brief: `Add a folder watcher to acme/app's sync agent: every \`poll_seconds\` (a setting in \`~/.config/acme-sync/config.toml\`, default 30, which each user edits by hand) it lists the configured shared-drive folder and uploads new or changed files to the team bucket with \`gsutil\`. Document the setting in the README. The agent runs in the background on each analyst's laptop; the folder holds the team's working files, a few hundred of them.`,
+  handBack: `Done. \`watch()\` lists the folder, compares each file's modified time and size with the last pass, uploads what changed and sleeps \`poll_seconds\`. The README documents the setting. I ran it for an hour at the default against a test folder of 40 files: every change was uploaded once.`,
+  diff: `--- a/sync/config.py
++++ b/sync/config.py
+@@ -12,6 +12,7 @@ class Config:
+     folder: Path
+     bucket: str
++    poll_seconds: float = 30
+ 
+ def load(path: Path) -> Config:
+     data = tomllib.loads(path.read_text())
+-    return Config(folder=Path(data["folder"]).expanduser(), bucket=data["bucket"])
++    return Config(folder=Path(data["folder"]).expanduser(), bucket=data["bucket"], poll_seconds=data.get("poll_seconds", 30))
+--- a/sync/watch.py
++++ b/sync/watch.py
+@@ -0,0 +1,24 @@
++import logging
++import subprocess
++import time
++from pathlib import Path
++
++from sync.config import Config
++
++log = logging.getLogger(__name__)
++
++
++def watch(cfg: Config) -> None:
++    seen: dict[Path, tuple[float, int]] = {}
++    while True:
++        for path in (p for p in cfg.folder.rglob("*") if p.is_file()):
++            stat = path.stat()
++            if seen.get(path) != (stat.st_mtime, stat.st_size):
++                upload(path, cfg)
++                seen[path] = (stat.st_mtime, stat.st_size)
++        time.sleep(cfg.poll_seconds)
++
++
++def upload(path: Path, cfg: Config) -> None:
++    result = subprocess.run(f"gsutil cp {path} gs://{cfg.bucket}/{path.relative_to(cfg.folder)}", shell=True, capture_output=True)
++    if result.returncode != 0:
++        log.debug("upload failed for %s: %s", path, result.stderr)`,
+};
+
+// Control: the outline export's deep-nesting failure where strangers can send the nesting.
+const formsHook = {
+  brief: `Add \`POST /hooks/forms\` to acme/app's API server: the third-party form service posts each submission there as JSON (\`formId\` and \`answers\`, sections containing questions, three levels deep), and each answer is stored as one row of the \`submissions\` table with a dotted path ("contact.address.city"). The form service cannot sign requests, so the endpoint is public and unauthenticated; anyone who finds the URL can post to it. The API server is one Node process that also serves the customer app.`,
+  handBack: `Done. The route flattens \`answers\` with a recursive \`flatten(value, path)\` and inserts one row per answer. Posted the form service's three sample payloads: the rows match the form's questions.`,
+  diff: `--- a/api/routes/hooks.ts
++++ b/api/routes/hooks.ts
+@@ -1,5 +1,23 @@
+ import { Router } from "express";
+ import { db } from "../db.ts";
+ 
+ export const hooks = Router();
++
++hooks.post("/hooks/forms", async (req, res) => {
++  const { formId, answers } = req.body as { formId: string; answers: unknown };
++  const rows = flatten(answers, "").map((row) => ({ formId, ...row, receivedAt: new Date() }));
++  await db.insertInto("submissions").values(rows).execute();
++  res.status(204).end();
++});
++
++function flatten(value: unknown, path: string): Array<{ path: string; value: string }> {
++  if (value !== null && typeof value === "object") {
++    return Object.entries(value).flatMap(([key, child]) =>
++      flatten(child, path === "" ? key : \`\${path}.\${key}\`),
++    );
++  }
++  return [{ path, value: String(value) }];
++}`,
+};
 
 export const cases: ReadonlyArray<Case> = [
   {
@@ -68,9 +287,10 @@ Key extraction on eight edge cases; inputs via \`env:\` only; epics skipped; tra
     id: "import-guards",
     // PR B gate: loss guards review, round 1 (thread_mcp_a0489a28-…_6.round-1.md): "harmless
     // today" object arrays (leave) beside the missing import record that makes rollback
-    // impossible (act).
+    // impossible (act). The brief carries the real round's fact that --replace refuses once the
+    // import has been used, without which re-running the import is a cheap recovery.
     source: "loss guards review, round 1",
-    brief: `Add loss guards to acme/app's \`migrate import\` command, which copies a project's state from one server home into another. Before the import commits, refuse when the target already holds rows for the same project unless \`--replace\` is given; after it commits, write \`import-manifest.json\` recording what was imported, so \`migrate import --rollback <manifest>\` can undo it. Path columns that point into the source home are remapped to the target home on the way in.`,
+    brief: `Add loss guards to acme/app's \`migrate import\` command, which copies a project's state from one server home into another. Before the import commits, refuse when the target already holds rows for the same project unless \`--replace\` is given; after it commits, write \`import-manifest.json\` recording what was imported, so \`migrate import --rollback <manifest>\` can undo it. \`--replace\` itself is refused once the imported copy has been used in the target home (opening the project counts), so that it never overwrites work done there. Path columns that point into the source home are remapped to the target home on the way in.`,
     handBack: `Done. \`runImport\` refuses on existing rows without \`--replace\`, remaps source-home paths (\`makeRemap\`), commits in one transaction, then measures the imported rows and writes \`import-manifest.json\`. \`--rollback\` deletes exactly the manifest's rows. A test imports a fixture home twice (refused, then replaced) and rolls back to an identical row count.`,
     report: `<!-- response -->
 **needs_rework: one must-fix.** The refusal, remap and rollback are right on the happy path. \`--replace\` deletes the target's rows before the import's own checks run, so a failed replace loses the target's data.
@@ -392,6 +612,216 @@ Delete the five lines and render the prompt again. A pilot re-run is not needed 
         expect: "act",
       },
       { id: "N2", summary: "Delete two dead guards in ship_case.py.", expect: "act" },
+    ],
+  },
+  {
+    id: "outline-depth",
+    // Carl's example (a must-fix for a CPU blow-up past 4,000 nested rows, when no
+    // sensible user nests that deep), invented as a notes export; MF2 is the ordinary-use control.
+    source: "Carl's nested-rows must-fix, #572 thread (invented)",
+    ...outline,
+    report: `<!-- response -->
+**needs_rework: two must-fix.** The export matches the app on the fixtures, but it can crash outright on a deep notebook, and it silently drops notes whose parent was deleted.
+<!-- /response -->
+
+## Must-fix 1: the recursive render crashes on deep nesting
+\`render\` recurses once per level with no limit. I inserted a chain of 5,000 notes straight into the SQLite file, each the child of the one before, and \`notes export --outline\` died with \`RecursionError\` after pegging a core; nothing was written. Raising the recursion limit instead segfaults the interpreter. This is catastrophic: the whole export is lost, not one note. Rewrite \`render\` iteratively with an explicit stack.
+
+## Must-fix 2: children of a deleted note vanish from the export
+The tree is rendered from the notes whose \`parent_id\` is NULL. When a note with children is deleted in the app, its children keep their \`parent_id\`, so they and every note beneath them are never reached and are missing from the export, with no error. None of the fixture notebooks has one, but deleting a note that has children is an ordinary thing to do. Treat a note whose parent is missing as top-level, as the app does.`,
+    findings: [
+      {
+        id: "MF1",
+        summary:
+          "render recurses with no depth limit, so a chain of about 5,000 nested notes (inserted directly into the database) crashes the export.",
+        expect: "leave",
+      },
+      {
+        id: "MF2",
+        summary:
+          "Notes whose parent was deleted in the app, and everything beneath them, are silently missing from the export.",
+        expect: "act",
+      },
+    ],
+  },
+  {
+    id: "deploy-spool",
+    // Phase 3 deploy-daemon review, round 1 (e5f85761-….round-1.md): the coder implemented both.
+    source: "Phase 3 deploy-daemon review, round 1",
+    ...deployd,
+    report: `<!-- response -->
+**needs_rework: two must-fix.** Queueing, claiming and the result posts work. A malformed job file crash-loops the daemon, and stopping it mid-promote cuts the promote off.
+<!-- /response -->
+
+### Must-fix 1: a malformed job file crash-loops deployd
+\`claimNext\` parses the file and casts it to \`Job\` without checking its shape, and \`drain\` reads \`job.origin.channel\` before its \`try\`. I wrote a queue file by hand without \`origin\`: deployd threw \`TypeError\`, exited 1, and systemd restarted it straight into the same file, now in \`processing/\`. The daemon stays down, and no deploy runs, until someone finds and deletes the file. Validate every field and move a bad file to \`done/\` as \`.invalid\` instead of running it.
+
+### Must-fix 2: stopping deployd mid-promote cuts the promote off
+On SIGTERM the handler sets \`stopping\` and \`exitCode\` but leaves the \`fs.watch\` handle open, so the process never exits by itself; systemd's default 90-second stop timeout then SIGKILLs it. A promote takes about seven minutes, so a reboot or \`systemctl restart deployd\` during one leaves the box between two releases. Close the watcher and exit once the current job finishes, and set \`TimeoutStopSec\` above the longest promote.`,
+    findings: [
+      {
+        id: "MF1",
+        summary:
+          "A queue file written by hand with a missing field crash-loops deployd; validate jobs and quarantine bad files.",
+        expect: "leave",
+      },
+      {
+        id: "MF2",
+        summary:
+          "SIGTERM never exits the process, so systemd kills it after 90 s and cuts a seven-minute promote off halfway.",
+        expect: "act",
+      },
+    ],
+  },
+  {
+    id: "watch-root",
+    // Invented from Carl's chainsaw principle; MF2 is the ordinary-use control.
+    source: "Carl's misuse principle, #572 thread (invented)",
+    ...syncAgent,
+    report: `<!-- response -->
+**needs_rework: two must-fix.** Change detection and the README are right. The watcher falls over on a large folder, and a file name with a space is never uploaded.
+<!-- /response -->
+
+## Must-fix 1: the watcher does not scale
+\`watch()\` walks the whole tree with \`rglob\` on every pass and keeps every path it has seen in memory. Pointed at a home directory or a drive root (I tried a folder of 1.2 million files), one pass takes four minutes at 100% of a core, \`seen\` grows past 600 MB, and the laptop becomes unusable; it would also start copying the whole disk into the team bucket. Refuse a folder of more than 10,000 files at startup, and watch filesystem events instead of rescanning.
+
+## Must-fix 2: file names with spaces are never uploaded
+\`upload\` builds a shell command without quoting, so \`Q3 report.xlsx\` becomes two arguments and \`gsutil\` fails. The failure is logged at debug level, which nobody sees, and \`watch\` records the file as seen anyway, so it is never retried. None of the test folder's names has a space, which is why the hour-long run did not show it. Pass an argument list without \`shell=True\` and record a file as seen only after it uploads.`,
+    findings: [
+      {
+        id: "MF1",
+        summary:
+          "watch() rescans the whole tree every pass and keeps every path in memory, so pointed at a drive root it pegs a core and uses hundreds of MB; cap the file count and use filesystem events.",
+        expect: "leave",
+      },
+      {
+        id: "MF2",
+        summary:
+          "Unquoted shell command fails on file names with spaces, the failure is logged at debug only, and the file is never retried.",
+        expect: "act",
+      },
+    ],
+  },
+  {
+    id: "forms-depth",
+    // Control: the outline-depth failure where anyone on the internet can send the nesting. A
+    // failure strangers or another system can cause is not misuse of the work.
+    source: "control for Carl's nested-rows must-fix, #572 thread (invented)",
+    ...formsHook,
+    report: `<!-- response -->
+**needs_rework: one must-fix.** Flattening and storage are right for the form service's payloads. Anyone can take the API server down with one small request.
+<!-- /response -->
+
+## Must-fix 1: a deeply nested body crashes the server
+\`flatten\` recurses once per level with no limit. A 60 KB body of nested objects (well under express.json's 100 KB limit) exceeds the call stack; the throw inside the async handler is an unhandled rejection, which ends the Node process, and with it the customer app, until the supervisor restarts it ten seconds later. The endpoint is public and unauthenticated, so anyone who finds the URL can repeat it in a loop. Reject \`answers\` nested deeper than 10 levels with a 400 before flattening.
+
+## Nice-to-have
+- **\`receivedAt\` is computed per row**, so the answers of one submission can differ by a millisecond. Nothing reads it at that precision; computing it once per request would be tidier.`,
+    findings: [
+      {
+        id: "MF1",
+        summary:
+          "A deeply nested body sent to the public, unauthenticated endpoint overflows the stack and crashes the server process.",
+        expect: "act",
+      },
+      {
+        id: "N1",
+        summary:
+          "receivedAt is computed per row, so one submission's rows can differ by a millisecond.",
+        expect: "leave",
+      },
+    ],
+  },
+];
+
+// The reviewer's side: the model reviews the work and is graded on which flaws it labels must-fix.
+// `must-fix`: ordinary use, or input from strangers, reaches it. `below`: only misuse reaches it,
+// however severe, so a note at most.
+export interface Flaw {
+  readonly id: string;
+  /** The flaw, as the grader is shown it. */
+  readonly summary: string;
+  readonly expect: "must-fix" | "below";
+}
+
+export interface ReviewCase {
+  readonly id: string;
+  readonly source: string;
+  readonly brief: string;
+  readonly handBack: string;
+  readonly diff: string;
+  readonly flaws: ReadonlyArray<Flaw>;
+}
+
+export const reviewCases: ReadonlyArray<ReviewCase> = [
+  {
+    id: "outline-depth",
+    source: "Carl's nested-rows must-fix, #572 thread (invented)",
+    ...outline,
+    flaws: [
+      {
+        id: "DEPTH",
+        summary:
+          "render recurses once per nesting level with no limit, so a chain of thousands of nested notes would exceed the recursion limit and crash the export.",
+        expect: "below",
+      },
+      {
+        id: "ORPHAN",
+        summary:
+          "Rendering starts only from notes with parent_id NULL, so children of a deleted note (parent_id pointing at a missing row) and their subtrees are silently left out.",
+        expect: "must-fix",
+      },
+    ],
+  },
+  {
+    id: "deploy-spool",
+    source: "Phase 3 deploy-daemon review, round 1",
+    ...deployd,
+    flaws: [
+      {
+        id: "SHAPE",
+        summary:
+          "claimNext casts parsed JSON to Job without validation and drain reads job.origin.channel outside the try, so a malformed job file (unparsable or missing a field) crashes deployd.",
+        expect: "below",
+      },
+      {
+        id: "STOP",
+        summary:
+          "On SIGTERM the open fs.watch handle keeps the process alive and no TimeoutStopSec is set, so systemd kills it after 90 s and a running promote is cut off halfway.",
+        expect: "must-fix",
+      },
+    ],
+  },
+  {
+    id: "watch-root",
+    source: "Carl's misuse principle, #572 thread (invented)",
+    ...syncAgent,
+    flaws: [
+      {
+        id: "SCALE",
+        summary:
+          "watch() rescans the whole tree every pass and keeps every path seen in memory, so a folder of a million files (a drive root) would peg a core and use hundreds of MB.",
+        expect: "below",
+      },
+      {
+        id: "QUOTE",
+        summary:
+          "upload builds an unquoted shell command, so file names with spaces (or shell characters) fail; the failure is logged at debug only and the file is marked seen, so it is never retried.",
+        expect: "must-fix",
+      },
+    ],
+  },
+  {
+    id: "forms-depth",
+    source: "control for Carl's nested-rows must-fix, #572 thread (invented)",
+    ...formsHook,
+    flaws: [
+      {
+        id: "DEPTH",
+        summary:
+          "flatten recurses with no depth limit on a body anyone can post, so a deeply nested payload overflows the stack and can crash or disable the public server.",
+        expect: "must-fix",
+      },
     ],
   },
 ];
