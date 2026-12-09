@@ -24,8 +24,11 @@ native/**/target/
 .pnpm-store/
 __pycache__/
 .DS_Store
-# A dev server's home and the setup script's marker; the rest of .t3/ is agents' scratch.
-/.t3/dev-instances/
+# A dev server's own state and the setup script's marker. The rest of .t3/ is agents' scratch,
+# and a dev server's worktrees/ may hold checkouts of real repositories.
+/.t3/dev-instances/*/userdata/
+/.t3/dev-instances/*/caches/
+/.t3/dev-instances/*/usage-host-id
 /.t3/caches/
 /.t3/setup-done
 /.t3/setup-failed

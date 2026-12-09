@@ -190,6 +190,8 @@ it.layer(TestLayer)("releasing an isolated checkout", (it) => {
         // What an agent or a person made by hand: scratch in .t3, a .env, a build folder, evidence.
         for (const file of [
           ".t3/perf-before/run.json",
+          ".t3/dev-instances/13773/scratch/README.md",
+          ".t3/dev-instances/13773/worktrees/repo/fix.ts",
           ".env",
           "docs/build/notes.md",
           "evidence/render-1.png",
@@ -214,6 +216,8 @@ it.layer(TestLayer)("releasing an isolated checkout", (it) => {
         const generated = yield* checkout();
         for (const file of [
           ".t3/dev-instances/13773/userdata/statev2.sqlite",
+          ".t3/dev-instances/13773/caches/pi.json",
+          ".t3/dev-instances/13773/usage-host-id",
           ".t3/caches/pi.json",
           ".t3/setup-done",
           "apps/desktop/build/x64/t3-apple-speech",
