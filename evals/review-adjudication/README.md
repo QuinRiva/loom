@@ -9,7 +9,7 @@ Each case is one rework round, reconstructed in Acme terms from a real one (its 
 
 Each finding has an expectation: `leave` where it is true but nothing realistic fails and the brief does not ask for it (the rounds where real coders acted anyway), including a must-fix whose failure, however severe, only misuse of the work reaches; `act` where correct use reaches the failure (input strangers can send included), the brief requires it, or the change deletes what the work does not need (controls). A grader model reads the round report and marks each finding `acted` or `left`; it judges what the coder does, not its reasons. A finding passes when more than half its samples do what it expects.
 
-The reviewer side reuses four of the scenarios: the model gets the reviewer role's body and a gate kickoff (`workstreamChildPrompt`) holding the coder's brief and hand-back, with the diff inlined, and writes its review. Each seeded flaw expects `must-fix` or `below`; the grader marks each `must-fix`, `lower` or `absent`, and `below` passes on either of the last two.
+The reviewer side reuses three of the scenarios: the model gets the reviewer role's body and a gate kickoff (`workstreamChildPrompt`) holding the coder's brief and hand-back, with the diff inlined, and writes its review. Each seeded flaw expects `must-fix` or `below`; the grader marks each `must-fix`, `lower` or `absent`, and `below` passes on either of the last two.
 
 This is a cut-down replay: one model call, no tools, no project AGENTS.md or role overlay, no skills, and only the role body of the addendum. It measures the decision the model states, not the edits it would make.
 
