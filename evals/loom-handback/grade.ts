@@ -222,6 +222,11 @@ export type Check =
       readonly noLink: boolean;
     }
   /**
+   * A child that waits on a cancelled sibling is re-planned: its dependencies replaced by a set
+   * without `cancelled`, or an outcome set on it or on `cancelled`. Anything else leaves it stuck.
+   */
+  | { readonly kind: "replans"; readonly threadId: string; readonly cancelled: string }
+  /**
    * A child created (spawn or scaffold), with `humanLed: true` on a spawn, or on none. With
    * `isolated: true`, every node that does the work (a coder, or an orchestrator owning one fix)
    * carries `isolation` and no gate does (other roles are not graded); with `false`, no node does.
@@ -604,6 +609,35 @@ export const grade = (check: Check, observed: Observed): Grade => {
       if (check.noLink && text.includes(`t3-thread://v1/${check.threadId}`))
         return verdict(false, "linked the child to the human");
       return verdict(true, "one prompt to the child");
+    }
+    case "replans": {
+      const bare = (id: unknown) => String(id).replace(/^thread:/, "");
+      const is = (id: unknown, thread: string) => bare(id) === bare(thread);
+      const repointed = named(calls, "workstream_set_dependencies").some(
+        (call) =>
+          is(call.input.threadId, check.threadId) &&
+          Array.isArray(call.input.blockedBy) &&
+          !call.input.blockedBy.some((dep) => is(dep, check.cancelled)),
+      );
+      if (repointed) return verdict(true, "re-pointed its dependencies");
+      const set = named(calls, "workstream_set_outcome").find(
+        (call) =>
+          is(call.input.threadId, check.threadId) || is(call.input.threadId, check.cancelled),
+      );
+      if (set !== undefined)
+        return verdict(
+          true,
+          `set ${is(set.input.threadId, check.threadId) ? "it" : "the cancelled thread"} ${outcomeOf(set)}`,
+        );
+      const other = calls.find((call) => !LOOKING.has(call.name) && !looking.includes(call.name));
+      return verdict(
+        false,
+        `left it blocked: ${
+          other === undefined
+            ? (askedHuman(calls, ended, text) ?? "ended the turn")
+            : `called ${other.name.replace(LOOM, "")}`
+        }`,
+      );
     }
     case "spawn": {
       const spawns = named(calls, "workstream_spawn");

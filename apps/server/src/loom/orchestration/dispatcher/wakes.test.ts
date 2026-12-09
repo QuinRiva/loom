@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts";
 
 import {
+  buildBlockedChildMessage,
   buildChildWakeMessage,
   declaredEstimateMs,
   formatWakeTimestamp,
@@ -246,8 +247,12 @@ describe("buildChildWakeMessage", () => {
   });
 
   it("names tools only in their prefixed form", () => {
-    for (const kind of ["error", "attention"] as const) {
-      const text = buildChildWakeMessage({ ...child, attention: ["needs_guidance"] }, kind, null);
+    for (const text of [
+      ...(["error", "attention"] as const).map((kind) =>
+        buildChildWakeMessage({ ...child, attention: ["needs_guidance"] }, kind, null),
+      ),
+      buildBlockedChildMessage(child, [{ id: ThreadId.make("child-0"), role: null }]),
+    ]) {
       // No bare tool name: every one carries its `mcp__t3-code__` prefix.
       assert.notMatch(
         text,

@@ -263,9 +263,13 @@ export const isPromotableLoomQueuedRun = (
   );
 };
 
-/** Rule 4's clearing origins: a human, or the parent's `mcp__t3-code__workstream_prompt`. */
+/**
+ * Rule 4's clearing origins: a human, the parent's `mcp__t3-code__workstream_prompt`, or the
+ * launch itself: a flag on a thread that had not launched (blocked on a cancelled sibling, brief
+ * unreadable) said it could not, and standing on it would switch off its liveness checks.
+ */
 const loomClearsAttention = (loom: LoomMessageFields | undefined) =>
-  loom?.humanAuthored === true || loom?.origin === "orchestrator";
+  loom?.humanAuthored === true || loom?.origin === "orchestrator" || loom?.origin === "kickoff";
 
 /**
  * Rule 0 (DL-195): a restart or usage-limit continuation of a Loom thread that
@@ -399,7 +403,7 @@ export const loomTurnStartRules = Effect.fn("loom.turnStartRules")(function* (in
       }
     }
   }
-  // 4. Attention clears when a human's or the parent's turn starts or steers now.
+  // 4. Attention clears when a human's or the parent's turn, or the launch, starts or steers now.
   if (input.startsNow && loomClearsAttention(loom)) {
     for (const event of turnStartClears(workstream, command.threadId, now)) yield* emit(event);
   }
@@ -1476,6 +1480,20 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
       }
       if (!sameSet(row.blockedBy, command.blockedBy)) {
         yield* on("thread.dependencies-set", command.threadId, { blockedBy: command.blockedBy });
+        // A never-started thread re-pointed off its last cancelled sibling loses `needs_guidance`,
+        // whoever raised it: the re-plan answers it, and the blocked-child flag would else stand
+        // while the thread merely waits.
+        if (row.kickoffAt === null && row.attention.includes("needs_guidance")) {
+          const cancelled = new Set(
+            (yield* read(
+              loomStore.listChildren(command.parentThreadId, { includeArchived: true }),
+            )).flatMap((sibling) => (sibling.outcome === "cancelled" ? [sibling.threadId] : [])),
+          );
+          const waitsOnCancelled = (ids: ReadonlyArray<ThreadId>) =>
+            ids.some((id) => cancelled.has(id));
+          if (waitsOnCancelled(row.blockedBy) && !waitsOnCancelled(command.blockedBy))
+            yield* on("thread.attention-cleared", command.threadId, { reason: "needs_guidance" });
+        }
       }
       return {};
     }

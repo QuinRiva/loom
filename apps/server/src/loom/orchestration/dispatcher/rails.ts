@@ -58,6 +58,7 @@ import {
   terminalEpisodeKey,
 } from "./digest.ts";
 import {
+  buildBlockedChildMessage,
   buildChildWakeMessage,
   buildHeldHandbackMessage,
   reportItemFields,
@@ -324,6 +325,13 @@ const sendAttentionNotice = Effect.fn("loom.dispatcher.attentionNotice")(functio
   const id = attentionCommandId(child.threadId, reason, episode);
   if (yield* ctx.sent(id)) return;
   const report = yield* readReport(child.reportPath);
+  // The blocked-child rail's own flag, known by its receipt: any other `needs_guidance` reads as before.
+  const blockedOn =
+    reason !== "needs_guidance"
+      ? []
+      : yield* Effect.filter(cancelledBlockers(ctx, nodeOf(ctx, child)), (dep) =>
+          ctx.sent(blockedFlagId(dep, child.threadId)),
+        );
   const piggyback = piggybackFor(ctx, parentId);
   const held = reason === "awaiting_acceptance";
   // The held card carries no document chips: review comments on a document opened from it would
@@ -347,15 +355,17 @@ const sendAttentionNotice = Effect.fn("loom.dispatcher.attentionNotice")(functio
               },
               report,
             )
-          : buildChildWakeMessage(
-              {
-                ...child,
-                id: child.threadId,
-                lane: workstreamLane(nodeOf(ctx, child), ctx.nodesById),
-              },
-              reason === "error" ? "error" : "attention",
-              report,
-            )) + piggyback.text,
+          : blockedOn.length > 0
+            ? buildBlockedChildMessage({ id: child.threadId, role: child.role }, blockedOn)
+            : buildChildWakeMessage(
+                {
+                  ...child,
+                  id: child.threadId,
+                  lane: workstreamLane(nodeOf(ctx, child), ctx.nodesById),
+                },
+                reason === "error" ? "error" : "attention",
+                report,
+              )) + piggyback.text,
       payload: {
         kind: "notice",
         notice: "attention",
@@ -621,6 +631,22 @@ const blockMaySpeak = (
   return nowMs(ctx) - sinceMs >= BLOCK_SETTLE_MS && parentIdleOrPastGrace(ctx, parentId, sinceMs);
 };
 
+/** The cancelled siblings an unstarted child waits on: as the graph stands it can never start. */
+const cancelledBlockers = (ctx: PassContext, child: WorkstreamNode) =>
+  child.outcome !== null || child.kickoffAt !== null
+    ? []
+    : child.blockedBy
+        .flatMap((id) => ctx.nodesById.get(id) ?? [])
+        .filter(
+          (dep) =>
+            dep.outcome === "cancelled" &&
+            dep.outcomeEventId !== null &&
+            dep.parentThreadId === child.parentThreadId,
+        );
+/** The blocked-child flag's raise, one per cancel that blocks `childId`; its receipt marks the flag as this rail's. */
+const blockedFlagId = (dep: WorkstreamNode, childId: ThreadId) =>
+  `server:loom:wedged:${dep.outcomeEventId}:${childId}`;
+
 /**
  * A child that can never start, told once per episode when `blockMaySpeak` allows: the deadlock
  * notice when every unfinished child is stuck (not while one carries attention), else a
@@ -637,19 +663,12 @@ export const blockedChildRail: PassStep = {
       const stuck = fyiParent(ctx, parentId) ? deadlockedNodes(siblings, ctx.nodesById) : null;
       if (stuck === null) {
         for (const child of siblings) {
-          const unstarted = child.outcome === null && child.kickoffAt === null;
-          if (!unstarted || child.attention.includes("needs_guidance")) continue;
-          for (const dep of child.blockedBy.flatMap((id) => ctx.nodesById.get(id) ?? [])) {
-            if (
-              dep.outcome !== "cancelled" ||
-              dep.outcomeEventId === null ||
-              dep.parentThreadId !== parentId ||
-              !blockMaySpeak(ctx, parentId, [child, dep])
-            )
-              continue;
+          if (child.attention.includes("needs_guidance")) continue;
+          for (const dep of cancelledBlockers(ctx, child)) {
+            if (!blockMaySpeak(ctx, parentId, [child, dep])) continue;
             yield* ctx.dispatch("blocked-child", {
               type: "thread.attention.raise",
-              commandId: CommandId.make(`server:loom:wedged:${dep.outcomeEventId}:${child.id}`),
+              commandId: CommandId.make(blockedFlagId(dep, child.id)),
               threadId: child.id,
               createdAt: createdAt(ctx),
               reason: "needs_guidance",

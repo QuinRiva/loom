@@ -417,6 +417,29 @@ export const buildChildWakeMessage = (
 };
 
 /**
+ * The notice for a child the control plane flagged because it never started and waits on cancelled
+ * siblings: no human is involved, and only the parent's re-plan lets it start. Each way out it
+ * names is one the control plane honours for this state (`dispatcher.pass.test.ts`).
+ */
+export const buildBlockedChildMessage = (
+  child: { readonly id: ThreadId; readonly role: string | null },
+  cancelled: ReadonlyArray<{ readonly id: ThreadId; readonly role: string | null }>,
+): string => {
+  const name = (thread: (typeof cancelled)[number]) =>
+    `${thread.role ?? "sub-thread"} \`${thread.id}\``;
+  return [
+    WORKSTREAM_CONTROL_PLANE_MARKER,
+    "",
+    `Your Workstream sub-thread ${name(child)} has not started and cannot start as your graph stands: it waits on cancelled work (${cancelled.map(name).join(", ")}), and only a \`done\` dependency releases what waits on it. The control plane raised \`needs_guidance\` on it so the block is not missed. No person stopped it and it is not waiting for one: it waits for you to re-plan.`,
+    "",
+    "Which way out depends on whether its work is still wanted:",
+    "- Wanted without the cancelled work: `mcp__t3-code__workstream_set_dependencies` on it, naming everything it should still wait for and leaving the cancelled work out. That clears the flag, and it starts once those are `done`.",
+    "- Not wanted any more: cancel it (`mcp__t3-code__workstream_set_outcome` cancelled), which clears the flag.",
+    "- Wanted together with the cancelled work after all: reopen the cancelled work (`mcp__t3-code__workstream_set_outcome` none). This sub-thread waits for it as before, and its flag clears when it starts.",
+  ].join("\n");
+};
+
+/**
  * The one notice a parent gets for a child's held hand-back (`awaiting_acceptance`): what it holds,
  * the read against the brief, and the link that points the human at the child, who corrects and
  * approves it there.

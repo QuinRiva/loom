@@ -53,6 +53,7 @@ import {
   notifyMarkCommandId,
   yieldCommandId,
 } from "./controlMessage.ts";
+import { buildBlockedChildMessage, buildChildWakeMessage } from "./wakes.ts";
 import { WorkstreamDispatcher, WorkstreamDispatcherLive } from "./WorkstreamDispatcher.ts";
 
 const TestLayer = WorkstreamDispatcherLive.pipe(
@@ -1362,6 +1363,125 @@ it.layer(TestLayer)("a child that can never start (issues #577, follow-up A)", (
       yield* runPass;
       assert.lengthOf(yield* withPayload(parent!, "notice", "attention"), 1);
       assert.isEmpty(yield* withPayload(parent!, "notice", "deadlock"));
+    }),
+  );
+
+  /** An idle parent's briefed gate, waiting on the coder the parent cancelled; a held sibling keeps it short of a deadlock. */
+  const leftWaiting = (name: string) =>
+    Effect.gen(function* () {
+      const [parent, coder, gate, other] = ["parent", "coder", "gate", "other"].map((id) =>
+        ThreadId.make(`${name}-${id}`),
+      );
+      yield* seedThread({ threadId: parent! });
+      yield* spawnChild({ parentThreadId: parent!, threadId: coder!, graphKey: "coder" });
+      yield* spawnChild({
+        parentThreadId: parent!,
+        threadId: gate!,
+        graphKey: "gate",
+        role: "reviewer",
+        blockedBy: [coder!],
+        kickoffBriefPath: writeFile(`${name}-brief.md`, "BRIEF"),
+      });
+      yield* spawnChild({ parentThreadId: parent!, threadId: other!, graphKey: "o", held: true });
+      yield* cancel(coder!);
+      return { parent: parent!, coder: coder!, gate: gate! };
+    });
+  const setOutcome = (threadId: ThreadId, outcome: "done" | null) =>
+    dispatch({
+      type: "thread.outcome.set",
+      commandId: CommandId.make(`blocked-outcome:${threadId}:${outcome}`),
+      threadId,
+      createdAt,
+      outcome,
+    });
+
+  it.effect(
+    "the blocked child's notice names the cancelled work, and each way out it gives works",
+    () =>
+      Effect.gen(function* () {
+        const flagged = (name: string) =>
+          Effect.gen(function* () {
+            const threads = yield* leftWaiting(name);
+            yield* TestClock.adjust("1 minute");
+            yield* runPass;
+            yield* runPass;
+            assert.deepEqual((yield* row(threads.gate)).attention, ["needs_guidance"]);
+            return threads;
+          });
+
+        // Re-pointed off the cancelled work: the flag goes at once, and it launches.
+        const repointed = yield* flagged("out-repoint");
+        const [notice, ...rest] = yield* withPayload(repointed.parent, "notice", "attention");
+        assert.isEmpty(rest);
+        assert.equal(
+          notice?.text,
+          buildBlockedChildMessage({ id: repointed.gate, role: "reviewer" }, [
+            { id: repointed.coder, role: "coder" },
+          ]),
+        );
+        yield* dispatch({
+          type: "thread.dependencies.set",
+          commandId: CommandId.make("out-repoint-deps"),
+          threadId: repointed.gate,
+          createdAt,
+          parentThreadId: repointed.parent,
+          blockedBy: [],
+        });
+        assert.isEmpty((yield* row(repointed.gate)).attention);
+        yield* runPass;
+        assert.isNotNull((yield* row(repointed.gate)).kickoffAt);
+
+        // Cancelled too: the flag goes with it.
+        const cancelled = yield* flagged("out-cancel");
+        yield* cancel(cancelled.gate);
+        assert.isEmpty((yield* row(cancelled.gate)).attention);
+
+        // The cancelled work reopened: it waits as before, flagged until its launch once that is done.
+        const reopened = yield* flagged("out-reopen");
+        yield* setOutcome(reopened.coder, null);
+        yield* runPass;
+        assert.isNull((yield* row(reopened.gate)).kickoffAt);
+        assert.deepEqual((yield* row(reopened.gate)).attention, ["needs_guidance"]);
+        yield* setOutcome(reopened.coder, "done");
+        yield* runPass;
+        assert.isNotNull((yield* row(reopened.gate)).kickoffAt);
+        assert.isEmpty((yield* row(reopened.gate)).attention);
+      }),
+  );
+
+  it.effect("a needs_guidance the rail did not raise reads as before, even on such a child", () =>
+    Effect.gen(function* () {
+      const { parent, gate } = yield* leftWaiting("other-flag");
+      yield* dispatch({
+        type: "thread.attention.raise",
+        commandId: CommandId.make("other-flag-raise"),
+        threadId: gate,
+        createdAt,
+        reason: "needs_guidance",
+      });
+      yield* TestClock.adjust("1 minute");
+      yield* runPass;
+      yield* runPass;
+      const [notice, ...rest] = yield* withPayload(parent, "notice", "attention");
+      assert.isEmpty(rest);
+      assert.equal(
+        notice?.text,
+        buildChildWakeMessage(
+          {
+            id: gate,
+            role: "reviewer",
+            lane: "blocked",
+            attention: ["needs_guidance"],
+            reportPath: null,
+          },
+          "attention",
+          null,
+        ),
+      );
+      assert.include(
+        notice?.text ?? "",
+        "It is `needs_guidance` (a human stopped it, or it cannot proceed), so a human is in the loop: plan around the pause rather than resuming it yourself.",
+      );
     }),
   );
 
