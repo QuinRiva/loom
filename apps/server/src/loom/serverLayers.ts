@@ -34,6 +34,10 @@ import {
   EmergentGoalReactorLive,
   EmergentGoalsLive,
 } from "./orchestration/EmergentGoalReactor.ts";
+import {
+  LoomToolCallWriting,
+  LoomToolCallWritingLive,
+} from "./orchestration/liveness/heartbeat.ts";
 import { WorkstreamLivenessSweepLive } from "./orchestration/liveness/WorkstreamLivenessSweep.ts";
 import * as LoomDeploy from "./deploy/LoomDeploy.ts";
 import * as LoomCacheBroadcast from "./projection/LoomCacheBroadcast.ts";
@@ -83,6 +87,7 @@ const LoomPiAdapterHooksLive = Layer.effect(
   Effect.gen(function* () {
     const health = yield* ProviderHealthRegistry;
     const cache = yield* LoomCacheBroadcast.LoomCacheBroadcast;
+    const toolCallWriting = yield* LoomToolCallWriting;
     const stashContext = yield* Effect.context<
       ServerConfig.ServerConfig | FileSystem.FileSystem | Path.Path
     >();
@@ -120,6 +125,7 @@ const LoomPiAdapterHooksLive = Layer.effect(
         mirroredRun: (threadId) =>
           PendingSteering.mirroredRun(threadId).pipe(Effect.provide(stashContext)),
       },
+      toolCallWriting: toolCallWriting.touch,
       cache: cache.update,
       promptTemplates: [CATCHUP_TEMPLATE_PATH],
       snapshotMcpApp: (input) =>
@@ -138,7 +144,9 @@ const LoomPiAdapterHooksLive = Layer.effect(
  * driver and the runtime share one instance with no `server.ts` line of their own.
  */
 export const LoomProviderHealthLive = LoomPiAdapterHooksLive.pipe(
-  Layer.provideMerge(Layer.mergeAll(ProviderHealthRegistryLive, LoomCacheBroadcast.layer)),
+  Layer.provideMerge(
+    Layer.mergeAll(ProviderHealthRegistryLive, LoomCacheBroadcast.layer, LoomToolCallWritingLive),
+  ),
 );
 
 /**

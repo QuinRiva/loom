@@ -61,6 +61,8 @@ export interface LoomPiAdapterHooksShape {
     /** The run the stash was mirrored from, even once pi's session holds all its steers. */
     readonly mirroredRun: (threadId: ThreadId) => Effect.Effect<string | null>;
   };
+  /** The model wrote part of a tool call (every pi `toolcall_*` delta): in-memory liveness only. */
+  readonly toolCallWriting: (threadId: ThreadId) => Effect.Effect<void>;
   /** New facts about the thread's prompt cache (`LoomCacheBroadcast.update`). */
   readonly cache: (threadId: ThreadId, patch: LoomThreadCachePatch) => Effect.Effect<void>;
   /** Loom's shipped prompt templates (`/catchup`), passed to the slash-menu discovery pi so the
@@ -84,6 +86,7 @@ export const passthroughLoomPiAdapterHooks: LoomPiAdapterHooksShape = {
     read: () => Effect.succeed(null),
     mirroredRun: () => Effect.succeed(null),
   },
+  toolCallWriting: () => Effect.void,
   cache: () => Effect.void,
   promptTemplates: [],
   snapshotMcpApp: () => Effect.undefined,
