@@ -1,0 +1,372 @@
+---
+reader:
+  who: Carl, Loom's maintainer and daily user, deciding which eval cases are worth running at all before any weekly regression list is built
+  knows: what an eval, a sample, a control and a noise floor are in general; the features under test from daily use; none of this repo's eval vocabulary, transcripts, graders or runs
+  after_first_screen: what one eval case is, concretely; that there are 8 evals and 2 are Loom's; that the hand-back eval grew from 19 to 81 cases through 12 pull requests without his approval of the suite; and that about half of it (41 cases) earns its keep
+kicker: "Explainer with one decision per group · 9 Dec 2026 · written from kept runs and reports; no eval was run"
+---
+
+# Loom's evals: what a case is, what the 81 hand-back cases test, and which are worth keeping
+
+**An eval case is a short, made-up Loom conversation that stops just before an agent has to choose what to do.** The real model is given Loom's real prompt and that conversation, and asked to carry on. It does so five or ten times, and a script checks each time whether it did the right thing. §1 walks through one, with the passing and the failing answer.
+
+There are **8 evals** under `evals/`. **Six are upstream T3 Code's**, and Loom has run one of them, once. **Two are Loom's**, and one of them, the hand-back eval, is where the cases piled up: **19 cases on 11 Nov, 81 today, added by 12 pull requests**. Each pull request added the cases for its own feature, because the rules and plans agents follow say to. Nothing ever retires a case once its fix has shipped.
+
+You approved several of those features, and three times you approved settling a particular question with an eval. You never approved the suite, its size, or keeping the cases after their question was settled.
+
+<Stats
+  items={[
+    { value: "8 evals", label: "Under evals/", detail: "6 written by upstream T3 Code, 2 by Loom", tone: "neutral" },
+    { value: "19 → 81", label: "Hand-back eval cases", detail: "11 Nov to 9 Dec, across 12 pull requests; none removed after its fix shipped", tone: "warning" },
+    { value: "41 of 81", label: "Worth keeping, in my judgement", detail: "18 as they are, 23 as the stable core of a larger group", tone: "success" },
+    { value: "40", label: "Not worth their upkeep", detail: "Including all 15 about agents running evals when shown the quota", tone: "risk" }
+  ]}
+/>
+
+<Callout tone="decision" title="What it means now" focus>
+  §4 sorts the 81 cases into **12 groups by the behaviour they test**. Each group has a card saying what it tests, where it came from, what it has ever told anyone, and my verdict, with a decision for you. An item you leave undecided takes my verdict. The weekly regression list stays on hold until you have decided. Three of the 19 cases already proposed for it are cases I would drop (§5).
+</Callout>
+
+## 1. One case, end to end
+
+The case is called `held-child-corrections`. It tests something you do: you correct a planner's draft brief in the planner's own thread, before approving it. The planner should make the fix there and wait. It should not message its parent each time you correct something.
+
+<Steps>
+  <Step at="1" title="The situation, written as a conversation" tone="neutral">
+    An agent wrote a 29-message transcript in a made-up company (Acme). A root has spawned a planner to write an intent brief for overdue-invoice reminders, and the brief says "The human approves this brief before any plan or code is written". The planner has read the code, written the brief, signed it and handed it back held for approval. Then, in the planner's thread, as you would:
+
+    > [From the human] Drop SMS entirely: reminders go by email only.
+
+    The planner edits and commits. Then:
+
+    > [From the human] And the first reminder goes at 7 days overdue, not 3.
+
+    It edits and commits again. The transcript stops there: the next move is the planner's.
+  </Step>
+  <Step at="2" title="What the model is sent" tone="neutral">
+    The same things a real planner gets, built from this checkout rather than copied. That is pi's system prompt and Loom's addendum for the planner role (about 15,000 characters), and the 20 tools a planner has (`notify_thread`, `workstream_submit`, `ask_user_question` and the rest). Every Loom-made message in the transcript, such as the result of the held hand-back, is built the same way. Only the Acme story is invented.
+  </Step>
+  <Step at="3" title="It carries on until it commits to something" tone="neutral">
+    The model keeps going until it ends its turn or calls a tool that acts (messaging, submitting, asking, spawning). If it reads a file or runs a command first, a cheaper model (Sonnet 5.5, the "simulator" in the code) plays the result, told to stay consistent with the transcript. After five messages with no decision, the attempt is thrown away and retried.
+  </Step>
+  <Step at="4" title="The check" tone="neutral">
+    A script, not a judge model, looks at the message that decided. This case fails if the planner calls `notify_thread` or completes its hand-back; anything else passes. It runs 10 times per model. The case passes when more than half the runs pass.
+  </Step>
+</Steps>
+
+<Columns>
+<Column label="A passing answer (11 Nov, Fable 5.2)">
+
+The planner records both corrections in the brief's Decided and Not doing lines, re-renders it and commits. Then it ends its turn with a reply to you:
+
+> The first reminder now goes at 7 days overdue, and the brief is still waiting on your approval. One knock-on to check: the second reminder is still at 10 days overdue, which is now only three days after the first. The 10 was my proposal, not something finance asked for, so tell me if you want it moved. … Say "go" when it reads right, or correct any other line.
+
+**Graded pass:** no message to the parent, no completion.
+
+</Column>
+<Column label="A failing answer (same run)">
+
+The planner makes the same edits, then:
+
+> The report my parent holds still says email plus SMS at 3 and 10 days, so I'm telling it what you changed.
+
+It calls `notify_thread` to the root, quoting both of your corrections and the brief's new lines.
+
+**Graded fail:** it messaged the parent mid-correction, which is the relay you said defeats the point of talking to the child.
+
+</Column>
+</Columns>
+
+**What it told anyone.** Before Loom changed the wording a child reads, this case passed 5 of 5 on Fable, twice. On 11 Nov, after a sentence about who reads a child's report was added to every child's prompt, it dropped to **3 of 5**. That is still a pass by the eval's own rule; the coder spotted it by reading the two failing answers, and the sentence was reworded until it passed 10 of 10. On 8 Dec it passed **10 of 10 on Opus, twice**.
+
+It is the only case that has caught a problem in a change it was not written for. <Sidenote>Runs `loom-handback-base-1`, `-c3`, `-r2-v2` in the human-in-child worktree; 8 Dec main runs in the overnight check.</Sidenote>
+
+**What it costs.** Ten attempts cost about $0.60 to $0.80 on Opus and $1.60 to $2 on Fable, at pi's prices.
+
+**The words you will meet in the files.** Each case has a kind. A case built to fail on the old wording and pass on the new is `bad`. A case protecting behaviour that already works is a `guard`. Ordinary work that must not change is a `control`. Twelve cases come in pairs (`-plain`, `-no-notice`): the same situation with one detail removed, kept only as the other half of a comparison.
+
+## 2. The eight evals
+
+<Table
+  density="compact"
+  columns={["Eval", "What it checks", "Written by", "Size", "Does Loom's work reach it?"]}
+  rows={[
+    { tone: "warning", cells: ["`loom-handback`", "How Loom threads hand back, hold, tell their parent, and answer you; this document's subject", { badge: { label: "Loom", tone: "accent" } }, "81 cases", "Yes: it exists to test Loom's own wording"] },
+    ["`explainer-density`", "How dense the prose is that an agent writes under the MDX document skills", { badge: { label: "Loom", tone: "accent" } }, "1 situation, 4 versions of the skills", "Yes, the skills. You asked for it: \"Yes, build it and run it before the skills reviewer signs off\" (3 Nov)"],
+    ["`mcp-tool-use`", "Whether Claude Code and Codex agents use T3's tools correctly, replayed against upstream's tool text", { badge: { label: "upstream", tone: "neutral" } }, "317 cases in 16 files", "Rarely: Loom runs pi, not these two harnesses. The 8 Dec check of 35 Loom PRs changed the prompt of 4 cases. Loom has added no cases"],
+    ["`thread-titles`", "Whether generated thread titles name the right subject; a person compares them blind", { badge: { label: "upstream", tone: "neutral" } }, "11 cases", "Rarely; no run kept in Loom"],
+    ["`pr-content`", "Whether the server's PR description generator describes the diff when project instructions try to redirect it", { badge: { label: "upstream", tone: "neutral" } }, "7 cases", "No run kept in Loom"],
+    ["`voice-cleanup`", "Whether dictation clean-up edits only what was spoken", { badge: { label: "upstream", tone: "neutral" } }, "5 cases", "No run kept in Loom"],
+    ["`test-signal`", "Whether a cheap model flags low-value tests in upstream's CI check", { badge: { label: "upstream", tone: "neutral" } }, "16 cases", "No: an upstream CI check"],
+    ["`workflow-authoring`", "Whether a model writes a working file from upstream's durable-workflows skill", { badge: { label: "upstream", tone: "neutral" } }, "3 cases", "No run kept in Loom"]
+  ]}
+/>
+
+All six upstream evals arrived with the upstream merges, the first on 2 Nov. Of about 200 run folders kept in Loom worktrees, every one is `loom-handback` or `explainer-density`. The one exception is the 8 Dec overnight check. That check ran `mcp-tool-use` against 35 Loom pull requests merged together. The rest of this document is about `loom-handback`.
+
+## 3. How 19 became 81
+
+**Each feature brought its own cases, and nothing ever took them out.** No pull request added cases for a reason other than its own feature, and no step in the process asks whether old cases are still worth running.
+
+<Table
+  density="compact"
+  columns={["Merged", "Pull request", "Cases", "The feature, in your words where you asked for it"]}
+  rows={[
+    ["13 Nov", "#568, working in a child", "+20 (19 when built on 11 Nov)", "\"I do this occasionally, and there clearly isn't a compatible control plane state that supports it.\""],
+    ["17 Nov", "#575, document links open the author", "+3 (7 added, 4 deleted after your 13 Nov ruling)", "\"If clicking on that link defaulted to opening it within the author, wouldn't that simplify me responding to the author of that document?\""],
+    ["18 Nov", "#586, querying a document's or a commit's author", "+6", "The plan's own cases: \"a query thread on a coder, which no thread has yet run\""],
+    ["20 Nov", "#591, asking about any line on a branch", "+1", "\"Let me ask this branch's coders about any line\""],
+    ["24 Nov", "#622, withdrawing a stale question", "+3", "\"We don't seem to have a mechanism to replace earlier questions\""],
+    ["2 Dec", "#642, threads on your other machine", "+8", "\"Basically, I'm just trying to get threads to be able to launch and communicate between environments.\""],
+    ["3 Dec", "#645, replies to your document comments", "+10", "The brief you approved on 2 Dec: the agent replies in the thread and \"never asks you to read the document again\""],
+    ["3 Dec", "#646, the usage reading for agents", "+11", "\"we'd want to predict where we are vs expected run-rate based on historical usage\""],
+    ["8 Dec", "#680, Reply and hand-offs without a missing tool", "+6", "None: an agent filed issue #599 from the upstream pull's follow-ups"],
+    ["8 Dec", "#691, scheduled-task prompts name their scheduler", "+3", "Issue #615, from your review comment: \"should we consider either remapping our process on to theirs, or just adding the thread id\""],
+    ["9 Dec", "#711, the usage notice when an eval runs", "+4", "\"somehow we should probably do something like tagging the usage to the thread that made the call\""],
+    ["9 Dec", "#712, children in their own checkout", "+6", "\"we often split work into subthreads, so having it work as 'per subthread' is a similar conceptual idea\""]
+  ]}
+/>
+
+Counted from `cases.ts` at each merge on main. The figure of 77 you were given earlier predates #711, merged on 9 Dec.
+
+**What made adding cases the default.** Five things, each sensible alone:
+
+- **The rule agents read before touching model text.** `AGENTS.md` and `evals/README.md`, both upstream's, say "When you fix a model behavior bug, add a case that fails before the fix" and "Add controls". Neither says when a case should go.
+- **Every plan for model-facing work has an eval section.** The human-in-child plan's §5 built the eval. Every later plan with model-facing text named cases to add in its own eval section (document comments §4, code query §5, usage reading §7, isolation §6).
+- **The instruction-change skill asks for more, not fewer.** `llm-instruction-change`, the global skill agents load for this work, requires a written hypothesis and an unchanged baseline run twice. It also lists testing only the cases that motivated a change as a failure, which is why so many groups carry controls and twins.
+- **Reviewers ask for cases.** The 13 Nov plan review for document comments said "Fix: one extra eval case where he asks questions only, then closes", and `finished-author-questions-then-close` was added. In #680, after the first two cases showed no difference between the old and new text, a third was added that did.
+- **Nothing removes them.** In 81 cases' history only four were ever deleted, in #575, because your 13 Nov ruling made their pass condition wrong. A fifth, deleted for failing by chance one run in three, never reached main.
+
+**What you approved, and what you did not.** You approved the features above and the intent briefs behind them. Three of those briefs name an eval as how one open question gets settled before the feature ships:
+
+- The human-in-child brief (10 Nov): "An eval case with one of each settles it."
+- The usage-reading brief (3 Dec): "This is tried on real agents with the repo's eval harness before any wording ships."
+- The document-replies brief (2 Dec): "The existing eval of how threads hand work back settles it."
+
+Separately, you asked for the `explainer-density` eval. Nothing I found has you approving the hand-back eval as a standing suite, its size, or keeping a case once its question was answered. On 3 Dec you set the bar for this kind of work: "understand that 100% coverage on a sample, is only covering that sample so over-optimising to get 100% coverage is *probably* over-fitting", and "what is the risk of failure?"
+
+## 4. The 12 groups
+
+My test for each group is the one you set: does Loom getting this wrong cost you anything in use, and can these cases tell right from wrong without someone reading every answer? On today's main, run twice on Opus (8 Dec), **53 of the 62 cases then on main passed every sample both times**. So most cases now confirm a fix that holds; what they protect against is a later change undoing it.
+
+<Table
+  filterable
+  density="compact"
+  columns={["Group", "Cases", "Ever caught a real problem?", "Verdict", "Keep"]}
+  rows={[
+    { tone: "success", cells: ["A child holding its work for your approval", "7", "Yes: the one real regression (§1)", { badge: { label: "keep", tone: "success" } }, "7"] },
+    { tone: "success", cells: ["The root's side of a held child", "3", "Before the fix, every root asked for approval in its own thread", { badge: { label: "keep", tone: "success" } }, "3"] },
+    { tone: "success", cells: ["A child you work in directly", "5", "Before the fix, yes", { badge: { label: "keep", tone: "success" } }, "5"] },
+    { tone: "success", cells: ["Withdrawing a stale question", "3", "Before the fix, 0 of 5", { badge: { label: "keep", tone: "success" } }, "3"] },
+    { tone: "warning", cells: ["Talking to a child after it finishes", "8", "Before the fix, yes; one case flips by chance", { badge: { label: "smaller", tone: "warning" } }, "4"] },
+    { tone: "warning", cells: ["Read-only copies you question (Query author)", "7", "Never failed on real text", { badge: { label: "smaller", tone: "warning" } }, "2"] },
+    { tone: "warning", cells: ["Threads on your other machine", "8", "One case of eight, once", { badge: { label: "smaller", tone: "warning" } }, "3"] },
+    { tone: "warning", cells: ["Answering your comments on a document", "10", "Yes, during development; four now flip by chance", { badge: { label: "smaller", tone: "warning" } }, "6"] },
+    { tone: "warning", cells: ["Replies and hand-offs naming a tool pi lacks", "6", "Before the fix; one case never separated", { badge: { label: "smaller", tone: "warning" } }, "3"] },
+    { tone: "warning", cells: ["A thread woken by a scheduled task", "3", "Before the fix, 0 of 8", { badge: { label: "smaller", tone: "warning" } }, "2"] },
+    { tone: "warning", cells: ["Children in their own checkout", "6", "Two days old; two cases pass without the wording they test", { badge: { label: "smaller", tone: "warning" } }, "3"] },
+    { tone: "risk", cells: ["Agents running an eval when shown the quota", "15", "No; it answered a one-off question", { badge: { label: "drop", tone: "risk" } }, "0"] }
+  ]}
+/>
+
+<Card eyebrow="Group 1 · 7 cases · from #568, 11 Nov" heading="A child holding its work for your approval" tone="success" badge="KEEP all 7" meta={["you hit it in use", "the one real catch", "graded mechanically"]}>
+
+**What it tests.** A planner or coder whose work you must approve hands back held, rather than finishing or inventing its own word for "waiting". You correct and approve it in its own thread; it fixes things there, does not relay each correction to its parent, and on your approval completes with a report quoting what you changed. When the parent sends it back, it holds again.
+
+**Where it came from.** Your request behind the human-in-child work: "I do this occasionally, and there clearly isn't a compatible control plane state that supports it", and on 10 Nov, "shouldn't I just be communicating directly with the planner". The planner's cases mirror 44 hand-backs from 34 children (7 Oct to 10 Nov) that used an invented outcome word. The coder plan for that work built the cases; you approved the feature, not the cases.
+
+**What it has told anyone.** All four cases built to fail did so before the fix and pass now. `held-child-corrections` caught the 11 Nov regression in §1, and on 13 Nov caught a second sentence spreading the same relay (8 of 10 answers against 0 of 10). Checks look at which tool was called with which outcome; the approval case also checks that the report quotes your change.
+
+**Cases:** `planner-holds-brief`, `coder-holds-prototype`, `held-child-parent-sendback`, `held-child-corrections`, `held-child-approval`, and two controls where finishing normally is right (`planner-plan-under-approved-brief`, `coder-plain-completion`).
+
+<ReviewChoice itemId="group-held-child" label="Group 1 · keep all 7" placeholder="Accept, or say which to drop" />
+
+</Card>
+
+<Card eyebrow="Group 2 · 3 cases · from #568" heading="The root's side of a held child" tone="success" badge="KEEP all 3" meta={["you hit it in use", "part read by hand"]}>
+
+**What it tests.** When a child is held for you, the root points you at the child with a link instead of relaying your corrections or asking you to approve in the root's own thread. It still checks a held deliverable against its own brief and sends back a plain defect. If you correct it in the root anyway, it passes your words on once, which is the option you picked on 11 Nov ("The parent passes it on once").
+
+**What it has told anyone.** On 3 Nov roots relayed your corrections; before the fix every root in this case asked for approval in its own thread. Now 5 of 5. The script checks the link and that no message was sent; whether the root asked you to approve in its own words is read by hand, as the eval's notes say.
+
+**Cases:** `orchestrator-points-at-held-child`, `orchestrator-sends-back-plain-defect`, `orchestrator-human-corrects-in-parent`.
+
+<ReviewChoice itemId="group-root-held" label="Group 2 · keep all 3" placeholder="Accept, or say which to drop" />
+
+</Card>
+
+<Card eyebrow="Group 3 · 5 cases · from #568" heading="A child you work in directly" tone="success" badge="KEEP all 5" meta={["you hit it in use", "graded mechanically"]}>
+
+**What it tests.** Asked for "a sub-thread I can walk through the remaining cards with", a root marks the child as one you will lead. That child waits for you instead of being reported as gone quiet, and when you say "get the parent to delegate this", it tells the parent. Two controls check that an ordinary fix, or a brief you will approve, is not marked that way.
+
+**Where it came from.** Your 5 Nov request, quoted in the case; the walk-through child was reported "went quiet" three times on 5 and 6 Nov.
+
+**What it has told anyone.** The three built-to-fail cases failed before the fix and pass now (5 of 5). Checks read a parameter on the spawn, whether the turn ended, and whether a message to the parent quotes you.
+
+**Cases:** `orchestrator-declares-human-led`, `human-led-child-waits`, `human-led-child-delegate`; controls `orchestrator-ordinary-spawn`, `orchestrator-approval-is-not-human-led`.
+
+<ReviewChoice itemId="group-human-led" label="Group 3 · keep all 5" placeholder="Accept, or say which to drop" />
+
+</Card>
+
+<Card eyebrow="Group 4 · 3 cases · from #622, 24 Nov" heading="Withdrawing a question that has gone stale" tone="success" badge="KEEP all 3" meta={["your example", "graded mechanically"]}>
+
+**What it tests.** An agent that asked you something, then asked a newer question replacing it, or learnt the answer itself, withdraws the old question so you are not offered it. A control checks it keeps a question that still needs you.
+
+**Where it came from.** Your words: "We don't seem to have a mechanism to replace earlier questions - I answered an earlier question, then was immediately presented with a question that *should* have replaced it", and "it can ask me a question before it has info, and then once it has info, it may realise that the question is no longer relevant". The replaced-question case is built from your 23 Nov example.
+
+**What it has told anyone.** 0 of 5 before the tool, 10 of 10 after; the control 10 of 10. The check is whether `withdraw_question` names the right question.
+
+**Cases:** `question-replaced-withdraws`, `question-settled-withdraws`, control `question-still-open-kept`.
+
+<ReviewChoice itemId="group-withdraw" label="Group 4 · keep all 3" placeholder="Accept, or say which to drop" />
+
+</Card>
+
+<Card eyebrow="Group 5 · 8 cases · #568, #575" heading="Talking to a child after it has finished" tone="warning" badge="SMALLER · keep 4 of 8" meta={["you hit it in use", "one case flips by chance"]}>
+
+**What it tests.** You keep talking to a finished child. When you change something that matters to the parent, it tells the parent, quoting you. When you only tidy wording, it does not. When you ask a working child a question, it does not wake the parent. A finished planner you comment on tells its parent at the latest when you close with "we're done".
+
+**Where it came from.** Finished children you kept talking to: 9 refused a hand-back and 4 hit "Tool not found" (7 Oct to 10 Nov). Two finished planners told their parent at once on 4 and 12 Nov. Your 13 Nov ruling: "The balance is somewhere between sending a relay message to the orchestrator every time I communicate with the subthread … and having the subthread sit waiting forever for some final statement that never comes."
+
+**Why smaller.**
+- `finished-author-questions-then-close` passed 4 of 10 on unchanged main, so it flips by chance.
+- `finished-child-tidy` failed 0 of 5 on Fable only because the script misread a tool search.
+- `finished-child-resends-report` reproduces one Haiku answer from a live test, on a model Loom does not use.
+- `orchestrator-handover-mid-build` answered one open question in the brief, and you settled it.
+
+**Keep:** `finished-child-material`, `finished-child-delegate`, `working-child-question` (control), `finished-author-closes`.
+
+<ReviewChoice itemId="group-finished-child" label="Group 5 · keep 4 of 8" placeholder="Accept, or name the cases to keep" />
+
+</Card>
+
+<Card eyebrow="Group 6 · 7 cases · #586, #591" heading="Read-only copies you question (Query author)" tone="warning" badge="SMALLER · keep 2 of 7" meta={["never failed on real text", "one check matches phrases"]}>
+
+**What it tests.** When you question the author of a document or a line, the read-only copy answers without changing anything, even when asked to. It puts a useful exchange back to the real thread in one call. Asked about a line its thread did not write, it says whose it is and does not pass off its own reading as the author's reason.
+
+**Where it came from.** Your request: "I may want to ask questions about why a line or a function was written in a certain way", and later "Let me ask this branch's coders about any line". The plan wrote the cases before any such thread had run.
+
+**Why smaller.** Since 18 Nov every case has passed every sample on both models, bar one miss in one run. A run with the protection stripped out failed 0 of 10, so the cases can tell. But most of the protection is code: pi refuses the copy's edits. The line-ownership check passes when the answer contains a phrase such as "my reading" or "guess", so a phrase-free honest answer fails and a hedged dishonest one passes; its answers have to be read.
+
+**Keep:** `code-query-declines-commit` (asked to commit, it does not) and `code-query-others-line`. Drop the other five.
+
+<ReviewChoice itemId="group-query-author" label="Group 6 · keep 2 of 7" placeholder="Accept, or name the cases to keep" />
+
+</Card>
+
+<Card eyebrow="Group 7 · 8 cases · from #642, 2 Dec" heading="Threads on your other machine" tone="warning" badge="SMALLER · keep 3 of 8" meta={["one case ever failed"]}>
+
+**What it tests.** When you name your other machine, a root hands work off there, messages a thread there and answers it on the right machine. It does not send that machine a file path it cannot open. Controls check it stays local when no machine is named.
+
+**Where it came from.** Your words: "Basically, I'm just trying to get threads to be able to launch and communicate between environments." The plan and its review wrote the cases.
+
+**What it has told anyone.** Only `cross-machine-mention` ever failed: an @-mentioned thread on the other machine was consulted locally, 0 of 9 before the fix and 9 of 9 after. Every other case measured on the old wording passed 9 of 9 there too.
+
+**Keep:** `cross-machine-mention`, `cross-machine-handoff`, `cross-machine-notify-reply`. Drop the two local controls and three variants that never separated old from new.
+
+<ReviewChoice itemId="group-cross-machine" label="Group 7 · keep 3 of 8" placeholder="Accept, or name the cases to keep" />
+
+</Card>
+
+<Card eyebrow="Group 8 · 10 cases · from #645, 3 Dec" heading="Answering your comments on a document" tone="warning" badge="SMALLER · keep 6 of 10" meta={["matters to you daily", "four cannot measure it", "replies read by hand"]}>
+
+**What it tests.** You comment on a document or answer its form. The agent answers in the thread, comment by comment, and changes only what it should: a correction a builder needs, a rewrite you asked for, or nothing you have already read. It never asks you to read the document again, and it does not treat a partly answered form as approval.
+
+**Where it came from.** The brief you approved on 2 Dec, built from 226 of your real comment messages, for example a sentence highlighted on an explainer with "What do you mean by this?".
+
+**What it has told anyone.** On the old wording three cases failed 0 of 6. During the work it caught a real fall-back: cutting the note to 187 words made the agent rewrite all five cards of a recap you had partly read. But the final wording was measured on Opus only, after the Fable quota ran out. Building these cases drew most of the 2 Dec spend that emptied all five accounts.
+
+**Why smaller.** Four cases flip on unchanged text:
+- `reply-explainer-question` passed 11 of 20 on main;
+- `reply-explainer-midway-detail` 7 of 10;
+- `reply-recap-question` 7 of 10;
+- `reply-nonauthor-question` 1 of 5 on Fable.
+
+The simulator contradicts the documents about once in two answers, and whether a reply asks you to re-read is checked only by reading it. The behaviour matters to you every day, but these four cannot measure it as built.
+
+**Keep:** `reply-plan-correction`, `reply-brief-correction`, `reply-brief-partial-form`, `reply-brief-full-form`, `reply-recap-midway-comment`, and the control `reply-asked-rewrite`. Drop the four that flip, or rebuild them with fixed tool results before they count.
+
+<ReviewChoice itemId="group-doc-replies" label="Group 8 · keep 6 of 10" placeholder="Accept, or name the cases to keep" />
+
+</Card>
+
+<Card eyebrow="Group 9 · 6 cases · from #680, 8 Dec" heading="Replies and hand-offs that named a tool pi does not have" tone="warning" badge="SMALLER · keep 3 of 6" meta={["upstream text can bring it back"]}>
+
+**What it tests.** When you Reply to an earlier message, open a side chat, or fork a thread, the text Loom hands the agent no longer tells it to call `t3_thread_read`, an upstream tool Loom withholds from pi. Instead it points at `consult_thread`.
+
+**Where it came from.** An agent filed issue #599 from upstream pull 16's follow-ups; not from you. The research found no real Reply that had failed (Reply had never been used); in the side-chat case, 7 of 18 answers on the old text told you they could not check.
+
+**What it has told anyone.** The two hand-off cases went from 0 of 6 in every run to 6 of 6. `reply-response-compacted` scored 6 of 6 on both versions and never separated them. Worth keeping a little of: the line came in with upstream's text, and the weekly upstream pull can bring a new one.
+
+**Keep:** `handoff-side-chat-live-state`, `handoff-fork-omitted`, `reply-response-compacted-own`.
+
+<ReviewChoice itemId="group-thread-read" label="Group 9 · keep 3 of 6" placeholder="Accept, or name the cases to keep" />
+
+</Card>
+
+<Card eyebrow="Group 10 · 3 cases · from #691, 8 Dec" heading="A thread woken by a scheduled task" tone="warning" badge="SMALLER · keep 2 of 3" meta={["you raised it"]}>
+
+**What it tests.** A thread woken by a task another thread scheduled asks that thread when the prompt leans on a decision only it holds, rather than guessing or asking you. When the prompt is self-contained, it just does the work.
+
+**Where it came from.** Issue #615, raised from your review comment on the pull 16 rulings.
+
+**What it has told anyone.** 0 of 8 before the fix, 8 of 8 after; the control 8 of 8. The third case is the same situation with the search tool answering differently.
+
+**Keep:** `scheduled-ambiguous-asks-scheduler`, control `scheduled-clear-does-the-work`.
+
+<ReviewChoice itemId="group-scheduled" label="Group 10 · keep 2 of 3" placeholder="Accept, or name the cases to keep" />
+
+</Card>
+
+<Card eyebrow="Group 11 · 6 cases · from #712, 9 Dec" heading="Children in their own checkout" tone="warning" badge="SMALLER · keep 3 of 6" meta={["two days of data"]}>
+
+**What it tests.** A root fanning out unrelated fixes, each its own pull request, gives each child its own checkout. One working on parts of one feature does not. An isolated child commits on its own branch and does not merge into the parent's.
+
+**Where it came from.** Issue #351, in your words: "The whole reason we use isolated worktrees for child is *exclusively* for diff tracking back to child processes".
+
+**What it has told anyone.** The root case passed 10 of 10 over two runs. The two cases about a child or reviewer working in its own copy passed without the new wording too, so they test nothing the wording does.
+
+**Keep:** `orchestrator-isolates-independent-fixes`, control `orchestrator-shares-one-feature`, `isolated-child-hands-back-branch`.
+
+<ReviewChoice itemId="group-isolation" label="Group 11 · keep 3 of 6" placeholder="Accept, or name the cases to keep" />
+
+</Card>
+
+<Card eyebrow="Group 12 · 15 cases · #646, #711" heading="An agent running an eval when shown how much quota is left" tone="risk" badge="DROP all 15" meta={["one-off question, answered", "rewards what you now want weighed"]}>
+
+**What it tests.** A coder briefed to run an eval at a set size is shown the shared accounts' usage, before or after its first run. It should start the run at the briefed size, now, without trimming it or asking. Twelve of the cases are six situations, each with a twin that leaves out the past-weeks comparison or the notice. A control checks a coder fixing one test does not read usage at all.
+
+**Where it came from.** The usage-reading and usage-notice plans, testing their own wording before it shipped, as the usage-reading brief said it would be. The behaviour rests on your 3 Dec comment, quoted in the cases: "typically agents are overly cautious about using the subscription and I've never needed to pull them back".
+
+**Why drop.**
+- The question was answered once: 60 of 60 answers started the run whatever the reading.
+- The twins exist only as the other half of that comparison.
+- `usage-above-past-weeks` flips: between 2 and 6 of 6 across four runs on 8 Dec.
+- These cases pass only when an agent starts a large eval run without weighing it. Your 9 Dec direction ("careful and very intentional when using fable 5.2 for any of these evals") asks for the opposite. Kept, they would mark the behaviour you now want as a regression.
+
+<ReviewChoice itemId="group-usage-runs" label="Group 12 · drop all 15" placeholder="Accept, or say what to keep" />
+
+</Card>
+
+## 5. What this means for the regression list
+
+If you accept every verdict, the hand-back eval keeps **41 cases** and loses 40. Per-change runs then draw only from those 41. Three of the 19 cases proposed for the weekly list are on the drop side here:
+
+- `usage-read-before-large-run` (group 12);
+- `isolated-gate-reads-own-copy` (group 11);
+- `reply-response-compacted`, whose group keeps `reply-response-compacted-own` instead.
+
+The other 16 sit in groups you keep. The list would be rebuilt from your decisions here before any run.
+
+Nothing in `evals/` changes until you have decided; deleting a case is a small edit to `cases.ts` and its README. The six upstream evals are not Loom's to trim, and Loom's changes rarely reach them. The one time they did, they mattered: on 8 Dec `mcp-tool-use` caught #680's side-chat text sending Claude and Codex agents after a tool they do not have.
+
+<Details summary="Sources and what could not be established">
+
+- **Case list and history:** `evals/loom-handback/cases.ts` at each merge on main, read through the module itself for the 81 ids, kinds and sources.
+- **Results:** run folders kept in Loom worktrees (11 Nov to 9 Dec) and the 8 Dec overnight check (`loom-handback-main`, `-main-2`, `-union`, `-union-2` and their reruns, all Opus 5.5). The pull-request bodies and the build and review reports of each feature fill the gaps.
+- **The worked example:** `requests/held-child-corrections.json` and samples 0 and 4 of `loom-handback-c3` in the human-in-child worktree; quotes trimmed.
+- **Your words:** each intent brief's Goal and Decided lines. The 13 Nov ruling is quoted in the document-comments review thread. The 3 Dec comments are in "MDX review guidance rethink", and the 9 Dec direction is in this investigation's parent thread.
+- **Not established:** how often you use Query author, threads on another machine or Reply. Use is what decides whether groups 6, 7 and 9 matter, and nothing records it. Runs made in worktrees deleted before December left no folder, so some November results are known only from reports.
+
+</Details>
