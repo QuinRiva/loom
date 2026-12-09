@@ -209,7 +209,7 @@ Every one passed at least 80% of its samples in every kept run.
 
 **What the evidence says.** One combined check has been run (8 Dec, 35 PRs). It found **no interaction effect**. So this run is insurance, sized to match. What it adds that no per-change eval can: a weekly reading on the same cases, which also shows a change in the model itself.
 
-**On hold, 9 Dec.** Asked to confirm the list, you wrote: "I'd like to understand what these evals are, they are entirely opaque to me - they've grown without any approval from me, and I haven't even evaluated if they are useful things to evaluate." No regression list and no runbook step is built until you have read `explainers/loom-evals-explained/explainer.mdx` (in preparation) and said which cases are worth running at all.
+**Settled, 9 Dec.** You first put the list on hold ("I'd like to understand what these evals are, they are entirely opaque to me"), then accepted the recommendations in `explainers/loom-evals-explained/explainer.mdx`, which cut the eval from 81 cases to 41. Offered the whole trimmed eval as the weekly run, you wrote "Yeah that's fine". So there is no 19-case list: the pull runs all 41 cases once. See As built.
 
 <ReviewChoice itemId="limited-regression-run" label="B · One limited regression run where changes overlap" placeholder="Accept, or say when you want it to run" />
 
@@ -251,7 +251,7 @@ Every one passed at least 80% of its samples in every kept run.
     ["`evals/loom-handback/README.md` and `run.ts`", "\"every case on `claude-fable-5-2`\"; default `--model claude-fable-5-2`", "A and C written out; default Opus; a line that some cases fail on unchanged text and are rerun at more samples before anyone acts (no curated list, with B on hold)", { badge: { label: "none", tone: "success" } }],
     ["`evals/loom-handback/run.ts`, `--requests-only`", "Writes tool names only", "Writes full tool definitions, so a description change shows", { badge: { label: "none", tone: "success" } }],
     ["`evals/explainer-density`", "Defaults to `claude-fable-5-1`, a retired id", "Default Opus", { badge: { label: "none", tone: "success" } }],
-    ["`docs/upstream-sync/README.md`, the pull's runbook", "Runs no eval", "On hold with B (9 Dec): a regression step before the pull ships, only once you have approved a suite. No change to the planner role or the plan skill", { badge: { label: "none", tone: "success" } }],
+    ["`docs/upstream-sync/README.md`, the pull's runbook", "Runs no eval", "One step for B (settled 9 Dec): the whole trimmed hand-back eval runs once before the pull ships, its summary kept in the pull's record folder. No change to the planner role or the plan skill", { badge: { label: "none", tone: "success" } }],
     ["`roles/orchestrator.md`, `AGENTS.md`", "Nothing on full runs", "Leave alone: the root orchestrator's prompt is 6 bytes under its size limit on the #351 branch, and `AGENTS.md` has its own limit", { badge: { label: "avoid", tone: "neutral" } }],
     ["Plans that cite the rule", "Budget full runs", "Leave alone: they are dated records; the #351 plan's full run is already dropped", { badge: { label: "none", tone: "success" } }]
   ]}
@@ -302,3 +302,13 @@ All three figures are estimates at pi's list prices from the per-attempt rates i
 - Whether `mcp-tool-use`, run during the 8 Dec check, was billed to an API key or the subscription.
 
 </Details>
+
+## As built
+
+Shipped from branch `t3/investigate-eval-full-run-rule` on 9 Dec. Where the build departs from the cards above:
+
+- **A, as accepted.** `evals/README.md` no longer asks for a full run; a change runs the cases its text reaches. The hand-back eval's free request dump now carries tool definitions, so a description change shows. Upstream's `mcp-tool-use` was not given the same comparison: its cases are checked one at a time, because its whole-suite dry run stops at a case that does not build.
+- **B, changed twice.** No regression run in ordinary work. The upstream pull runbook, `docs/upstream-sync/README.md`, runs the whole hand-back eval once before a pull ships and keeps its summary in the pull's folder. No fixed 19-case list and no recorded list of flipping cases was built.
+- **C, as tightened.** The hand-back and explainer-density evals default to Opus 5.5. `mcp-tool-use` keeps upstream's Sonnet default.
+- **D.** The planner role, the plan skill, `roles/orchestrator.md` and `AGENTS.md` are untouched.
+- **Beyond the cards.** The hand-back eval was cut from 81 cases to the 41 the explainer recommends keeping, on your "I tentatively accept all recommendations - remove the excessive evals".
