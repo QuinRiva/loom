@@ -39,7 +39,7 @@ import { errorResumeCommandId, stallNudgeCommandId } from "../dispatcher/control
 import { WORKSTREAM_CONTROL_PLANE_MARKER } from "../dispatcher/wakes.ts";
 import { type AdviseInput, WorkstreamDispatcher } from "../dispatcher/WorkstreamDispatcher.ts";
 import { quiescenceCandidate } from "../quiescence.ts";
-import { LoomHeartbeat } from "./heartbeat.ts";
+import { LoomHeartbeat, LoomToolCallWriting } from "./heartbeat.ts";
 import {
   classifyLiveness,
   DEFAULT_LIVENESS_THRESHOLDS,
@@ -422,6 +422,33 @@ it.effect("a silent in-flight tool suppresses the stall (no heartbeat for 11 min
       assert.include(advised[0]?.item.excerpt ?? "", "child estimated ~20 min, now overrun");
     }),
   ),
+);
+
+it.effect(
+  "a tool call being written is activity, with no notice; silence after it is a stall",
+  () =>
+    withSweep(
+      Effect.gen(function* () {
+        const { child } = yield* seedRunningChild("writing", true);
+        const writing = yield* LoomToolCallWriting;
+        // 14 min of one call's argument deltas, the only sign of life: no stall, no spinning advisory.
+        for (let minute = 1; minute <= 14; minute++) {
+          yield* minutes(1);
+          yield* writing.touch(child);
+          yield* sweep;
+        }
+        assert.lengthOf(yield* nudges(child), 0);
+        assert.deepEqual(yield* attention(child), []);
+        assert.lengthOf(advised, 0);
+        // The deltas stop and nothing executes: silent for the window after the last one, then nudged.
+        yield* minutes(10);
+        yield* sweep;
+        assert.lengthOf(yield* nudges(child), 0);
+        yield* minutes(1);
+        yield* sweep;
+        assert.lengthOf(yield* nudges(child), 1);
+      }),
+    ),
 );
 
 it.effect("a running bg_wait's timeout_s is its declared estimate", () =>

@@ -1,8 +1,8 @@
 /**
  * When each Loom thread last showed agent activity, in memory only (after a restart every thread
  * reads as seen at process start, the sweep's floor anyway). Beats: `turn-item.updated` (so a
- * printing tool stays alive), `provider-turn.updated`, `run-attempt.updated`. A `user_message`
- * item is no beat: the stall nudge itself writes one.
+ * printing tool stays alive), `provider-turn.updated`, `run-attempt.updated`, and the model writing
+ * a tool call. A `user_message` item is no beat: the stall nudge itself writes one.
  */
 import type { OrchestrationV2DomainEvent, ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -29,9 +29,36 @@ const CREATES_ROW: ReadonlySet<string> = new Set([
   "thread.handoff-recorded",
 ]);
 
+/**
+ * When the model last wrote part of a tool call on each thread. Pi streams a call's arguments as
+ * deltas that make no event until the call executes, so a long write would read as silence; the
+ * Pi adapter touches this in memory per delta, which costs no event, write or span.
+ */
+export class LoomToolCallWriting extends Context.Service<
+  LoomToolCallWriting,
+  {
+    readonly touch: (threadId: ThreadId) => Effect.Effect<void>;
+    readonly lastMs: (threadId: ThreadId) => number | undefined;
+  }
+>()("t3/loom/orchestration/liveness/heartbeat/LoomToolCallWriting") {}
+
+/** One per server: the Pi adapter hooks and the heartbeat provide this same layer reference. */
+export const LoomToolCallWritingLive = Layer.sync(LoomToolCallWriting, () => {
+  const writtenAt = new Map<ThreadId, number>();
+  return {
+    // Untraced: it runs on every streamed delta.
+    touch: Effect.fnUntraced(function* (threadId) {
+      writtenAt.set(threadId, DateTime.toEpochMillis(yield* DateTime.now));
+    }),
+    lastMs: (threadId) => writtenAt.get(threadId),
+  };
+});
+
 export interface LoomHeartbeatShape {
   /** The thread's last beat (ms), floored at process start: an unseen thread reads as seen then. */
   readonly lastHeartbeatMs: (threadId: ThreadId) => number;
+  /** The latest sign of life is a tool call being written: no event has come since. */
+  readonly writingToolCall: (threadId: ThreadId) => boolean;
   /** Resolves once the thread has beaten at or after `atLeastMs` (tests: the deterministic wait, never a sleep). */
   readonly awaitBeat: (threadId: ThreadId, atLeastMs: number) => Effect.Effect<void>;
 }
@@ -43,6 +70,7 @@ export class LoomHeartbeat extends Context.Service<LoomHeartbeat, LoomHeartbeatS
 const make = Effect.gen(function* () {
   const orchestrator = yield* OrchestratorV2;
   const loomStore = yield* LoomStoreV2;
+  const toolCallWriting = yield* LoomToolCallWriting;
   const floorMs = DateTime.toEpochMillis(yield* DateTime.now);
   const beats = new Map<ThreadId, number>();
   // Sidecar membership per thread, read once; a later row-creating event re-reads it.
@@ -52,7 +80,8 @@ const make = Effect.gen(function* () {
     readonly atLeastMs: number;
     readonly done: Deferred.Deferred<void>;
   }>();
-  const lastHeartbeatMs = (threadId: ThreadId) => beats.get(threadId) ?? floorMs;
+  const lastHeartbeatMs = (threadId: ThreadId) =>
+    Math.max(beats.get(threadId) ?? floorMs, toolCallWriting.lastMs(threadId) ?? 0);
 
   const observe = Effect.fn("loom.heartbeat.observe")(function* (
     event: OrchestrationV2DomainEvent,
@@ -90,6 +119,8 @@ const make = Effect.gen(function* () {
 
   return {
     lastHeartbeatMs,
+    writingToolCall: (threadId) =>
+      (toolCallWriting.lastMs(threadId) ?? 0) > (beats.get(threadId) ?? floorMs),
     awaitBeat: (threadId, atLeastMs) =>
       Effect.suspend(() => {
         if (lastHeartbeatMs(threadId) >= atLeastMs && beats.has(threadId)) return Effect.void;
@@ -101,4 +132,6 @@ const make = Effect.gen(function* () {
 });
 
 /** The heartbeat, its stream consumer forked post-activation. */
-export const LoomHeartbeatLive = Layer.effect(LoomHeartbeat, make);
+export const LoomHeartbeatLive = Layer.effect(LoomHeartbeat, make).pipe(
+  Layer.provideMerge(LoomToolCallWritingLive),
+);

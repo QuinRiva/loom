@@ -1209,6 +1209,33 @@ describe("PiAdapterV2 (loom) — cache facts", () => {
   );
 });
 
+// ── The stall check's heartbeat: a tool call being written is activity, but no event ──────────
+
+describe("PiAdapterV2 (loom) — tool-call writing", () => {
+  it.effect("each toolcall delta touches the hook with the turn's thread", () =>
+    Effect.gen(function* () {
+      const touched: Array<ThreadId> = [];
+      yield* runFailedTurn(
+        {
+          ...passthroughLoomPiAdapterHooks,
+          toolCallWriting: (threadId) => Effect.sync(() => void touched.push(threadId)),
+        },
+        modelSelection,
+        [
+          { type: "message_start", message: { role: "assistant" } },
+          ...["toolcall_start", "toolcall_delta", "toolcall_delta", "toolcall_end"].map(
+            (type): PiRpcRecord => ({
+              type: "message_update",
+              assistantMessageEvent: { type, contentIndex: 0, delta: "{" },
+            }),
+          ),
+        ],
+      );
+      assert.deepEqual(touched, Array(4).fill(THREAD_ID));
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+});
+
 // Every pi child (sessions, consults, goal reactor, text-gen) must resolve its worktree's own
 // binaries first, or a bare `vp` lands on another checkout's install.
 describe("PiRpc (loom) — worktree-local node_modules/.bin", () => {

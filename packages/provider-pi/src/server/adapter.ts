@@ -2542,6 +2542,11 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             const delta = event["assistantMessageEvent"];
             const deltaType = recordString(delta, "type");
             const contentIndex = recordNumber(delta, "contentIndex") ?? 0;
+            // loom: a call being written shows nothing until it executes; keep the stall check's heartbeat moving
+            if (deltaType?.startsWith("toolcall_")) {
+              yield* loomHooks.toolCallWriting(turn.turnInput.threadId);
+              return;
+            }
             if (deltaType === "text_start" || deltaType === "thinking_start") {
               // A provider that reconnects mid-block starts it again; its earlier text is abandoned.
               const restarted = turn.streamItems.get(streamItemId(turn, contentIndex));
