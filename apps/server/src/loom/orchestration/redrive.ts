@@ -1,6 +1,6 @@
 /**
  * The re-drive planner. The arm writes only to the commanded thread, so every effect on another
- * thread (cancel, archive and unarchive cascades, wedged dependents, goal attach, gate
+ * thread (cancel, archive and unarchive cascades, goal attach, gate
  * legs) is derived here as one per-thread command with an episode-keyed `server:` id. A receipted
  * id is never re-sent; a deferral leaves no receipt, so the same id is retried on the next pass.
  */
@@ -9,7 +9,6 @@ import {
   type ControlPayload,
   type GoalId,
   type IsoDateTime,
-  type LoomAttentionReason,
   type LoomThreadWorkstream,
   MessageId,
   type OrchestrationV2DomainEvent,
@@ -66,19 +65,6 @@ const outcomeSet = (threadId: ThreadId, outcome: "cancelled", now: IsoDateTime, 
     threadId,
     createdAt: now,
     outcome,
-  }) satisfies OrchestrationV2ServerCommand;
-const attentionRaise = (
-  threadId: ThreadId,
-  reason: LoomAttentionReason,
-  now: IsoDateTime,
-  id: string,
-) =>
-  ({
-    type: "thread.attention.raise",
-    commandId: CommandId.make(id),
-    threadId,
-    createdAt: now,
-    reason,
   }) satisfies OrchestrationV2ServerCommand;
 const upstreamThreadCommand = (
   type: "thread.archive" | "thread.unarchive",
@@ -174,13 +160,6 @@ const gateLegCommands = (
   ];
 };
 
-/**
- * How long a cancelled dependency must stay cancelled before its dependent is flagged: a parent
- * batch-cancelling a chain lands the gate's own cancel up to ~25 s after its sibling's, and
- * the pass tick picks a gate genuinely left live up one tick later.
- */
-const WEDGE_GRACE = Duration.minutes(1);
-
 /** One episode-keyed command per affected thread. Pure: the graph snapshot, the clock and the gate-leg text come in; commands come out. */
 export const planReDrive = (input: {
   readonly rows: ReadonlyArray<LoomThreadWorkstream>; // readPassInput
@@ -196,9 +175,6 @@ export const planReDrive = (input: {
   // and only episodes with a stamp (imported rows carry none — they are history, not news).
   const under = (root: LoomThreadWorkstream, at: IsoDateTime) =>
     descendantsOf(root.threadId, nodes).filter((d) => d.deletedAt === null && d.createdAt <= at);
-  const wedgedBefore = DateTime.formatIso(
-    DateTime.subtractDuration(DateTime.makeUnsafe(now), WEDGE_GRACE),
-  );
   return [
     // cancel cascade
     ...rows
@@ -214,30 +190,6 @@ export const planReDrive = (input: {
               `${LOOM_CASCADE_CANCEL_PREFIX}${root.outcomeEventId}:${d.threadId}`,
             ),
           ),
-      ),
-    // wedged dependents: a live, unstarted node blocked on a same-parent sibling cancelled a grace ago
-    ...rows
-      .filter(
-        (r) =>
-          r.outcome === null && r.kickoffAt === null && !r.attention.includes("needs_guidance"),
-      )
-      .flatMap((r) =>
-        r.blockedBy.flatMap((depId) => {
-          const dep = byId.get(depId);
-          return dep?.outcome === "cancelled" &&
-            dep.outcomeEventId !== null &&
-            dep.outcomeAt! <= wedgedBefore &&
-            dep.parentThreadId === r.parentThreadId
-            ? [
-                attentionRaise(
-                  r.threadId,
-                  "needs_guidance",
-                  now,
-                  `server:loom:wedged:${dep.outcomeEventId}:${r.threadId}`,
-                ),
-              ]
-            : [];
-        }),
       ),
     // archive / unarchive cascades (upstream commands with Loom-derived ids); upstream's own
     // thread.delete takes every subagent thread, and so every Loom child, in the same step
