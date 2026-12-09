@@ -51,7 +51,13 @@ Every eval follows the same shape, so a new one is easy to write and an old one 
 
 ## Cost
 
-Run only the cases your change touches until they pass. Then do one full run per model before the PR merges. Each eval's summary records what the run cost.
+<!-- loom: this section is Loom's rule, in place of upstream's full-run sentence (recaps/eval-full-run-rule/recap.mdx) -->
+
+Run the cases your change reaches, in every eval that has one, and no others: a case whose prompt is the same on both sides moves only by chance. `loom-handback --requests-only` and `mcp-tool-use --dry-run` write each case's request without calling a model, so comparing two commits' output lists them ([how](loom-handback/README.md#which-cases-to-run)); `explainer-density` takes the commits as its arms, and in each other eval every case gets the one prompt or file it tests. Of the cases listed, text in a standing prompt runs them all, and a tool or parameter description runs those that call or should call the tool.
+
+`loom-handback` and `explainer-density` run on `claude-opus-5-5`. A run on Fable draws the weekly Fable allowance Carl's own sessions use up: ask him before starting one, with the Opus result for the same cases and a reason specific to the behaviour (that a root or planner reads the text is not one), and never in a scheduled or overnight run.
+
+Each eval's summary records what the run cost.
 
 ## Add an eval
 

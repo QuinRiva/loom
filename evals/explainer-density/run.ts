@@ -23,7 +23,7 @@ import { grade, type Grade } from "./grade.ts";
 const { values } = NodeUtil.parseArgs({
   options: {
     out: { type: "string" },
-    model: { type: "string", default: "claude-fable-5-1" },
+    model: { type: "string", default: "claude-opus-5-5" },
     "skills-ref": { type: "string", multiple: true },
     samples: { type: "string", default: "5" },
     concurrency: { type: "string", default: "5" },
