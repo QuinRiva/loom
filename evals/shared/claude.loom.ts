@@ -231,8 +231,7 @@ const accountLines = (accounts: Accounts, now: Date) => [
 
 /**
  * The notice a run prints before its first call (no `drawn`) and when it ends (with it): what the
- * run is expected to draw and where the accounts stand. The words are tried on agents in
- * `loom-handback`'s `coder-runs-next-eval-*` cases; change them only with those cases.
+ * run is expected to draw and where the accounts stand.
  */
 export const usageNotice = (
   run: { readonly expected: Expected; readonly drawn?: number },

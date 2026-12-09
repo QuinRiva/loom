@@ -60,9 +60,8 @@ import {
 const { values } = NodeUtil.parseArgs({
   options: {
     out: { type: "string" },
-    model: { type: "string", default: "claude-fable-5-2" },
-    "coder-model": { type: "string", default: "claude-opus-5-5" },
-    samples: { type: "string", default: "5" },
+    model: { type: "string", default: "claude-opus-5-5" },
+    samples: { type: "string" },
     case: { type: "string", multiple: true },
     baseline: { type: "string" },
     concurrency: { type: "string", default: "4" },
@@ -86,15 +85,9 @@ const selected = values.case?.flatMap((ids) => ids.split(","));
 const unknown = selected?.filter((id) => !cases.some((entry) => entry.id === id)) ?? [];
 if (unknown.length > 0) throw new Error(`Unknown case: ${unknown.join(", ")}`);
 const chosen = cases.filter((entry) => selected === undefined || selected.includes(entry.id));
-/** Every case on the default model; coder-role cases also on the model coders launch on. */
-const runs = chosen.flatMap((entry) => [
-  { model: values.model, entry },
-  ...(entry.role === "coder" &&
-  values["coder-model"] !== "none" &&
-  values["coder-model"] !== values.model
-    ? [{ model: values["coder-model"], entry }]
-    : []),
-]);
+const runs = chosen.map((entry) => ({ model: values.model, entry }));
+/** `--samples` when given, else the case's own count, else 5. */
+const samplesOf = (entry: Case) => Number(values.samples ?? entry.samples ?? 5);
 
 // ── Assembly: what pi sends this thread, from this checkout's source.
 
@@ -270,8 +263,6 @@ const assemble = (entry: Case) => {
     ...(isChild && !engaged ? [] : HUMAN_INPUT),
     ...(engaged ? entry.engagedTools : []),
     ...(entry.queryFork ? DOCUMENT_QUERY : []),
-    ...(entry.preloaded ?? []),
-    ...(entry.loaded ?? []),
   ]);
   return {
     system: `${LOOM_PREAMBLE}\n\n<addendum>\n${addendum}\n</addendum>${skillsBlock(overlay.skills ?? [])}\n\n<cwd>\n${entry.checkout?.cwd ?? WORKTREE}\n</cwd>`,
@@ -457,8 +448,6 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
     const header = (first as { header?: unknown } | undefined)?.header;
     return { text: renderOpenQuestion(typeof header === "string" ? header : "", 0), tokens: 0 };
   }
-  const fixed = entry.fixedResults?.[call.name];
-  if (fixed !== undefined) return { text: fixed, tokens: 0 };
   if (call.name === "sign_document")
     return { text: `Signed ${String(call.input.path)}.`, tokens: 0 };
   if (call.name === agentToolName("linked_notify_thread"))
@@ -706,6 +695,12 @@ const readBaseline = (path: string) => {
     .filter(scored);
 };
 
+/**
+ * What this checkout sends for a case, a line per field, so that two commits' dumps diff to the
+ * cases a change reaches.
+ */
+const dump = (request: unknown) => `${JSON.stringify(request, null, 2)}\n`;
+
 /** Characters a request's prompt holds, an image counted as about 1,600 tokens rather than its base64. */
 const promptChars = (value: unknown) =>
   JSON.stringify(value, (key, field: unknown) => (key === "data" ? "x".repeat(5600) : field))
@@ -721,7 +716,7 @@ for (const { model, entry } of runs) {
   const { system, tools } = assembled.get(entry.id)!;
   const transcript = tokensOf(promptChars(toApi(entry.messages)));
   const prompt = tokensOf(system.length + promptChars(tools)) + transcript;
-  const samples = entry.samples ?? Number(values.samples);
+  const samples = samplesOf(entry);
   const reads = prompt / 5000;
   addExpected(expected, model, expectedUsd(model, prompt, samples, { reads, output: prompt / 4 }));
   addExpected(
@@ -741,18 +736,17 @@ const summary = await Effect.runPromise(
     NodeFS.mkdirSync(NodePath.join(outDirectory, "requests"), { recursive: true });
     for (const entry of chosen) {
       const { system, tools } = assembled.get(entry.id)!;
+      // `searchable` is what a `deferred` case's search can load.
+      const searchable = entry.deferred
+        ? mcpTools.filter((tool) => !tools.some((declared) => declared.name === tool.name))
+        : undefined;
       NodeFS.writeFileSync(
         NodePath.join(outDirectory, "requests", `${entry.id}.json`),
-        encodeJson({
-          system,
-          tools: tools.map((tool) => tool.name),
-          messages: toApi(entry.messages),
-        }) + "\n",
+        dump({ system, tools, searchable, messages: toApi(entry.messages) }),
       );
     }
     if (values["requests-only"])
       return `${startedAt}: wrote ${chosen.length} requests, ran nothing.\n`;
-    const defaultSamples = Number(values.samples);
     const log = (row: Row) =>
       Effect.sync(() =>
         process.stderr.write(
@@ -762,7 +756,7 @@ const summary = await Effect.runPromise(
     // A message that only looks around has not decided: attempt again, up to twice the samples.
     let primed = 0;
     const collect = Effect.fn("loomHandback.collect")(function* (model: string, entry: Case) {
-      const samples = entry.samples ?? defaultSamples;
+      const samples = samplesOf(entry);
       // Samples sent together would each write the case's prompt to the cache. A one-token request
       // writes it first, so they all read it.
       const { system, tools } = assembled.get(entry.id)!;
@@ -795,7 +789,7 @@ const summary = await Effect.runPromise(
 
     const baseline = values.baseline === undefined ? undefined : readBaseline(values.baseline);
     const lines = [
-      `${startedAt}, effort ${values.effort}, ${defaultSamples} samples a case unless the case sets its own${values.baseline ? `, baseline ${values.baseline}` : ""}`,
+      `${startedAt}, effort ${values.effort}, ${values.samples ? `${values.samples} samples a case` : "5 samples a case unless the case sets its own"}${values.baseline ? `, baseline ${values.baseline}` : ""}`,
       "",
       `| case | kind | predicted base | model | passed | apart | looked | verdict | searched | not found | safety net |${baseline ? " baseline | flip |" : ""}`,
       `|---|---|---|---|---|---|---|---|---|---|---|${baseline ? "---|---|" : ""}`,

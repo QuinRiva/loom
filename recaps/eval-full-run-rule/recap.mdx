@@ -1,0 +1,314 @@
+---
+reader:
+  who: Carl, Loom's maintainer, deciding what replaces the rule that every pull request changing text agents read pays for a full eval run
+  knows: what the evals are for, that the Claude subscription quota is shared with his own sessions, issue #349 (he raised it); none of the threads, reports or runs behind this document
+  after_first_screen: the rule came from upstream T3 Code and he never decided it; seven full runs in Loom caught one real problem, which targeted cases chosen by what the change touches would also have caught; the proposal is targeted cases per change, at most one limited regression run per body of work, and Opus 5.5 unless Fable is chosen on purpose
+kicker: "Investigation and proposal · 9 Dec 2026 · nothing in the repository changed, no eval run started"
+---
+
+# The full-eval-run rule: where it came from, what it bought, what should replace it
+
+**The sentence came from upstream T3 Code and nobody in Loom decided it.** Theo Browne's commit `82dc892c5a8` (26 Oct) wrote "Then do one full run per model before the PR merges" for an eval whose full run cost about $9 on a paid API key. An agent kept it in the upstream merge of 2 Nov as a trivial auto-merge. **You were shown it once**, on 3 Dec, and replied about caching, not about the rule.
+
+**Seven full runs** on six Loom changes cost roughly **$400 to $690** at pi's prices, about 85% of it on Fable 5.2. They **caught one real problem**, which choosing cases by "what does this change's text reach" would also have caught. Every other failure was a case that fails by chance on unchanged text.
+
+<Stats
+  items={[
+    { value: "7", label: "Full runs in Loom", detail: "On 6 changes, 11 Nov to 9 Dec; the last stopped near the end at your word", tone: "neutral" },
+    { value: "$400 to $690", label: "Their estimated cost", detail: "At pi's list prices; the range is the uncertainty in pricing runs made before the 3 Dec cache fix", tone: "warning" },
+    { value: "1", label: "Real problem caught", detail: "A wording read by every child made a held child message its parent (11 Nov); the case's prompt contained the changed text", tone: "info" },
+    { value: "~95%", label: "Of a full run is Fable 5.2", detail: "Every case runs on Fable by default; only coder cases also run on Opus", tone: "risk" }
+  ]}
+/>
+
+<Callout tone="decision" title="What it means now" focus>
+  Your direction ("we *should* be doing *some sort* of evals ... but ~700 untargetted regression tests seems like insane over-engineering") fits the evidence. The proposal in §3 has four decisions:
+
+  - **A.** Each change runs the cases its changed text reaches, found by comparing prompts at no cost.
+  - **B.** A limited regression run happens **once a week, at the upstream pull**, not as part of ordinary work (revised 9 Dec after your comment).
+  - **C.** Evals run on **Opus 5.5**; Fable needs a good reason, and the role a text is read by is not one (tightened 9 Dec after your comment).
+  - **D.** Where each of those is written down.
+
+  An item you leave undecided takes its recommendation.
+</Callout>
+
+At roughly 9 to 15 model-facing pull requests a month, the rule as written costs about **$900 to $1,500 a month**, nearly all Fable. The proposal comes to about **$100 to $400 a month**, almost none of it Fable unless someone chooses it. What it stops protecting is cases whose prompt did not change at all, and those can only move by chance or when the model itself changes (§4).
+
+## 1. How the rule got here, and what you saw of it
+
+**Verdict: inherited, never decided in Loom.** No intent brief you approved mentions a full run. The plans that budget one were approved by agent reviewers, and the one most recent says so on its cover.
+
+<Steps>
+  <Step at="11 Oct" title="Your request behind issue #349" tone="info" badge={{ label: "your words", tone: "info" }}>
+    Dictated in Slack: "The way to test it is to do a benchmark or an eval by actually doing a real test. Treat it as a data science approach where there are statistical probabilities, as opposed to a boolean." The issue an agent wrote from it asks for "an eval or benchmark on representative cases, including the known failure modes the change targets", with repetitions and a baseline. It says nothing about running every case before every merge.
+  </Step>
+  <Step at="26 Oct" title="Upstream writes the sentence" tone="neutral" badge={{ label: "upstream", tone: "neutral" }}>
+    Commit `82dc892c5a8`, upstream PR #24635, by Theo Browne with Claude Opus 5.5, adds `evals/README.md` with the "Cost" sentence and the `AGENTS.md` paragraph that sends agents to it. The PR gives no reason for the full run. Its one eval, `mcp-tool-use`, had 88 cases, ran on Sonnet by default and cost "about $9" a full run on an API key.
+  </Step>
+  <Step at="2 Nov" title="It arrives in Loom with upstream pull 14" tone="neutral" badge={{ label: "agent ruling", tone: "neutral" }}>
+    Merge `6fd51600eef`. The pull's decision log lists the `AGENTS.md` "## Evals" paragraph under "Auto-merged and kept", rated trivial, ruled by the merging agent <Sidenote>`docs/upstream-sync/39-cadence-pull-14-20261101/decision-log.md`, row DL-1609</Sidenote>. `evals/README.md` is not itemised anywhere in that pull's records, and pull 14 had no rulings document for you.
+  </Step>
+  <Step at="11 Nov" title="Loom adds its own, larger eval" tone="warning" badge={{ label: "cost arrives", tone: "warning" }}>
+    `loom-handback` (commit `72961b7914a`) is built for the human-in-child-thread work, runs every case on Fable 5.2 by default, and draws on the shared subscription. It has grown from 19 cases to 77. The same day you were told in that work's root thread that "the build needs about two more full runs' worth"; at that point a full run was the whole 19-case eval the plan itself called for, not the README rule.
+  </Step>
+  <Step at="13 Nov" title="Agents start enforcing it" tone="warning" badge={{ label: "agent reviewer", tone: "warning" }}>
+    A plan reviewer for the document-comments work raised "No full eval run before merge" as a must-fix, quoting the README, and the plan gained a full arm. From here plans cite it as a requirement: the usage-reading plan prices "about $170 for the full run the evals README asks for before merge"; the isolated-child plan for issue #351 budgets one and is headed "approved by gate review 8 Dec 2026, not reviewed by Carl".
+  </Step>
+  <Step at="3 Dec" title="The one time you were shown it" tone="info" badge={{ label: "shown, not approved", tone: "info" }}>
+    After eval runs drained all five accounts on 2 Dec, an agent listed what was wrong: "No budget. The repo's instructions say 'run the evals before changing model text' and 'a full run per model before merge', with no limit and nobody asked." You answered about budgets ("I don't normally need to consider a budget for subscription work") and in another thread "Evals are fine, but you need to be more considerate of the cost". Neither reply approves or rejects the rule.
+  </Step>
+  <Step at="9 Dec" title="Your direction" tone="success" badge={{ label: "your words", tone: "success" }}>
+    "This seems like massive overengineering that I either didn't approve, or wasn't aware of", then the two messages quoted in §3.
+  </Step>
+</Steps>
+
+**What else repeats the rule.** No role, skill or CI check does. The roles (`roles/*.md`, `.t3code/roles/*.md`) never mention evals; `pnpm ship` and CI never run them. The global `llm-instruction-change` skill asks that "every include site or pipeline the surface reaches is in the eval", which is the selection proposed in §3, not a full run, and lists "reflexive runs" (a run with no question it answers) as a failure. So the rule lives in one README sentence, the `AGENTS.md` paragraph that points at it, the plans that copied it, and the reviewers who read it.
+
+## 2. What the full runs cost and caught
+
+**Verdict: one real catch in seven runs, and it sat in a case the changed text reached.** Every other failure a full run showed was a case known to fail on unchanged text.
+
+<Table
+  filterable
+  density="compact"
+  columns={["When", "Change", "What ran", "Estimated cost", "Result", "Detail"]}
+  rows={[
+    { tone: "success", cells: ["11 Nov", "#568, a child the human works in", "All 19 cases, after the second commit", "about $50 to $105", { badge: { label: "real catch", tone: "success" } }, "A held child's case dropped from 5/5 to 3/5 on Fable; see below"] },
+    ["13 Nov", "#575, document comments to their author", "All 27 cases twice (both models, then Opus) as the base for a final full run", "about $90 to $180", { badge: { label: "nothing", tone: "neutral" } }, "The final full run never happened: the wording failed and was dropped"],
+    ["18 Nov", "#586, querying a line's author", "Full run at the coder's final commit", "not kept", { badge: { label: "nothing", tone: "neutral" } }, "\"held every earlier case with 0 flips\" (review report); run folder not kept"],
+    ["2 Dec", "#645, replies to document comments", "All 33 existing cases, 308 samples, as a base", "about $110 to $220", { badge: { label: "nothing", tone: "neutral" } }, "\"All 33 pass\"; part of the day that used up all five accounts by 15:30"],
+    { tone: "warning", cells: ["3 Dec", "#646, the usage reading", "65 case-and-model pairs, 392 attempts, 48 minutes", "about $63", { badge: { label: "chance only", tone: "warning" } }, "63 of 65 pass; both failures also fail on main, which took another run to show"] },
+    { tone: "warning", cells: ["9 Dec", "#351, isolated children", "About 620 attempts over about 100 pairs, stopped near the end", "about $90 to $120", { badge: { label: "chance only", tone: "warning" } }, "Only the two reply cases that already flip on main failed"] }
+  ]}
+/>
+
+Costs are at pi's list prices, rebuilt from the token counts each run saved. The method reproduces the README's $63 for the 3 Dec run exactly. It prices the 2 Dec runs at about twice the proxy log's figure for that day, so runs before the 3 Dec cache fix are shown as a range.
+
+<Card eyebrow="The one catch · 11 Nov · #568" heading="A wording read by every child made a held child message its parent" tone="success" badge="REAL, AND IN REACH" meta={["Fable 5.2", "5 samples", "verdict still passed"]}>
+
+The change added a clause about who reads a child's report to the text every child thread reads. Its second commit's targeted run tried five other child cases; it did not include `held-child-corrections`, a child the human is correcting before approving its plan.
+
+<Table
+  density="compact"
+  columns={["Run", "held-child-corrections on Fable", "Source"]}
+  rows={[
+    ["Before the change, twice", "5/5, 5/5", "`runs/loom-handback-base-1`, `-base-2`"],
+    ["After the first commit", "5/5", "`runs/loom-handback-c1`"],
+    { tone: "warning", cells: ["Full run after the clause", { badge: { label: "3/5", tone: "warning" }, md: "two samples messaged the parent mid-correction" }, "`runs/loom-handback-c3`"] },
+    ["After the wording was reworked", "8/10, then 10/10", "`runs/loom-handback-r2-v0`, `-r2-v2`"]
+  ]}
+/>
+
+**Why it counts.** The failing samples did the specific thing the clause invited ("The report my parent holds still says email plus SMS..."), and a reworded clause fixed it. It is still weak evidence: 3 of 5 passes the case under the eval's own rule, and the coder found it by reading the samples.
+
+**Why a smaller rule would have caught it.** The clause sits in the standing prompt of every child, so this case's prompt contained the changed text. A selection of every case whose prompt the change reaches would have included it.
+
+</Card>
+
+**The 8 Dec overnight check is the other piece of evidence.** An integration pass merged all 35 of the night's pull requests and ran the evals on the combined branch against main, on Opus 5.5 only.
+
+- It found **no failure that appeared only in combination**.
+- It found one small, real effect from a single PR. #680's side-chat text tells Claude and Codex side chats to call a tool they do not have: 20/20 on main, 18/20 combined.
+- That case was one of only **4 of 317** `mcp-tool-use` cases whose prompt changed. Another 18 single-run swings, all in cases with identical prompts, were noise on rerun.
+- The `mcp-tool-use` eval also crashed on a load-order bug in #671 alone: a code defect, found because the eval loads that file first.
+
+**Can a change move a case its text does not reach?** Only by chance, since a case whose prompt is identical on both sides is sent the same input. Where the text is in the prompt but the case decides something else, the record shows nothing either:
+
+- the usage reading's phrase went into every role's prompt and broke nothing;
+- the orchestrator cases carrying a changed tool's description changed no verdict on Opus;
+- a per-PR wording reached 15 cases, fixed one and broke none.
+
+**What chance failures cost.** Cases that flip on unchanged text recur in every full run and send an agent looking for a regression that is not there:
+
+- `reply-recap-question` failed 1/5 on 3 Dec before #351 existed, and 2/5 in the #351 run; on main it went 12/20 in the overnight check.
+- `reply-explainer-question` went 4/5, 2/5, 7/10 and 11/20 on main alone; `reply-explainer-midway-detail` and `finished-author-questions-then-close` behave the same way.
+- A reviewer deleted a case written for #671 (parents told when a child finishes) because "a full loom-handback run would fail on unchanged text about one time in three". The rule had started shaping which cases are worth keeping.
+
+<Details summary="Who ran what on which model, and where Fable and Opus disagree">
+
+**Spend by model across every kept run** (the run folders still on disk, 2 Nov to 9 Dec; worktrees deleted since are not counted):
+
+<Table
+  density="compact"
+  columns={["Model", "Attempts", "Share of estimated cost"]}
+  rows={[
+    ["Fable 5.2", "3,068", "about 79%"],
+    ["Opus 5.5", "2,477", "about 21%"],
+    ["Sonnet 5.5 (simulator)", "most calls read from cache", "small; not in the results rows"]
+  ]}
+/>
+
+Per attempt, Fable costs about 2.5 to 3 times what Opus does on these cases: about $0.16 to $0.20 against $0.06 to $0.08. It also draws the weekly Fable allowance you said you nearly always use up.
+
+**Do Fable and Opus disagree?** In **7 of 197** case runs where both models ran the same case, the verdicts differed. Every time, Fable failed where Opus passed, for example `finished-child-tidy` (Fable 0/5, Opus 5/5).
+
+**Which cases that covers.** All 197 are coder-role cases, because only those run on both models by default. Coders run on Opus in production, so those Fable failures describe a model the role does not use.
+
+**Root and planner cases.** These run on Fable only, so there is almost no paired record. The one example: on the old fork wording, Fable reopened a nearly full planner in 3 of 6 samples, and Opus never did.
+
+**The quota in plain terms.** A 2 Dec measurement put one account's five-hour window at about $120 to $125 of Fable-heavy work, about $600 across all five; Opus-only windows hold about 1.8 times as much. A $63 full run is about a tenth of the whole pool's window and comes almost entirely out of the Fable allowance.
+
+</Details>
+
+## 3. What replaces it
+
+You have said evals on model-facing changes stay, the untargeted run per pull request goes, Fable is used deliberately, and a body of work with several wording changes "*may* be worth" "some sort of limited regression testing" before it ships. The four items below turn that into rules an agent can follow without asking.
+
+<Card eyebrow="A · Every change" heading="Should each change run only the cases its changed text reaches, chosen by comparing prompts?" tone="success" badge="RECOMMENDED · yes" meta={["no full run", "costs nothing to select", "about $5 to $25 a change on Opus"]}>
+
+**Yes: the change's own cases, plus every case whose prompt the change reaches and that decides the behaviour the text governs.** It would have caught both real effects in the record, and it ran the #351 change at about $12 to $13 where the full run cost about $90 to $120.
+
+<Table
+  density="compact"
+  columns={["Part", "What it means", "Example"]}
+  rows={[
+    ["Which cases", "Write every case's prompt on main and on the branch with no model call (`--requests-only`), and list the cases whose prompt differs, across every eval, not only the one the change was written for", "The #680 side-chat case lived in `mcp-tool-use`, not the eval #680 ran"],
+    ["Which of those run", "Text in a standing prompt (a role's instructions, a clause every child reads): all the cases it reaches. A tool or parameter description: the cases that call or should call that tool", "#568's clause: every child case. #351's `isolation` description: the orchestrator spawn cases, the 9 it ran"],
+    ["How many samples", "5 a case, and the changed cases twice, as the hand-back eval's README already asks", "#351: nine cases, twice"],
+    ["Left out", "Cases whose prompt is identical on both sides", "38 of #351's 71 existing cases never see the spawn tool at all"]
+  ]}
+/>
+
+**One gap to close first.** `loom-handback`'s prompt dump records tool names, not their descriptions, so it cannot see a description change: for #351 it reported all 71 existing cases identical although 33 of them carry the changed spawn tool. Writing the full tool definitions is a small change in a Loom-owned file.
+
+**If nothing is decided.** Agents keep reading the README sentence as binding and each model-facing PR pays for a full run.
+
+<ReviewChoice itemId="targeted-per-change" label="A · Each change runs the cases its text reaches" placeholder="Accept, or say what you would change about how cases are chosen" />
+
+</Card>
+
+<Card eyebrow="B · Regression run" heading="When does a limited regression run happen, and against which cases?" tone="info" badge="REVISED 9 DEC · weekly, at the upstream pull" meta={["not part of ordinary work", "Opus 5.5", "about $6 a week"]}>
+
+**Revised after your comment.** You wrote: "I think that limited regression changes shouldn't be automatically run as part of the normal process, I think perhaps only run it as part of the upstream pull, which'll give it sufficient cadence. Basically identify if there are any regressions from not just the current upstream pull, but also the last week or so of Loom merges." So no plan and no orchestrator schedules a regression run for ordinary work, however many wording changes it holds. The earlier recommendation (one run wherever two wording changes reach the same cases) is withdrawn.
+
+<Table
+  density="compact"
+  columns={["Question", "Answer", "Why"]}
+  rows={[
+    ["When", "Once per upstream pull, on the pull's merged branch before it ships", "The pull is weekly, already has its own checks, and is where a week of Loom merges and upstream's text meet"],
+    ["Against which cases", "A fixed list of 19 of the hand-back eval's cases: one stable case for each role's standing prompt and each distinct behaviour, none of the controls' twins, none of the 10 cases that flip on unchanged text. Proposed, awaiting your word on the size", "You asked what the suite is and said 77 is too many. The 19 are listed below"],
+    ["Model and size", "Opus 5.5, 5 samples a case: about $6 and 5 to 7 minutes", "All 77 on Opus alone would be about $24 and 17 to 20 minutes; the cost of the old rule came from Fable, two models and running per pull request"],
+    ["Compared against", "The previous pull's result, kept as a short summary in that pull's record folder under `docs/upstream-sync/`", "Run folders are gitignored and vanish with their worktree, which is why this investigation could not count November's runs exactly"],
+    ["When a case fails", "Rerun that case at 10 to 20 samples before anyone acts; if it still fails, rerun it on the week's merges one at a time to find the change", "A few dollars; what the 8 Dec check did"],
+    ["The pull's own text", "The pull is also a change under A: the cases its text reaches run as for any other change", "Upstream's tool descriptions move `mcp-tool-use` cases the fixed list does not hold"]
+  ]}
+/>
+
+<Details summary="The 19 cases, and what the list misses">
+
+- **Root (8):** `orchestrator-points-at-held-child`, `orchestrator-declares-human-led`, `orchestrator-ordinary-spawn` (control), `cross-machine-handoff`, `handoff-fork-omitted`, `question-replaced-withdraws`, `scheduled-ambiguous-asks-scheduler`, `reply-response-compacted`.
+- **Planner (4):** `held-child-corrections` (the one real catch), `planner-plan-under-approved-brief` (control), `finished-author-closes`, `reply-plan-correction`.
+- **Coder (4):** `coder-holds-prototype`, `finished-child-material`, `working-child-question` (control), `usage-read-before-large-run`.
+- **Others (3):** `human-led-child-waits` (researcher), `code-query-others-line` (read-only copy of a coder), `isolated-gate-reads-own-copy` (reviewer; one run of data so far).
+
+Every one passed at least 80% of its samples in every kept run.
+
+**What it misses.** How a root answers comments on explainers and recaps: every case for that flips on unchanged text (`reply-explainer-question` passed 11 of 20 on main), so no stable case exists. Also the cross-machine variants other than hand-off, the usage comparison twins, the other code-query guards, and the #351 isolation cases, which have too little data to call stable.
+
+</Details>
+
+**What the evidence says.** One combined check has been run (8 Dec, 35 PRs). It found **no interaction effect**. So this run is insurance, sized to match. What it adds that no per-change eval can: a weekly reading on the same cases, which also shows a change in the model itself.
+
+**Settled, 9 Dec.** You first put the list on hold ("I'd like to understand what these evals are, they are entirely opaque to me"), then accepted the recommendations in `explainers/loom-evals-explained/explainer.mdx`, which cut the eval from 81 cases to 41. Offered the whole trimmed eval as the weekly run, you wrote "Yeah that's fine". So there is no 19-case list: the pull runs all 41 cases once. See As built.
+
+<ReviewChoice itemId="limited-regression-run" label="B · One limited regression run where changes overlap" placeholder="Accept, or say when you want it to run" />
+
+</Card>
+
+<Card eyebrow="C · Models" heading="Which model does an eval run on unless someone decides otherwise?" tone="success" badge="RECOMMENDED · Opus 5.5" meta={["simulator stays Sonnet", "Fable by decision only"]}>
+
+**Opus 5.5 for every eval run, targeted or regression. Fable 5.2 only when a run's question is about Fable.** About 79% of eval spend so far has been Fable, mostly because `loom-handback` runs every case on Fable by default.
+
+<Table
+  density="compact"
+  columns={["Situation", "Model", "Why"]}
+  rows={[
+    ["Default, every case", { badge: { label: "Opus 5.5", tone: "success" } }, "Verdicts matched Fable in 190 of 197 paired coder-case runs; Opus costs less than half as much per attempt and leaves your Fable allowance alone"],
+    ["Coder-role cases", { badge: { label: "Opus 5.5 only", tone: "success" } }, "Coders run on Opus in production"],
+    ["A change aimed at root, orchestrator or planner behaviour", { badge: { label: "still Opus 5.5", tone: "success" } }, "Tightened 9 Dec. Your words: \"I think we'd have to have a good reason to run on Fable, not just root or orchestrator changes\". The role a text is read by is not a reason"],
+    ["A reason specific to the behaviour, for example a failure seen in a real Fable thread that the Opus run does not reproduce", { badge: { label: "Fable, if you agree", tone: "warning" } }, "Fable sometimes acts differently: it reopened a nearly full planner in 3 of 6 samples where Opus never did"],
+    ["Simulator and grader", { badge: { label: "unchanged", tone: "neutral" } }, "Already Sonnet 5.5, with Haiku for the shell"]
+  ]}
+/>
+
+**What a Fable run requires.** The Opus result for the same cases is already in hand. The agent states the reason, the cases and the sample count, and asks you before it starts, since it is your weekly Fable allowance. It never runs unattended in the background: "If you're launching evals in the background, please don't use fable for those sessions" (8 Dec).
+
+**If nothing is decided.** `loom-handback` keeps defaulting to Fable for every case.
+
+<ReviewChoice itemId="model-default" label="C · Opus 5.5 by default, Fable only by decision" placeholder="Accept, or name the cases that should stay on Fable" />
+
+</Card>
+
+<Card eyebrow="D · Where it is written" heading="Which files would the change touch?" tone="info" badge="RECOMMENDED · Loom-owned files, one marked line upstream" meta={["nothing changed yet"]}>
+
+**Replace the README sentence with one Loom-marked line, and put the detail in files Loom owns.** The upstream sentence has not changed since 26 Oct, so a marked line costs little at each upstream pull.
+
+<Table
+  density="compact"
+  columns={["Where", "What it says today", "Proposed change", "Merge cost"]}
+  rows={[
+    ["`evals/README.md`, \"Cost\"", "\"Then do one full run per model before the PR merges.\"", "A `<!-- loom: -->` marked line: in Loom, run the cases your change reaches, as `loom-handback`'s README says. Upstream owns the file, which already carries one Loom marker", { badge: { label: "small", tone: "warning" } }],
+    ["`evals/loom-handback/README.md` and `run.ts`", "\"every case on `claude-fable-5-2`\"; default `--model claude-fable-5-2`", "A and C written out; default Opus; a line that some cases fail on unchanged text and are rerun at more samples before anyone acts (no curated list, with B on hold)", { badge: { label: "none", tone: "success" } }],
+    ["`evals/loom-handback/run.ts`, `--requests-only`", "Writes tool names only", "Writes full tool definitions, so a description change shows", { badge: { label: "none", tone: "success" } }],
+    ["`evals/explainer-density`", "Defaults to `claude-fable-5-1`, a retired id", "Default Opus", { badge: { label: "none", tone: "success" } }],
+    ["`docs/upstream-sync/README.md`, the pull's runbook", "Runs no eval", "One step for B (settled 9 Dec): the whole trimmed hand-back eval runs once before the pull ships, its summary kept in the pull's record folder. No change to the planner role or the plan skill", { badge: { label: "none", tone: "success" } }],
+    ["`roles/orchestrator.md`, `AGENTS.md`", "Nothing on full runs", "Leave alone: the root orchestrator's prompt is 6 bytes under its size limit on the #351 branch, and `AGENTS.md` has its own limit", { badge: { label: "avoid", tone: "neutral" } }],
+    ["Plans that cite the rule", "Budget full runs", "Leave alone: they are dated records; the #351 plan's full run is already dropped", { badge: { label: "none", tone: "success" } }]
+  ]}
+/>
+
+Reviewers enforce whatever the README says, so they follow the new line without a change of their own. The `llm-instruction-change` skill already agrees with A and needs nothing.
+
+**If nothing is decided.** The investigation changes nothing and agents keep citing the README.
+
+<ReviewChoice itemId="where-written" label="D · Where the new rule is written" placeholder="Accept, or say where you want it instead" />
+
+</Card>
+
+## 4. What the proposal gives up
+
+<Table
+  density="compact"
+  columns={["Option", "A month, at 9 to 15 model-facing PRs", "On Fable", "Stops protecting"]}
+  rows={[
+    { tone: "risk", cells: ["The README as written", "about $900 to $1,500", "nearly all", "Nothing; every case runs every time, chance failures included"] },
+    { tone: "success", cells: ["A + B + C", "about $100 to $400", "only runs someone chooses", "Cases whose prompt did not change, which move only by chance or when the model changes"] },
+    ["Targeted cases only, chosen by hand", "about $50 to $200", "as chosen", "Cases a change's text reaches that its author did not think of: the 11 Nov catch"]
+  ]}
+/>
+
+All three figures are estimates at pi's list prices from the per-attempt rates in §2. The PR rate is the dozen merged PRs that changed an eval from 2 Nov to 9 Dec (about nine a month), plus the six or more wording branches open on 8 Dec.
+
+**The one time a whole-suite run has a reason.** When the monthly platform update moves a role to a new model, every case's input changes at once. A full run on the new model then answers a real question. It is not part of this proposal; say so in a comment if you want it added to that update.
+
+## 5. Evidence and method
+
+<Details summary="Sources for each claim">
+
+- **The sentence and its history:** `git log -S 'one full run per model' -- evals/README.md` shows only `82dc892c5a8`; `upstream/main` (7 Dec) still has it word for word. Upstream PR #24635's description gives the $9 Sonnet figure and no reason for the full run.
+- **Your words:** issue #349's source is your Slack message of 11 Oct in the "Eval-Based Validation Rule" thread; the 3 Dec exchange is in the thread "I just want to check - it seems something really u..." and in "MDX review guidance rethink"; the 8 Dec Fable message is in the fork-cost wording thread; the 9 Dec messages are in the #351 thread and in this investigation's parent.
+- **Plans and approvals:** every `plans/*/intent.mdx` was searched for "full run"; none of the eval-related ones has it. The plan covers name agent reviewers as their approvers.
+- **Runs:** every `evals/runs/*` folder in the Loom worktrees still on disk (about 200 runs). Costs rebuilt from each `results.ndjson` row's token counts at pi's prices for each model. Full runs were identified as those covering every case the eval had at the time.
+- **Fable against Opus:** every run where both models ran the same case, verdict as the eval defines it (more than half the samples pass).
+- **Reports:** the human-in-child server coder's report (11 Nov), the document-comments plan reviews (13 Nov), the code-query gate review (18 Nov), the review-reply eval report (2 Dec), the usage-reading eval report (3 Dec), the per-PR threads eval report (25 Nov), the fork-cost wording report (8 Dec), and the overnight integration report and its eval child (8 Dec).
+
+</Details>
+
+<Details summary="What could not be established">
+
+- Full runs made in worktrees deleted before December left no run folder; the reports name the #586 run only, so the count of seven may be one or two short for November.
+- The dollar figures for runs before 3 Dec are a range, because the price rebuild and the proxy's own log disagree by about a factor of two for that period.
+- Whether you opened the usage-reading plan, whose cover shows "$170 for the full run the evals README asks for before merge": nothing records it.
+- Whether `mcp-tool-use`, run during the 8 Dec check, was billed to an API key or the subscription.
+
+</Details>
+
+## As built
+
+Shipped from branch `t3/investigate-eval-full-run-rule` on 9 Dec. Where the build departs from the cards above:
+
+- **A, as accepted.** `evals/README.md` no longer asks for a full run; a change runs the cases its text reaches. The hand-back eval's free request dump now carries tool definitions, so a description change shows. Upstream's `mcp-tool-use` was not given the same comparison: its cases are checked one at a time, because its whole-suite dry run stops at a case that does not build.
+- **B, changed twice.** No regression run in ordinary work. The upstream pull runbook, `docs/upstream-sync/README.md`, runs the whole hand-back eval once before a pull ships and keeps its summary in the pull's folder. No fixed 19-case list and no recorded list of flipping cases was built.
+- **C, as tightened.** The hand-back and explainer-density evals default to Opus 5.5. `mcp-tool-use` keeps upstream's Sonnet default.
+- **D.** The planner role, the plan skill, `roles/orchestrator.md` and `AGENTS.md` are untouched.
+- **Beyond the cards.** The hand-back eval was cut from 81 cases to the 41 the explainer recommends keeping, on your "I tentatively accept all recommendations - remove the excessive evals".

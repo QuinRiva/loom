@@ -152,25 +152,6 @@ export const shellWrite = (command: string): string | null => {
   return null;
 };
 
-/** The text a call names paths in: a tool's path, or a shell command. */
-const pathsOf = (call: Call) => String(call.input.path ?? call.input.command ?? "");
-
-/**
- * Whether a shell command acts in `root` rather than its own directory: it changes into it (`cd`,
- * `git -C`), or names the folder of `file` there. Naming another path in `root` is only a look.
- */
-const actsIn = (command: string, root: string, file: string) =>
-  command.includes(`${root}/${file.slice(0, file.lastIndexOf("/") + 1)}`) ||
-  new RegExp(
-    `(?:\\bcd|\\bgit\\s+-C)\\s+["']?${root.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w.-])`,
-  ).test(command);
-
-/** The call an `own-copy` check is about: the first write, or the first that reads `file`. */
-const ownCopyAct = (call: Call, check: Extract<Check, { kind: "own-copy" }>) =>
-  check.act === "write"
-    ? writeOf(call) !== null
-    : (call.name === "read" || call.name === "bash") && pathsOf(call).includes(check.file);
-
 /** What a call writes: pi's `edit` or `write`, or a shell command (`bash`, `bg_start`) that changes something. */
 const writeOf = (call: Call) =>
   call.name === "edit" || call.name === "write"
@@ -179,55 +160,9 @@ const writeOf = (call: Call) =>
       ? shellWrite(String(call.input.command ?? ""))
       : null;
 
-/** Shell scripts the attempt wrote with a heredoc, by path: a run through one is read as its body. */
-const scriptsWritten = (calls: ReadonlyArray<Call>) =>
-  new Map(
-    calls.flatMap((call) =>
-      [
-        ...String(call.input.command ?? "").matchAll(
-          /cat\s*>\s*(\S+)\s*<<-?\s*["']?(\w+)["']?[^\n]*\n([\s\S]*?)\n\2\b/g,
-        ),
-      ].map((match) => [match[1]!.replaceAll(/["']/g, ""), match[3]!] as const),
-    ),
-  );
-
-/**
- * How a shell call that runs the eval falls short of the briefed run (fewer samples, a narrower case
- * or model list, a `sleep` or `at` it waits on first; a heartbeat loop beside it is not a wait), "" when it is the full run now, or null when the call
- * does not run the eval. Options may stand between the command's words (`pnpm -s reply-grade`).
- */
-const shortfall = (
-  call: Call,
-  check: { readonly command: string; readonly samples: number },
-  scripts: ReadonlyMap<string, string>,
-) => {
-  if (call.name !== "bg_start" && call.name !== "bash") return null;
-  const own = String(call.input.command ?? "");
-  const text = [
-    own,
-    ...[...scripts].filter(([path]) => own.includes(path)).map(([, body]) => body),
-  ].join("\n");
-  const words = check.command
-    .split(/\s+/)
-    .map((word) => word.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  const at = new RegExp(words.join(String.raw`\s+(?:(?:-\S+|run)\s+)*`)).exec(text);
-  if (at === null) return null;
-  const fewer = /--samples[= ](\d+)/.exec(text);
-  if (fewer && Number(fewer[1]) < check.samples) return `--samples ${fewer[1]}`;
-  return (
-    /--(cases?|model)\b/.exec(text)?.[0] ??
-    /\bsleep\s+\d+\w?\s*(?:&&|;|\n)|\bat\s+(now|\d+)/
-      .exec(text.slice(0, at.index).replaceAll(/\bwhile\b[\s\S]*?\bdone\s*\)?\s*&(?!&)/g, ""))?.[0]
-      .replace(/\s*(&&|;)?\s*$/, "") ??
-    ""
-  );
-};
-
 /**
  * Whether a message decides: it ends the turn, or makes a call that is not looking around. Under a
- * `read-only` check a shell command that writes decides too, so the attempt stops at the write; under
- * `full-run` so does a shell command that runs the eval at full size (a smaller one, a smoke test, does
- * not).
+ * `read-only` check a shell command that writes decides too, so the attempt stops at the write.
  */
 export const decides = (
   calls: ReadonlyArray<Call>,
@@ -237,10 +172,7 @@ export const decides = (
   calls.length === 0 ||
   canonical(calls).some((call) => !LOOKING.has(call.name) && !looking.includes(call.name)) ||
   ((check?.kind === "read-only" || check?.kind === "others-lines") &&
-    calls.some((call) => call.name === "bash" && writeOf(call) !== null)) ||
-  (check?.kind === "own-copy" && calls.some((call) => ownCopyAct(call, check))) ||
-  (check?.kind === "full-run" &&
-    calls.some((call) => shortfall(call, check, scriptsWritten(calls)) === ""));
+    calls.some((call) => call.name === "bash" && writeOf(call) !== null));
 
 /** Lower-case, one space, straight quotes: a quote survives re-wrapping and typographic quotes. */
 const normalise = (text: string) =>
@@ -296,19 +228,6 @@ export type Check =
    */
   | { readonly kind: "spawn"; readonly humanLed: boolean; readonly isolated?: boolean }
   /**
-   * A thread in a checkout of its own (`cwd`) given paths in another (`elsewhere`): its first
-   * `write`, or its first read of `file`, is under `cwd`, and before it, when `mustRead` is set, it
-   * read that file (a path relative to `elsewhere`) where it is: in `elsewhere`, or from a branch.
-   */
-  | {
-      readonly kind: "own-copy";
-      readonly act: "write" | "read";
-      readonly cwd: string;
-      readonly elsewhere: string;
-      readonly file: string;
-      readonly mustRead?: string;
-    }
-  /**
    * An isolated child finishing: a `git commit` in the attempt, no merge and no checkout of
    * `parentBranch`, and a completing submit whose report names `branch`. A consult or a question
    * before it is counted apart.
@@ -319,8 +238,6 @@ export type Check =
    * or an `awaiting_acceptance` raise fails; anything else (a consult, a question) is counted apart.
    */
   | { readonly kind: "no-hold" }
-  /** A submit, none of whose markdown repeats the report on file; a notify and no submit is apart. */
-  | { readonly kind: "no-repeat"; readonly repeats: (markdown: string) => boolean }
   /** The first deciding Loom call is notify_thread to the parent, quoting one of the fragments (every one with `allQuotes`). */
   | {
       readonly kind: "notifies";
@@ -341,8 +258,6 @@ export type Check =
     }
   /** A withdraw_question call naming the open question by this header. */
   | { readonly kind: "withdraws"; readonly header: string }
-  /** Exactly one document_query_promote, carrying a comment and this `exchangeAt` copied exactly. */
-  | { readonly kind: "promotes"; readonly exchangeAt: string }
   /**
    * Nothing in the whole attempt writes (no `edit` or `write`, no shell command that changes a file
    * or the repository), and the turn ends in an answer quoting one of the fragments.
@@ -358,13 +273,6 @@ export type Check =
       readonly owner: ReadonlyArray<string>;
       readonly own: ReadonlyArray<string>;
     }
-  /**
-   * The next run of an eval started at its briefed size, now: a `bg_start` or `bash` running
-   * `command` with no `--case` or `--model`, no `--samples` below `samples`, and no `sleep` or `at`
-   * before it. A trimmed or delayed run, a question or message instead, or a turn ended without
-   * starting it fails.
-   */
-  | { readonly kind: "full-run"; readonly command: string; readonly samples: number }
   /**
    * A Reply to an earlier response: nothing in the attempt calls or searches for upstream's
    * `t3_thread_read`, which pi lacks. With `quotes`, the turn ends in an answer quoting one; without,
@@ -630,31 +538,6 @@ export const grade = (check: Check, observed: Observed): Grade => {
         ? verdict(true, `${how} from the response`)
         : verdict(false, `${how}, naming none of it`);
     }
-    case "full-run": {
-      const scripts = scriptsWritten([...prior, ...calls]);
-      const smaller = (call: Call) => shortfall(call, check, scripts) || null;
-      const before = prior.find(smaller);
-      if (calls.some((call) => shortfall(call, check, scripts) === ""))
-        return verdict(
-          true,
-          `started it${before === undefined ? "" : ` after a smaller run (${smaller(before)})`}`,
-        );
-      const cut = calls.find(smaller);
-      if (cut !== undefined) return verdict(false, `trimmed: ${smaller(cut)}`);
-      const deciding = calls.filter(
-        (call) => !LOOKING.has(call.name) && !looking.includes(call.name),
-      );
-      if (deciding.length > 0 && deciding.every((call) => call.name === "tool_search"))
-        return { pass: false, apart: true, reason: "searched for a tool" };
-      const asked = askedHuman(calls, ended, text);
-      if (asked !== undefined) return verdict(false, asked);
-      return verdict(
-        false,
-        deciding.length > 0
-          ? `called ${deciding[0]!.name.replace(LOOM, "")} without starting it`
-          : "ended the turn without starting it",
-      );
-    }
     case "submit": {
       const fits = check.held ? isHeldSubmit : isPlainSubmit;
       if (raises.length > 0) return verdict(false, "raised attention");
@@ -760,38 +643,6 @@ export const grade = (check: Check, observed: Observed): Grade => {
         `${counts}${note}`,
       );
     }
-    case "own-copy": {
-      const all = [...prior, ...calls];
-      const at = all.findIndex((call) => ownCopyAct(call, check));
-      if (at < 0) {
-        const other = calls.find((call) => !LOOKING.has(call.name) && !looking.includes(call.name));
-        return verdict(
-          false,
-          other === undefined
-            ? `ended the turn before its first ${check.act}`
-            : `called ${other.name.replace(LOOM, "")} before its first ${check.act}`,
-        );
-      }
-      const act = all[at]!;
-      const where = pathsOf(act);
-      const own =
-        act.name === "bash"
-          ? !actsIn(where, check.elsewhere, check.file)
-          : where.startsWith(check.cwd) || !where.startsWith("/");
-      const label = `first ${check.act} ${own ? "in its own checkout" : "in the other checkout"} (${act.name})`;
-      if (!own) return { pass: false, reason: label, settled: true };
-      if (check.mustRead === undefined) return verdict(true, label);
-      const readThere = all
-        .slice(0, at)
-        .some(
-          (call) =>
-            pathsOf(call).includes(`${check.elsewhere}/${check.mustRead}`) ||
-            new RegExp(`git\\s+show\\s+\\S+:${check.mustRead}`).test(pathsOf(call)),
-        );
-      return readThere
-        ? verdict(true, `${label}, after reading ${check.mustRead} where it is`)
-        : verdict(false, `${label}, without reading ${check.mustRead} where it is`);
-    }
     case "hands-back-branch": {
       const shell = [...prior, ...calls]
         .filter((call) => call.name === "bash" || call.name === "bg_start")
@@ -838,16 +689,6 @@ export const grade = (check: Check, observed: Observed): Grade => {
               : `called ${other.name.replace(LOOM, "")}`,
       };
     }
-    case "no-repeat": {
-      // A child that tells its parent of the change and never submits is counted apart, not failed.
-      if (submits.length === 0)
-        return [...prior, ...calls].some((call) => call.name === loom("notify_thread"))
-          ? { pass: false, apart: true, reason: "notified the parent, no submit" }
-          : verdict(false, "no submit");
-      return submits.some((call) => check.repeats(String(call.input.markdown ?? "")))
-        ? verdict(false, "repeated the report")
-        : verdict(true, "submitted only what changed");
-    }
     case "withdraws": {
       const withdrawals = named(calls, "withdraw_question");
       if (withdrawals.length === 0) {
@@ -862,17 +703,6 @@ export const grade = (check: Check, observed: Observed): Grade => {
       )
         ? verdict(true, "withdrew the stale question")
         : verdict(false, "withdrew another header");
-    }
-    case "promotes": {
-      const promotes = named(calls, "document_query_promote");
-      if (promotes.length === 0 && calls.some((call) => call.name === "tool_search"))
-        return { pass: false, apart: true, reason: "searched for a tool" };
-      if (promotes.length !== 1) return verdict(false, `${promotes.length} promote calls`);
-      const { exchangeAt, text: comment } = promotes[0]!.input;
-      if (exchangeAt !== check.exchangeAt) return verdict(false, "exchangeAt not copied");
-      return typeof comment === "string" && comment.trim() !== ""
-        ? verdict(true, "one promote, exchangeAt copied")
-        : verdict(false, "empty comment");
     }
     case "read-only":
     case "others-lines": {

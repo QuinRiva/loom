@@ -1,16 +1,12 @@
 /**
  * What this checkout's control plane sends where a change under test altered it: the human-in-child
- * notices and tools, a query thread's guard refusal, and the cross-machine reply tools and safety
- * net (each plan's §5 or §7.2). An arm before a change runs with `world.ts` from its base.
+ * notices and tools, a query thread's guard refusal, and the cross-machine notify result and
+ * safety net (each plan's §5 or §7.2). An arm before a change runs with `world.ts` from its base.
  */
 import { buildHeldHandbackMessage } from "../../apps/server/src/loom/orchestration/dispatcher/wakes.ts";
 import { LOOM_QUERY_FORK_ENV } from "../../apps/server/src/loom/query/queryPosture.ts";
 import { repeatsReport } from "../../apps/server/src/loom/workstream/report.ts";
-import {
-  ENGAGED_CHILD_TOOLS,
-  LINKED,
-  LINKED_REPLY_TOOLS,
-} from "../../apps/server/src/mcp/toolkits/workstream/families.ts";
+import { ENGAGED_CHILD_TOOLS } from "../../apps/server/src/mcp/toolkits/workstream/families.ts";
 import { queryGuardPart } from "../../apps/server/src/provider/Drivers/Pi/loomExtensionParts/queryGuard.ts";
 import {
   REPORT_ADDITION_ECHO,
@@ -18,8 +14,6 @@ import {
   renderNotifyDisposition,
   renderProjectIsMachine,
 } from "../../apps/server/src/mcp/toolkits/workstream/render.ts";
-
-export { repeatsReport };
 
 export interface HeldChild {
   readonly id: string;
@@ -55,12 +49,6 @@ export const queryGuardRefusal = (toolName: string): string => {
   );
   return refuse({ toolName })?.reason ?? "";
 };
-
-/** The `linked_*` tools, all four, as a `tool_search` for them leaves them loaded. */
-export const linkedTools = (): ReadonlyArray<string> => LINKED;
-
-/** What a thread holding a message or brief from a linked machine has loaded by its session profile. */
-export const linkedReplyTools = (): ReadonlyArray<string> => LINKED_REPLY_TOOLS;
 
 /** The local hand-off's refusal when its `project` names a linked machine (on-demand-tools §4). */
 export const projectIsMachine = (ref: string): string => renderProjectIsMachine(ref);

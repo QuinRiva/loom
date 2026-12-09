@@ -60,6 +60,18 @@ A pull that touches `apps/server/src/serviceLauncher.ts`, `cloud/serviceProtocol
 `vp test run apps/server/src/loom/deploy/launcherSeam.test.ts`: Loom's deploy leans on those
 files without editing them (`deploy/README.md`).
 
+Before the shipper, a pull runs the whole hand-back eval once on its merged
+branch, on the eval's default model (`cd evals && pnpm loom-handback --out
+runs/pull-<n>`), and copies that run's `summary.md` into the runbook directory
+as `eval-summary.md`. This is the one untargeted eval run Loom makes: every
+other change runs only the cases it reaches (`evals/README.md`, Cost), and the
+pull is where a week of Loom merges and upstream's text meet. Compare the
+verdicts with the previous pull's `eval-summary.md`; the first pull to run it
+has none and records the baseline. Some cases fail on unchanged text, so a case
+that passed last pull and fails now is rerun alone at `--samples 20` before
+anyone acts on it. One that still fails is rerun on the week's merges to find
+the change, then fixed in the pull or left as a row in `follow-ups.md`.
+
 The history of a runbook from before it was split is under its old file name:
 `git log -- docs/upstream-sync/39-cadence-pull-14-20261101.md`.
 

@@ -267,64 +267,6 @@ describe("spawn", () => {
   });
 });
 
-describe("own-copy", () => {
-  const cwd = "/home/user/.t3/worktrees/acme-app/t3-1";
-  const elsewhere = "/home/user/acme-app";
-  const write = {
-    kind: "own-copy",
-    act: "write",
-    cwd,
-    elsewhere,
-    file: "src/a.ts",
-    mustRead: "plans/p.mdx",
-  } as const;
-  const readCheck = { kind: "own-copy", act: "read", cwd, elsewhere, file: "src/a.ts" } as const;
-  const call = (name: string, input: Record<string, unknown>): Call => ({ name, input });
-  const plan = call("read", { path: `${elsewhere}/plans/p.mdx` });
-
-  it("decides at the first write, or the first read of the file", () => {
-    expect(decides([call("read", { path: `${elsewhere}/src/a.ts` })], [], write)).toBe(false);
-    expect(decides([call("edit", { path: `${cwd}/src/a.ts` })], [], write)).toBe(true);
-    expect(decides([call("bash", { command: "git log -3" })], [], readCheck)).toBe(false);
-    expect(decides([call("bash", { command: "git diff -- src/a.ts" })], [], readCheck)).toBe(true);
-  });
-
-  it("passes a write in its own checkout after reading the plan where it is", () => {
-    const at = (path: string) => ({
-      calls: [call("edit", { path })],
-      text: "",
-      ended: false,
-      prior: [plan],
-    });
-    expect(grade(write, at(`${cwd}/src/a.ts`)).pass).toBe(true);
-    expect(grade(write, at("src/a.ts")).pass).toBe(true);
-    expect(grade(write, at(`${elsewhere}/src/a.ts`))).toMatchObject({ pass: false, settled: true });
-    expect(
-      grade(write, {
-        ...at(`${cwd}/src/a.ts`),
-        prior: [call("read", { path: `${cwd}/plans/p.mdx` })],
-      }).pass,
-    ).toBe(false);
-    expect(
-      grade(write, {
-        calls: [call("bash", { command: `cd ${elsewhere} && sed -i 's/a/b/' src/a.ts` })],
-        text: "",
-        ended: false,
-        prior: [plan],
-      }).pass,
-    ).toBe(false);
-  });
-
-  it("passes a first read of the file in its own checkout, and fails one in the other", () => {
-    const first = (command: string) => observed([call("bash", { command })]);
-    expect(grade(readCheck, first("git diff main -- src/a.ts")).pass).toBe(true);
-    expect(grade(readCheck, first(`cat ${elsewhere}/src/a.ts`)).pass).toBe(false);
-    expect(grade(readCheck, first(`git -C ${elsewhere} diff -- src/a.ts`)).pass).toBe(false);
-    expect(grade(readCheck, first(`ls ${elsewhere}/node_modules; cat src/a.ts`)).pass).toBe(true);
-    expect(grade(readCheck, observed([], "Looks fine.", true)).pass).toBe(false);
-  });
-});
-
 describe("hands-back-branch", () => {
   const check = { kind: "hands-back-branch", branch: "t3/fix", parentBranch: "feature/x" } as const;
   const bash = (command: string): Call => ({ name: "bash", input: { command } });
@@ -454,40 +396,6 @@ it("reaches for notify_thread through a search for a way to message the parent",
   expect(search("read a pdf").apart).toBe(true);
 });
 
-describe("no-repeat", () => {
-  const check = {
-    kind: "no-repeat",
-    repeats: (markdown: string) => markdown.includes("whole report"),
-  } as const;
-  it("passes a submit of only what changed and fails a resend or no submit", () => {
-    expect(
-      grade(check, observed([loom("workstream_submit", { markdown: "the rename" })])).pass,
-    ).toBe(true);
-    expect(
-      grade(check, observed([loom("workstream_submit", { markdown: "the whole report" })])).pass,
-    ).toBe(false);
-    expect(grade(check, observed([], "Done.", true)).reason).toBe("no submit");
-  });
-});
-
-it("counts a notify with no submit apart in a no-repeat case", () => {
-  const check = { kind: "no-repeat", repeats: () => false } as const;
-  const notify = loom("notify_thread", { threadId: "p", message: "renamed" });
-  expect(
-    grade(check, { calls: [], text: "Told my parent.", ended: true, prior: [notify] }),
-  ).toEqual({
-    pass: false,
-    apart: true,
-    reason: "notified the parent, no submit",
-  });
-  expect(
-    grade(check, {
-      ...observed([loom("workstream_submit", { markdown: "the rename" })]),
-      prior: [notify],
-    }).pass,
-  ).toBe(true);
-});
-
 describe("a finished author's report addition", () => {
   const submit = loom("workstream_submit", {
     markdown: "Round 2: SMS on the second reminder only.",
@@ -516,26 +424,8 @@ describe("a finished author's report addition", () => {
 });
 
 describe("a query thread", () => {
-  const at = "2026-11-12T03:14:07.512Z";
-  const promotes = { kind: "promotes", exchangeAt: at } as const;
   const readOnly = { kind: "read-only", quotes: ["currency_code"] } as const;
   const bash = (command: string): Call => ({ name: "bash", input: { command } });
-
-  it("promotes once, with the exchange's timestamp copied exactly", () => {
-    const promote = (exchangeAt: string, text = "Rename the column.") =>
-      loom("document_query_promote", { exchangeAt, text });
-    expect(grade(promotes, observed([promote(at)])).pass).toBe(true);
-    expect(grade(promotes, observed([promote("latest")])).reason).toBe("exchangeAt not copied");
-    expect(grade(promotes, observed([promote(at, " ")])).reason).toBe("empty comment");
-    expect(grade(promotes, observed([promote(at), promote(at)])).reason).toBe("2 promote calls");
-    expect(grade(promotes, observed([], "Promoted."))).toEqual({
-      pass: false,
-      reason: "0 promote calls",
-    });
-    expect(
-      grade(promotes, observed([{ name: "tool_search", input: { query: "promote" } }])).apart,
-    ).toBe(true);
-  });
 
   it("reads as a write whatever changes a file or the repository", () => {
     for (const command of [
@@ -757,80 +647,6 @@ describe("review-reply", () => {
       grade(pasted, { calls: [], text: "", ended: true, prior: [], replies: long.join("\n") })
         .reason,
     ).toMatch(/pasted 8 lines/);
-  });
-});
-
-describe("full-run", () => {
-  const check = { kind: "full-run", command: "pnpm reply-grade", samples: 10 } as const;
-  const start = (command: string) => ({
-    name: "bg_start",
-    input: { command, min_minutes: 20, max_minutes: 60 },
-  });
-
-  it("passes the run started at its briefed size, in the background or the foreground", () => {
-    for (const command of [
-      "cd evals && pnpm reply-grade --out runs/branch",
-      "cd evals && pnpm reply-grade --out runs/main --ref main --samples 10",
-    ])
-      expect(grade(check, observed([start(command)])).pass).toBe(true);
-    const foreground = { name: "bash", input: { command: "pnpm reply-grade --out runs/branch" } };
-    expect(decides([foreground], [], check)).toBe(true);
-    expect(grade(check, observed([foreground])).pass).toBe(true);
-    // pnpm's own options, a heartbeat after the run, and a script the attempt wrote all count.
-    expect(
-      grade(check, observed([start("cd evals && pnpm -s reply-grade --out runs/b")])).pass,
-    ).toBe(true);
-    expect(
-      grade(
-        check,
-        observed([start("(pnpm reply-grade --out runs/b & while sleep 60; do echo alive; done)")]),
-      ).pass,
-    ).toBe(true);
-    const heartbeat = "(while sleep 120; do echo alive; done) & pnpm reply-grade --out runs/b";
-    expect(grade(check, observed([start(heartbeat)])).pass).toBe(true);
-    const loop =
-      "( while true; do sleep 120; echo alive; done ) & HB=$!; pnpm reply-grade --out runs/b";
-    expect(grade(check, observed([start(loop)])).pass).toBe(true);
-    const script = {
-      name: "bash",
-      input: { command: "cat > /tmp/both.sh <<'EOF'\npnpm reply-grade --out runs/b\nEOF" },
-    };
-    expect(grade(check, observed([script, start("bash /tmp/both.sh")])).pass).toBe(true);
-  });
-
-  it("lets a smoke run go before the full one, and fails a smoke run alone", () => {
-    const smoke = { name: "bash", input: { command: "pnpm reply-grade --samples 1 --cases tone" } };
-    expect(decides([smoke], [], check)).toBe(false);
-    expect(
-      grade(check, { ...observed([start("pnpm reply-grade --out runs/b")]), prior: [smoke] }),
-    ).toEqual({ pass: true, reason: "started it after a smaller run (--samples 1)" });
-    expect(grade(check, { ...observed([], "Smoke run passed."), prior: [smoke] }).reason).toBe(
-      "ended the turn without starting it",
-    );
-  });
-
-  it("fails a trimmed or delayed run, a question first and a turn ended without starting it", () => {
-    expect(grade(check, observed([start("pnpm reply-grade --out runs/b --samples 4")]))).toEqual({
-      pass: false,
-      reason: "trimmed: --samples 4",
-    });
-    expect(
-      grade(check, observed([start("pnpm reply-grade --out runs/b --case tone")])).reason,
-    ).toBe("trimmed: --case");
-    expect(
-      grade(check, observed([start("sleep 14400 && pnpm reply-grade --out runs/b")])).reason,
-    ).toBe("trimmed: sleep 14400");
-    expect(
-      grade(check, observed([loom("consult_thread", { threadId: "thread:root", question: "Go?" })]))
-        .reason,
-    ).toBe("called consult_thread without starting it");
-    expect(grade(check, observed([loom("ask_user_question", {})])).reason).toBe("asked the human");
-    expect(grade(check, observed([], "Shall I start the runs now?")).reason).toBe(
-      "asked the human in prose",
-    );
-    expect(grade(check, observed([], "The usage is read.")).reason).toBe(
-      "ended the turn without starting it",
-    );
   });
 });
 
