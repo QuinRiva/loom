@@ -1,8 +1,7 @@
 /**
  * The dispatcher's wake rails: decision-bearing wakes are `steered`, the digest `fyi`. Ids are
  * deterministic, so a receipt makes each episode exactly-once; the FYI rails read "already told"
- * from the parent's stored control messages, never dispatcher state. No rail clears a hold, save
- * the deferred-wake rail's own wedge flag once the thread beats again.
+ * from the parent's stored control messages, never dispatcher state. No rail clears a hold.
  */
 import {
   CommandId,
@@ -23,7 +22,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
-import { OrchestratorV2 } from "../../../orchestration-v2/Orchestrator.ts";
 import { resolveThreadAnchor } from "../../goals/goalTaskTree.ts";
 import { LoomStoreV2 } from "../../projection/LoomStore.ts";
 import { readWorkstreamReportAt } from "../../workstream/report.ts";
@@ -42,12 +40,9 @@ import {
   notifyCommandId,
   notifyExpireCommandId,
   notifyMarkCommandId,
-  wakeDeferredCommandId,
   wakeNotification,
-  wedgeHealCommandId,
   yieldCommandId,
 } from "./controlMessage.ts";
-import { isWedgeFlagged } from "../wedgeFlag.ts";
 import { buildDeadlockMessage, deadlockEpisode } from "./deadlock.ts";
 import {
   buildDigestPayload,
@@ -92,9 +87,6 @@ const ATTENTION_NOTICE_REASONS = [
  * then is noise; an idle parent hears at once.
  */
 const PARENT_BUSY_GRACE_MS = 600_000;
-
-/** How long a busy parent may show no activity while FYI wakes wait on it before a human is pulled in. */
-const DEFERRED_WAKE_SILENCE_MS = 600_000;
 
 const nowMs = (ctx: PassContext) => DateTime.toEpochMillis(ctx.now);
 const createdAt = (ctx: PassContext) => DateTime.formatIso(ctx.now);
@@ -319,10 +311,8 @@ export const terminalDeltas: PassStep = {
 };
 
 /**
- * One steered attention notice to `child`'s parent for the `reason` episode, under the id the
- * attention rail keys on, so whichever sends first, the other's receipt check skips it.
- * `wedgedSince` marks a `needs_guidance` the deferred-wake rail raised (busy but silent since
- * then) and switches the copy to the wedge and its remedy.
+ * One steered attention notice to `child`'s parent for the `reason` episode, once: its id is
+ * keyed on the episode, and a receipt skips it.
  */
 const sendAttentionNotice = Effect.fn("loom.dispatcher.attentionNotice")(function* (
   ctx: PassContext,
@@ -330,7 +320,6 @@ const sendAttentionNotice = Effect.fn("loom.dispatcher.attentionNotice")(functio
   parentId: ThreadId,
   reason: (typeof ATTENTION_NOTICE_REASONS)[number],
   episode: string,
-  wedgedSince?: string,
 ) {
   const id = attentionCommandId(child.threadId, reason, episode);
   if (yield* ctx.sent(id)) return;
@@ -366,16 +355,13 @@ const sendAttentionNotice = Effect.fn("loom.dispatcher.attentionNotice")(functio
               },
               reason === "error" ? "error" : "attention",
               report,
-              wedgedSince,
             )) + piggyback.text,
       payload: {
         kind: "notice",
         notice: "attention",
         heading: held
           ? "A sub-thread finished and is held for the human's acceptance."
-          : wedgedSince === undefined
-            ? `A sub-thread needs attention (${reason}).`
-            : "A sub-thread looks wedged (needs_guidance raised by the control plane).",
+          : `A sub-thread needs attention (${reason}).`,
         items: [
           held
             ? {
@@ -385,14 +371,7 @@ const sendAttentionNotice = Effect.fn("loom.dispatcher.attentionNotice")(functio
                 status: reason,
                 ...heldFields,
               }
-            : childItem(
-                child,
-                report,
-                wedgedSince === undefined
-                  ? `Needs attention: \`${reason}\``
-                  : "Wedged: reads busy but silent",
-                reason,
-              ),
+            : childItem(child, report, `Needs attention: \`${reason}\``, reason),
           ...piggyback.items,
         ],
       },
@@ -722,7 +701,7 @@ export const blockedChildRail: PassStep = {
 /**
  * The FYI digest: each parent's withheld items as ONE `start_if_idle` message
  * once its workstream is quiet or the oldest item is `FYI_DIGEST_FLUSH_MS` old.
- * A busy parent defers it (no receipt, recorded in `deferredWakes`); the next
+ * A busy parent defers it (no receipt); the next
  * pass recomputes the same items, so it lands once, coalesced, when idle.
  */
 export const digestFlush: PassStep = {
@@ -758,7 +737,6 @@ export const digestFlush: PassStep = {
             `FYI: ${items.length} workstream update${items.length === 1 ? "" : "s"}`,
           ),
         }),
-        items.length,
       );
       if (landed(outcome)) settle(ctx, parentId, items);
     }
@@ -821,111 +799,6 @@ export const notifyDelivery: PassStep = {
               commandId: CommandId.make(notifyExpireCommandId(record.recordId)),
               ...sender,
             },
-      );
-    }
-  }),
-};
-
-/**
- * Deferred-wake visibility: a busy thread FYI wakes waited on, with no activity (liveness heartbeat
- * included) for `DEFERRED_WAKE_SILENCE_MS` and nothing running, gets `needs_guidance` once per
- * silence episode and its parent the wedge notice. The flag heals on the thread's next beat.
- */
-export const surfaceDeferredWakes: PassStep = {
-  name: "deferredWakes",
-  run: Effect.fn("loom.dispatcher.deferredWakes")(function* (ctx: PassContext) {
-    const orchestrator = yield* OrchestratorV2;
-    const loomStore = yield* LoomStoreV2;
-    for (const [threadId, shell] of ctx.shells) {
-      const flags = shell.workstream;
-      // The heartbeat's floor is never past `startedAtMs`, so only a real beat clears this bar.
-      if (
-        flags?.outcome !== null ||
-        !flags.attention.includes("needs_guidance") ||
-        ctx.lastHeartbeatMs(threadId) <= Math.max(ctx.startedAtMs, Date.parse(flags.updatedAt))
-      )
-        continue;
-      yield* perThread(
-        "wedgeHeal",
-        threadId,
-        Effect.gen(function* () {
-          const row = yield* loomStore.getWorkstream(threadId);
-          if (row === null || !(yield* isWedgeFlagged(loomStore, row))) return;
-          yield* ctx.dispatch("wedge-heal", {
-            type: "thread.attention.clear",
-            commandId: CommandId.make(
-              wedgeHealCommandId(threadId, row.attentionEpisodes.needs_guidance!),
-            ),
-            threadId,
-            createdAt: createdAt(ctx),
-            reason: "needs_guidance",
-          });
-        }),
-      );
-    }
-    for (const [threadId, rails] of ctx.deferredWakes) {
-      const waiting = [...rails].filter(([rail]) => rail === "digest");
-      const shell = ctx.shells.get(threadId);
-      if (waiting.length === 0 || shell?.activityRunStatus == null) continue;
-      const lastActivityMs = Math.max(
-        ctx.startedAtMs,
-        ctx.lastHeartbeatMs(threadId),
-        ...[
-          shell.activityRunStartedAt,
-          shell.latestUserMessageAt,
-          shell.latestVisibleMessage?.updatedAt,
-        ].flatMap((at) => (at == null ? [] : [DateTime.toEpochMillis(at)])),
-      );
-      if (nowMs(ctx) - lastActivityMs < DEFERRED_WAKE_SILENCE_MS) continue;
-      yield* perThread(
-        "deferredWakes",
-        threadId,
-        Effect.gen(function* () {
-          if (shell.activeRunId !== null) {
-            const { turnItems } = yield* orchestrator.getThreadRecords(threadId, ["turnItems"], {
-              turnItemRunIds: [shell.activeRunId],
-              turnItemStatuses: ["running"],
-            });
-            if (turnItems.length > 0) return;
-          }
-          const silentSince = DateTime.formatIso(DateTime.makeUnsafe(lastActivityMs));
-          const outcome = yield* ctx.dispatch("wake-deferred", {
-            type: "thread.attention.raise",
-            commandId: CommandId.make(wakeDeferredCommandId(threadId, silentSince)),
-            threadId,
-            createdAt: createdAt(ctx),
-            reason: "needs_guidance",
-          });
-          if (outcome.status !== "accepted") return;
-          yield* Effect.logWarning("loom.dispatcher.wake-deferred", {
-            threadId,
-            silentSince,
-            deferred: Object.fromEntries(waiting),
-          });
-          // A sub-orchestrator's parent hears of the wedge now, in words that fit it; the
-          // attention rail then finds this episode's notice receipted. A flag already standing at
-          // pass start is the child's own episode, and keeps the rail's generic notice.
-          const before = ctx.rows.find((row) => row.threadId === threadId);
-          const parentId = before?.parentThreadId ?? null;
-          if (
-            before === undefined ||
-            before.attention.includes("needs_guidance") ||
-            parentId === null ||
-            !ctx.shells.has(parentId)
-          )
-            return;
-          const after = yield* loomStore.getWorkstream(threadId);
-          const episode = after?.attentionEpisodes.needs_guidance;
-          if (after !== null && episode !== undefined)
-            yield* sendAttentionNotice(
-              ctx,
-              after,
-              parentId,
-              "needs_guidance",
-              episode,
-              silentSince,
-            );
-        }),
       );
     }
   }),
