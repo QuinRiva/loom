@@ -1236,12 +1236,156 @@ const racingDispatcher = (cancel: ThreadId) =>
     ),
   );
 
-it.layer(TestLayer)("wedged dependents (issue #577)", (it) => {
-  it.effect("a flag refused because its gate was cancelled meanwhile is not news", () =>
+const cancel = (threadId: ThreadId) =>
+  dispatch({
+    type: "thread.outcome.set",
+    commandId: CommandId.make(`blocked-cancel:${threadId}`),
+    threadId,
+    createdAt,
+    outcome: "cancelled",
+  });
+
+it.layer(TestLayer)("a child that can never start (issues #577, follow-up A)", (it) => {
+  /** A busy parent whose reviewer it has just cancelled, leaving the shipper that waits on it. */
+  const leftBehind = (name: string) =>
     Effect.gen(function* () {
-      const [parent, coder, gate] = ["race-parent", "race-coder", "race-gate"].map((id) =>
+      const [parent, reviewer, shipper] = ["parent", "reviewer", "shipper"].map((id) =>
+        ThreadId.make(`${name}-${id}`),
+      );
+      yield* seedThread({ threadId: parent! });
+      yield* spawnChild({ parentThreadId: parent!, threadId: reviewer!, graphKey: "reviewer" });
+      yield* spawnChild({
+        parentThreadId: parent!,
+        threadId: shipper!,
+        graphKey: "shipper",
+        blockedBy: [reviewer!],
+      });
+      // Scaffolded well before the cancel: the deadlock wait once counted from here.
+      yield* TestClock.adjust("11 minutes");
+      yield* seedRunningRun({ threadId: parent!, live: true });
+      yield* cancel(reviewer!);
+      yield* runPass;
+      return { parent: parent!, shipper: shipper! };
+    });
+
+  it.effect("5 Nov: a chain cancelled mid-turn raises nothing", () =>
+    Effect.gen(function* () {
+      const { parent, shipper } = yield* leftBehind("chain");
+      yield* TestClock.adjust("4 seconds");
+      yield* cancel(shipper);
+      yield* runPass;
+      yield* TestClock.adjust("2 minutes");
+      yield* runPass;
+      yield* completeSeededRun({ threadId: parent });
+      yield* runPass;
+      assert.isEmpty(yield* withPayload(parent, "notice", "deadlock"));
+      assert.isEmpty(yield* withPayload(parent, "notice", "attention"));
+      assert.isEmpty((yield* row(shipper)).attention);
+    }),
+  );
+
+  it.effect("a gate left behind is told once, when the parent's turn ends", () =>
+    Effect.gen(function* () {
+      const { parent, shipper } = yield* leftBehind("ended");
+      yield* TestClock.adjust("2 minutes");
+      yield* runPass;
+      assert.isEmpty(yield* withPayload(parent, "notice", "deadlock"));
+      yield* completeSeededRun({ threadId: parent });
+      yield* runPass;
+      yield* runPass;
+      const [notice, ...rest] = yield* withPayload(parent, "notice", "deadlock");
+      assert.isEmpty(rest);
+      assert.include(notice?.text ?? "", `dependency '${parent.replace("parent", "reviewer")}'`);
+      // The deadlock notice speaks for the shipper; it is not flagged as well.
+      assert.isEmpty((yield* row(shipper)).attention);
+    }),
+  );
+
+  it.effect("a parent busy ten minutes past the block is told anyway", () =>
+    Effect.gen(function* () {
+      const { parent } = yield* leftBehind("busy");
+      yield* TestClock.adjust("9 minutes");
+      yield* runPass;
+      assert.isEmpty(yield* withPayload(parent, "notice", "deadlock"));
+      yield* TestClock.adjust("1 minute");
+      yield* runPass;
+      assert.lengthOf(yield* withPayload(parent, "notice", "deadlock"), 1);
+    }),
+  );
+
+  it.effect("26 Oct: a dependency archived unfinished is told an idle parent a minute later", () =>
+    Effect.gen(function* () {
+      const [parent, planner, coder] = ["arch-parent", "arch-planner", "arch-coder"].map((id) =>
         ThreadId.make(id),
       );
+      yield* seedThread({ threadId: parent! });
+      yield* spawnChild({
+        parentThreadId: parent!,
+        threadId: planner!,
+        graphKey: "planner",
+        held: true,
+      });
+      yield* spawnChild({
+        parentThreadId: parent!,
+        threadId: coder!,
+        graphKey: "coder",
+        blockedBy: [planner!],
+      });
+      yield* TestClock.adjust("1 hour");
+      yield* dispatch({
+        type: "thread.archive",
+        commandId: CommandId.make("arch-archive"),
+        threadId: planner!,
+      });
+      yield* runPass;
+      assert.isEmpty(yield* withPayload(parent!, "notice", "deadlock"));
+      yield* TestClock.adjust("1 minute");
+      yield* runPass;
+      assert.lengthOf(yield* withPayload(parent!, "notice", "deadlock"), 1);
+    }),
+  );
+
+  it.effect("short of a deadlock, the blocked child is flagged once its parent is idle", () =>
+    Effect.gen(function* () {
+      const [parent, coder, gate, other] = [
+        "flag-parent",
+        "flag-coder",
+        "flag-gate",
+        "flag-other",
+      ].map((id) => ThreadId.make(id));
+      yield* seedThread({ threadId: parent! });
+      yield* spawnChild({ parentThreadId: parent!, threadId: coder!, graphKey: "coder" });
+      yield* spawnChild({
+        parentThreadId: parent!,
+        threadId: gate!,
+        graphKey: "gate",
+        blockedBy: [coder!],
+      });
+      yield* spawnChild({ parentThreadId: parent!, threadId: other!, graphKey: "o", held: true });
+      yield* seedRunningRun({ threadId: parent!, live: true });
+      yield* cancel(coder!);
+      yield* TestClock.adjust("2 minutes");
+      yield* runPass;
+      assert.isEmpty((yield* row(gate!)).attention);
+      yield* completeSeededRun({ threadId: parent! });
+      yield* runPass;
+      assert.deepEqual((yield* row(gate!)).attention, ["needs_guidance"]);
+      const flagId = `server:loom:wedged:${(yield* row(coder!)).outcomeEventId}:${gate!}`;
+      assert.equal((yield* receipt(flagId))?.status, "accepted");
+      yield* runPass;
+      assert.lengthOf(yield* withPayload(parent!, "notice", "attention"), 1);
+      assert.isEmpty(yield* withPayload(parent!, "notice", "deadlock"));
+    }),
+  );
+
+  it.effect("a flag refused because its gate was cancelled meanwhile is not news", () =>
+    Effect.gen(function* () {
+      const [parent, coder, gate, other] = [
+        "race-parent",
+        "race-coder",
+        "race-gate",
+        "race-other",
+      ].map((id) => ThreadId.make(id));
       yield* seedThread({ threadId: parent! });
       yield* spawnChild({ parentThreadId: parent!, threadId: coder!, graphKey: "coder" });
       yield* spawnChild({
@@ -1255,16 +1399,12 @@ it.layer(TestLayer)("wedged dependents (issue #577)", (it) => {
           { on: ["clean"], kind: "resolve" },
         ],
       });
+      // A held sibling keeps this short of a deadlock, so the flag (not the notice) is planned.
+      yield* spawnChild({ parentThreadId: parent!, threadId: other!, graphKey: "o", held: true });
       // The parent drops scope in the natural order: the rework sibling first, then its gate.
-      yield* dispatch({
-        type: "thread.outcome.set",
-        commandId: CommandId.make("race-cancel-coder"),
-        threadId: coder!,
-        createdAt,
-        outcome: "cancelled",
-      });
+      yield* cancel(coder!);
       const wedgedId = `server:loom:wedged:${(yield* row(coder!)).outcomeEventId}:${gate!}`;
-      // Past the wedge grace, so the pass plans the raise the parent's late cancel then races.
+      // Past the settle time, so the pass plans the raise the parent's late cancel then races.
       yield* TestClock.adjust("1 minute");
       yield* Effect.scoped(
         Effect.flatMap(

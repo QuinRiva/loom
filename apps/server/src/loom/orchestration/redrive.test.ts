@@ -252,22 +252,6 @@ describe("planReDrive episode rules", () => {
     );
   });
 
-  it("#577: a dependent is flagged wedged only once its dependency has stayed cancelled a minute", () => {
-    const graph = (cancelledAt: number) => [
-      row("coder", "root", {
-        outcome: "cancelled",
-        outcomeAt: at(cancelledAt),
-        outcomeEventId: EventId.make("event:cancel-coder"),
-      }),
-      row("gate", "root", { blockedBy: [ThreadId.make("coder")] }),
-    ];
-    // Cancelled just now: the parent may still be cancelling the gate in the same batch.
-    assert.deepEqual(ids(graph(59)), []);
-    assert.deepEqual(ids(graph(58)), [
-      CommandId.make("server:loom:wedged:event:cancel-coder:gate"),
-    ]);
-  });
-
   it("DL-199: an unarchive re-opens only children archived at or before it", () => {
     assert.deepEqual(
       ids([
