@@ -378,8 +378,7 @@ export const slowToolEstimateClause = (input: {
 /**
  * Composes a per-child notice: which child errored or paused, a reference to its report with a
  * bounded excerpt, and how the parent may proceed. An attention notice is a PAUSE notice: it never
- * says the child finished. `wedgedSince` (ISO) marks a `needs_guidance` the deferred-wake rail
- * raised on a child that reads busy but has been silent since then.
+ * says the child finished.
  */
 export const buildChildWakeMessage = (
   child: {
@@ -391,16 +390,13 @@ export const buildChildWakeMessage = (
   },
   kind: "error" | "attention",
   report: string | null,
-  wedgedSince?: string,
 ): string => {
   const who = `${child.role ?? "sub-thread"} \`${child.id}\``;
   const flags = `\`${child.attention.join("`, `")}\``;
   const lead =
     kind === "error"
       ? `Your Workstream sub-thread ${who} raised an \`error\` attention flag (the liveness sweep detected it dead, stalled, looping, or repeatedly failing) and did not report success.`
-      : wedgedSince !== undefined
-        ? `Your Workstream sub-thread ${who} looks wedged: it reads busy (it is still \`${child.lane}\`) yet has shown no activity since ${formatWakeTimestamp(wedgedSince)}, while control-plane notices wait on it undelivered. The control plane flagged it \`needs_guidance\` for that reason; neither a human nor the child raised it. It has NOT finished, and it is not working.`
-        : `Your Workstream sub-thread ${who} is paused and needs attention: it carries the attention flag(s) ${flags} and is not executing, while it is still \`${child.lane}\`. It has NOT finished; this is a pause notice, not a result.`;
+      : `Your Workstream sub-thread ${who} is paused and needs attention: it carries the attention flag(s) ${flags} and is not executing, while it is still \`${child.lane}\`. It has NOT finished; this is a pause notice, not a result.`;
   const reference =
     child.reportPath !== null
       ? `Report reference: \`${child.reportPath}\` (read the full report on demand).`
@@ -408,9 +404,7 @@ export const buildChildWakeMessage = (
   const tail =
     kind === "error"
       ? "Investigate via its report above (or `mcp__t3-code__consult_thread` for a read-only Q&A), then either set its outcome (`mcp__t3-code__workstream_set_outcome` done/cancelled) or re-dispatch it (`mcp__t3-code__workstream_prompt`). Its dependents stay gated until it reaches `done`; nothing was auto-cascaded."
-      : wedgedSince !== undefined
-        ? "Do not wait on it or treat its work as complete. A `mcp__t3-code__workstream_prompt` alone only queues behind the stuck turn. Close that turn with `mcp__t3-code__workstream_stop`, then `mcp__t3-code__workstream_prompt` it to resume; the prompt's turn also clears the flag. If the stop does not free it (it reports nothing was stopped, or the child stays silent after your prompt), cancel it (`mcp__t3-code__workstream_set_outcome` cancelled) and spawn a replacement for its work. A human has also been alerted on the board. Its dependents stay gated until it reaches `done`."
-        : "Do not treat its work as complete. It is `needs_guidance` (a human stopped it, or it cannot proceed), so a human is in the loop: plan around the pause rather than resuming it yourself. Its dependents stay gated until it reaches `done`.";
+      : "Do not treat its work as complete. It is `needs_guidance` (a human stopped it, or it cannot proceed), so a human is in the loop: plan around the pause rather than resuming it yourself. Its dependents stay gated until it reaches `done`.";
   return [
     WORKSTREAM_CONTROL_PLANE_MARKER,
     "",

@@ -49,7 +49,6 @@ import * as Schema from "effect/Schema";
 
 import { humanSpokeInTurn } from "../loom/orchestration/turns.ts";
 import type { LoomStoreV2 } from "../loom/projection/LoomStore.ts";
-import { attentionHoldingCompletion } from "../loom/orchestration/wedgeFlag.ts";
 import { SUBMIT_REFUSED_WHILE_HELD, SUBMIT_REFUSED_WHILE_RAISED } from "../loom/prompt/prose.ts";
 import { LoomAskWaiters } from "../loom/userInput/askWaiters.ts";
 import type { OrchestrationEffectRequestV2 } from "./EffectOutbox.ts";
@@ -777,9 +776,7 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
           )
         : null;
     const erased = holdErasedByCompletion({
-      attention: completes
-        ? yield* read(attentionHoldingCompletion(loomStore, row))
-        : row.attention,
+      attention: row.attention,
       decision: routing.decision,
       humanInTurn: turn !== null && humanSpokeInTurn(turn.runs, turn.messages),
     });

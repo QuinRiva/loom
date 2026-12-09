@@ -15,7 +15,6 @@ import {
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { wakeDeferredCommandId } from "../loom/orchestration/dispatcher/controlMessage.ts";
 import { LoomStoreV2 } from "../loom/projection/LoomStore.ts";
 import { SUBMIT_REFUSED_WHILE_RAISED } from "../loom/prompt/prose.ts";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -130,48 +129,30 @@ it.layer(LoomOrchestratorTestLayer)("Loom work.submit routing", (it) => {
     }),
   );
 
-  it.effect(
-    "a completing submit clears the control plane's wedge flag; any other needs_guidance refuses it",
-    () =>
-      Effect.gen(function* () {
-        yield* seedThread({ threadId: parent });
-        const flagged = (key: string, raisedBy: string) =>
-          Effect.gen(function* () {
-            const threadId = ThreadId.make(`submit-${key}`);
-            yield* spawnChild({ parentThreadId: parent, threadId, graphKey: key });
-            yield* dispatch({
-              type: "thread.attention.raise",
-              commandId: CommandId.make(raisedBy.replace("<id>", threadId)),
-              threadId,
-              createdAt,
-              reason: "needs_guidance",
-            });
-            return threadId;
-          });
-
-        const wedged = yield* flagged(
-          "wedged",
-          wakeDeferredCommandId(ThreadId.make("<id>"), createdAt),
+  it.effect("a completing submit is refused by a standing needs_guidance, whoever raised it", () =>
+    Effect.gen(function* () {
+      yield* seedThread({ threadId: parent });
+      // The last is the retired "looks wedged" check's id, which no longer exempts its flag.
+      for (const [key, raisedBy] of [
+        ["self-raised", "mcp:request-attention:<id>"],
+        ["server-parked", "server:loom:brief-read:<id>"],
+        ["wake-deferred", `server:workstream-wake-deferred:<id>:${createdAt}`],
+      ] as const) {
+        const threadId = ThreadId.make(`submit-${key}`);
+        yield* spawnChild({ parentThreadId: parent, threadId, graphKey: key });
+        yield* dispatch({
+          type: "thread.attention.raise",
+          commandId: CommandId.make(raisedBy.replace("<id>", threadId)),
+          threadId,
+          createdAt,
+          reason: "needs_guidance",
+        });
+        assert.include(
+          causeOf(yield* Effect.flip(submit(threadId))),
+          SUBMIT_REFUSED_WHILE_RAISED.slice(0, 40),
         );
-        assert.deepEqual(summary(wedged, (yield* submit(wedged)).storedEvents), [
-          ["thread.report-set"],
-          ["thread.outcome-recorded", "terminal"],
-          ["thread.outcome-set", "done"],
-          ["thread.attention-cleared"],
-        ]);
-        assert.deepEqual((yield* (yield* LoomStoreV2).getWorkstream(wedged))!.attention, []);
-
-        for (const [key, raisedBy] of [
-          ["self-raised", "mcp:request-attention:<id>"],
-          ["server-parked", "server:loom:brief-read:<id>"],
-        ]) {
-          const threadId = yield* flagged(key!, raisedBy!);
-          assert.include(
-            causeOf(yield* Effect.flip(submit(threadId))),
-            SUBMIT_REFUSED_WHILE_RAISED.slice(0, 40),
-          );
-        }
-      }),
+      }
+    }),
   );
 
   it.effect("a review gate: source loop, intercepted target loop-back, source resolve", () =>
