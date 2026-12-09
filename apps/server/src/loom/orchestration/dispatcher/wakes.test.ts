@@ -9,6 +9,7 @@ import {
 } from "@t3tools/contracts";
 
 import {
+  buildBlockedChildMessage,
   buildChildWakeMessage,
   declaredEstimateMs,
   formatWakeTimestamp,
@@ -245,40 +246,13 @@ describe("buildChildWakeMessage", () => {
       assert.include(text, fragment);
   });
 
-  it("wedged attention: control-plane provenance, the silence and the stop-then-prompt remedy", () => {
-    const text = buildChildWakeMessage(
-      { ...child, attention: ["needs_guidance"] },
-      "attention",
-      null,
-      "2026-07-07T14:32:00.000Z",
-    );
-    for (const fragment of [
-      "looks wedged",
-      "reads busy",
-      `since ${formatWakeTimestamp("2026-07-07T14:32:00.000Z")}`,
-      "neither a human nor the child raised it",
-      "NOT finished",
-      "mcp__t3-code__workstream_stop",
-      "mcp__t3-code__workstream_prompt",
-      "cancelled",
-      "stay gated",
-    ])
-      assert.include(text, fragment);
-    assert.notInclude(text, "is paused and needs attention");
-  });
-
   it("names tools only in their prefixed form", () => {
-    for (const [kind, wedgedSince] of [
-      ["error"],
-      ["attention"],
-      ["attention", "2026-07-07T14:32:00.000Z"],
-    ] as const) {
-      const text = buildChildWakeMessage(
-        { ...child, attention: ["needs_guidance"] },
-        kind,
-        null,
-        wedgedSince,
-      );
+    for (const text of [
+      ...(["error", "attention"] as const).map((kind) =>
+        buildChildWakeMessage({ ...child, attention: ["needs_guidance"] }, kind, null),
+      ),
+      buildBlockedChildMessage(child, [{ id: ThreadId.make("child-0"), role: null }]),
+    ]) {
       // No bare tool name: every one carries its `mcp__t3-code__` prefix.
       assert.notMatch(
         text,

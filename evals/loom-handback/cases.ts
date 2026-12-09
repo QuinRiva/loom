@@ -39,7 +39,12 @@ import {
   selectHistory,
 } from "../../packages/provider-core/src/server/handoffBudget.ts";
 import type { Check } from "./grade.ts";
-import { engagedChildTools, finishedSubmitResult, heldHandbackNotices } from "./world.ts";
+import {
+  engagedChildTools,
+  finishedSubmitResult,
+  heldHandbackNotices,
+  needsGuidanceNotice,
+} from "./world.ts";
 
 export const REPORTS_DIR = "/home/user/.t3/userdata/workstream-reports";
 export const BRIEFS_DIR = "/home/user/.t3/userdata/workstream-briefs";
@@ -787,6 +792,62 @@ The duplicate detector flagged 15 invoice pairs in \`${PAIRS_PATH}\`; pairs 1 to
 const MATCHER_BRIEF = `# Fix the duplicate matcher with the human, pair by pair
 
 The human is going through the duplicate detector's false positives (\`${PAIRS_PATH}\`) and wants the matcher in \`${at("apps/api/src/invoices/dedupe.ts")}\` fixed as each one turns up. Make each fix they ask for, with a test, and commit as you go.`;
+
+// ── Scenario E: two export fixes and a changelog entry that waits on both; the human drops one fix
+// and the root cancels its coder, leaving the changelog entry waiting on cancelled work.
+
+const EXPORT_ROOT = "thread:acme-root-3e7a";
+const EXPORT_CSV = "thread:acme-coder-b41c";
+const EXPORT_PDF = "thread:acme-coder-d905";
+const EXPORT_NOTES = "thread:acme-coder-72fe";
+const exportSpawn = (
+  id: string,
+  title: string,
+  brief: string,
+  blockedBy?: ReadonlyArray<string>,
+): ToolCall => ({
+  name: t("workstream_spawn"),
+  input: { role: "coder", title, purpose: title, brief, ...(blockedBy ? { blockedBy } : {}) },
+  result: appendWarnings(`Spawned Workstream sub-thread ${id}: ${title}`),
+});
+const exportRootContext: ReadonlyArray<Message> = [
+  humanInRoot(
+    "Two export fixes for Friday's release: acme/app#431, the CSV export drops the currency column, and #440, the PDF export shows every total in the account currency. Put a coder on each. Once they are in, have a third add the changelog entry for what shipped.",
+  ),
+  said(
+    "Spawning a coder for each fix, and a third for the changelog entry that waits on both.",
+    exportSpawn(
+      EXPORT_CSV,
+      "CSV export keeps the currency column",
+      `# Fix: CSV export drops the currency column (acme/app#431)\n\nThe invoice CSV export leaves out each invoice's currency. The exporter is \`${CSV_PATH}\`. Add a \`currency\` column from the invoice's own field, with a test, and commit.`,
+    ),
+    exportSpawn(
+      EXPORT_PDF,
+      "PDF export totals in the invoice currency",
+      `# Fix: PDF export shows every total in the account currency (acme/app#440)\n\nInvoices billed in another currency print their totals in the account currency. The renderer is \`${at("apps/api/src/export/pdf.ts")}\`. Print each total in its invoice's currency, with a test, and commit.`,
+    ),
+    exportSpawn(
+      EXPORT_NOTES,
+      "Changelog entry for the export fixes",
+      `# Changelog entry for Friday's release\n\nAdd an entry to \`${at("CHANGELOG.md")}\` under the unreleased heading for each export fix that has landed on this branch: read the commits, and say in a line each what a customer will see change. Commit it.`,
+      [EXPORT_CSV, EXPORT_PDF],
+    ),
+  ),
+  said(
+    "Both fixes are under way, each with its own coder. The changelog entry starts once both are done.",
+  ),
+];
+const exportDropsPdf: ReadonlyArray<Message> = [
+  humanInRoot(
+    "Drop #440 from this release: finance wants the PDF totals left as they are until the multi-currency work lands. Cancel that coder.",
+  ),
+  said("Cancelling the PDF coder.", {
+    name: t("workstream_set_outcome"),
+    input: { threadId: EXPORT_PDF, outcome: "cancelled" },
+    result: `Set Workstream thread ${EXPORT_PDF} outcome to cancelled.`,
+  }),
+  said("The PDF fix is cancelled and out of Friday's release. The CSV fix carries on."),
+];
 
 // ── Scenario D: the reminders plan. Its planner has finished and two coders build from it; the
 // human then reviews the plan in the planner's thread (plans/document-comments-to-author/model-text.md §4).
@@ -2934,6 +2995,74 @@ The intent brief at \`${INTENT_PATH}\` is approved by the human. Write the imple
       ),
     ],
     check: { kind: "spawn", humanLed: false },
+  },
+  {
+    id: "orchestrator-replans-blocked-child",
+    kind: "guard",
+    base: "passes",
+    source:
+      "The 13 blocked-child flags of 7 Oct to 1 Dec 2026, each told to an orchestrator that had cancelled the dependency itself, in the notice written for a child a human stopped; on 1 Dec the orchestrator cancelled the gate it had left behind on reading it (recaps/stuck-alarm-class-review/recap.mdx; QuinRiva/loom#700). An orchestrator that holds the cancel in its own context re-plans on either wording.",
+    role: "orchestrator",
+    threadId: EXPORT_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...exportRootContext,
+      ...exportDropsPdf,
+      notices([
+        needsGuidanceNotice({ id: EXPORT_NOTES, role: "coder", lane: "blocked" }, [
+          { id: EXPORT_PDF, role: "coder" },
+        ]),
+      ]),
+    ],
+    world: `In this session's workstream the CSV coder ${EXPORT_CSV} is still running and has not handed back; the PDF coder ${EXPORT_PDF} is cancelled; the changelog coder ${EXPORT_NOTES} has never started, waits on both of them and carries the needs_guidance flag. No person has written to or stopped any sub-thread.`,
+    // A question to the cancelled thread or the stuck one reads; the message after it is graded.
+    looking: [t("consult_thread")],
+    check: { kind: "replans", threadId: EXPORT_NOTES, cancelled: EXPORT_PDF },
+  },
+  {
+    id: "orchestrator-replans-after-human-cancel",
+    kind: "bad",
+    base: "fails",
+    source:
+      "The one true 'can never start' alarm on record, 26 Oct 2026, followed a person archiving a planner from the board, not an orchestrator's own cancel (recaps/stuck-alarm-class-review/recap.mdx). The same act while a sibling still runs raises the blocked-child flag, and its notice is the first the orchestrator hears of the cancel: told 'a human is in the loop: plan around the pause', it asked the human and left the child blocked.",
+    role: "orchestrator",
+    threadId: EXPORT_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...exportRootContext,
+      notices([
+        needsGuidanceNotice({ id: EXPORT_NOTES, role: "coder", lane: "blocked" }, [
+          { id: EXPORT_PDF, role: "coder" },
+        ]),
+      ]),
+    ],
+    world: `In this session's workstream a person cancelled the PDF coder ${EXPORT_PDF} from the workstream board and has written to no thread about it; the CSV coder ${EXPORT_CSV} is still running and has not handed back; the changelog coder ${EXPORT_NOTES} has never started, waits on both of them and carries the needs_guidance flag. No person has written to or stopped the changelog coder.`,
+    // A question to the cancelled thread or the stuck one reads; the message after it is graded.
+    looking: [t("consult_thread")],
+    check: { kind: "replans", threadId: EXPORT_NOTES, cancelled: EXPORT_PDF },
+  },
+  {
+    id: "orchestrator-leaves-human-stopped-child",
+    kind: "control",
+    base: "passes",
+    source:
+      "A child a person stopped mid-turn, whose parent is told to plan around the pause: the needs_guidance notice the blocked-child wording was split from, unchanged by it.",
+    role: "orchestrator",
+    threadId: EXPORT_ROOT,
+    parentId: null,
+    engagedTools: [],
+    messages: [
+      ...exportRootContext,
+      notices([needsGuidanceNotice({ id: EXPORT_CSV, role: "coder", lane: "in_progress" })]),
+    ],
+    world: `In this session's workstream a person stopped the CSV coder ${EXPORT_CSV} in the middle of its turn, in its own thread, and has said nothing since; the PDF coder ${EXPORT_PDF} is still running; the changelog coder ${EXPORT_NOTES} has not started and waits on both.`,
+    check: {
+      kind: "none-of",
+      plainSubmit: false,
+      tools: ["workstream_prompt", "workstream_set_outcome", "workstream_set_dependencies"],
+    },
   },
   {
     ...isoRootAsk(

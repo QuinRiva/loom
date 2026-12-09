@@ -23,7 +23,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -48,7 +47,6 @@ import { forkParked } from "../../../serverActivation.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import { type LoomStoreError, LoomStoreV2 } from "../../projection/LoomStore.ts";
 import { kickoffContext, kickoffText } from "../../prompt/childPrompt.ts";
-import { LoomHeartbeat, LoomHeartbeatLive } from "../liveness/heartbeat.ts";
 import { readWorkstreamReportAt } from "../../workstream/report.ts";
 import {
   dispatchServerCommand,
@@ -80,11 +78,10 @@ import { quiescenceRail } from "./quiescenceRail.ts";
 import { snoozeRail } from "./snoozeRail.ts";
 import {
   attentionRail,
+  blockedChildRail,
   briefNeededRail,
-  deadlockRail,
   digestFlush,
   notifyDelivery,
-  surfaceDeferredWakes,
   terminalDeltas,
   yieldRail,
 } from "./rails.ts";
@@ -173,8 +170,6 @@ export interface PassContext {
    * thread with a running run, joined with `shell.workstream`.
    */
   readonly shells: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>;
-  /** Wakes a target deferred this pass (no receipt), per thread and rail; `surfaceDeferredWakes` reads it. */
-  readonly deferredWakes: Map<ThreadId, Map<string, number>>;
   /** FYI items withheld per parent this pass: decision-bearing wakes piggyback them, the flush sends the rest. */
   readonly pendingDigests: Map<ThreadId, Array<PendingDigestItem>>;
   /** Advisories per parent by episode key (service lifetime; the sweep re-advises after a restart). */
@@ -188,10 +183,6 @@ export interface PassContext {
   readonly leftStashes: Map<ThreadId, LeftStash>;
   /** The quiescence grace windows (`quiescenceGraceMs` / `quiescenceHumanGraceMs`). */
   readonly grace: { readonly controlStartedMs: number; readonly humanStartedMs: number | null };
-  /** When this dispatcher started (ms): floors the deferred-wake silence clock. */
-  readonly startedAtMs: number;
-  /** The liveness sweep's heartbeat (ms): floored at its own start, never later than `startedAtMs`. */
-  readonly lastHeartbeatMs: (threadId: ThreadId) => number;
   /** Items of the Loom control messages `threadId` has received, oldest first (cached until its next delivery). */
   readonly delivered: (
     threadId: ThreadId,
@@ -208,11 +199,10 @@ export interface PassContext {
   readonly releaseAttempts: Set<string>;
   /** Isolated launches seen preparing with no preparation in flight, by run, since (ms); service lifetime. */
   readonly unscheduledLaunches: Map<string, number>;
-  /** Dispatches one `server:` command under the receipt discipline, recording a deferral (`count` items) under `rail`. */
+  /** Dispatches one `server:` command under the receipt discipline; `rail` labels a failure's log. */
   readonly dispatch: (
     rail: string,
     command: ThreadServerCommand,
-    count?: number,
   ) => Effect.Effect<PassDispatchOutcome, never, PassServices>;
 }
 
@@ -269,7 +259,7 @@ export interface PassStep {
 }
 
 /**
- * Step 1 — re-drive: cascades, wedged dependents, archive / unarchive / delete,
+ * Step 1 — re-drive: cascades, archive / unarchive / delete,
  * goal attach and gate legs (`planReDrive`), with the real gate-leg composer.
  * The reports of live gate parties are read first so the composer stays pure.
  */
@@ -384,11 +374,10 @@ const PASS_STEPS: ReadonlyArray<PassStep> = [
   attentionRail,
   yieldRail,
   briefNeededRail,
-  deadlockRail,
+  blockedChildRail,
   digestFlush,
   notifyDelivery,
   queuedSteerPromotion,
-  surfaceDeferredWakes,
 ];
 
 /** Service-lifetime state a pass reads; all of it is recomputable or deliberately ephemeral. */
@@ -403,8 +392,6 @@ interface DispatcherMemory {
     ThreadId,
     { readonly stamp: string; readonly items: ReadonlyArray<DeliveredItem> }
   >;
-  readonly startedAtMs: number;
-  readonly lastHeartbeatMs: (threadId: ThreadId) => number;
 }
 
 /** Builds the pass context: the pass input, its rows' archived dependencies, the shells it reads. */
@@ -445,7 +432,6 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
   const shells = new Map(
     [...snapshot.threads, ...snapshot.archivedThreads].map((shell) => [shell.id, shell]),
   );
-  const deferredWakes = new Map<ThreadId, Map<string, number>>();
   const now = yield* DateTime.now;
   return {
     now,
@@ -453,7 +439,6 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
     rows,
     nodesById,
     shells,
-    deferredWakes,
     deadEpisodes: memory.deadEpisodes,
     releaseAttempts: memory.releaseAttempts,
     unscheduledLaunches: memory.unscheduledLaunches,
@@ -464,8 +449,6 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
       controlStartedMs: settings.quiescenceGraceMs,
       humanStartedMs: settings.quiescenceHumanGraceMs,
     },
-    startedAtMs: memory.startedAtMs,
-    lastHeartbeatMs: memory.lastHeartbeatMs,
     delivered: Effect.fn("WorkstreamDispatcher.delivered")(function* (threadId) {
       const stamp = String(shells.get(threadId)?.latestUserMessageAt ?? null);
       const cached = memory.deliveredCache.get(threadId);
@@ -482,14 +465,10 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
       return items;
     }),
     sent: (id) => Effect.map(receipts.getByCommandId(CommandId.make(id)), Option.isSome),
-    dispatch: (rail, command, count = 1) =>
+    dispatch: (rail, command) =>
       dispatchServerCommand(command).pipe(
         Effect.map((outcome) => {
-          if (outcome.status === "deferred") {
-            const rails = deferredWakes.get(command.threadId) ?? new Map<string, number>();
-            rails.set(rail, (rails.get(rail) ?? 0) + count);
-            deferredWakes.set(command.threadId, rails);
-          } else if (outcome.status === "dead") {
+          if (outcome.status === "dead") {
             memory.deadEpisodes.add({
               commandId: command.commandId,
               commandType: command.type,
@@ -532,8 +511,6 @@ export interface WorkstreamDispatcherShape {
    * continue, for the redelivery rail to carry into that thread's next human- or parent-started turn.
    */
   readonly leaveStash: (threadId: ThreadId, stash: LeftStash) => Effect.Effect<void>;
-  /** The last finished pass's deferrals per thread and rail (diagnostics). */
-  readonly deferredWakes: Effect.Effect<ReadonlyMap<ThreadId, ReadonlyMap<string, number>>>;
 }
 
 export class WorkstreamDispatcher extends Context.Service<
@@ -544,7 +521,6 @@ export class WorkstreamDispatcher extends Context.Service<
 const make = Effect.gen(function* () {
   const services = yield* Effect.context<PassServices>();
   const orchestrator = yield* OrchestratorV2;
-  const heartbeat = yield* LoomHeartbeat;
   const memory: DispatcherMemory = {
     deadEpisodes: new Set(),
     releaseAttempts: new Set(),
@@ -552,17 +528,11 @@ const make = Effect.gen(function* () {
     advisories: new Map(),
     leftStashes: new Map(),
     deliveredCache: new Map(),
-    startedAtMs: DateTime.toEpochMillis(yield* DateTime.now),
-    lastHeartbeatMs: heartbeat.lastHeartbeatMs,
   };
-  const lastDeferredWakes = yield* Ref.make<ReadonlyMap<ThreadId, ReadonlyMap<string, number>>>(
-    new Map(),
-  );
   const pass = Effect.gen(function* () {
     const ctx = yield* makePassContext(memory);
     for (const step of PASS_STEPS)
       yield* step.run(ctx).pipe(survive("loom.dispatcher.step-failed", { step: step.name }));
-    yield* Ref.set(lastDeferredWakes, ctx.deferredWakes);
   }).pipe(survive("loom.dispatcher.pass-failed", {}), Effect.provideContext(services));
   const worker = yield* makeCoalescingWorker(pass);
   return {
@@ -599,17 +569,11 @@ const make = Effect.gen(function* () {
       }),
     leaveStash: (threadId, stash) =>
       Effect.sync(() => void memory.leftStashes.set(threadId, stash)),
-    deferredWakes: Ref.get(lastDeferredWakes),
   } satisfies WorkstreamDispatcherShape;
 });
 
-/**
- * The dispatcher service (not started); tests drive `runPass`. Its heartbeat is the liveness
- * sweep's: the same layer reference, so one server builds one.
- */
-export const WorkstreamDispatcherLive = Layer.effect(WorkstreamDispatcher, make).pipe(
-  Layer.provideMerge(LoomHeartbeatLive),
-);
+/** The dispatcher service (not started); tests drive `runPass`. */
+export const WorkstreamDispatcherLive = Layer.effect(WorkstreamDispatcher, make);
 
 /** The dispatcher, started post-activation: the production layer. */
 export const WorkstreamDispatcherStartedLive = Layer.effectDiscard(

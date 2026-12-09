@@ -66,6 +66,7 @@ anything.
 <!-- loom: Loom's own docs -->
 
 - [Loom glossary](./internals/glossary.md)
+- [Checks that say a thread is stuck](./internals/loom-stuck-checks.md)
 - [Loom UI state conventions](./architecture/loom-ui-state-tiers.md)
 - [Checkpointing and your git state](./architecture/checkpoint-git-isolation.md)
 - [Upstream sync doctrine](./upstream-sync/)

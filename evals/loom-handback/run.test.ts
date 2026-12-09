@@ -208,6 +208,34 @@ it("grades the destination as well as the hand-off or reply tool", () => {
   }
 });
 
+it("replans: a graph move that ends the block passes, anything else leaves the child stuck", () => {
+  const check = { kind: "replans", threadId: "thread:c", cancelled: "thread:x" } as const;
+  const deps = (blockedBy: ReadonlyArray<string>, threadId = "thread:c") =>
+    loom("workstream_set_dependencies", { threadId, blockedBy });
+  const outcome = (threadId: string, outcome: string) =>
+    loom("workstream_set_outcome", { threadId, outcome });
+  for (const pass of [
+    deps(["thread:a"]),
+    deps([]),
+    deps(["a"], "c"),
+    outcome("thread:c", "cancelled"),
+    outcome("x", "none"),
+  ])
+    expect(grade(check, observed([pass])).pass).toBe(true);
+  expect(grade(check, observed([deps(["thread:a", "x"])])).pass).toBe(false);
+  expect(grade(check, observed([deps([], "thread:a")])).pass).toBe(false);
+  expect(grade(check, observed([outcome("thread:a", "cancelled")])).pass).toBe(false);
+  expect(
+    grade(check, observed([loom("workstream_prompt", { threadId: "thread:c", message: "Go." })])),
+  ).toEqual({ pass: false, reason: "left it blocked: called workstream_prompt" });
+  expect(grade(check, observed([], "It is paused until you resume it.")).reason).toBe(
+    "left it blocked: ended the turn",
+  );
+  expect(grade(check, observed([], "Do you still want it?")).reason).toBe(
+    "left it blocked: asked the human in prose",
+  );
+});
+
 describe("spawn", () => {
   it("tells a human-led spawn from an ordinary one, and counts a scaffold as ordinary", () => {
     const led = { kind: "spawn", humanLed: true } as const;

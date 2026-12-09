@@ -62,7 +62,6 @@ const SpyDispatcherLayer = Layer.sync(WorkstreamDispatcher, () => {
     runPass: Effect.void,
     advise: (input) => Effect.sync(() => void advised.push(input)),
     leaveStash: () => Effect.void,
-    deferredWakes: Effect.succeed(new Map()),
   };
 });
 

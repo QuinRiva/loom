@@ -3,7 +3,13 @@
  * notices and tools, a query thread's guard refusal, and the cross-machine notify result and
  * safety net (each plan's §5 or §7.2). An arm before a change runs with `world.ts` from its base.
  */
-import { buildHeldHandbackMessage } from "../../apps/server/src/loom/orchestration/dispatcher/wakes.ts";
+import { ThreadId } from "@t3tools/contracts";
+
+import {
+  buildBlockedChildMessage,
+  buildChildWakeMessage,
+  buildHeldHandbackMessage,
+} from "../../apps/server/src/loom/orchestration/dispatcher/wakes.ts";
 import { LOOM_QUERY_FORK_ENV } from "../../apps/server/src/loom/query/queryPosture.ts";
 import { repeatsReport } from "../../apps/server/src/loom/workstream/report.ts";
 import { ENGAGED_CHILD_TOOLS } from "../../apps/server/src/mcp/toolkits/workstream/families.ts";
@@ -26,6 +32,32 @@ export interface HeldChild {
 export const heldHandbackNotices = (child: HeldChild, report: string): ReadonlyArray<string> => [
   buildHeldHandbackMessage(child, report),
 ];
+
+export interface FlaggedChild {
+  readonly id: string;
+  readonly role: string;
+  /** Its board column when flagged: `in_progress` once started, `blocked` while it waits. */
+  readonly lane: "in_progress" | "blocked";
+}
+
+/**
+ * The notice a parent receives for a child flagged `needs_guidance`. `cancelled` names the
+ * cancelled siblings a child that never started waits on: the control plane's own flag.
+ */
+export const needsGuidanceNotice = (
+  child: FlaggedChild,
+  cancelled: ReadonlyArray<{ readonly id: string; readonly role: string }> = [],
+): string =>
+  cancelled.length > 0
+    ? buildBlockedChildMessage(
+        { ...child, id: ThreadId.make(child.id) },
+        cancelled.map((thread) => ({ ...thread, id: ThreadId.make(thread.id) })),
+      )
+    : buildChildWakeMessage(
+        { ...child, id: ThreadId.make(child.id), attention: ["needs_guidance"], reportPath: null },
+        "attention",
+        null,
+      );
 
 /** A finished child's submit after a human wrote: refused when it repeats the report, else added. */
 export const finishedSubmitResult = (
