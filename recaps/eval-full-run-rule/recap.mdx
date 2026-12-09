@@ -248,7 +248,7 @@ Every one passed at least 80% of its samples in every kept run.
   columns={["Where", "What it says today", "Proposed change", "Merge cost"]}
   rows={[
     ["`evals/README.md`, \"Cost\"", "\"Then do one full run per model before the PR merges.\"", "A `<!-- loom: -->` marked line: in Loom, run the cases your change reaches, as `loom-handback`'s README says. Upstream owns the file, which already carries one Loom marker", { badge: { label: "small", tone: "warning" } }],
-    ["`evals/loom-handback/README.md` and `run.ts`", "\"every case on `claude-fable-5-2`\"; default `--model claude-fable-5-2`", "A and C written out; default Opus; the list of cases that flip on unchanged text", { badge: { label: "none", tone: "success" } }],
+    ["`evals/loom-handback/README.md` and `run.ts`", "\"every case on `claude-fable-5-2`\"; default `--model claude-fable-5-2`", "A and C written out; default Opus; a line that some cases fail on unchanged text and are rerun at more samples before anyone acts (no curated list, with B on hold)", { badge: { label: "none", tone: "success" } }],
     ["`evals/loom-handback/run.ts`, `--requests-only`", "Writes tool names only", "Writes full tool definitions, so a description change shows", { badge: { label: "none", tone: "success" } }],
     ["`evals/explainer-density`", "Defaults to `claude-fable-5-1`, a retired id", "Default Opus", { badge: { label: "none", tone: "success" } }],
     ["`docs/upstream-sync/README.md`, the pull's runbook", "Runs no eval", "On hold with B (9 Dec): a regression step before the pull ships, only once you have approved a suite. No change to the planner role or the plan skill", { badge: { label: "none", tone: "success" } }],

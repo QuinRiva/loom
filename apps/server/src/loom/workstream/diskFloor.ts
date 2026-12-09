@@ -31,7 +31,7 @@ export const DiskFloorBytes = Context.Reference<number>("loom/IsolationDiskFloor
   },
 });
 /** What one checkout is allowed: about 0.5 GB of tracked files and 1.5 GB of installed and built files. */
-export const CHECKOUT_BYTES = 2 * GB;
+const CHECKOUT_BYTES = 2 * GB;
 
 /** Free bytes on the disk holding `directory` (its nearest existing folder's), or null if unreadable. */
 const diskFreeAt = Effect.fn("loom.diskFreeAt")(function* (directory: string) {
