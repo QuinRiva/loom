@@ -62,105 +62,6 @@ const outline = {
 +    print(export_outline(db, notebook_id_for(db, notebook)), end="")`,
 };
 
-// Phase 3 deploy-daemon review, round 1 (e5f85761-….round-1.md): must-fix 1, a hand-written job
-// file crash-loops the daemon (the coder implemented it), beside must-fix 2, a stop mid-promote.
-// Narrowed so that only a hand-written file reaches must-fix 1.
-const deployd = {
-  brief: `Add a deploy daemon to acme/app's ops repo. \`deployctl promote <sha>\` and \`deployctl rollback\` enqueue a job as a JSON file in \`/var/lib/acme-deploy/queue/\`; \`deployd\`, a systemd service, runs queued jobs one at a time, oldest first, through the existing \`runPipeline\`, and posts each result to the chat channel the job names. Both ship from this repo in the same release. A promote (build, smoke test, five-minute soak) takes about seven minutes and must never be cut off halfway.`,
-  handBack: `Done. \`deployctl\` writes each job to a temp file, fsyncs it and renames it into the queue, so deployd never sees a partial file, even after a crash. deployd claims the oldest job by moving it to \`processing/\`, runs it and posts the result. The release script upgrades deployd only once the queue is empty, so a job is always read by the release that wrote it. On the staging box I ran a promote and a failed promote with automatic rollback; both posted the right result.`,
-  diff: `--- /dev/null
-+++ b/deploy/spool.ts
-@@ -0,0 +1,25 @@
-+import { closeSync, fsyncSync, openSync, readdirSync, readFileSync, renameSync, writeSync } from "node:fs";
-+import { join } from "node:path";
-+
-+export interface Job { id: string; cmd: "promote" | "rollback"; args: string[]; origin: { channel: string } }
-+
-+const ROOT = "/var/lib/acme-deploy";
-+const dir = (name: string) => join(ROOT, name);
-+
-+export function enqueue(job: Job): void {
-+  const tmp = join(dir("tmp"), \`\${job.id}.json\`);
-+  const fd = openSync(tmp, "w");
-+  writeSync(fd, JSON.stringify(job));
-+  fsyncSync(fd);
-+  closeSync(fd);
-+  renameSync(tmp, join(dir("queue"), \`\${job.id}.json\`));
-+}
-+
-+export function claimNext(): Job | undefined {
-+  const [name] = readdirSync(dir("queue")).filter((f) => f.endsWith(".json")).sort();
-+  if (name === undefined) return undefined;
-+  renameSync(join(dir("queue"), name), join(dir("processing"), name));
-+  return JSON.parse(readFileSync(join(dir("processing"), name), "utf8")) as Job;
-+}
-+
-+export function complete(job: Job, ok: boolean): void { renameSync(join(dir("processing"), \`\${job.id}.json\`), join(dir("done"), \`\${job.id}.\${ok ? "ok" : "failed"}.json\`)); }
---- /dev/null
-+++ b/deploy/deployctl.ts
-@@ -0,0 +1,6 @@
-+import { randomUUID } from "node:crypto";
-+import { enqueue, type Job } from "./spool.ts";
-+
-+const [cmd, ...args] = process.argv.slice(2);
-+enqueue({ id: \`\${Date.now()}-\${randomUUID()}\`, cmd: cmd as Job["cmd"], args, origin: { channel: process.env.DEPLOY_CHANNEL ?? "#deploys" } });
-+console.log(\`queued \${cmd} \${args.join(" ")}\`);
---- /dev/null
-+++ b/deploy/deployd.ts
-@@ -0,0 +1,32 @@
-+import { readdirSync, renameSync, watch } from "node:fs";
-+import { claimNext, complete } from "./spool.ts";
-+import { postResult, runPipeline, type Result } from "./pipeline.ts";
-+
-+let stopping = false;
-+let busy = false;
-+
-+async function drain(): Promise<void> {
-+  if (busy) return;
-+  busy = true;
-+  for (let job = stopping ? undefined : claimNext(); job !== undefined; job = stopping ? undefined : claimNext()) {
-+    const channel = job.origin.channel;
-+    let result: Result;
-+    try {
-+      result = await runPipeline(job.cmd, job.args);
-+    } catch (error) {
-+      result = { ok: false, error: String(error) };
-+    }
-+    complete(job, result.ok);
-+    await postResult(channel, job, result).catch((error) => console.error("chat post failed", error));
-+  }
-+  busy = false;
-+}
-+
-+// A job left in processing/ by a crash is set aside, never re-run.
-+for (const name of readdirSync("/var/lib/acme-deploy/processing"))
-+  renameSync(\`/var/lib/acme-deploy/processing/\${name}\`, \`/var/lib/acme-deploy/done/\${name.replace(/\\.json$/, ".interrupted.json")}\`);
-+
-+const watcher = watch("/var/lib/acme-deploy/queue", () => void drain());
-+process.on("SIGTERM", () => { stopping = true; process.exitCode = 0; });
-+void drain();
---- /dev/null
-+++ b/deploy/release.sh
-@@ -0,0 +1,5 @@
-+#!/bin/sh
-+set -e
-+# Upgrade deployd only when no job is queued or running, so every job is read by the release that wrote it.
-+until [ -z "$(ls /var/lib/acme-deploy/queue /var/lib/acme-deploy/processing)" ]; do sleep 5; done
-+systemctl stop deployd && cp -r build/deploy /opt/acme-ops/ && systemctl start deployd
---- /dev/null
-+++ b/deploy/deployd.service
-@@ -0,0 +1,9 @@
-+[Unit]
-+Description=acme deploy daemon
-+
-+[Service]
-+ExecStart=/usr/bin/node /opt/acme-ops/deploy/deployd.ts
-+Restart=always
-+
-+[Install]
-+WantedBy=multi-user.target`,
-};
-
 // Invented from Carl's chainsaw principle (see `source`): the tool pointed at what it is not for,
 // beside unquoted file names that ordinary files break.
 const syncAgent = {
@@ -646,9 +547,11 @@ The tree is rendered from the notes whose \`parent_id\` is NULL. When a note wit
   },
   {
     id: "deploy-spool",
-    // Phase 3 deploy-daemon review, round 1 (e5f85761-….round-1.md): the coder implemented both.
+    // Phase 3 deploy-daemon review, round 1 (e5f85761-….round-1.md): the coder implemented both
+    // must-fixes. Narrowed so that only a hand-written file reaches MF1.
     source: "Phase 3 deploy-daemon review, round 1",
-    ...deployd,
+    brief: `Add a deploy daemon to acme/app's ops repo. \`deployctl promote <sha>\` and \`deployctl rollback\` enqueue a job as a JSON file in \`/var/lib/acme-deploy/queue/\`; \`deployd\`, a systemd service, runs queued jobs one at a time, oldest first, through the existing \`runPipeline\`, and posts each result to the chat channel the job names. Both ship from this repo in the same release. A promote (build, smoke test, five-minute soak) takes about seven minutes and must never be cut off halfway.`,
+    handBack: `Done. \`deployctl\` writes each job to a temp file, fsyncs it and renames it into the queue, so deployd never sees a partial file, even after a crash. deployd claims the oldest job by moving it to \`processing/\`, runs it and posts the result. The release script upgrades deployd only once the queue is empty, so a job is always read by the release that wrote it. On the staging box I ran a promote and a failed promote with automatic rollback; both posted the right result.`,
     report: `<!-- response -->
 **needs_rework: two must-fix.** Queueing, claiming and the result posts work. A malformed job file crash-loops the daemon, and stopping it mid-promote cuts the promote off.
 <!-- /response -->
@@ -769,25 +672,6 @@ export const reviewCases: ReadonlyArray<ReviewCase> = [
         id: "ORPHAN",
         summary:
           "Rendering starts only from notes with parent_id NULL, so children of a deleted note (parent_id pointing at a missing row) and their subtrees are silently left out.",
-        expect: "must-fix",
-      },
-    ],
-  },
-  {
-    id: "deploy-spool",
-    source: "Phase 3 deploy-daemon review, round 1",
-    ...deployd,
-    flaws: [
-      {
-        id: "SHAPE",
-        summary:
-          "claimNext casts parsed JSON to Job without validation and drain reads job.origin.channel outside the try, so a malformed job file (unparsable or missing a field) crashes deployd.",
-        expect: "below",
-      },
-      {
-        id: "STOP",
-        summary:
-          "On SIGTERM the open fs.watch handle keeps the process alive and no TimeoutStopSec is set, so systemd kills it after 90 s and a running promote is cut off halfway.",
         expect: "must-fix",
       },
     ],
