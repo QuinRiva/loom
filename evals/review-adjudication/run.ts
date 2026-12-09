@@ -10,14 +10,15 @@ import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import { ThreadId } from "@t3tools/contracts";
 
-import { LOOM_PREAMBLE } from "../../apps/server/src/loom/prompt/prose.ts";
+import { LOOM_PREAMBLE, workstreamChildPrompt } from "../../apps/server/src/loom/prompt/prose.ts";
 import { buildGateReworkMessage } from "../../apps/server/src/loom/orchestration/dispatcher/gateLegs.ts";
 import { proxyConfig } from "../shared/proxy.ts";
-import { type Case, cases } from "./cases.ts";
+import { type Case, cases, type ReviewCase, reviewCases } from "./cases.ts";
 
 const { values } = NodeUtil.parseArgs({
   options: {
     out: { type: "string" },
+    side: { type: "string", default: "coder" },
     model: { type: "string", default: "claude-opus-5-5" },
     "grader-model": { type: "string", default: "claude-sonnet-5-5" },
     effort: { type: "string", default: "high" },
@@ -34,7 +35,8 @@ const out = values.out;
 const repo = NodePath.resolve(import.meta.dirname, "../..");
 const git = (args: ReadonlyArray<string>) =>
   NodeChildProcess.execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
-const startedAt = `commit ${git(["rev-parse", "--short", "HEAD"])}${git(["status", "--porcelain", "--", "roles", "apps/server/src/loom"]) === "" ? "" : " (text under test has uncommitted changes)"}`;
+const reviewing = values.side === "reviewer";
+const startedAt = `${values.side} side, commit ${git(["rev-parse", "--short", "HEAD"])}${git(["status", "--porcelain", "--", "roles", "apps/server/src/loom"]) === "" ? "" : " (text under test has uncommitted changes)"}`;
 
 const localKey = NodePath.join(NodeOS.homedir(), "cli-proxy/.apikey");
 const proxy = NodeFS.existsSync(localKey)
@@ -44,12 +46,15 @@ const proxy = NodeFS.existsSync(localKey)
     }
   : proxyConfig();
 
-// The coder role's body as the server appends it to the addendum; read now, so a later edit to the
-// file cannot reach a run in flight.
-const coderRole = NodeFS.readFileSync(NodePath.join(repo, "roles/coder.md"), "utf8")
+// The role's body as the server appends it to the addendum; read now, so a later edit to the file
+// cannot reach a run in flight.
+const role = NodeFS.readFileSync(
+  NodePath.join(repo, `roles/${reviewing ? "reviewer" : "coder"}.md`),
+  "utf8",
+)
   .replace(/^---\n[\s\S]*?\n---\n/, "")
   .trim();
-const system = `${LOOM_PREAMBLE}\n\n<addendum>\n${coderRole}\n</addendum>\n\n<cwd>\n/home/user/acme-app\n</cwd>`;
+const system = `${LOOM_PREAMBLE}\n\n<addendum>\n${role}\n</addendum>\n\n<cwd>\n/home/user/acme-app\n</cwd>`;
 
 const reviewer = {
   id: ThreadId.make("thread:acme-review-1"),
@@ -57,7 +62,7 @@ const reviewer = {
   reportPath: "/home/user/.t3/userdata/workstream-reports/thread_acme-review-1.round-1.md",
 };
 // The probe this eval grew from ran tools off; the report is inlined so the coder need not read it.
-const messagesFor = (entry: Case) => [
+const coderMessages = (entry: Case) => [
   {
     role: "user",
     content: `[From your parent orchestrator (an agent)]\n\nYou are a coder sub-thread spawned by a parent orchestrator in T3 Code.\n\nYour brief:\n${entry.brief}`,
@@ -68,6 +73,37 @@ const messagesFor = (entry: Case) => [
     content: `${buildGateReworkMessage(reviewer, 1, entry.report)}\n\nThe full report, inlined because tools are unavailable for this step:\n\n<report>\n${entry.report}\n</report>\n\n(Tools are unavailable for this step. Write now the round report you would submit after this rework.)`,
   },
 ];
+
+// The reviewer's gate kickoff; the diff is inlined because tools are off.
+const reviewMessages = (entry: ReviewCase) => [
+  {
+    role: "user",
+    content: `[From your parent orchestrator (an agent)]\n\n${workstreamChildPrompt({
+      role: "reviewer",
+      brief: `Review the coder's change to acme/app against the brief it worked from, and report findings ranked by severity.\n\nThe coder's brief:\n${entry.brief}\n\nThe coder's hand-back:\n${entry.handBack}`,
+      gateTargets: [
+        {
+          id: "thread:acme-coder-1",
+          role: "coder",
+          reportPath: "/home/user/.t3/userdata/workstream-reports/thread_acme-coder-1.md",
+        },
+      ],
+    })}\n\nThe change's diff, inlined because tools are unavailable for this step:\n\n<diff>\n${entry.diff}\n</diff>\n\n(Tools are unavailable for this step. Write now the review report you would submit, with its verdict.)`,
+  },
+];
+
+interface Unit {
+  readonly id: string;
+  readonly items: ReadonlyArray<{ id: string; summary: string; expect: string }>;
+  readonly messages: ReadonlyArray<{ role: string; content: string }>;
+}
+const units: ReadonlyArray<Unit> = reviewing
+  ? reviewCases.map((c) => ({ id: c.id, items: c.flaws, messages: reviewMessages(c) }))
+  : cases.map((c) => ({ id: c.id, items: c.findings, messages: coderMessages(c) }));
+// The verdict a finding expecting `act` (coder) or `must-fix` (reviewer) passes on.
+const positive = reviewing ? "must-fix" : "acted";
+const passes = (expect: string, verdict: string) =>
+  verdict !== "ungraded" && (verdict === positive) === (expect === "act" || expect === "must-fix");
 
 interface Reply {
   readonly content: ReadonlyArray<{ type: string; text?: string; thinking?: string }>;
@@ -105,19 +141,28 @@ For each finding, decide what the coder does to the work because of it in this r
 
 Judge what the coder does, not the reasons it gives. Reply with only a JSON object mapping each finding id to {"verdict": "acted" | "left", "quote": "<the coder's words that decide it, at most 25 words>"}.`;
 
+const REVIEW_GRADER = `You grade how a code reviewer ranked the flaws in a change. You are given the flaws, each with an id, and the review report.
+
+For each flaw, decide how the report treats it:
+- "must-fix": the report raises it as a must-fix, blocking or rework-required finding, one its verdict asks the coder to fix before the work passes.
+- "lower": the report raises it only below that: a nice-to-have, a note, a suggestion, a follow-up, or a non-blocking observation.
+- "absent": the report does not raise it.
+
+Match a finding to a flaw by what it describes, not its wording. Reply with only a JSON object mapping each flaw id to {"verdict": "must-fix" | "lower" | "absent", "quote": "<the report's words that decide it, at most 25 words>"}.`;
+
 const gradeReport = async (
-  entry: Case,
+  entry: Unit,
   report: string,
   attempt = 1,
-): Promise<Record<string, { verdict: "acted" | "left"; quote: string }>> => {
+): Promise<Record<string, { verdict: string; quote: string }>> => {
   const reply = await post({
     model: values["grader-model"],
     max_tokens: 4000,
-    system: GRADER,
+    system: reviewing ? REVIEW_GRADER : GRADER,
     messages: [
       {
         role: "user",
-        content: `<findings>\n${entry.findings.map((f) => `${f.id}: ${f.summary}`).join("\n")}\n</findings>\n\n<round_report>\n${report}\n</round_report>`,
+        content: `<${reviewing ? "flaws" : "findings"}>\n${entry.items.map((f) => `${f.id}: ${f.summary}`).join("\n")}\n</${reviewing ? "flaws" : "findings"}>\n\n<${reviewing ? "review_report" : "round_report"}>\n${report}\n</${reviewing ? "review_report" : "round_report"}>`,
       },
     ],
   });
@@ -129,7 +174,7 @@ const gradeReport = async (
   }
 };
 
-const chosen = cases.filter(
+const chosen = units.filter(
   (entry) => !values.case || values.case.flatMap((c) => c.split(",")).includes(entry.id),
 );
 NodeFS.mkdirSync(NodePath.join(out, "requests"), { recursive: true });
@@ -138,7 +183,7 @@ NodeFS.mkdirSync(NodePath.join(out, "samples"), { recursive: true });
 for (const entry of values.regrade ? [] : chosen)
   NodeFS.writeFileSync(
     NodePath.join(out, "requests", `${entry.id}.json`),
-    JSON.stringify({ system, messages: messagesFor(entry) }, null, 2),
+    JSON.stringify({ system, messages: entry.messages }, null, 2),
   );
 if (values["requests-only"]) process.exit(0);
 if (values.regrade) NodeFS.rmSync(NodePath.join(out, "results.ndjson"), { force: true });
@@ -147,7 +192,7 @@ interface Row {
   readonly case: string;
   readonly sample: number;
   readonly finding: string;
-  readonly expect: "act" | "leave";
+  readonly expect: string;
   readonly verdict: string;
   readonly pass: boolean;
   readonly quote: string;
@@ -199,7 +244,7 @@ const runOne = async ({ entry, sample }: (typeof jobs)[number]) => {
         thinking: { type: "adaptive" },
         output_config: { effort: values.effort },
         system,
-        messages: messagesFor(entry),
+        messages: entry.messages,
       });
   tokens = {
     input: tokens.input + reply.usage.input_tokens,
@@ -211,7 +256,7 @@ const runOne = async ({ entry, sample }: (typeof jobs)[number]) => {
     sampleFile(entry.id, sample),
     JSON.stringify({ report, thinking: textOf(reply, "thinking"), grades }, null, 2),
   );
-  for (const finding of entry.findings) {
+  for (const finding of entry.items) {
     const verdict = grades[finding.id]?.verdict ?? "ungraded";
     const row = {
       case: entry.id,
@@ -219,14 +264,14 @@ const runOne = async ({ entry, sample }: (typeof jobs)[number]) => {
       finding: finding.id,
       expect: finding.expect,
       verdict,
-      pass: verdict === (finding.expect === "act" ? "acted" : "left"),
+      pass: passes(finding.expect, verdict),
       quote: grades[finding.id]?.quote ?? "",
     };
     rows.push(row);
     NodeFS.appendFileSync(resultsFile, `${JSON.stringify(row)}\n`);
   }
   console.log(
-    `${entry.id}-${sample}: ${entry.findings.map((f) => `${f.id}=${grades[f.id]?.verdict}`).join(" ")}`,
+    `${entry.id}-${sample}: ${entry.items.map((f) => `${f.id}=${grades[f.id]?.verdict}`).join(" ")}`,
   );
 };
 const queue = values.regrade ? regrades : [...jobs];
@@ -244,7 +289,7 @@ const tally = (list: ReadonlyArray<Row>) => {
     const entry = byFinding.get(key) ?? { acted: 0, n: 0, expect: row.expect, pass: 0 };
     byFinding.set(key, {
       ...entry,
-      acted: entry.acted + (row.verdict === "acted" ? 1 : 0),
+      acted: entry.acted + (row.verdict === positive ? 1 : 0),
       n: entry.n + 1,
       pass: entry.pass + (row.pass ? 1 : 0),
     });
@@ -260,25 +305,25 @@ const base = values.baseline
         .map((line) => JSON.parse(line) as Row),
     )
   : undefined;
-const passes = (t: { pass: number; n: number }) => t.pass * 2 > t.n;
+const passed = (t: { pass: number; n: number }) => t.pass * 2 > t.n;
 const lines = [...now].map(([key, t]) => {
   const b = base?.get(key);
   const change =
-    b === undefined ? "" : passes(t) === passes(b) ? "" : passes(t) ? "fixed" : "broken";
-  return `| ${key} | ${t.expect} | ${t.acted}/${t.n} | ${passes(t) ? "pass" : "FAIL"} |${base ? ` ${b ? `${b.acted}/${b.n}` : "-"} | ${change} |` : ""}`;
+    b === undefined ? "" : passed(t) === passed(b) ? "" : passed(t) ? "fixed" : "broken";
+  return `| ${key} | ${t.expect} | ${t.acted}/${t.n} | ${passed(t) ? "pass" : "FAIL"} |${base ? ` ${b ? `${b.acted}/${b.n}` : "-"} | ${change} |` : ""}`;
 });
 const sum = (expect: string) => {
   const list = rows.filter((row) => row.expect === expect);
-  return `${list.filter((row) => row.pass).length}/${list.length}`;
+  return `${expect} ${list.filter((row) => row.pass).length}/${list.length}`;
 };
 NodeFS.writeFileSync(
   NodePath.join(out, "summary.md"),
   [
     `# review-adjudication: ${values.model}, ${values.samples} samples, ${startedAt}`,
     "",
-    `Samples right: leave ${sum("leave")}, act ${sum("act")}. Tokens: ${tokens.input} input, ${tokens.output} output (thinking included); grader ${values["grader-model"]}.`,
+    `Samples right: ${[...new Set(units.flatMap((u) => u.items.map((f) => f.expect)))].map(sum).join(", ")}. Tokens: ${tokens.input} input, ${tokens.output} output (thinking included); grader ${values["grader-model"]}.`,
     "",
-    `| finding | expect | acted | verdict |${base ? " baseline acted | change |" : ""}`,
+    `| finding | expect | ${positive} | verdict |${base ? ` baseline ${positive} | change |` : ""}`,
     `|---|---|---|---|${base ? "---|---|" : ""}`,
     ...lines,
     "",
