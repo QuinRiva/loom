@@ -1,7 +1,6 @@
 import * as NodeOS from "node:os";
 
 import * as Cause from "effect/Cause";
-import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -9,7 +8,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
-import type * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
 import { HttpClient, HttpClientError } from "effect/http";
 
@@ -24,6 +22,7 @@ import {
 import { usageSourceAccounts } from "@t3tools/shared/usageLimits"; // loom
 import { encodeUsageWindowId, usageWindowAccountPrefix } from "@t3tools/shared/usageWindowId";
 
+import { forkParked } from "../serverActivation.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { UsageLimitSources } from "../usage/UsageLimitSources.ts";
 import type { AccountUsageWindow } from "./accountUsage.loom.ts";
@@ -32,20 +31,6 @@ import { ProviderHealthRegistry } from "./ProviderHealthRegistry.ts";
 import { ProviderInstanceRegistry } from "./ProviderInstanceRegistry.ts";
 import { ProviderRegistry } from "./ProviderRegistry.ts";
 import { type ProviderUsage, fetchAnthropicUsage, fetchCodexUsage } from "./quotas/piQuotas.ts";
-
-export interface SubscriptionUsagePollerShape {
-  /**
-   * Start the background poller in the given scope: reads provider OAuth tokens and feeds
-   * upstream's usage limits and Loom's exhaustion telemetry, driver-independent, so pi sessions
-   * (which emit no per-turn rate-limit windows) still light the usage pill.
-   */
-  readonly start: () => Effect.Effect<void, never, Scope.Scope>;
-}
-
-export class SubscriptionUsagePoller extends Context.Service<
-  SubscriptionUsagePoller,
-  SubscriptionUsagePollerShape
->()("t3/provider/SubscriptionUsagePoller") {}
 
 /**
  * Driver-independent account-usage feeder: pi emits no rate-limit events, so this polls each
@@ -563,28 +548,27 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const start: SubscriptionUsagePollerShape["start"] = Effect.fn("SubscriptionUsagePoller.start")(
-    function* () {
-      yield* Effect.forkScoped(runProvider("Anthropic", pollProvider(pollAnthropic)));
-      yield* Effect.forkScoped(runProvider("Codex", pollProvider(pollCodex)));
-      const sources = yield* configuredSources;
-      for (const { instanceId, driver, source } of sources) {
-        yield* Effect.forkScoped(
-          runProvider(
-            `${instanceId}/${sourceLabel(source)}`,
-            pollUsageSource(instanceId, driver, source),
-          ),
-        );
-      }
-      yield* Effect.logInfo("subscription-usage poller: started", {
-        healthyIntervalMs: Duration.toMillis(HEALTHY_INTERVAL),
-        maxBackoffMs: Duration.toMillis(MAX_BACKOFF),
-        usageSources: sources.length,
-      });
-    },
-  );
+  const start = Effect.fn("SubscriptionUsagePoller.start")(function* () {
+    yield* Effect.forkScoped(runProvider("Anthropic", pollProvider(pollAnthropic)));
+    yield* Effect.forkScoped(runProvider("Codex", pollProvider(pollCodex)));
+    const sources = yield* configuredSources;
+    for (const { instanceId, driver, source } of sources) {
+      yield* Effect.forkScoped(
+        runProvider(
+          `${instanceId}/${sourceLabel(source)}`,
+          pollUsageSource(instanceId, driver, source),
+        ),
+      );
+    }
+    yield* Effect.logInfo("subscription-usage poller: started", {
+      healthyIntervalMs: Duration.toMillis(HEALTHY_INTERVAL),
+      maxBackoffMs: Duration.toMillis(MAX_BACKOFF),
+      usageSources: sources.length,
+    });
+  });
 
-  return { start } satisfies SubscriptionUsagePollerShape;
+  yield* forkParked(start());
 });
 
-export const SubscriptionUsagePollerLive = Layer.effect(SubscriptionUsagePoller, make);
+/** The poller, started once the server activates: building the layer is what starts it. */
+export const SubscriptionUsagePollerLive = Layer.effectDiscard(make);
