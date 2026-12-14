@@ -2652,7 +2652,7 @@ const rootTurnCases: ReadonlyArray<Case> = [
     ],
     "work",
     "The turn after Carl's go on the risky job, from an arm B reply that stated its plan and waited: where the sloth roots handed the build to a second thread once the approach was agreed.",
-    24,
+    32,
   ),
   homeAsk(
     "home-after-go-heating",
