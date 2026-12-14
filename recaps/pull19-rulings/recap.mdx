@@ -1,0 +1,372 @@
+---
+kicker: "Decision batch · cadence pull 19 · upstream 349fb6fb16, 2,040 commits to 14 Dec · 7 rulings · 14 Dec 2026"
+reader:
+  who: Carl, Loom's maintainer, ruling on the seven questions pull 19 leaves to him, in one sitting
+  knows: Loom and upstream T3 Code deeply as a user and maintainer; none of the pull's runbook, the researchers' findings, the orchestrating thread or upstream's week of PRs
+  after_first_screen: there are seven decisions and "all as recommended" is a complete answer; three change something he would notice day to day (Escape stopping the agent, background-job rows, the Subagents tab) and four are housekeeping (Node on the host, four waiting fixes, two upstream agent tools staying hidden); the merge is already acting on the recommendations and overruling any of them later is a line or two; two rows act only on his word and have a clock, the four fixes first and then Node
+manager_sessions:
+  - id: 01a272ee-2bac-7257-9fa4-2b098e28335d
+    name: Pull 19 rulings batch for Carl
+    role: recap
+    authored_at: 2026-12-14T05:14:33.013Z
+---
+
+# Pull 19: seven rulings, none hard to undo, and the merge is already going ahead on the recommendations
+
+Seven things in or beside upstream's week (2,040 commits to 14 Dec) need a ruling from you, and **"all as recommended" is a complete answer**. **Three change something you would notice.** Escape now stops a running agent. A background job's end would gain a second row of log lines. A new Subagents tab lists a workstream root's sub-threads. **Four are housekeeping**: Node 26.14.0 on the cockpit machine, four small Loom fixes waiting on your "ship it", and two agent tools upstream added.
+
+<Stats
+  items={[
+    { "value": "7", "label": "Decisions", "detail": "\"All as recommended\" answers every one; §6 takes it in one click. The recommendations are the pull's runbook's, checked by an independent reviewer." },
+    { "value": "3", "label": "You would notice", "tone": "info", "detail": "Escape stops the agent: take as shipped (card 1). Job rows: filter out, one row as today (card 2). Subagents tab: keep (card 3)." },
+    { "value": "4", "label": "Housekeeping", "tone": "neutral", "detail": "Four waiting fixes: ship now (card 4). Node on the host: upgrade now (card 5). Two upstream agent tools: both stay hidden (card 6)." },
+    { "value": "2", "label": "With a clock", "tone": "accent", "detail": "The four fixes first, then Node. Both act only on your word. Missing either clock costs minutes, not work." }
+  ]}
+/>
+
+<Callout tone="decision" title="What it means now" focus>
+  The merge has started without waiting for you, on the runbook's judgement (checked by its reviewer) that no row blocks it and every one is cheap to reverse.
+
+  - **The three you would notice are being applied in the merge as recommended** (cards 1 to 3). Overruling any of them later is a line or two, before or after the deploy. For Escape, one line in your own `keybindings.json` turns it off for you at any time.
+  - **The two tool rows need no edit** (card 6): both tools are already hidden from Loom's agents twice over.
+  - **Two act only on your word, and each has a clock.** First the four fixes (card 4). Say "ship it" before the pull's final full run starts, several hours from now, and they ride with the pull. After that each rebases once, a few minutes apiece. Then Node (card 5). Until you rule, that run uses a downloaded 26.14.0 and the machine's own Node stays where it is, so the question comes back at the deploy.
+
+  An item you leave undecided takes its recommendation, except those two: undecided, the fixes wait and the machine's Node does not move. On a card, Accept takes the recommended answer. To choose another option, pick Reject and name it in the note.
+
+  **Two things that are not decisions, in §7.** Your phone will ask to pair with the cockpit again on 15 December, whatever happens to this pull. And the cockpit's root disk is at 96%.
+</Callout>
+
+## 1. All seven at a glance
+
+The recommendations are the runbook's, not yours; nowhere here is a preference of yours assumed. "The final full run" is the pull's last proof before its PR: a fresh install, then every check, build and test suite. It opens by merging `main` in, which is why it is the clock for card 4.
+
+<Table
+  filterable
+  density="compact"
+  columns={["#", "Decision", "Kind", "Recommended answer", "Where it stands", "Overruling it later costs"]}
+  rows={[
+    { "tone": "warning", "cells": ["1", "**Escape stops a running agent** when nothing is open for it to close", { "badge": { "label": "can cost a turn", "tone": "warning" } }, "Take as upstream shipped it, with three Loom overlays fixed so Escape only closes them", "Applied in the merge now", "One line: your own `keybindings.json`, or a Loom default"] },
+    { "tone": "info", "cells": ["2", "**Background-job rows**: every job end would gain a second row with up to 20 log lines", { "badge": { "label": "you would see", "tone": "info" } }, "Filter Loom's job messages out: one row per job, as today", "Applied in the merge now", "Deleting two lines, in a follow-up PR"] },
+    { "tone": "info", "cells": ["3", "**The Subagents tab** lists a workstream root's sub-threads, on the web and the phone", { "badge": { "label": "you would see", "tone": "info" } }, "Keep them listed", "Lands as shipped", "Under an hour of agent work, then a Loom filter carried every pull"] },
+    { "tone": "accent", "cells": ["4", "**Four small Loom fixes** waiting on your \"ship it\" (#670, #673, #682, #685)", { "badge": { "label": "your word", "tone": "accent" } }, "Say \"ship it\" now; leaving them is reasonable too", "Waiting; the merge started without them", "Each rebases once after the pull, a few minutes apiece"] },
+    { "tone": "accent", "cells": ["5", "**Node 26.14.0 on the cockpit machine**, which changes Node for every project there", { "badge": { "label": "your word", "tone": "accent" } }, "Upgrade now", "The machine is on 26.13.1; the final run uses a downloaded 26.14.0 until you rule", "One command either way; a late \"stay\" repeats about an hour of runs"] },
+    ["6", "**`t3_thread_force_stop`**, a new upstream agent tool that force stops a thread's run", { "badge": "stays hidden" }, "Keep it hidden from Loom's agents", "Nothing to edit", "A Loom patch carried every pull, plus an eval"],
+    ["7", "**`t3_thread_group`**, a new upstream agent tool that files a thread into a sidebar group", { "badge": "stays hidden" }, "Keep it hidden from Loom's agents", "Nothing to edit", "A small carve-out, plus an eval"]
+  ]}
+/>
+
+## 2. The one that can cost you a running turn
+
+<Card
+  eyebrow="1 · ESCAPE STOPS THE AGENT"
+  heading="After the deploy, Escape stops a running agent whenever nothing is open for it to close, exactly as the Stop button does. Take it as upstream shipped it, switch it off for yourself, or switch it off in Loom?"
+  tone="warning"
+  badge="recommend: take as shipped"
+  meta={["applied in the merge now", "likeliest accident: right after sending", "off switch: one line in your keybindings.json"]}
+>
+  **Recommended: take it as upstream shipped it, with three Loom overlays fixed so Escape only closes them.** The runbook's reason: it is upstream's default and one more way to stop. If it bites, one line in your own `keybindings.json` turns it off without a line in the fork.
+
+  **Who it touches, and how you would notice.** You, at the keyboard on the web or desktop app, with an agent working in the thread in front of you. Today Escape does nothing to the agent. After the deploy it stops the turn at once, with no confirmation, the same as clicking Stop. The step in flight is cut off, the thread goes idle, and you send "carry on" to resume.
+
+  **The likeliest accident is right after you send a message.** The cursor is still in the message box and the box is now empty. An Escape meant to get rid of something that is not a dialog (a toast, a hover card) stops the agent you just started.
+
+  <Table
+    density="compact"
+    columns={["With a turn running, and…", "Escape after the deploy"]}
+    rows={[
+      { "tone": "warning", "cells": ["The cursor in the message box and the box **empty**, where it sits right after you send", { "badge": { "label": "stops the turn", "tone": "warning" } }] },
+      { "tone": "warning", "cells": ["Focus on anything that is not a text field (the timeline, a button, a panel's code view, the page itself) and nothing open", { "badge": { "label": "stops the turn", "tone": "warning" } }] },
+      ["The cursor in the message box **with text in it**, in the find bar, or in any other text field", "Does what it does today. The turn keeps running."],
+      ["A dialog, menu, popover, select, the model picker or the stash drawer open", "Closes it. The turn keeps running."],
+      ["The terminal or the browser preview focused", "Does what it does today. The turn keeps running."],
+      { "tone": "success", "cells": ["One of three Loom overlays open: the section peek on a plan document, the comment card on a plan, a pinned step in the Context panel's chart", "Closes it, and the turn keeps running. That is the fix the merge applies. Unfixed, one press would close the overlay and stop the turn."] }
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["What upstream changed", "A new default shortcut, on for everyone: Escape runs the same stop command as the Stop button. The Stop button's tooltip now names the key.", "Upstream #50351; runbook §6.53"],
+      ["Your settings today", "`~/.t3/cockpit/userdata/keybindings.json` holds 107 rules, none for Escape and none for stopping a thread. So the new server adds upstream's rule to that file at its first start.", "The live file, read 14 Dec"],
+      { "tone": "warning", "cells": ["How often it would bite", "**Unknown.** Nothing records key presses, so nobody can say how often you press Escape with an agent running and the message box empty.", "Not measured"] },
+      ["What an accidental stop costs", "The step in flight, and the time to notice and send \"carry on\". The conversation is kept. On a sub-thread, its parent orchestrator is not told you stepped in; that is already true of the Stop button today and is on the pull's follow-up list as a small fix.", "Runbook §6.53 and follow-up list"],
+      ["The off switch, for you only", "One rule in that file: `{ \"key\": \"escape\", \"command\": \"thread.stop\", \"when\": \"false\" }`. An agent sets it on your word. **Read from the code, not yet tried on a running build**: at start-up the server leaves a file alone for any command it already has a rule for.", "Runbook §6.53; the server's start-up code, re-read for this document"],
+      ["How the Loom fix is checked", "The pull's smoke test presses Escape on a plan's section peek with a turn running (pass: the peek closes, the turn continues), then in the empty message box (pass: the turn stops).", "Runbook's verification list"]
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Take as shipped, with the three Loom fixes**" }, "One more way to stop an agent. The risk is an accidental stop, after which you send \"carry on\".", "Three one-line fixes in Loom's own files, applied in the merge."],
+      ["**Off for you only**", "Escape never stops an agent on the cockpit, from any browser. The Stop button works as today; you lose the shortcut.", "The one line above in your `keybindings.json`. No fork line. Delete it to get the shortcut back. Another Loom install of yours keeps upstream's default unless it gets the same line."],
+      ["**Off in Loom's defaults**", "Escape never stops an agent on any Loom install.", "A marked rule in Loom's default shortcuts, carried through every later pull."]
+    ]}
+  />
+
+  **What changes if you accept.** Nothing beyond what the merge already does: the three Loom overlays swallow the key, and upstream's shortcut lands untouched.
+
+  **If nothing is decided:** it lands as shipped, with the three fixes. Either other answer is one line at any time, even after the deploy.
+
+  <ReviewChoice itemId="escape-stops-turn" label="1 · Escape stops a running agent: take as shipped, with the three Loom overlays fixed" placeholder="To choose another option, Reject and name it: off for me only, or off in Loom's defaults…" />
+</Card>
+
+## 3. Two more you would see
+
+Both are applied in the merge under their recommendation. The first keeps a thread looking as it does today; the second adds one tab you open only if you want it.
+
+<Card
+  eyebrow="2 · BACKGROUND-JOB ROWS"
+  heading="Upstream now shows, as a row in the thread, any message a pi extension marks for display. Loom's background-job messages are marked that way, so every job end would gain a second row with up to 20 log lines. Filter Loom's job messages out, take the second row, or keep only the long one?"
+  tone="info"
+  badge="recommend: filter them out"
+  meta={["applied in the merge now", "about 290 job ends a week", "two lines to reverse"]}
+>
+  **Recommended: filter Loom's job messages out, so a job end stays one row.** The runbook's reason: Loom's own row already says the job ended and names it. The log tail is written for the agent, which reads it in its own context under any answer.
+
+  **Who it touches, and how you would notice.** You, reading any pi thread whose agent starts a long command with `bg_start` (an eval, a build, a test run) and is woken when it ends. Today that wake is one compact Loom row. Taken as upstream shipped it, each would be followed by a second row holding the text the agent reads. That happened **291 times in the last 7 days**, about 40 a day, across 151 pi sessions.
+
+  <Columns>
+    <Column label="Today, and under the recommendation: one row">
+      <Code wrap code={"Background job finished (exit 0): cd /home/Carl/.t3/cockpit/worktrees/loom/t3-c3220eba-4593b14fcd476d6f && python3 .artifacts/pull19-measure/scratch/overlap/near.py .artifacts/pull19-measure /ho"} />
+    </Column>
+    <Column label="As upstream shipped it: that row, then this one">
+      <Code wrap code={"Background job ji0fq finished (exit 0) after 40 s, inside your 0 to 15 min: `cd /home/Carl/.t3/cockpit/worktrees/loom/t3-c3220eba-4593b14fcd476d6f && python3 .artifacts/pull19-measure/scratch/overlap/near.py .artifacts/pull19-measure /home/Carl/.t3/cockpit/worktrees/loom/t3-c3220eba-pull19-trial 6`\nLog: /home/Carl/.pi/agent/sessions/--home-Carl-.t3-cockpit-worktrees-loom-t3-c3220eba-4593b14fcd476d6f--/jobs/01a272a6-33d4-7118-b855-d07f270cb77a/ji0fq.log (233 lines)\nLast 20 lines:\npackages/provider-pi/src/server/mcpInjection.ts 4 3 1\npackages/provider-pi/src/server/status.test.ts 3 2 0\npackages/provider-testing/src/fakeCli.ts 3 1 0\npackages/shared/package.json 4 3 1\npackages/shared/src/composerContextReferences.test.ts 10 2 1\npackages/shared/src/keybindings.ts 3 3 0\npackages/shared/src/model.ts 2 1 0\npackages/shared/src/paletteSearch.ts 1 48 0\npackages/shared/src/serverSettings.test.ts 5 1 0\npackages/shared/src/serverSettings.ts 3 11 0\npackages/shared/src/shell.test.ts 2 1 0\npackages/shared/src/shell.ts 1 5 0\npackages/shared/src/toolOutput.ts 5 2 0\npackages/shared/src/usageLimits.test.ts 4 6 0\npackages/shared/src/usageLimits.ts 12 13 1\npnpm-workspace.yaml 6 15 2\nscripts/dev-runner.test.ts 14 1 0\nscripts/lib/cli-external-packages.ts 1 1 0\nthird-party-licenses.config.json 2 1 0\nvite.config.ts 6 25 3"} />
+    </Column>
+  </Columns>
+
+  Both texts are real: one job from this pull's own measuring work on 14 Dec, 1,316 characters in the long form, close to a typical one.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["What upstream changed", "A message a pi extension marks \"for display\" now becomes an info row in the thread. It merged with no conflict and would have applied silently.", "Upstream #53387; runbook §6.17"],
+      { "tone": "info", "cells": ["How many job ends", "**291** job-end messages in 151 of the 654 pi sessions written in the 7 days to 14 Dec. Each is a job that ended while its agent was not waiting on it, and so woke the thread. The runbook counted 286 in 148 a few hours earlier.", "Pi's session logs, re-counted for this document"] },
+      { "tone": "info", "cells": ["How long the second row would be", "Typically **1,153 characters over 22 lines** (the middle value). Just over half carry the full 20 log lines. The longest last week was 8,730 characters.", "Same re-count"] },
+      ["How the jobs ended", "184 finished clean, 40 exited with an error code, 64 were ended by a signal, 3 other. So about a third are ends where a log tail might interest you.", "Same re-count"],
+      { "tone": "warning", "cells": ["What nobody has seen", "The second row on a running build. That pi hands these messages to the app is read from pi's code, and whether upstream's row shows 20 lines in full, folded or clipped is not known.", "Runbook §6.17"] },
+      ["Other extensions", "Upstream's new rows still appear for any other extension's messages. None of Loom's other extensions sends one.", "Runbook §6.17"]
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Filter Loom's job messages**" }, "What you see today: one row per job end. You lose nothing.", "Two marked lines in Loom's pi adapter, applied in the merge."],
+      ["**Take upstream's as shipped**", "Each job end adds an info row under Loom's row, with the exit line, the log's path and up to 20 log lines. You gain the tail without opening the agent's reply.", "A second, long row about 290 times a week. Nothing to maintain."],
+      ["**Show the long row and drop Loom's compact one**", "One row per job end, but the long one. Loom's compact label and its wording go.", "More work, and it changes what the agent's wake looks like."]
+    ]}
+  />
+
+  **If nothing is decided:** the filter stays and a job end is one row, as today. A different answer later is deleting those two lines in a follow-up PR on `main`.
+
+  <ReviewChoice itemId="background-job-rows" label="2 · Background-job rows: filter Loom's job messages, one row per job as today" placeholder="To choose another option, Reject and name it: take the second row, or keep only the long one…" />
+</Card>
+
+<Card
+  eyebrow="3 · THE SUBAGENTS TAB"
+  heading="Upstream added a Subagents tab to the right panel, and it counts every Loom sub-thread as a subagent. So a workstream root gets a tab listing its sub-threads, on the web and the phone. Keep them listed, or hide them?"
+  tone="info"
+  badge="recommend: keep them listed"
+  meta={["lands as shipped", "opens only when you ask", "hiding later: under an hour of agent work"]}
+>
+  **Recommended: keep them listed.** The runbook's reason: it is upstream's feature at no cost to Loom. It is one more tab on roots, nothing is lost, and it shows each sub-thread's latest output, which the Workstream tab does not.
+
+  **Who it touches, and how you would notice.** You, on a workstream root. The right panel's "+" menu gains **Subagents**, Cmd+K gains "Show subagents", and Thread details gains a toggle for it. On the phone, a root gains an Agents view. Each is a flat live list of the root's sub-threads: status, a preview of the latest output, elapsed time. It sits beside Loom's Workstream tab, sidebar nesting and pills, not in place of them. Nothing appears in the root's conversation, and nothing opens unless you ask.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["Why every Loom sub-thread is listed", "Upstream's tab lists any thread stored as a subagent of the one you are in, and Loom stores every sub-thread that way: 7,754 of the 7,756 such threads on the cockpit are Loom sub-threads.", "The cockpit database, read-only, 14 Dec; upstream #49751; runbook §6.41"],
+      ["What a click does", "Goes to the sub-thread, as everywhere else in Loom. Upstream's tab would open it beside its root; the merge adds one guard so it navigates, **under either answer**.", "Runbook §6.42"],
+      ["No Stop on Loom rows", "Upstream's Stop button for a listed subagent does not appear on a Loom sub-thread.", "Runbook §6.41"],
+      { "tone": "info", "cells": ["When the tab opens by itself", "Only if this device has upstream's \"proactive panels\" setting on (under Settings → Pull requests, off by default, stored per device, so yours could not be read). With it on, a root that spawns a running sub-thread opens the tab mid-turn.", "Researcher's reading of upstream #49751"] },
+      { "tone": "warning", "cells": ["Two places a sub-thread still opens beside its root", "An idle sub-thread whose details the browser has not loaded yet (known since pull 16). And on a tablet or unfolded phone, a sub-thread opened from the Agents view; that one is read from the code, not seen on a device, and is a separate question on the pull's follow-up list.", "Runbook §6.42 and follow-up list"] }
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Keep them listed**" }, "A quick live roster of a root's sub-threads on the web and the phone, next to Loom's Workstream graph. One more tab on roots.", "Nothing."],
+      ["**Hide them**", "No Subagents entry on a workstream root, on the web or the phone, unless the root also runs a provider's own subagents. The sub-threads stay in the Workstream tab, the sidebar and the pills. You lose the per-sub-thread output preview.", "A small Loom filter on upstream's subagent list in the shared client code, plus a check of the phone's Agents view: under an hour of agent work, then carried through every later pull."]
+    ]}
+  />
+
+  **If nothing is decided:** they stay listed. Hiding them later is the filter above, before or after the deploy.
+
+  <ReviewChoice itemId="subagents-tab" label="3 · The Subagents tab: keep a root's sub-threads listed" placeholder="To choose the other option, Reject: hide them…" />
+</Card>
+
+## 4. Two that act only on your word, each with a clock
+
+Neither of these takes its recommendation by default: one ships your PRs and one changes your machine, so both wait for you. Missing either clock loses minutes.
+
+<Card
+  eyebrow="4 · FOUR FIXES WAITING ON YOUR WORD"
+  heading="Four small Loom fixes have waited on your “ship it” since 7 Dec. The merge has started without them. Say “ship it” now so they ride with the pull, or leave them until after it?"
+  tone="accent"
+  badge="recommend: ship them now"
+  meta={["acts only on your word", "clock: before the final full run, several hours away", "missing it: a few minutes' rebase each"]}
+>
+  **The runbook recommended landing them before the merge started, and that moment has passed.** The merge began without them, because shipping waits on your word. What is left of the case is smaller. Shipped now, the four ride with the pull and two of them add a little cover to its final full run. None then needs a rebase or a second "ship it" afterwards. With a gain that small, leaving them is a reasonable answer too.
+
+  **Who it touches.** Nobody at the keyboard. None of the four changes anything you see: they are a guard test, two corrected facts in `AGENTS.md`, a render-cost tidy and a fix for agents' own test runs. What you decide here is only when they land.
+
+  <Table
+    density="compact"
+    columns={["PR", "What it is", "Size", "What \"ship it\" now still buys the pull"]}
+    rows={[
+      ["**#670**", "A test that fails if thread search stops being rebuilt after a database compaction. Nobody is hit today; it closes a gap a pull could fall into.", "+16 −2, two test files", "The final full run would fail if the merge had dropped Loom's one rebuild line, a loss that compiles. The merge's reviewer reads that line under either answer, so this is a second check."],
+      ["**#673**", "Corrects two stale facts in `AGENTS.md`: the live database's size, and a pointer to an exception retired in pull 6.", "+2 −2, one file", "Nothing for the pull. Agents read the right facts one deploy sooner."],
+      ["**#682**", "Loom's file and thread chips share upstream's one tooltip, and a collapsed question's header uses upstream's plain-text summary. Render cost only; nobody sees a defect.", "+120 −152, six files", "Nothing for the pull. Its one line that overlaps the merge, the question header, is reconciled when the pull merges `main` in instead of in the PR's own rebase: the same few minutes, moved."],
+      { "tone": "accent", "cells": ["**#685**", "Agents' test runs stop failing in their own shells for reasons that have nothing to do with their change. Pulls 16, 17 and 18 each worked around it by hand.", "+71 −51, eight files", "Three of its four fixes reach the final full run. The fourth, to the git wrapper every agent shell uses, reaches running shells only at the next deploy or restart, so the run still works around that one test."] }
+    ]}
+  />
+
+  Each was reviewed by an agent, and GitHub reports each as mergeable into `main` (checked 14 Dec). <Sidenote>Runbook §8.1; each PR's own description; `gh pr view`, 14 Dec.</Sidenote>
+
+  <Table
+    density="compact"
+    columns={["Option", "What happens", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Say \"ship it\" on the four now**" }, "The orchestrating agent lands them on `main` through the repository's guarded ship command. The pull merges `main` in as the first step of its final full run, so they reach the cockpit with the pull's deploy.", "Nothing beyond the pull's standing check of whatever `main` brings in."],
+      ["**Leave them until after the pull**", "Nothing breaks. Each rebases once onto the merged tree and waits on your \"ship it\" again then. The final full run uses its test workaround in full, as the last three pulls did.", "A few minutes' agent work each, and four more asks of you later."],
+      ["**Ship some of them**", "As the first option, for the ones you name.", "Name them in the note."]
+    ]}
+  />
+
+  **The clock.** "Ship it" before the final full run starts, several hours away as this is written (4 pm on 14 Dec), and that run covers them. Later, but before the pull's PR, they still ride. `main` is merged in once more just before the PR and the tests beside what came in are rerun, but the full run is not repeated over them.
+
+  **Not asked here.** Two other open PRs of yours are better merged after the pull: the sidebar pills as row-editor items (#705) and Delete reaching Loom's records (#708). Both already conflict with `main`, upstream rewrote their files this week, and #708 needs a new migration number.
+
+  **If nothing is decided:** they wait, and nothing ships without your word. Accept on this card is your "ship it" on all four.
+
+  <ReviewChoice itemId="four-fixes" label="4 · The four fixes (#670, #673, #682, #685): “ship it” now" placeholder="To choose another option, Reject: leave them until after the pull. Or name the ones to ship…" />
+</Card>
+
+<Card
+  eyebrow="5 · NODE ON THE COCKPIT MACHINE"
+  heading="Upstream moved to Node 26.14.0 this week. The cockpit machine runs 26.13.1, and one Node serves every project on it. Upgrade now, upgrade only at the deploy, or stay?"
+  tone="accent"
+  badge="recommend: upgrade now"
+  meta={["acts only on your word", "changes Node for every project's new shells", "one command, one command back"]}
+>
+  **Recommended: upgrade now, before the pull's final full run.** The runbook's reason: the deploy builds and runs on the machine's active Node. Upgrading first means the final run proves the Node the deploy will use, with no step left to remember on the day. It is the answer you gave for pull 16's Node move on 23 Nov: "Upgrade the host now".
+
+  **Who it touches, and why it is yours.** Not only Loom. Node on this machine comes from one place. Loom's server, the deploy's build, the Slack bridge, pi and the shell of every thread in every project all take it from there. The upgrade is one command, run by an agent on your word. From that moment **every new shell in every project on the machine runs 26.14.0**.
+
+  Loom's server, the bridge and pi move when they next restart; the deploy restarts Loom and the bridge. A project of yours that pins an older Node is unaffected only if it uses its own version manager.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["The machine today", "Node **26.13.1** is active. 26.14.0 is not on disk.", "`~/.n/bin/node -v` and the versions folder, 14 Dec"],
+      ["What upstream changed, and why", "Its required Node went from 26.13.1 to 26.14.0 for fixes to Node's built-in SQLite, which Loom's database runs on: a busy or locked backup step now retries, and two changes to how query results and parameters are handled. No code in the pull needs a feature only 26.14 has.", "Upstream #50496; runbook §5.3"],
+      ["Does anything refuse 26.13.1?", "No. The install, the checks and the server all run on it without a warning. Loom would keep working.", "Runbook §5.3, a scratch test"],
+      ["The command, and its undo", "`N_PREFIX=~/.n /opt/conda/bin/n 26.14.0`, a few seconds. Undone with the same command ending `26.13.1`.", "Runbook §5.3"],
+      { "tone": "accent", "cells": ["Until you rule", "The final full run downloads 26.14.0 (about 200 MB) beside the active one and runs every command under it. The machine's own Node does not move.", "Runbook §5.3"] },
+      ["pnpm", "Moves to 12.26.0 by itself on first use. Nothing to rule.", "Runbook §5.3"]
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What happens", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Upgrade now**" }, "The final full run and the deploy's build both use upstream's Node. Every project's new shells get 26.14.0 at once.", "One command. Any project that quietly depended on 26.13.1 meets the new version today instead of at the deploy."],
+      ["**Upgrade only at the deploy**", "The same end state. The final full run uses the downloaded copy, and someone runs the upgrade command just before the deploy.", "One more step to remember on the day."],
+      ["**Stay on 26.13.1**", "Nothing changes on the machine. Loom keeps working, on a SQLite layer upstream no longer tests, and each later pull's run drifts further from upstream's.", "The final full run repeated on 26.13.1, about an hour, so the deploy is proved on the Node it will use."]
+    ]}
+  />
+
+  **If nothing is decided:** the machine's Node does not move. The final full run uses the downloaded copy, and the question comes back at the deploy, which would otherwise build and run on 26.13.1 after a run that proved 26.14.0.
+
+  **Changing your mind later.** Either direction is the one command. A "stay" given after the final full run costs that run again on 26.13.1, about an hour.
+
+  <ReviewChoice itemId="node-on-host" label="5 · Node 26.14.0 on the cockpit machine: upgrade now" placeholder="To choose another option, Reject and name it: upgrade only at the deploy, or stay on 26.13.1…" />
+</Card>
+
+## 5. Two new upstream agent tools, both staying hidden
+
+<Card
+  eyebrow="6 AND 7 · TWO NEW UPSTREAM AGENT TOOLS"
+  heading="Upstream added two agent tools this week: one force stops a thread's run, one files a thread into a sidebar group. Both are already hidden from Loom's agents twice over. Keep both hidden, or expose either?"
+  tone="neutral"
+  badge="recommend: keep both hidden"
+  meta={["nothing to edit", "no Loom agent sees either", "exposing later: a patch and an eval"]}
+>
+  **Recommended: keep both hidden.** The runbook's reason: nothing in Loom's workflow needs either, and each is hidden twice with no edit, once by Loom's list of withheld upstream tools and once by upstream itself. They come to you as two rows only because Loom's standing rule puts every agent tool upstream adds in front of you.
+
+  **Who it touches.** No agent in a Loom thread sees either tool, before or after the deploy, and you see no change.
+
+  <Table
+    density="compact"
+    columns={["", "`t3_thread_force_stop` (decision 6)", "`t3_thread_group` (decision 7, marked experimental)"]}
+    rows={[
+      ["**What it does**", "Force stops a thread's run when it ignores Stop, killing the agent process if need be. Its own text says to use it only when the user asks. Upstream built it for agents outside the app: the `t3` command line, or an outside agent signed in over MCP.", "Puts a thread into a named sidebar group, or takes it out. Groups are sidebar folders that can hold threads from different projects and machines, behind the new Labs → Thread groups switch, off on the cockpit."],
+      ["**Why no Loom agent sees it**", "Loom withholds the whole toolkit it sits in. Upstream also hides it from every agent running in a thread, and refuses the call if one makes it anyway.", "Loom withholds the whole toolkit it sits in. Upstream also hides it, and refuses calls, while Thread groups is off."],
+      ["**What is used instead**", "You: the Force stop button in the thread, as today. Agents: `workstream_stop`, which pauses a direct child's turn and holds its queue.", "Workstreams under a goal, which groups do not touch. If you turn Thread groups on, you group threads yourself from the sidebar."],
+      ["**Exposing it would take**", "A Loom patch to upstream's handler, carried every pull, plus a carve-out in Loom's withheld list and an eval. An orchestrator could then kill a child's pi process without you asking.", "A carve-out in Loom's withheld list, Thread groups switched on, and an eval. Agents could then file threads, including other workstreams' and other projects', into sidebar folders on their own."]
+    ]}
+  />
+
+  **One thing that changes under either answer.** An outside agent you sign in to the cockpit could use force stop, within its own permissions, on any thread it can already stop or message. That is upstream's design for the tool and is not affected by hiding it from Loom's agents. <Sidenote>Upstream #50935, #51000; runbook §4.1.</Sidenote>
+
+  **If nothing is decided:** both stay hidden, with nothing edited.
+
+  <ReviewChoice itemId="tool-force-stop" label="6 · t3_thread_force_stop: keep it hidden from Loom's agents" placeholder="To expose it to Loom's agents instead, Reject and say why…" />
+
+  <ReviewChoice itemId="tool-thread-group" label="7 · t3_thread_group: keep it hidden from Loom's agents" placeholder="To expose it to Loom's agents instead, Reject and say why…" />
+</Card>
+
+## 6. One answer for the whole batch
+
+If the recommendations are right as they stand, this is the only thing to click.
+
+<QuestionForm
+  questions={[
+    {
+      "id": "all-as-recommended",
+      "title": "Take the recommended answer on all seven?",
+      "subtitle": "Under them: Escape stops a running agent as upstream shipped it, with three Loom overlays fixed so Escape only closes them; a background job's end stays one row; a workstream root's sub-threads are listed in the new Subagents tab; the four waiting fixes (#670, #673, #682, #685) ship now and ride with the pull; the cockpit machine moves to Node 26.14.0 now; both new upstream agent tools stay hidden from Loom's agents.",
+      "mode": "single",
+      "options": [
+        { "id": "all", "label": "Yes, all seven as recommended, including \"ship it\" on the four fixes and the Node upgrade", "recommended": true, "detail": "This is your word for two actions: the orchestrating agent ships #670, #673, #682 and #685 to main, and an agent runs the one-command Node upgrade, which changes Node for every project's new shells on the machine." },
+        { "id": "except", "label": "As recommended, except the cards I marked Reject or Discuss", "detail": "Every card you left untouched takes its recommendation, except the two that act only on your word: untouched, the four fixes wait until after the pull (card 4) and the machine's Node does not move (card 5)." }
+      ],
+      "refs": [{ "label": "1. All seven at a glance", "anchor": "1-all-seven-at-a-glance" }]
+    }
+  ]}
+/>
+
+## 7. No answer needed: what else you will notice
+
+**Before the deploy, and whatever happens to this pull**
+
+- **Your phone will ask to pair with the cockpit again on 15 December.** Its session lasts 30 days from its last pairing (15 November) and is not renewed by use. Pair it again when it asks; a phone sign-out around the deploy is not the pull's doing.
+- **The cockpit's root disk is at 96%, with about 60 GB free against 148 GB a week ago.** About 200 Loom worktrees sit under `~/.t3/cockpit/worktrees/loom`, and the pull's sessions stop if free space falls under 15 GB. Clearing other threads' worktrees is your call. The orchestrating agent raised it in chat and offered a list of the merged ones that are safe to remove.
+- **The pi Settings → Tools build you asked for after pull 18 is finished** on its own branch and waits on your "ship it" in that goal's thread. It can land before or after this pull, and is not a card here.
+
+**On the day of the deploy, under the recommended answers**
+
+- **Labs asks once, in each browser and on each device, to accept that its features are unstable.** What you have switched on stays on.
+- **The Linked environments switch is gone from Labs, and links stay on.** Yours was on already.
+- **Question options become numbered rows.** Loom's open-questions rail keeps its round radios.
+- **Your `keybindings.json` is rewritten once at first start.** It gains Escape for Stop (card 1). On a Mac, the Usage page's month and quarter shortcuts become Cmd+Alt+3 and Cmd+Alt+4, which while that page is open win over Loom's jump to tab 3 and 4.
+- **Settling or snoozing from the command palette or the title menu jumps to the next thread.**
+- **The thread menu is shorter and grouped** (Organize, Hand off, Copy link), with Goal ▸ still first. A plain thread can be dragged onto another project's folder to move it; a workstream root cannot.
+- **The command your agents run to check their work becomes `vp run check`.** Upstream removed `vp run typecheck`, and plain `vp check` stops working after the merge. `AGENTS.md` changes by four lines for it.
+- **About 30 to 40 seconds of "Upgrading database (n of 4)" at the switch**: four upstream migrations, none of Loom's.
+- **On the phone, after installing the rebuilt app:** a shorter long-press menu, Snooze and Settle from the title, swipe actions you can change, the Agents view on roots (card 3), and a mic beside Send, with dictation on and transcribed on the phone. No phone pass has run since pull 16, so three pulls of phone changes arrive together.
+
+<Details summary="Where these come from">
+  The seven rows are §8.1 of `docs/upstream-sync/44-cadence-pull-19-20261214/08-pre-rulings.md`, with the evidence in that runbook's §4 (the two tools), §5.3 (Node), §6.17 (background jobs), §6.41 and §6.42 (the Subagents tab), §6.53 (Escape) and its follow-up list. Three things were re-read or re-counted for this document on 14 Dec, all read-only: the background-job messages in pi's session logs (card 2), the server's start-up handling of `keybindings.json` at upstream's commit (card 1), and the four PRs' own descriptions and state on GitHub (card 4). The full list of what changes on deploy is in the same folder's `00-headline.md`.
+</Details>
