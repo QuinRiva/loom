@@ -460,10 +460,11 @@ export const layerProduction = Layer.mergeAll(
   layerAgentSessionImporterProvided,
   EffectOutbox.layerPruneWorker.pipe(Layer.provide(EffectOutbox.layer)),
 ).pipe(
-  // loom: the open-session composer, at the production root only: layerCore keeps the empty
-  // default so upstream's replay harness, built on it, records upstream's launches (DL-3688)
-  Layer.provide(LoomSessionComposerLive),
   Layer.provide(ResourceCleanupService.layer.pipe(Layer.provide(layerScheduledTaskProvided))),
+  // loom: the open-session composer, at the production root only: layerCore keeps the empty
+  // default so upstream's replay harness, built on it, records upstream's launches (DL-3688).
+  // Below the cleanup provide, which builds the session manager first (DL-3745)
+  Layer.provide(LoomSessionComposerLive),
   Layer.provideMerge(layerLeaves),
   Layer.provideMerge(layerProjectService),
   Layer.provide(Scheduler.layer),
