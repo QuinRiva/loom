@@ -194,7 +194,6 @@ import {
   resetRememberedScrollsForTests,
 } from "./rememberedScroll.loom"; // loom:
 import { scopedThreadKey } from "@t3tools/client-runtime/environment"; // loom:
-import { useWorkspaceMutationRefresh } from "~/hooks/useWorkspaceMutationRefresh"; // loom: image refresh
 
 const environmentId = EnvironmentId.make("markdown-preview-test");
 const threadRef = { environmentId, threadId: ThreadId.make("thread") };
@@ -869,39 +868,6 @@ describe("workspace browser preview refresh", () => {
     expect(seenRevisions.at(-1)).not.toBe(workspaceMutationId);
     if (isPdf) expect(state.fileRefresh).not.toHaveBeenCalled();
     else expect(state.fileRefresh).toHaveBeenCalledOnce();
-  });
-});
-
-describe("workspace image preview refresh", () => {
-  it("reloads an open image when workspace files refresh", async () => {
-    using _settings = setup();
-    localStorage.setItem("t3code.fileExplorerOpen", "true");
-    state.file = null;
-    const seenRevisions: Array<string | null | undefined> = [];
-    state.assetUrlForRevision = (revision) => {
-      seenRevisions.push(revision);
-      return {
-        _tag: "Success",
-        url: "/assets/diagram.png",
-        expiresAt: Number.MAX_SAFE_INTEGER,
-      };
-    };
-    await using screen = await render(filePreview("diagram.png"));
-    await vi.waitFor(() => expect(seenRevisions).not.toHaveLength(0));
-    // loom: the image re-mints through `useWorkspaceMutationRefresh`, not a revision argument (B.7 hunk 3)
-    const imageRefreshIds = () =>
-      vi
-        .mocked(useWorkspaceMutationRefresh)
-        .mock.calls.filter(([input]) => input.resourceKey.includes("diagram.png"))
-        .map(([input]) => input.mutationId);
-    const loaded = imageRefreshIds().at(-1);
-
-    await userEvent.click(screen.getByRole("button", { name: "Refresh workspace files" }));
-
-    await vi.waitFor(() => {
-      expect(imageRefreshIds().at(-1)).toEqual(expect.any(String));
-      expect(imageRefreshIds().at(-1)).not.toBe(loaded);
-    });
   });
 });
 

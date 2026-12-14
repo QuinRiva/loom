@@ -56,9 +56,16 @@ const state = vi.hoisted(() => ({
   editorOpens: [] as string[],
 }));
 
-vi.mock("~/state/server", () => ({
-  serverEnvironment: { configValueAtom: () => state.config },
-}));
+vi.mock("~/state/server", async () => {
+  // loom: Loom's review atoms read thread shells, which now read upstream's thread-groups switch
+  const groupsOff = (await import("effect/reactivity")).Atom.make(false);
+  return {
+    serverEnvironment: {
+      configValueAtom: () => state.config,
+      threadGroupsEnabledAtom: () => groupsOff,
+    },
+  };
+});
 vi.mock("~/state/review", () => ({
   reviewEnvironment: {
     diffPreview: ({ input }: { input: { baseRef?: string } }) =>

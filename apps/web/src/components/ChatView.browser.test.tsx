@@ -954,7 +954,10 @@ it("opening the right panel keeps the chat on screen", async () => {
 
   // The chat once rendered forever here, and the app's error screen replaced both.
   await vi.waitFor(() =>
-    expect(document.querySelector("[data-active-tab='true']")).toHaveTextContent("Diff"),
+    expect(
+      // loom: scoped to the right panel; Loom's thread tabs strip marks its active tab the same way
+      document.querySelector("[data-right-panel-tabbar] [data-active-tab='true']"),
+    ).toHaveTextContent("Diff"),
   );
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
 });

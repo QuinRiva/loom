@@ -116,6 +116,12 @@ function useSidebarVisibility() {
   return isMobile ? openMobile : open;
 }
 
+// loom: the sidebar's visibility, false outside a SidebarProvider (a thread pop-out has no sidebar)
+function useSidebarVisibleIfProvided() {
+  const context = React.use(SidebarContext);
+  return context !== null && (context.isMobile ? context.openMobile : context.open);
+}
+
 /** Whether the mobile sidebar sheet covers the page; false outside a SidebarProvider. */
 function useMobileSidebarSheetMounted() {
   const context = React.use(SidebarContext);
@@ -1041,4 +1047,5 @@ export {
   useSidebar,
   useSidebarMobile,
   useSidebarVisibility,
+  useSidebarVisibleIfProvided, // loom
 };
