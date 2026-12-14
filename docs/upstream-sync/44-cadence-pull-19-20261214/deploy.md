@@ -33,12 +33,12 @@ In the order Carl would act:
 
     The rewritten `keybindings.json` entries use `isMac`, which `881948a` already understands. **S3:** boot `881948a`'s server on the migrated slice: it answers HTTP and warns only about the unknown ids. **Measured (DL-3750):** it answered HTTP in 30.6 s on Node 26.13.1 and again in 29.6 s on 26.14.0 after the host switch, which is the Node a roll-back now runs on; the only warning beyond the foreign-home guard's is the divergence warning naming 134 to 137 "(unknown to this build)"; no error. It read 96 stored embeddings written by the merged build.
 12. **What first boot writes on Carl's install:** `keybindings.json` changes once (#54942). His saved Cmd+Shift+3/4 rules for the Usage page's month and quarter (file l.412 to 421) gain `!isMac`, and Cmd+Alt+3/4 are added for Mac, where macOS takes Cmd+Shift+3/4 for screenshots. The write path is `apps/server/src/keybindings.ts`, conflicted at trial l.601 (B.5, platform lane); if that resolution drops upstream's `replaceAlongsideWith`, the file is not rewritten and Mac users keep the dead shortcuts. New defaults he meets without a file change:
-    - Escape stops a running turn when the composer is empty or unfocused (#50351), as §8.1's row "Esc stops a running turn" rules (recommended: take as shipped, DL-3527, with Loom's own Escape handlers kept from also firing);
+    - Escape stops a running turn (#50351), as §8.1's row "Esc stops a running turn" rules (Carl took it as shipped, DL-3785). **S4 found (DL-3767):** on this build it stops only when focus is outside every text field and nothing is open (a tooltip counts); in the message box it never stops, empty or not, because the ProseMirror editor marks Escape handled and upstream's stop handler then skips it (follow-ups row 44). **Carl's off switch** (`{ "key": "escape", "command": "thread.stop", "when": "false" }`) works only if it is in `keybindings.json` before this deploy's first start: that start then writes no Escape rule of its own, and the switch survives it. Added after the deploy it does nothing, since the file already holds upstream's rule; then change that rule's `when` to `"false"` instead (deleting it brings it back at the next start). The server reloads the file live; both cases were run on S4's instance;
     - prompt suggestions (tab complete) are on by default (#53066). They do nothing in pi threads, so Carl sees no change there.
 
     The phone app rebuilds after the watch (item 4); Carl installs it from the in-app notice (item 10). The hand-back eval run after S3 has no deploy consequence.
 
-    **S4:** first boot of a seeded instance with the cockpit's `settings.json` and `keybindings.json` copied in: the two rules rewritten, the two added, nothing else; `settings.json`'s leftover `linkedEnvironmentsEnabled` is ignored on load (`featB`).
+    **S4:** first boot of a seeded instance with the cockpit's `settings.json` and `keybindings.json` copied in: the two rules rewritten, the two added, nothing else; `settings.json`'s leftover `linkedEnvironmentsEnabled` is ignored on load (`featB`). **Measured (DL-3766):** exactly three changes to the cockpit's 107 rules: `!isMac` on the two Usage rules, the two `mod+alt+3`/`mod+alt+4` rules with `isMac`, and upstream's Escape rule (`thread.stop`); nothing else moved, and the boot logged no settings warning. The file goes from 107 to 110 rules.
 13. **Afterwards, on the phone:** the phone pass stays on #652 (item 1), with this pull's phone changes added by `mobile`.
 
 ### On the host (headline bullets)
@@ -60,6 +60,10 @@ In the order Carl would act:
 | A Loom migration brought in by a catch-up is skipped on first boot (upstream's gate reads only its own ledger) | The DL-3513 edit in `Sqlite.ts`; `vp test run apps/server/src/persistence/Sqlite.test.ts`; the boot at 137 / 1076 (`s3-boots.md`) | The Loom case passes; that boot reaches 1077 and `loom_thread_workstream` has `isolation` |
 | First-boot `keybindings.json` rewrite lost in the B.5 resolution | S4's seeded boot with the cockpit's file | The two Usage rules carry `!isMac`; two `mod+alt` rules added |
 | Disk for the build, the switch copy and the APK | `df -h / /mnt/fast` | `/` has room for a release (1.2 GB of its own plus 1 to 2 GB of new store packages; 64 GB free on 14 Dec); `/mnt/fast` for a 6.7 GB copy plus the APK build (77 GB free) |
+
+### S4's live pass (DL-3766)
+
+On a seeded dev instance of `ccac6c11cd4` (`s4-record.md`): a pi child spawned with a role launched with its role overlay, workstream addendum and skills, and a long-cache root kept its pi process loaded and its cache warm 35 minutes after its last turn, so DL-3745's composer move holds on a running server. Background-job ends show one row each (Carl's DL-3793, made as DL-3765). Nothing in the deploy steps above changes; the one thing for Carl before the deploy is the Escape note in item 12.
 
 ### S3's results against the risks above (DL-3750)
 
