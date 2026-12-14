@@ -653,7 +653,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       yield* seedProject({
         projectId,
         title: "Watch owed",
-        workspaceRoot: "/workspace/watch-owed",
+        workspaceRoot: `/workspace/watch-owed-${initialStatus}`, // loom: one active project per root (1018)
         defaultModelSelection: null,
         createdAt: "2026-10-01T00:00:00.000Z",
       });
@@ -905,7 +905,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       yield* seedProject({
         projectId,
         title: "Watch wake",
-        workspaceRoot: "/workspace/watch",
+        workspaceRoot: `/workspace/watch-${mode}`, // loom: one active project per root (1018)
         defaultModelSelection: null,
         createdAt: "2026-10-01T00:00:00.000Z",
       });

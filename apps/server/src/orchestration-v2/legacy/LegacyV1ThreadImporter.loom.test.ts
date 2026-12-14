@@ -125,6 +125,9 @@ it.layer(layerTest)("LegacyV1ThreadImporter (loom)", (it) => {
             "completed",
           ],
         );
+        // A second pass over the imported thread writes the consult no second time.
+        yield* importer.ensureTranscript(threadId);
+        assert.lengthOf((yield* projections.getThreadProjection(threadId)).turnItems, 3);
       }),
   );
 });

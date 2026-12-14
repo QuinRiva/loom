@@ -65,7 +65,7 @@ const layer = (() => {
   );
 })();
 
-// loom: tool-image ingest case re-homes to ProviderEventIngestor.loom.test.ts in S2a
+// loom: the tool-image ingest case lives in ProviderEventIngestor.loom.test.ts
 const reportedBy = (runId: RunId) =>
   Effect.gen(function* () {
     const ingestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;

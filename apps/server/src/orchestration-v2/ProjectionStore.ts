@@ -117,7 +117,10 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import type * as Statement from "effect/sql/Statement";
-import { applyLoomProjectionEvent } from "../loom/projection/loomProjection.ts"; // loom:
+import {
+  applyLoomProjectionEvent,
+  touchesLoomProjection,
+} from "../loom/projection/loomProjection.ts"; // loom:
 
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 import { htmlRenderFromToolItem, sentMessageFromToolItem } from "@t3tools/shared/toolOutput";
@@ -3014,6 +3017,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             writes.push(threadTouch(sql, rewrittenThreadId, deferredUpdatedAt));
           }
           // loom: sidecar tables are written in the commit transaction, beside upstream's projection
+          // loom: the sidecar reads upstream's rows, so this batch's deferred writes land first (DL-3537)
+          if (writes.length > 0 && touchesLoomProjection(event)) yield* sql.batch(writes.splice(0));
           yield* applyLoomProjectionEvent(sql, event);
           switch (event.type) {
             case "thread.pull-request-link-updated": {

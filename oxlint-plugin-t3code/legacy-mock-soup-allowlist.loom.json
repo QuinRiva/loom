@@ -31,6 +31,7 @@
   "apps/server/src/mcp/toolkits/workstream/registration.test.ts",
   "apps/server/src/mcpApps/McpAppWake.loom.test.ts",
   "apps/server/src/orchestration-v2/ProviderSessionManager.loom.test.ts",
+  "apps/server/src/orchestration-v2/ThreadSettlementService.loom.test.ts",
   "apps/server/src/project/ProjectSetupScriptRunner.loom.test.ts",
   "apps/server/src/provider/SubscriptionUsagePoller.test.ts",
   "apps/server/src/scheduledTasks/ScheduledTaskService.loom.test.ts",

@@ -14,12 +14,7 @@ it("keeps recovery keys stable and separates new attempts, roots and provider th
   const driver = ProviderDriverKind.make("replay");
   const threadId = ThreadId.make(`thread:provider:${"a".repeat(200)}`);
   const runId = derive.run({ threadId, ordinal: 1 });
-  assert.equal(runId, `run:thread:${encodeURIComponent(threadId)}:ordinal:1`);
-  const nativeThreadId = `pending:${runId}`;
-  assert.equal(
-    derive.providerThread({ driver, nativeThreadId }),
-    `provider-thread:provider:replay:native-thread:${encodeURIComponent(nativeThreadId)}`,
-  );
+  // loom: deriveId digests every derived id, so upstream's two exact-form asserts are dropped (DL-3670)
 
   const nextRunId = derive.run({ threadId, ordinal: 2 });
   const attempts = [
@@ -36,7 +31,7 @@ it("keeps recovery keys stable and separates new attempts, roots and provider th
     derive.rootNode({ runId: nextRunId }),
   ];
   assert.equal(new Set(ids).size, ids.length);
-  for (const id of ids) assert.isAtMost(id.length, 40);
+  for (const id of ids) assert.isAtMost(id.length, 44); // loom: deriveId's 32-hex digest
 });
 
 it.effect("allocates compact monotonic UUIDv7 event ids across contexts", () =>

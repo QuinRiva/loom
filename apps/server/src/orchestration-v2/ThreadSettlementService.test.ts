@@ -324,7 +324,7 @@ describe("resolveAutoSettlementAt", () => {
 });
 
 // loom: a finished Loom root settles at its outcome time only once its PR is known not to be open.
-// loom: the worker cases for finished Loom roots re-home to ThreadSettlementService.loom.test.ts in S2a
+// loom: the worker cases for finished Loom roots live in ThreadSettlementService.loom.test.ts
 describe("ThreadSettlementServiceV2 finished Loom roots", () => {
   const OUTCOME_AT = "2026-08-27T00:00:00.000Z";
   it("holds a finished root with an open link, or before its lookup, past the inactivity window", () => {
