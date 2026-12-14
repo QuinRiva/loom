@@ -102,7 +102,7 @@ needs Carl's yes first (the `platform-update` skill asks).
 | #   | Surface                             | Path                                                                                                                                                                              | Kind          | Effect                | Why it matters                                                                                                                                                                                                                                                                                                           |
 | --- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | Bundled pi version pin + pnpm patch | `apps/server/package.json` (exact pin), `pnpm-workspace.yaml` (`patchedDependencies` key), `patches/@earendil-works__pi-coding-agent@<v>.patch`                                   | repo          | deploy                | The cockpit's pi keeps the old builtin catalogue — and with it the old custom-provider catalogue (row 4). A mismatched patch key fails `pnpm install` loudly — the one failure that cannot be silent.                                                                                                                    |
-| 2   | Global pi install                   | `/home/Carl/.n/lib/node_modules/@earendil-works/pi-coding-agent` (`which pi`)                                                                                                     | machine       | live                  | A stock global pi writes `~/.pi/agent/auth.json` non-atomically — and that file is shared by **every** pi on the machine, bundled ones included, so an unpatched terminal pi can hand a cockpit thread an empty credential store. Interactive `pi --session … --cwd …` also loses the flag.                              |
+| 2   | Global pi install                   | `/home/Carl/.n/lib/node_modules/@earendil-works/pi-coding-agent` (`which pi`)                                                                                                     | machine       | live                  | A stock global pi writes `~/.pi/agent/auth.json` non-atomically — and that file is shared by **every** pi on the machine, bundled ones included, so an unpatched terminal pi can hand a cockpit thread an empty credential store.                                                                                        |
 | 3   | Machine-wide builtin catalogue      | `~/.pi/agent/models-store.json` (refreshed by `pi update --models`)                                                                                                               | machine       | live                  | Nothing to edit. Builtin-provider models (`openai-codex/*`, `anthropic/*`, vertex, bedrock) come from here for every pi on the machine, **including a stale deployed bundle**. This is why GPT-6 ran on the deployed 0.86.0 cockpit with no deploy — and why a model probe passing proves nothing about the bundle (§7). |
 | 4   | Custom-provider catalogues          | pi-craft `plugins/pi-craft/extensions/cliproxy.ts`, `anthropic-subs.ts`                                                                                                           | other project | with the loading pi   | Nothing to edit: both derive their models from pi's own bundled catalogue (`getBuiltinModels("anthropic")`) at extension load. A pi bump is what adds a model to `cliproxy/*` and `anthropic-<account>/*` — terminal pi at the global install (row 2), the cockpit at the deploy (row 15).                               |
 | 6   | cli-proxy (Claude pool only)        | `/home/Carl/cli-proxy/docker-compose.yml` `image:` tag; upstream `internal/registry/models/models.json` + cloak pin in `internal/runtime/executor/helps/claude_device_profile.go` | other project | restart (~6 s outage) | Anthropic rejects the model with `Claude Code <old> does not support this model; version <floor> or newer is required` — even though `GET /v1/models` lists it.                                                                                                                                                          |
@@ -204,13 +204,14 @@ Run once per bump, against the **pristine** tarball
 is proof, not plausibility — retiring a patch that is still needed fails
 silently.
 
-| Patch                        | Retire when                                                                                                                                                        | Proof standard                                                                                                                                                                                                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 0001 `--cwd` headless resume | `grep -n '"--cwd"' dist/cli/args.js` hits **and** `cwdOverride` reaches `dist/main.js`                                                                             | `apps/server/src/provider/Drivers/Pi/PiCwdOverride.contract.test.ts` passes against **stock** — the README's bump order installs the new version unpatched before regenerating the pnpm patch; run the test at that moment. A native flag with different semantics still means keep. |
-| 0002 atomic `auth.json`      | `grep -n "writeFileSync\|renameSync" dist/core/auth-storage.js` shows `renameSync` (or any write-then-rename) on **both** the `withLock` and `withLockAsync` paths | `atomic-window.mjs` (§7) reports all zeros against stock.                                                                                                                                                                                                                            |
+| Patch                   | Retire when                                                                                                                                                        | Proof standard                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| 0002 atomic `auth.json` | `grep -n "writeFileSync\|renameSync" dist/core/auth-storage.js` shows `renameSync` (or any write-then-rename) on **both** the `withLock` and `withLockAsync` paths | `atomic-window.mjs` (§7) reports all zeros against stock. |
 
-Record the outcome in the README's patch section either way. So far: both kept
-at 0.86.0, 0.87.1, 0.99.2, 1.0.2, 1.1.0, 1.3.0, 1.5.1 and 1.6.1.
+Record the outcome in the README's patch section either way. So far: 0002 kept
+at 0.86.0, 0.87.1, 0.99.2, 1.0.2, 1.1.0, 1.3.0, 1.5.1 and 1.6.1. A patch whose
+feature Loom no longer uses is retired whatever stock does: 0001 (`--cwd`
+resume) went that way on 1.6.1 (README, "0001 retired").
 
 ## 7. Verification
 
@@ -218,15 +219,6 @@ Commands and the output that means "good". Run them against **the binary in
 question** — global `pi`, or the resolved bundle
 `node "$(readlink -f apps/server/node_modules/@earendil-works/pi-coding-agent)/dist/bundle/cli.js"`
 — never assume one stands in for the other.
-
-**Contract test (bundle, `--cwd` patch)**
-
-```bash
-vp test run apps/server/src/provider/Drivers/Pi/PiCwdOverride.contract.test.ts   # 9 passed, 0 skipped
-```
-
-It drives the resolved `bin.pi` over RPC, so a pass means the _bundle_ is
-patched. A skip means it could not find the bundled pi — that is a failure.
 
 **Contract test (bundle, MCP Apps route)**
 
@@ -257,16 +249,6 @@ remaining `writeFileSync(this.authPath,next,AUTH_FILE_WRITE_OPTIONS)`. A stock r
 reporting _millions_ of zero-byte reads is usually a stalled writer, not a wider
 window — rerun it. Stock 0.99.2 reports millions on every run, so there read the
 unparseable count instead.
-
-**`--cwd` parity in the bundle**
-
-```bash
-<binary> --session x --cwd '~/definitely-not-there'      # error names /home/Carl/definitely-not-there
-<binary> --session x --cwd 'file:///nope-not-there'      # error names /nope-not-there
-```
-
-The expanded path proves the bundle still resolves through pi's own
-`resolvePath`; a hand-rolled clone once dropped both forms silently.
 
 **Model resolution per provider**
 
@@ -376,7 +358,7 @@ Each of these cost real time in the last two rounds.
   zero-byte reads is usually a stalled writer — rerun, don't record (stock
   0.99.2 is the exception, see §7).
 - **The bundle chunk filename changes every release** (`chunk-7YM6BE7Y.js` →
-  `chunk-OJP47DM6.js`), and from 0.99 the two patches land in different
+  `chunk-OJP47DM6.js`), and from 0.99 the patches land in different
   chunks. `patch-bundle.mjs` finds each by content; do not hard-code a chunk
   name anywhere else.
 - **New pi packages need license notices.** `@earendil-works/*` packages ship
