@@ -12,7 +12,7 @@ import * as Effect from "effect/Effect";
 import { ChildProcessSpawner } from "effect/process";
 
 import { resolveBundledPiCliPath, resolveLoomPiBinaryPath } from "./bundledPi.loom.ts";
-import { UPDATE as PI_UPDATE } from "./driver.ts";
+import { PiMaintenanceResolver as PI_UPDATE } from "./maintenance.ts";
 import { resolveProviderMaintenanceCapabilitiesEffect } from "@t3tools/provider-core/server/maintenanceResolver";
 
 const noSpawn = ChildProcessSpawner.make(() =>

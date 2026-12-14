@@ -46,7 +46,7 @@ import {
 import { PI_QUOTA_ERROR_TEXTS } from "../../provider/Drivers/Pi/piQuotaClassifier.fixtures.loom.ts";
 import { ProviderHealthRegistry } from "../../provider/ProviderHealthRegistry.ts";
 import { layerTest as serverSettingsLayerTest } from "../../serverSettings.ts";
-import { limitRecoveryCommand } from "../UsageLimitRecoveryWorker.ts";
+import { limitRecoveryCommand } from "../usageLimitRecovery.ts";
 import { notifyDeliveryCommand } from "../../mcp/toolkits/workstream/handlers/notify.ts";
 import { controlMessage } from "../../loom/orchestration/dispatcher/controlMessage.ts";
 import { AUTHOR_LABELS } from "@t3tools/provider-pi/server/loom";

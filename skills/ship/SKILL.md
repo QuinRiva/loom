@@ -21,7 +21,7 @@ pnpm ship … --dry-run    # preview the exact steps
 
 It pins the PR target (`gh repo set-default QuinRiva/loom`), commits, catches
 up with current `origin/main` (a merge when the branch carries a merge commit,
-else a rebase; nothing when it already contains main), runs the gate (`vp check`, `vp run typecheck`, the
+else a rebase; nothing when it already contains main), runs the gate (`vp run check`, the
 unmarked-delta sweep), pushes, opens the PR into `main`, merges, confirms the
 merged state and deletes the remote branch explicitly. Run `vp run lint:mobile`
 yourself when you touched native mobile code.

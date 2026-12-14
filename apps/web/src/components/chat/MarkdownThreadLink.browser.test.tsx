@@ -30,6 +30,7 @@ vi.mock(import("../../state/entities"), () => ({
         : ref?.threadId === "held-thread" // loom: a local shell only under its decoded id
           ? { ...(state.remote as object), environmentId: ref.environmentId, id: ref.threadId }
           : null) as never,
+  // oxlint-disable-next-line typescript/no-useless-default-assignment -- mirrors the real useThreadRefs(enabled = true), which callers may call with no argument
   useThreadRefs: (enabled = true) =>
     enabled
       ? [{ environmentId: EnvironmentId.make("remote"), threadId: ThreadId.make("older-thread") }]

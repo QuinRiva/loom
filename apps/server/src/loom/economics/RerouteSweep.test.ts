@@ -25,7 +25,7 @@ import * as ServerConfig from "../../config.ts";
 import { CommandReceiptStoreV2 } from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
-import { limitRecoveryCommand } from "../../orchestration-v2/UsageLimitRecoveryWorker.ts";
+import { limitRecoveryCommand } from "../../orchestration-v2/usageLimitRecovery.ts";
 import {
   ProviderHealthRegistry,
   ProviderHealthRegistryLive,

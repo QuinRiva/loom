@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest of the ref snapshot already in memory.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest of the ref snapshot already in memory.
 import * as NodeCrypto from "node:crypto";
 
 import * as Cause from "effect/Cause";
@@ -16,6 +16,7 @@ import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
+import * as References from "effect/References";
 import * as Schedule from "effect/Schedule";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -34,13 +35,13 @@ import type {
 import { DEFAULT_AUTOMATIC_GIT_FETCH_INTERVAL } from "@t3tools/contracts";
 import { mergeGitStatusParts } from "@t3tools/shared/git";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import { routineSpan, withoutRoutineSpans } from "@t3tools/shared/observability";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { refuseForeignHomeSideEffect } from "../workspace/foreignHomeGuard.loom.ts"; // loom: foreign-home guard (DL-191)
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 
@@ -51,6 +52,7 @@ import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 const STATUS_REFRESH_JITTER_FRACTION = 0.2;
 const VCS_STATUS_REFRESH_FAILURE_BASE_DELAY = Duration.seconds(30);
 const VCS_STATUS_REFRESH_FAILURE_MAX_DELAY = Duration.minutes(15);
+// loom: the repository poller has no idle back-off yet (follow-up); upstream's VCS_STATUS_IDLE_POLL_MAX_DELAY went with its per-folder loop.
 const VCS_STATUS_CACHE_CAPACITY = 256;
 const MAX_FAILURE_DIAGNOSTIC_VALUES = 8;
 // A held index.lock fails the read, and its removal moves no HEAD to trigger another.
@@ -152,6 +154,60 @@ interface VcsStatusChange {
   readonly event: VcsStatusStreamEvent;
 }
 
+const MAX_PENDING_CHANGES = 16;
+
+interface PendingChanges<C, S> {
+  readonly recent: ReadonlyArray<C>;
+  readonly droppedRevision: number;
+  readonly latest: S;
+}
+
+// Each subscription is drained into a one-slot buffer from the stream's first pull, before the
+// reader takes `first`, so a connection that stops reading keeps a bounded backlog. A reader
+// that keeps up gets every change; one more than MAX_PENDING_CHANGES behind gets `catchUp`.
+const withBoundedBacklog = <C extends { readonly revision: number }, S, A>(
+  changes: Stream.Stream<C>,
+  options: {
+    readonly first: ReadonlyArray<A>;
+    readonly sinceRevision: number;
+    readonly initial: S;
+    readonly apply: (latest: S, change: C) => S;
+    readonly toEvent: (change: C) => A;
+    readonly catchUp: (latest: S) => ReadonlyArray<A>;
+  },
+): Stream.Stream<A> =>
+  changes.pipe(
+    Stream.scan(
+      (): PendingChanges<C, S> => ({ recent: [], droppedRevision: 0, latest: options.initial }),
+      (pending, change) => {
+        const recent = [...pending.recent, change];
+        const dropped = recent.length > MAX_PENDING_CHANGES ? recent.shift() : undefined;
+        return {
+          recent,
+          droppedRevision: dropped?.revision ?? pending.droppedRevision,
+          latest: options.apply(pending.latest, change),
+        };
+      },
+    ),
+    Stream.buffer({ capacity: 1, strategy: "sliding" }),
+    Stream.mapAccum(
+      (): number | null => null,
+      (previousRevision, pending) => {
+        const sentRevision = previousRevision ?? options.sinceRevision;
+        const unsent =
+          pending.droppedRevision > sentRevision
+            ? options.catchUp(pending.latest)
+            : pending.recent
+                .filter((change) => change.revision > sentRevision)
+                .map(options.toEvent);
+        return [
+          Math.max(sentRevision, pending.recent.at(-1)?.revision ?? sentRevision),
+          previousRevision === null ? [...options.first, ...unsent] : unsent,
+        ] as const;
+      },
+    ),
+  );
+
 interface CachedValue<T> {
   readonly fingerprint: string;
   readonly value: T;
@@ -229,7 +285,7 @@ const withRefreshJitter = (interval: Duration.Duration): Effect.Effect<Duration.
     ),
   );
 
-function remoteRefreshFailureDelay(
+export function remoteRefreshFailureDelay(
   consecutiveFailures: number,
   configuredInterval: Duration.Duration,
 ) {
@@ -351,8 +407,17 @@ export const make = Effect.gen(function* () {
     (pubsub) => PubSub.shutdown(pubsub),
   );
   let statusRevision = 0;
+  // Per polled cwd, bumped on every published change so an idle poller can tell nothing moved.
+  const pollerActivity = new Map<string, { changes: number }>();
+  const noteActivity = (cwd: string) => {
+    const activity = pollerActivity.get(cwd);
+    if (activity) activity.changes += 1;
+  };
   const publishChange = (cwd: string, event: VcsStatusStreamEvent) =>
-    PubSub.publish(changesPubSub, { cwd, revision: ++statusRevision, event });
+    Effect.suspend(() => {
+      noteActivity(cwd);
+      return PubSub.publish(changesPubSub, { cwd, revision: ++statusRevision, event });
+    });
   const branchChangesPubSub = yield* Effect.acquireRelease(
     PubSub.unbounded<{
       readonly cwd: string;
@@ -391,6 +456,7 @@ export const make = Effect.gen(function* () {
     }
     const revision = ++branchRevision;
     branches.set(cwd, { refName, isRepo, revision, observation });
+    noteActivity(cwd);
     yield* PubSub.publish(branchChangesPubSub, { cwd, refName, isRepo, revision });
   });
   const localRefreshLocks = yield* KeyedLock.make<string>();
@@ -788,39 +854,26 @@ export const make = Effect.gen(function* () {
     remoteRead: CachedRemoteStatus | null,
     policyCwds: ReadonlyArray<string>,
   ) {
-    const remote = remoteRead?.value ?? null;
-    let pullAttempted = false;
+    const remote = remoteRead?.value;
+    if (
+      !remoteRead?.branch ||
+      !remote?.hasUpstream ||
+      remote.aheadCount > 0 ||
+      remote.behindCount <= 0
+    ) {
+      return null;
+    }
+    const enabled = (yield* Effect.forEach(policyCwds, autoPullPolicy.isEnabled, {
+      concurrency: "unbounded",
+    })).some(Boolean);
+    if (!enabled) return null;
+
+    const expectedBranch = remoteRead.branch;
     return yield* Effect.gen(function* () {
-      const autoPullEnabled = (yield* Effect.forEach(policyCwds, autoPullPolicy.isEnabled, {
-        concurrency: "unbounded",
-      })).some(Boolean);
-      if (
-        remote === null ||
-        !remote.hasUpstream ||
-        remote.aheadCount > 0 ||
-        remote.behindCount <= 0 ||
-        !autoPullEnabled
-      ) {
-        return null;
-      }
-      // loom: a status-poll pull rewrites a checkout this home may not own when
-      // the server booted on another home's database copy (DL-188/DL-191).
-      if (yield* refuseForeignHomeSideEffect("VcsStatusBroadcaster.maybeAutoPull", cwd)) {
-        return null;
-      }
-
-      yield* workflow.invalidateLocalStatus(cwd);
-      const local = yield* workflow.localStatus({ cwd });
-      if (
-        !local.isRepo ||
-        !local.isDefaultRef ||
-        local.hasWorkingTreeChanges ||
-        local.refName !== remoteRead?.branch
-      )
-        return null;
-
-      pullAttempted = true;
-      yield* workflow.pullCurrentBranch(cwd);
+      const result = yield* withoutRoutineSpans(
+        workflow.autoPullDefaultBranch(cwd, expectedBranch),
+      );
+      if (typeof result === "string" && result !== "checkout-changed") return null;
       yield* workflow.invalidateStatus(cwd);
       yield* refreshLocalStatusCore(cwd);
       const { remote: refreshedRemote } = yield* readRemoteStatus(cwd, { refreshUpstream: false });
@@ -833,7 +886,6 @@ export const make = Effect.gen(function* () {
             cwdLength: cwd.length,
             errorTag: error._tag,
           });
-          if (!pullAttempted) return null;
           // A pull or its follow-up reads can fail after local state has changed.
           // Let a failed reconciliation reach the caller instead of publishing old status.
           yield* refreshLocalStatusCore(cwd);
@@ -1026,10 +1078,15 @@ export const make = Effect.gen(function* () {
       if (cwds.length > 0 && policyAllows) {
         const exit = yield* withRemoteWriteLocks(
           cwds, // loom: upstream's stale-poll race fix, on the batch path (DL-99)
-          refreshRepositoryRemoteStatus(repositoryKey, cwds, {
-            refreshUpstream: cycle.enabled.some(({ interval }) => !Duration.isZero(interval)),
-            inputsAtLocalRead,
-          }),
+          // loom: upstream's routine-span sampling (#51898), on the repository batch (DL-3528)
+          Effect.updateService(
+            refreshRepositoryRemoteStatus(repositoryKey, cwds, {
+              refreshUpstream: cycle.enabled.some(({ interval }) => !Duration.isZero(interval)),
+              inputsAtLocalRead,
+            }),
+            References.TracerSpanAnnotations,
+            (annotations) => ({ ...annotations, ...routineSpan }),
+          ),
         ).pipe(Effect.exit);
         if (Exit.isSuccess(exit)) {
           yield* clearInitialPending(repositoryKey, cwds);
@@ -1076,13 +1133,13 @@ export const make = Effect.gen(function* () {
           inputStamp,
           refreshedLocal,
         } = yield* readRemoteStatus(cwd, options, inputsAtLocalRead !== undefined);
-        const pulled =
+        const refreshedStatus =
           options?.refreshUpstream === false
             ? null
             : yield* maybeAutoPull(cwd, remoteRead, options?.policyCwds ?? [cwd]);
-        if (pulled !== null) {
+        if (refreshedStatus !== null) {
           if (inputsAtLocalRead !== undefined) yield* Ref.set(inputsAtLocalRead, null);
-          return pulled.remote;
+          return refreshedStatus.remote;
         }
         // Base refs and merge bases can move without changing divergence counts.
         if (inputsAtLocalRead === undefined) {
@@ -1122,11 +1179,14 @@ export const make = Effect.gen(function* () {
           }
           const { remote: remoteRead } = yield* readRemoteStatus(cwd, { refreshUpstream });
           // Without a fetch, the cached behind count cannot justify an automatic pull.
-          const pulled = refreshUpstream
+          const refreshedStatus = refreshUpstream
             ? yield* maybeAutoPull(cwd, remoteRead, [policyCwd])
             : null;
-          if (pulled !== null) {
-            return { status: mergeGitStatusParts(pulled.local, pulled.remote), refs: null };
+          if (refreshedStatus !== null) {
+            return {
+              status: mergeGitStatusParts(refreshedStatus.local, refreshedStatus.remote),
+              refs: null,
+            };
           }
           yield* updateCachedRemoteStatus(cwd, remoteRead, { publish: true });
           // A fetch, ours or not, can move the base used for local Changes totals.
@@ -1421,6 +1481,7 @@ export const make = Effect.gen(function* () {
 
   const retryCheckedOutRef = <E>(cwd: string, refresh: Effect.Effect<unknown, E>) =>
     refresh.pipe(
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- a held index.lock fails the read and nothing triggers another; ends when the read succeeds or the head watcher is interrupted
       Effect.retry(CHECKOUT_REFRESH_RETRY),
       Effect.catchCause((cause) =>
         Effect.logWarning("VCS checked-out ref refresh failed", {
@@ -1694,24 +1755,34 @@ export const make = Effect.gen(function* () {
             : releaseRemotePoller(cwd, input.cwd).pipe(Effect.ignore, Effect.asVoid);
 
         const omitWorkingTreeFiles = input.omitWorkingTreeFiles === true;
-        return Stream.concat(
-          Stream.make(
-            projectStatusEventForSubscriber(
-              {
-                _tag: "snapshot" as const,
-                local: initialLocal,
-                remote: initialRemote,
-              },
-              omitWorkingTreeFiles,
-            ),
-          ),
+        const initial = { local: initialLocal, remote: initialRemote };
+        return withBoundedBacklog(
           Stream.fromSubscription(subscription).pipe(
-            Stream.filter((event) => event.cwd === cwd && event.revision > snapshotRevision),
-            Stream.map((event) =>
-              projectStatusEventForSubscriber(event.event, omitWorkingTreeFiles),
-            ),
+            Stream.filter((change) => change.cwd === cwd && change.revision > snapshotRevision),
           ),
-        ).pipe(Stream.ensuring(release));
+          {
+            first: [{ _tag: "snapshot", ...initial } satisfies VcsStatusStreamEvent],
+            sinceRevision: snapshotRevision,
+            initial,
+            apply: (latest, { event }) =>
+              event._tag === "localUpdated"
+                ? { ...latest, local: event.local }
+                : event._tag === "remoteUpdated"
+                  ? { ...latest, remote: event.remote }
+                  : latest,
+            toEvent: ({ event }) => event,
+            // Cleared first, as a checkout publishes, so no state pairs one branch's local status
+            // with another branch's remote.
+            catchUp: ({ local, remote }): ReadonlyArray<VcsStatusStreamEvent> => [
+              { _tag: "remoteUpdated", remote: null },
+              { _tag: "localUpdated", local },
+              ...(remote ? [{ _tag: "remoteUpdated" as const, remote }] : []),
+            ],
+          },
+        ).pipe(
+          Stream.map((event) => projectStatusEventForSubscriber(event, omitWorkingTreeFiles)),
+          Stream.ensuring(release),
+        );
       }),
     );
 
@@ -1744,12 +1815,19 @@ export const make = Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(branchChangesPubSub);
         yield* Effect.acquireRelease(retainHeadWatcher(cwd), () => releaseHeadWatcher(cwd));
         const branch = yield* refreshBranchStatusCore(cwd);
-        return Stream.concat(
-          Stream.make({ refName: branch.refName, isRepo: branch.isRepo }),
+        const initial = { refName: branch.refName, isRepo: branch.isRepo };
+        return withBoundedBacklog(
           Stream.fromSubscription(subscription).pipe(
             Stream.filter((event) => event.cwd === cwd && event.revision > branch.revision),
-            Stream.map(({ refName, isRepo }) => ({ refName, isRepo })),
           ),
+          {
+            first: [initial],
+            sinceRevision: branch.revision,
+            initial,
+            apply: (_, { refName, isRepo }) => ({ refName, isRepo }),
+            toEvent: ({ refName, isRepo }) => ({ refName, isRepo }),
+            catchUp: (latest) => [latest],
+          },
         ).pipe(
           Stream.changesWith(
             (left, right) => left.refName === right.refName && left.isRepo === right.isRepo,

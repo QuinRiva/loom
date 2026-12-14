@@ -374,7 +374,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   }
   const rawCwd = Option.isSome(normalizedFlags.cwd)
     ? yield* normalizeServerCwdArgument(normalizedFlags.cwd.value)
-    : process.cwd().trim();
+    : process.cwd();
   const cwd = path.resolve(yield* expandHomePath(rawCwd));
   // An interactive CLI must not start over a discovered server. Lifetime locking
   // and supervisor handoff are separate; this preflight cannot arbitrate two starts.

@@ -4,7 +4,6 @@ import * as Schema from "effect/Schema";
 import { PI_DEFAULT_MODEL } from "./model.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 import {
-  ClientSettingsPatch,
   ClientSettingsSchema,
   DEFAULT_SERVER_SETTINGS,
   resolveProviderInstanceEnabled,
@@ -13,7 +12,6 @@ import {
 } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 
@@ -86,9 +84,6 @@ describe("ClientSettings context window meter", () => {
     expect(
       decodeClientSettings({ contextWindowMeterEnabled: false }).contextWindowMeterEnabled,
     ).toBe(false);
-    expect(
-      decodeClientSettingsPatch({ contextWindowMeterEnabled: true }).contextWindowMeterEnabled,
-    ).toBe(true);
   });
 });
 

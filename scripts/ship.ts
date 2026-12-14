@@ -237,16 +237,11 @@ export function planShipSteps(options: ShipPlanOptions): ReadonlyArray<ShipStep>
       args: ["show", `origin/main:${CONTEXT_LIMITS_PATH}`],
     },
     {
+      // Format, lint, type errors and the Effect rules in one pass (DL-3507).
       kind: "check",
-      title: "Gate: vp check",
+      title: "Gate: vp run check",
       executable: "vp",
-      args: ["check"],
-    },
-    {
-      kind: "check",
-      title: "Gate: vp run typecheck",
-      executable: "vp",
-      args: ["run", "typecheck"],
+      args: ["run", "check"],
     },
     {
       // An unmarked loom hunk in an upstream-owned file is invisible to every

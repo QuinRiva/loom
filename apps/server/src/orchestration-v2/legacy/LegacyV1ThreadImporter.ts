@@ -37,13 +37,12 @@ import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import {
   importedConsultTurnItem,
   importedLoomFields,
-  interleaveConsults,
   type LegacyConsultRow,
   type LegacyLoomMessageColumns,
 } from "./LegacyV1ThreadImporter.loom.ts"; // loom: DL-610, T3 consults
 
 const IMPORT_EVENT_PREFIX = "migration:v1";
-const TRANSCRIPT_EVENT_BATCH_SIZE = 100;
+const TRANSCRIPT_MESSAGE_BATCH_SIZE = 50;
 
 interface LegacyThreadRow {
   readonly thread_id: string;
@@ -88,6 +87,14 @@ interface LegacyMessageRow extends LegacyLoomMessageColumns /* loom: DL-610 */ {
   readonly updated_at: string;
   readonly ordinal: number;
 }
+
+type MessageCursor = Pick<LegacyMessageRow, "created_at" | "message_id">;
+type TranscriptRow =
+  | (MessageCursor & { readonly imported: 1 })
+  | (Omit<LegacyMessageRow, "ordinal"> & {
+      readonly imported: 0;
+      readonly earlier_consults: number; // loom: T3
+    });
 
 interface LegacyImportRow {
   readonly thread_id: string;
@@ -343,41 +350,42 @@ function messageEvents(
   ];
 }
 
-function chunks<A>(items: ReadonlyArray<A>, size: number): Array<ReadonlyArray<A>> {
-  const result: Array<ReadonlyArray<A>> = [];
-  for (let index = 0; index < items.length; index += size) {
-    result.push(items.slice(index, index + size));
-  }
-  return result;
-}
-
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const eventSink = yield* EventSink.EventSinkV2;
   const transcriptImports = yield* KeyedLock.make<ThreadId>();
 
-  const listMessages = (threadId: ThreadId) =>
-    sql<LegacyMessageRow>`
+  // The sink commits the message and turn item together. A reservation can survive a
+  // failed batch, and pruning can remove the message event before we mark the import.
+  const listMessageBatch = (threadId: ThreadId, after: MessageCursor | undefined) =>
+    sql<TranscriptRow>`
       SELECT
-        message_id,
-        thread_id,
-        role,
-        text,
-        attachments_json,
-        context_json,
-        origin, -- loom: DL-610
-        control_payload_json, -- loom: DL-610
-        is_streaming,
-        created_at,
-        updated_at,
-        ROW_NUMBER() OVER (
-          PARTITION BY thread_id
-          ORDER BY created_at ASC, message_id ASC
-        ) AS ordinal
-      FROM projection_thread_messages
-      WHERE thread_id = ${threadId}
-        AND role IN ('user', 'assistant')
-      ORDER BY created_at ASC, message_id ASC
+        message.message_id,
+        message.thread_id,
+        message.role,
+        CASE WHEN item.turn_item_id IS NULL THEN message.text END AS text,
+        CASE WHEN item.turn_item_id IS NULL THEN message.attachments_json END AS attachments_json,
+        CASE WHEN item.turn_item_id IS NULL THEN message.context_json END AS context_json,
+        message.origin, -- loom: DL-610
+        message.control_payload_json, -- loom: DL-610
+        message.is_streaming,
+        message.created_at,
+        message.updated_at,
+        item.turn_item_id IS NOT NULL AS imported,
+        ${earlierConsults} AS earlier_consults -- loom: T3 consults share the runless sequence
+      FROM projection_thread_messages AS message
+      LEFT JOIN orchestration_v2_projection_turn_items AS item
+        ON item.turn_item_id = ${`${IMPORT_EVENT_PREFIX}:turn-item:`} || message.message_id
+       AND item.thread_id = message.thread_id
+      WHERE message.thread_id = ${threadId}
+        AND message.role IN ('user', 'assistant')
+        ${
+          after === undefined
+            ? sql``
+            : sql`AND (message.created_at, message.message_id) > (${after.created_at}, ${after.message_id})`
+        }
+      ORDER BY message.created_at, message.message_id
+      LIMIT ${TRANSCRIPT_MESSAGE_BATCH_SIZE}
     `.pipe(NodeSqliteClient.readOnly);
 
   // loom: T3 — a thread's V1 `consult_thread` calls, imported as consult turn items.
@@ -395,9 +403,26 @@ const make = Effect.gen(function* () {
     WHERE ${legacyConsults} AND consult.stream_id = message.thread_id
       AND consult.occurred_at < message.created_at
   )`;
+  // loom: ordinal and imported place each consult as interleaveConsults does (after every message
+  // no later than it) and let a resumed import skip one already written.
   const listConsults = (threadId: ThreadId) =>
-    sql<LegacyConsultRow>`
-      SELECT consult.event_id, consult.stream_id AS thread_id, consult.occurred_at, consult.payload_json
+    sql<LegacyConsultRow & { readonly ordinal: number; readonly imported: 0 | 1 }>`
+      SELECT
+        consult.event_id,
+        consult.stream_id AS thread_id,
+        consult.occurred_at,
+        consult.payload_json,
+        ROW_NUMBER() OVER (ORDER BY consult.occurred_at, consult.event_id) + (
+          SELECT COUNT(*) FROM projection_thread_messages AS message
+          WHERE message.thread_id = consult.stream_id
+            AND message.role IN ('user', 'assistant')
+            AND message.created_at <= consult.occurred_at
+        ) AS ordinal,
+        EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_turn_items AS item
+          WHERE item.thread_id = consult.stream_id
+            AND item.turn_item_id = 'migration:v1:turn-item:consult:' || consult.event_id
+        ) AS imported
       FROM ${legacyConsultEvents}
       WHERE ${legacyConsults} AND consult.stream_id = ${threadId}
       ORDER BY consult.occurred_at ASC, consult.event_id ASC
@@ -506,11 +531,13 @@ const make = Effect.gen(function* () {
         thread.active_order_key,
         thread.deleted_at,
         projection.payload_json
-      FROM orchestration_v2_legacy_imports AS legacy_import
-      INNER JOIN projection_threads AS thread
-        ON thread.thread_id = legacy_import.thread_id
-      INNER JOIN orchestration_v2_projection_threads AS projection
+      -- Read markers in import order to keep V2 lookups near each other. CROSS JOIN
+      -- checks only imported shells and reads V1 metadata only for repairs.
+      FROM orchestration_v2_legacy_imports AS legacy_import NOT INDEXED
+      CROSS JOIN orchestration_v2_projection_threads AS projection
         ON projection.thread_id = legacy_import.thread_id
+      CROSS JOIN projection_threads AS thread
+        ON thread.thread_id = legacy_import.thread_id
       WHERE json_type(projection.payload_json, '$.pinnedAt') IS NULL
          OR json_type(projection.payload_json, '$.pinOrderKey') IS NULL
          OR json_type(projection.payload_json, '$.snoozedUntil') IS NULL
@@ -741,57 +768,22 @@ const make = Effect.gen(function* () {
           return { importedThreadCount: 0, importedMessageCount: 0 };
         }
         const importedAt = yield* DateTime.now;
-        const messages = yield* listMessages(threadId);
-        // Hint the index to skip V1 events without scanning their payloads.
-        const existingRows = yield* sql<{ readonly event_id: string }>`
-          SELECT event_id
-          FROM orchestration_events INDEXED BY idx_orchestration_events_agent_stream_sequence
-          WHERE application_event_version = 2
-            AND aggregate_kind = 'thread'
-            AND stream_id = ${threadId}
-            AND (event_id LIKE ${`${IMPORT_EVENT_PREFIX}:message:%`}
-              OR event_id LIKE ${`${IMPORT_EVENT_PREFIX}:turn-item:consult:%`}) -- loom: T3
-        `.pipe(NodeSqliteClient.readOnly);
-        const existing = new Set(existingRows.map((row) => row.event_id));
-        // loom: T3 — V1 consults join the messages' runless sequence, by time.
-        const entries = interleaveConsults(
-          messages,
-          (message) => message.created_at,
-          yield* listConsults(threadId),
-        ).map((entry, index) => {
-          const ordinal = index + 1;
-          if ("consult" in entry) {
-            const item = importedConsultTurnItem(entry.consult, ordinal);
-            return {
-              eventId: item.id,
-              turnItemId: item.id,
-              ordinal,
-              isMessage: false,
-              events: (): ReadonlyArray<OrchestrationV2DomainEvent> => [
-                {
-                  id: EventId.make(item.id),
-                  type: "turn-item.updated",
-                  threadId,
-                  occurredAt: item.updatedAt,
-                  payload: item,
-                },
-              ],
-            };
+        let cursor: MessageCursor | undefined;
+        let messageCount = 0;
+        let importedMessageCount = 0;
+        do {
+          const messages = yield* listMessageBatch(threadId, cursor);
+          cursor = messages.length === TRANSCRIPT_MESSAGE_BATCH_SIZE ? messages.at(-1) : undefined;
+          const batch: Array<LegacyMessageRow> = [];
+          for (const message of messages) {
+            messageCount += 1;
+            if (message.imported === 0)
+              batch.push({ ...message, ordinal: messageCount + message.earlier_consults }); // loom: T3 consults share the runless sequence
           }
-          const message = { ...entry.item, ordinal };
-          return {
-            eventId: `${IMPORT_EVENT_PREFIX}:message:${message.message_id}`,
-            turnItemId: TurnItemId.make(`${IMPORT_EVENT_PREFIX}:turn-item:${message.message_id}`),
-            ordinal,
-            isMessage: true,
-            events: () => messageEvents(message, importedAt),
-          };
-        });
-        const missing = entries.filter((entry) => !existing.has(entry.eventId));
-        for (const batch of chunks(missing, TRANSCRIPT_EVENT_BATCH_SIZE / 2)) {
+          if (batch.length === 0) continue;
           yield* Effect.forEach(
             batch,
-            (entry) =>
+            (message) =>
               sql`
                 INSERT INTO orchestration_v2_turn_item_positions (
                   thread_id,
@@ -800,29 +792,65 @@ const make = Effect.gen(function* () {
                 )
                 VALUES (
                   ${threadId},
-                  ${entry.turnItemId},
-                  ${entry.ordinal}
+                  ${TurnItemId.make(`${IMPORT_EVENT_PREFIX}:turn-item:${message.message_id}`)},
+                  ${message.ordinal}
                 )
                 ON CONFLICT(thread_id, turn_item_id) DO NOTHING
               `,
             { discard: true },
           );
-          yield* eventSink.write({ events: batch.flatMap((entry) => entry.events()) });
+          yield* eventSink.write({
+            events: batch.flatMap((message) => messageEvents(message, importedAt)),
+          });
+          importedMessageCount += batch.length;
           yield* Effect.yieldNow;
+        } while (cursor !== undefined);
+        // loom: T3 — V1 consults join the messages' runless sequence; a resumed import skips any already written
+        const consults = (yield* listConsults(threadId))
+          .filter((consult) => consult.imported === 0)
+          .map((consult) => importedConsultTurnItem(consult, consult.ordinal));
+        yield* Effect.forEach(
+          consults,
+          (item) =>
+            sql`
+              INSERT INTO orchestration_v2_turn_item_positions (
+                thread_id,
+                turn_item_id,
+                ordinal
+              )
+              VALUES (
+                ${threadId},
+                ${item.id},
+                ${item.ordinal}
+              )
+              ON CONFLICT(thread_id, turn_item_id) DO NOTHING
+            `,
+          { discard: true },
+        );
+        if (consults.length > 0) {
+          yield* eventSink.write({
+            events: consults.map((item): OrchestrationV2DomainEvent => ({
+              id: EventId.make(item.id),
+              type: "turn-item.updated",
+              threadId,
+              occurredAt: item.updatedAt,
+              payload: item,
+            })),
+          });
         }
         const now = DateTime.formatIso(yield* DateTime.now);
         yield* sql`
           UPDATE orchestration_v2_legacy_imports
           SET
             transcript_imported_at = ${now},
-            imported_message_count = ${messages.length},
+            imported_message_count = ${messageCount},
             last_error = NULL
           WHERE thread_id = ${threadId}
         `;
         confirmedTranscriptThreadIds.add(threadId);
         return {
           importedThreadCount: 1,
-          importedMessageCount: missing.filter((entry) => entry.isMessage).length,
+          importedMessageCount,
         };
       }),
     );
