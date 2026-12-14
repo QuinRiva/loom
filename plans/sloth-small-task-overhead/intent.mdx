@@ -1,0 +1,102 @@
+---
+reader:
+  who: Carl, who runs hobby projects on sloth on a small subscription and approves what "less process there" means before any wording is changed
+  knows: his own message asking for this, and that sloth's threads over-build small asks; not what the roles say, what sloth's threads are told, or what was checked for this brief
+  after_first_screen: he can say why sloth over-builds, which fix is tried first and what it costs, and can correct any line or say "go"
+kicker: "Intent brief · draft for your corrections · 14 Dec 2026"
+status: draft
+manager_sessions:
+  - id: 01a2728e-0775-7469-b967-a8a47aaac573
+    name: Right-size agent roles for low-budget projects
+    role: intent
+    authored_at: 2026-12-14T03:22:34.721Z
+---
+
+# On sloth, the thread you ask does a small job itself, with no brief, plan or review unless you ask
+
+Sloth's threads over-build because **nothing tells them not to**. The roles require a brief, a reviewed plan and review gates for any feature. Those are flat rules, with no clause for stakes or budget. And sloth has **no machine-wide AGENTS.md**: the sloth thread I asked had none in its prompt. Nothing there says these are hobby projects on a small allowance. So there was nothing to infer from. You have typed it by hand in **at least four threads**. Each time the thread obeyed on the plan and the review, then still handed the work to a second thread.
+
+<Callout tone="decision" title="What I propose, cheapest first" focus>
+1. **A standing note on sloth, in your words** (its machine-wide AGENTS.md): what the machine is for, the budget, what to drop. No Loom change, usable today.
+2. **Reword the roles only where the note loses.** I expect one place: handing small work to a second thread, which your own sentence never stopped.
+
+Each option is tried on cockpit's subscription, by replaying real sloth asks, before anything ships. Two questions at the end are yours.
+</Callout>
+
+**Goal.** "it is consistently over-engineering small tasks, which have the consequence of using up all or most of the subscription budget very quickly." On sloth, a small ask should cost about one thread's work.
+
+**You'll know it works when.** On sloth:
+
+- You ask for something small, such as two graph cards on a dashboard. The thread you asked makes the change, checks it and tells you what it did. No brief to approve, no plan, no reviewer, no second thread.
+- You no longer type "hobby project, no plans or reviews".
+- A job with a real fork, or a step that is hard to undo on a live system, puts that to you in a few lines of chat and waits. The irrigation cutover and household sign-on were jobs like that.
+- When you do ask for a plan or a review on sloth, you get one.
+- **Must not** change what a thread on cockpit does: a Loom feature still starts with a brief and ships through a review gate.
+- **Must not** need anything set up per project or per thread on sloth.
+- **Must not** spend sloth's subscription on trying options. This one is mine, not yours; correct it if wrong.
+
+**Approaches in play.**
+
+- **A standing note in sloth's machine-wide AGENTS.md.** _Tried first._ Wins if a note every thread reads does what your in-thread sentence did. Likely to fall short on the second thread.
+- **Reword the roles, and the plan skill's "an intent brief first, however small".** How much process a job gets would follow what the machine or project says about stakes and budget. Where nothing is said it stays as now. Wins if the role's flat rules beat the note. Ships to both machines.
+- **A second kind of root thread for machines like sloth:** the thread you ask does the work and a child is the exception, chosen per machine. Wins if rewording cannot stop delegation, because delegating is what the orchestrator role is. Costs one more role to keep in step.
+- Dropped: a role addition file in each sloth project. It works today, but sloth has at least four projects and every new one would need it.
+
+**Decided.** "we should probably try some changes to the role wording." "we could try a few different options."
+
+- _Assumed:_ options are compared in Loom's existing eval for thread behaviour, on cockpit's subscription. It replays four or five sloth asks with invented details. Two controls guard against overcorrecting: a cockpit feature that must keep its brief and review, and a risky sloth job.
+- For each option the eval counts whether the root writes a brief, starts a planner or reviewer, or starts any second thread. Redirect if you would rather just try it live on sloth.
+- _Assumed:_ on your go I draft the note here and a sloth thread saves it, one short turn on sloth.
+
+**Not doing.** Cheaper models per role on sloth: already a per-machine setting, a separate lever. Shrinking the standing prompt every thread carries. Any change to cockpit's process.
+
+<Details summary="What I found on sloth (searched from cockpit, no sloth tokens spent beyond one short question)">
+
+| Sloth goal | What you wrote, or what happened |
+| --- | --- |
+| Improve Brian's Family Room Mopping Coverage | "Don't overengineer this, this is a small personal project - we don't need plans+reviews etc." |
+| Energy Visualisation Dashboard Design | "Don't over engineering this, we don't need a formal plan and review" |
+| Irrigation Control Moving to Home Assistant | "This is a hobby project - I don't think we need a reviewed plan, then a coder, then more reviews." |
+| Music Assistant and Lidarr Playlist Setup | "it's a hobby project, I don't need planning and reviewing." |
+| Add Solar String Performance Graphs | Two dashboard cards: an approved intent brief, then a separate coder thread |
+| Vacuum Schedule Editor Mockups | A plan for mockups reached its third review round |
+
+In all four quoted goals the root then briefed a separate thread to do the work. At least ten sloth goals since late November carry an intent brief. The role lines behind this are the orchestrator's "starts with an intent brief ... and nothing is built before that", "Substantial coders need review gates" and "Implementation and review go to children".
+
+</Details>
+
+**Questions for you.**
+
+<QuestionForm
+  questions={[
+    {
+      id: "bigger-jobs",
+      title: "On sloth, what should a bigger or riskier job do before it starts?",
+      subtitle: "Decides what is left of the brief for work like the irrigation cutover or household sign-on.",
+      mode: "single",
+      allowOther: true,
+      options: [
+        { id: "chat", label: "Say what it will do in a few lines of chat and wait for my go", recommended: true },
+        { id: "build", label: "Just build it and tell me after, asking only before a step that cannot be undone" },
+        { id: "brief", label: "Still write the one-screen brief, as now" },
+      ],
+    },
+    {
+      id: "reviews",
+      title: "On sloth, is any review by a second thread kept by default?",
+      subtitle: "A review is a second thread reading the work cold, which is what costs. Reviews there have found real faults, for example one in the GoodWe forced-charge controls.",
+      mode: "single",
+      allowOther: true,
+      options: [
+        { id: "none", label: "None unless I ask; the thread checks its own work", recommended: true },
+        { id: "live", label: "One review before a change to a live system that is hard to undo" },
+      ],
+    },
+  ]}
+/>
+
+**Still unknown.**
+
+- Where sloth's tokens go: the second and third threads starting cold, the documents, or the standing prompt each thread carries. One read-only query of sloth's database a week after the note settles it, and gives before and after together.
+- Whether a standing note beats a flat rule in the role. The eval settles it.
+- Whether sloth has an AGENTS.md on disk that is not being loaded. Settled when the note is written.
