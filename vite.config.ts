@@ -5,6 +5,8 @@ import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
+// loom: Loom's tests that predate upstream's mock ban (DL-3508)
+import loomMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.loom.json" with { type: "json" };
 
 const DOM_TEST_ENVIRONMENT_ALLOWLIST: Array<string> = [
   "apps/web/src/components/files/mdx-plan/annotation/anchoring.test.ts", // loom: jsdom test (§8.2 pull 13)
@@ -599,7 +601,7 @@ export default defineConfig({
           "**/*.{test,spec,story}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
           "apps/server/src/orchestration-v2/story/**/*.{ts,tsx}",
         ],
-        excludeFiles: legacyMockSoupAllowlist,
+        excludeFiles: [...legacyMockSoupAllowlist, ...loomMockSoupAllowlist], // loom: DL-3508
         rules: { "t3code/no-mock-soup-in-tests": "error" },
       },
       {
