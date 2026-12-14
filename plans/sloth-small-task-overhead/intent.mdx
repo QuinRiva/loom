@@ -3,8 +3,8 @@ reader:
   who: Carl, who runs hobby projects on sloth on a small subscription and approves what "less process there" means before any wording is changed
   knows: his own message asking for this, and that sloth's threads over-build small asks; not what the roles say, what sloth's threads are told, or what was checked for this brief
   after_first_screen: he can say why sloth over-builds, which fix is tried first and what it costs, and can correct any line or say "go"
-kicker: "Intent brief · draft for your corrections · 14 Dec 2026"
-status: draft
+kicker: "Intent brief · approved 14 Dec 2026"
+status: approved
 manager_sessions:
   - id: 01a2728e-0775-7469-b967-a8a47aaac573
     name: Right-size agent roles for low-budget projects
@@ -20,7 +20,7 @@ Sloth's threads over-build because **nothing tells them not to**. The roles requ
 1. **A standing note on sloth, in your words** (its machine-wide AGENTS.md): what the machine is for, the budget, what to drop. No Loom change, usable today.
 2. **Reword the roles only where the note loses.** I expect one place: handing small work to a second thread, which your own sentence never stopped.
 
-Each option is tried on cockpit's subscription, by replaying real sloth asks, before anything ships. Two questions at the end are yours.
+Each option is tried on cockpit's subscription, by replaying real sloth asks, before anything ships.
 </Callout>
 
 **Goal.** "it is consistently over-engineering small tasks, which have the consequence of using up all or most of the subscription budget very quickly." On sloth, a small ask should cost about one thread's work.
@@ -44,6 +44,10 @@ Each option is tried on cockpit's subscription, by replaying real sloth asks, be
 
 **Decided.** "we should probably try some changes to the role wording." "we could try a few different options."
 
+- A bigger or riskier job on sloth, your answer: "Say what it will do in a few lines of chat and wait for my go".
+- Review by a second thread on sloth, your answer: "None unless I ask; the thread checks its own work".
+- The note as drafted is `plans/sloth-small-task-overhead/sloth-agents-note.md`.
+
 - _Assumed:_ options are compared in Loom's existing eval for thread behaviour, on cockpit's subscription. It replays four or five sloth asks with invented details. Two controls guard against overcorrecting: a cockpit feature that must keep its brief and review, and a risky sloth job.
 - For each option the eval counts whether the root writes a brief, starts a planner or reviewer, or starts any second thread. Redirect if you would rather just try it live on sloth.
 - _Assumed:_ on your go I draft the note here and a sloth thread saves it, one short turn on sloth.
@@ -64,36 +68,6 @@ Each option is tried on cockpit's subscription, by replaying real sloth asks, be
 In all four quoted goals the root then briefed a separate thread to do the work. At least ten sloth goals since late November carry an intent brief. The role lines behind this are the orchestrator's "starts with an intent brief ... and nothing is built before that", "Substantial coders need review gates" and "Implementation and review go to children".
 
 </Details>
-
-**Questions for you.**
-
-<QuestionForm
-  questions={[
-    {
-      id: "bigger-jobs",
-      title: "On sloth, what should a bigger or riskier job do before it starts?",
-      subtitle: "Decides what is left of the brief for work like the irrigation cutover or household sign-on.",
-      mode: "single",
-      allowOther: true,
-      options: [
-        { id: "chat", label: "Say what it will do in a few lines of chat and wait for my go", recommended: true },
-        { id: "build", label: "Just build it and tell me after, asking only before a step that cannot be undone" },
-        { id: "brief", label: "Still write the one-screen brief, as now" },
-      ],
-    },
-    {
-      id: "reviews",
-      title: "On sloth, is any review by a second thread kept by default?",
-      subtitle: "A review is a second thread reading the work cold, which is what costs. Reviews there have found real faults, for example one in the GoodWe forced-charge controls.",
-      mode: "single",
-      allowOther: true,
-      options: [
-        { id: "none", label: "None unless I ask; the thread checks its own work", recommended: true },
-        { id: "live", label: "One review before a change to a live system that is hard to undo" },
-      ],
-    },
-  ]}
-/>
 
 **Still unknown.**
 
