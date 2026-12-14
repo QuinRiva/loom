@@ -922,6 +922,17 @@ export const make = Effect.gen(function* () {
     });
     if (entries.length === 0) return;
 
+    // loom: without a repository batch, each checkout reads its own remote status
+    const readEachRemote = Effect.gen(function* () {
+      if (options?.refreshUpstream !== false) {
+        yield* Effect.forEach(entries, (entry) => workflow.invalidateRemoteStatus(entry.cwd), {
+          discard: true,
+        });
+      }
+      return yield* Effect.forEach(entries, (entry) =>
+        workflow.remoteStatus({ cwd: entry.cwd }, options),
+      );
+    });
     const remotes = poller.repository
       ? yield* workflow.remoteStatuses(
           {
@@ -931,16 +942,7 @@ export const make = Effect.gen(function* () {
           },
           options,
         )
-      : yield* Effect.gen(function* () {
-          if (options?.refreshUpstream !== false) {
-            yield* Effect.forEach(entries, (entry) => workflow.invalidateRemoteStatus(entry.cwd), {
-              discard: true,
-            });
-          }
-          return yield* Effect.forEach(entries, (entry) =>
-            workflow.remoteStatus({ cwd: entry.cwd }, options),
-          );
-        });
+      : yield* readEachRemote;
     // loom: upstream's poll stamp, so open branch pickers reload once the batch's fetch moves refs.
     const refsRevision = poller.repository
       ? yield* workflow.refsGeneration(poller.repository.gitCommonDir)
@@ -1078,7 +1080,7 @@ export const make = Effect.gen(function* () {
       if (cwds.length > 0 && policyAllows) {
         const exit = yield* withRemoteWriteLocks(
           cwds, // loom: upstream's stale-poll race fix, on the batch path (DL-99)
-          // loom: upstream's routine-span sampling (#51898), on the repository batch (DL-3528)
+          // loom: upstream's routine-span sampling, on the repository batch (DL-3528)
           Effect.updateService(
             refreshRepositoryRemoteStatus(repositoryKey, cwds, {
               refreshUpstream: cycle.enabled.some(({ interval }) => !Duration.isZero(interval)),

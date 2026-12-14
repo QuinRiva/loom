@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import
+// oxlint-disable effecttsgo/node-builtin-import -- rewrites a pi session file synchronously before pi opens it
 import * as NodeFS from "node:fs";
 
 /**

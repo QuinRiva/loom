@@ -18,6 +18,7 @@ import type * as Scope from "effect/Scope";
 import type * as SqlClient from "effect/sql/SqlClient";
 import type { MigrationError } from "effect/sql/Migrator";
 import type { SqlError } from "effect/sql/SqlError";
+import type { ServerEnvironmentIdPersistenceError } from "../../environment/ServerEnvironment.ts"; // loom:
 
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -234,7 +235,8 @@ export function runOrchestratorV2ProviderReplayScenario<
   | Error
   | MigrationError
   | PlatformError.PlatformError
-  | SqlError,
+  | SqlError
+  | ServerEnvironmentIdPersistenceError, // loom: layerCore's environment identity reads its persisted id
   never
 > {
   const replayGate = makeProviderReplayGate(
@@ -266,7 +268,11 @@ export function layerProviderReplay<Transcript extends ProviderReplayTranscript,
   | EventSink.EventSinkV2
   | CommandOutputRecorder.CommandOutputRecorder
   | ProviderSessionManager.ProviderSessionManagerV2,
-  Error | MigrationError | PlatformError.PlatformError | SqlError
+  | Error
+  | MigrationError
+  | PlatformError.PlatformError
+  | SqlError
+  | ServerEnvironmentIdPersistenceError // loom: layerCore's environment identity reads its persisted id
 > {
   const layerRegistry = harness.makeProviderAdapterRegistryLayer(
     scenario.transcript,

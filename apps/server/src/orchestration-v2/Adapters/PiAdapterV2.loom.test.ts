@@ -10,6 +10,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -67,14 +68,14 @@ import {
   LOOM_MCP_APP_STATUS_KEY,
 } from "@t3tools/provider-pi/server/loom";
 import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
-import { PiAdapterV2Driver } from "@t3tools/provider-pi/server";
+import { PiAdapterV2Driver, PiDriver } from "@t3tools/provider-pi/server";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import { makePiRpcConnection, type PiRpcRecord } from "@t3tools/provider-pi/server/rpc";
 import { buildPiRpcLaunch } from "@t3tools/provider-pi/server/mcpInjection";
 
 const testLayer = Layer.mergeAll(
   NodeServices.layer,
-  IdAllocator.layer,
+  IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
   McpProviderSessions.layer,
   TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
   ServerConfig.layerTest(process.cwd(), { prefix: "t3-pi-v2-loom-" }).pipe(
@@ -702,7 +703,7 @@ const resumeThroughDriver = Effect.fnUntraced(function* (withLoomLayer: boolean)
       environment: [],
       displayName: undefined,
       enabled: true,
-      config: { ...PiAdapterV2Driver.defaultConfig(), binaryPath: "pi" },
+      config: { ...PiDriver.defaultConfig(), binaryPath: "pi" },
     }).pipe(Effect.map((adapter) => [adapter])),
   ).pipe(Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, fake.spawner)));
   return yield* Effect.gen(function* () {

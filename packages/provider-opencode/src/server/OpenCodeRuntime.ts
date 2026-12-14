@@ -654,6 +654,7 @@ const makeOpenCodeRuntime = Effect.gen(function* () {
 
     // loom: no worktree node_modules/.bin prepend here (unlike the other spawn seams): this
     // server is shared across directories, so no single worktree bin is right for it.
+
     // Scopes close in reverse order. Forking this before the group kill is
     // registered forgets the ledger entry only once the group is stopped.
     // Finalizers run in reverse order: reap detached work after terminating the server.

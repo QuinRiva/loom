@@ -478,7 +478,7 @@ it.effect("automatic pull only updates enabled, behind, clean default-branch che
     yield* ServerRuntimeStartup.autoPullProjects(
       [project("/clean")],
       overrides({ "/clean": true }),
-    ).pipe(Effect.provideService(GitVcsDriver.GitVcsDriver, git));
+    ).pipe(Effect.provide([git, workflow]));
     setForeignDatabaseForTest(null);
     assert.deepStrictEqual(pulled, []);
   }),

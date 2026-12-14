@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import
+// oxlint-disable effecttsgo/node-builtin-import -- resolves the bundled pi's path synchronously at spawn
 /**
  * Loom bundles pi as a workspace dependency with its patches applied at install
  * (`infra/pi-patches/README.md`), and every pi spawn runs that copy rather than

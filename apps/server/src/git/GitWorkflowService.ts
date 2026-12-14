@@ -236,6 +236,7 @@ type GitWorkflowManager = Pick<
   | "status"
   | "localStatus"
   | "remoteStatus"
+  | "remoteStatuses" // loom: the status poller's per-repository batch (DL-99)
   | "invalidateLocalStatus"
   | "invalidateRemoteStatus"
   | "invalidateStatus"
@@ -717,6 +718,7 @@ export const layerGitOnly = Layer.effect(
       status: () => unsupported("status"),
       localStatus: () => unsupported("localStatus"),
       remoteStatus: () => unsupported("remoteStatus"),
+      remoteStatuses: () => unsupported("remoteStatuses"), // loom: the poller's batch (DL-99)
       invalidateLocalStatus: () => Effect.void,
       invalidateRemoteStatus: () => Effect.void,
       invalidateStatus: () => Effect.void,

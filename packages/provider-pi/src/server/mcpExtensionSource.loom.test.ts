@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import
+// oxlint-disable effecttsgo/node-builtin-import -- runs the bridge source in a vm against a local HTTP server
 /**
  * The bridge's two Loom hunks: a tool listed with Loom's `_meta` prose registers in pi with that
  * snippet and guidelines (none without `_meta`), and no orchestration instructions are appended.

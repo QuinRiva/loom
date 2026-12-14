@@ -373,7 +373,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         (entry) =>
           entry.command === "usage.period.month" || entry.command === "usage.period.quarter",
       );
-      // loom: persisted defaults keep DEFAULT_KEYBINDINGS order (#665)
+      // loom: persisted defaults keep DEFAULT_KEYBINDINGS order
       assert.deepEqual(usageRules, [
         { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen && !isMac" },
         { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen && !isMac" },

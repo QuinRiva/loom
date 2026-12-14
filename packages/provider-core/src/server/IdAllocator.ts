@@ -247,7 +247,7 @@ const makeDeriveSubagentThread =
     return ThreadId.make(`thread:subagent:${digest}`);
   };
 
-// loom: IdAllocator.loom.test.ts reads it (#53673 dropped the export)
+// loom: IdAllocator.loom.test.ts reads it (upstream dropped the export)
 export function deriveProviderThread(input: {
   readonly driver: ProviderDriverKind;
   readonly providerInstanceId?: ProviderInstanceId;
@@ -297,7 +297,7 @@ const randomId =
       ),
     );
 
-// loom: every derive entry is a bounded digest (deriveId; pendingProviderThread keeps upstream's compactDigest, #54685), not joinId.
+// loom: every derive entry is a bounded digest (deriveId; pendingProviderThread keeps upstream's compactDigest), not joinId.
 const DELEGATED_TASK_THREAD_PREFIX = joinId("thread", "delegated-task", "");
 
 export const isDelegatedTaskThread = (threadId: ThreadId): boolean =>

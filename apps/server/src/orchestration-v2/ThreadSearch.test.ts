@@ -189,7 +189,7 @@ const message = (
 // loom: the legacy-placeholder index test dropped with 069's index (1065), which Loom never reads.
 
 it.layer(layerTest)("ThreadSearch", (it) => {
-  // loom: the index query-plan tests (069's index and #55088's project index) dropped with 069's index (1065), which Loom never reads.
+  // loom: the index query-plan tests (069's index and upstream's project index) dropped with 069's index (1065), which Loom never reads.
   it.effect("returns one finished user or assistant match per active thread", () =>
     Effect.gen(function* () {
       const projections = yield* ProjectionStore.ProjectionStoreV2;

@@ -57,6 +57,7 @@ import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as CommandOutputHub from "./CommandOutputHub.ts";
+import * as ThreadViewers from "./ThreadViewers.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import {
   FOREIGN_HOME_PROVIDER_REFUSAL_DETAIL,
@@ -190,6 +191,7 @@ const openWith = (
           ProviderInstallationGate.layer,
           stores,
           ThreadCommandExecutor.layer,
+          ThreadViewers.layer,
           ...(composer === undefined ? [] : [composer]),
           ...(loomStore === undefined ? [] : [loomStore]),
           ...(instance.settings === undefined ? [] : [instance.settings]),

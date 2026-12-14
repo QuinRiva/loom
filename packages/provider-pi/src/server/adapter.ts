@@ -2353,7 +2353,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         yield* completeOpenStreamItems(turn);
         // loom: a tool call still open here died with its Pi process; end it as Pi ends an aborted
         // call, or it reads as running (and as pending background work) forever.
-        // loom: a call upstream still tracks outlives its turn (#51590) and reports later; only calls pi's exit cleared (openTools.clear()) are dead
+        // loom: a call upstream still tracks outlives its turn and reports later; only calls pi's exit cleared (openTools.clear()) are dead
         yield* Effect.forEach(
           Array.from(turn.openTools)
             .filter(([toolCallId]) => !openTools.has(toolCallId))

@@ -2568,7 +2568,7 @@ describe("PiAdapterV2", () => {
       {
         name: "fails a compact Pi rejects before starting",
         compactionEnd: null,
-        error: "No model selected", // loom: pi's refusals complete the turn (#655, adapter.loom.test.ts)
+        error: "No model selected", // loom: pi's refusals complete the turn (adapter.loom.test.ts)
       },
       {
         name: "fails a compact after compaction starts",

@@ -560,6 +560,7 @@ it.effect(
           Layer.provide(
             Layer.mergeAll(
               IdAllocator.layer,
+              layerNoLoomWorkstream, // loom:
               Layer.merge(
                 NodeServices.layer,
                 Layer.mock(WorkspaceFolders.WorkspaceFolders)({
