@@ -1,5 +1,5 @@
 ---
-kicker: "Decision batch · cadence pull 19 · upstream 349fb6fb16, 2,040 commits to 14 Dec · 7 rulings · 14 Dec 2026"
+kicker: "Decision batch · cadence pull 19 · upstream 349fb6fb16, 2,040 commits to 14 Dec · 7 rulings · 14 Dec 2026 · answered 8:40 pm: 5 accepted, 2 in discussion (§8)"
 reader:
   who: Carl, Loom's maintainer, ruling on the seven questions pull 19 leaves to him, in one sitting
   knows: Loom and upstream T3 Code deeply as a user and maintainer; none of the pull's runbook, the researchers' findings, the orchestrating thread or upstream's week of PRs
@@ -366,6 +366,24 @@ If the recommendations are right as they stand, this is the only thing to click.
 - **The command your agents run to check their work becomes `vp run check`.** Upstream removed `vp run typecheck`, and plain `vp check` stops working after the merge. `AGENTS.md` changes by four lines for it.
 - **About 30 to 40 seconds of "Upgrading database (n of 4)" at the switch**: four upstream migrations, none of Loom's.
 - **On the phone, after installing the rebuilt app:** a shorter long-press menu, Snooze and Settle from the title, swipe actions you can change, the Agents view on roots (card 3), and a mic beside Send, with dictation on and transcribed on the phone. No phone pass has run since pull 16, so three pulls of phone changes arrive together.
+
+## 8. Your answers, as given at 8:40 pm on 14 Dec
+
+Five accepted as recommended, two opened for discussion. Each is also a row in the pull's decision log (DL-3785 to DL-3792). The cards above are left as you read them.
+
+<Table
+  density="compact"
+  columns={["#", "Decision", "Your answer", "Your words", "What happened"]}
+  rows={[
+    ["1", "Escape stops a running agent", { "badge": { "label": "accepted", "tone": "success" } }, "\"Almost every week I see some \"high priority\" issue that's basically just \"upstream introduced a new keybind that will conflict\". I'm really not attached to loom's keybinds - I have in never requested or set a specific keybind (other then ctrl/cmd+enter on the composer). So generally speaking, unless there's something serious that I should be aware of, we should just accept upstream keybind changes.\"", "Lands as shipped with the three Loom fixes. Your comment is recorded as a standing rule for later pulls: an upstream keybinding change is taken as shipped and not put to you unless something serious rides on it. It also closes one open item, the Mac Usage-page shortcuts."],
+    { "tone": "warning", "cells": ["2", "Background-job rows", { "badge": { "label": "in discussion", "tone": "warning" } }, "\"Why *do* we mark the background messages for display? Should we be doing that?\"", "Answered in the thread: the mark was copied unexamined from a prototype and nothing in Loom needs it. Unmarking the messages in Loom's own file gives the same view with no Loom line in upstream's file. Put back to you as one question. The filter stays until you answer."] },
+    ["3", "The Subagents tab", { "badge": { "label": "accepted", "tone": "success" } }, "accept", "Sub-threads stay listed. Nothing to change."],
+    { "tone": "warning", "cells": ["4", "The four fixes (#670, #673, #682, #685)", { "badge": { "label": "in discussion", "tone": "warning" } }, "\"I think I was still resolving these - can you point me to the threads that are working on them\"", "Not shipped. You were pointed at the thread that holds your merge list for them. The pull's final full run started without them and does not expect them."] },
+    ["5", "Node 26.14.0 on the cockpit machine", { "badge": { "label": "accepted", "tone": "success" } }, "accept", "Upgraded at about 8:50 pm by the orchestrating agent. `node -v` prints v26.14.0; pi and pnpm still start."],
+    ["6", "`t3_thread_force_stop`", { "badge": { "label": "accepted", "tone": "success" } }, "accept", "Stays hidden. Nothing to change."],
+    ["7", "`t3_thread_group`", { "badge": { "label": "accepted", "tone": "success" } }, "accept", "Stays hidden. Nothing to change."]
+  ]}
+/>
 
 <Details summary="Where these come from">
   The seven rows are §8.1 of `docs/upstream-sync/44-cadence-pull-19-20261214/08-pre-rulings.md`, with the evidence in that runbook's §4 (the two tools), §5.3 (Node), §6.17 (background jobs), §6.41 and §6.42 (the Subagents tab), §6.53 (Escape) and its follow-up list. Three things were re-read or re-counted for this document on 14 Dec, all read-only: the background-job messages in pi's session logs (card 2), the server's start-up handling of `keybindings.json` at upstream's commit (card 1), and the four PRs' own descriptions and state on GitHub (card 4). The full list of what changes on deploy is in the same folder's `00-headline.md`.
