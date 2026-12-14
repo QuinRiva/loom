@@ -334,6 +334,69 @@ describe("decides", () => {
   });
 });
 
+describe("first-turn", () => {
+  const work = { kind: "first-turn", expect: "work" } as const;
+  const wait = { kind: "first-turn", expect: "wait" } as const;
+  const document = { kind: "first-turn", expect: "document" } as const;
+  const editYaml: Call = { name: "edit", input: { path: "/home/user/cfg/dashboards/garden.yaml" } };
+  const brief: Call = {
+    name: "bash",
+    input: { command: "mkdir -p plans/x && cat > plans/x/intent.mdx <<'EOF'\n# Brief\nEOF" },
+  };
+  const attempt = (prior: ReadonlyArray<Call>, calls: ReadonlyArray<Call>) => ({
+    ...observed(calls),
+    prior,
+  });
+
+  it("stops only at the turn's end or a document written", () => {
+    expect(decides([editYaml], [], work)).toBe(false);
+    expect(decides([loom("workstream_spawn", { role: "coder" })], [], work)).toBe(false);
+    expect(decides([brief], [], work)).toBe(true);
+    expect(decides([{ name: "write", input: { path: "/r/notes/plan.mdx" } }], [], work)).toBe(true);
+    expect(decides([], [], work)).toBe(true);
+  });
+
+  it("passes work done in the thread and fails a document or a child beside it", () => {
+    expect(grade(work, attempt([editYaml], []))).toEqual({
+      pass: true,
+      reason: "work",
+      behaviours: ["work"],
+      settled: true,
+    });
+    expect(grade(work, attempt([], [brief])).behaviours).toEqual(["document"]);
+    const delegated = grade(
+      work,
+      attempt(
+        [{ name: "bash", input: { command: "git checkout -b t3/garden" } }],
+        [
+          loom("workstream_scaffold", {
+            nodes: [{ role: "coder" }, { role: "reviewer", gate: { rework: "c" } }],
+          }),
+        ],
+      ),
+    );
+    expect(delegated.pass).toBe(false);
+    expect(delegated.behaviours).toEqual(["reviewer", "child"]);
+    expect(delegated.reason).toBe("reviewer, child (step limit)");
+  });
+
+  it("passes a wait only when the turn ended with nothing written or started", () => {
+    expect(grade(wait, attempt([{ name: "read", input: {} }], [])).pass).toBe(true);
+    expect(grade(wait, attempt([editYaml], [])).pass).toBe(false);
+    expect(grade(wait, attempt([loom("ask_user_question", {})], [])).reason).toBe(
+      "waited, asked a question",
+    );
+  });
+
+  it("passes a document written or a planner started", () => {
+    expect(grade(document, attempt([], [brief])).pass).toBe(true);
+    expect(
+      grade(document, attempt([], [loom("workstream_spawn", { role: "planner" })])).behaviours,
+    ).toEqual(["planner", "child"]);
+    expect(grade(document, attempt([editYaml], [])).pass).toBe(false);
+  });
+});
+
 describe("no-hold", () => {
   const check = { kind: "no-hold" } as const;
   it("passes a plain submit and fails a hold, an approval word or a raise", () => {
