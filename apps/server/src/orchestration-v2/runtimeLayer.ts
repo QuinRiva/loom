@@ -155,7 +155,6 @@ const layerProviderSessionManagerProvided = ProviderSessionManager.layer.pipe(
       layerEventSink,
       IdAllocator.layer,
       layerProviderEventIngestorProvided,
-      LoomSessionComposerLive, // loom: the open-session composer (empty until Phase 3a)
       LoomStore.layer, // loom: a Loom child's MCP credential is not marked subagent (Gate 2a D1)
       ProviderInstallationGate.layer,
       ThreadCommandExecutor.layer,
@@ -461,6 +460,9 @@ export const layerProduction = Layer.mergeAll(
   layerAgentSessionImporterProvided,
   EffectOutbox.layerPruneWorker.pipe(Layer.provide(EffectOutbox.layer)),
 ).pipe(
+  // loom: the open-session composer, at the production root only: layerCore keeps the empty
+  // default so upstream's replay harness, built on it, records upstream's launches (DL-3688)
+  Layer.provide(LoomSessionComposerLive),
   Layer.provide(ResourceCleanupService.layer.pipe(Layer.provide(layerScheduledTaskProvided))),
   Layer.provideMerge(layerLeaves),
   Layer.provideMerge(layerProjectService),

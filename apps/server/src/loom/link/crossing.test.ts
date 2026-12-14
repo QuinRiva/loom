@@ -86,6 +86,7 @@ const linkedOrLocal = (
 const namesOnly = (names: ReadonlyArray<PeerLinkName>) =>
   Layer.mergeAll(
     Layer.mock(PeerLinks.PeerLinks)({
+      disabled: undefined,
       names: Effect.succeed(names),
     }),
     Layer.mock(PeerMcpClient.PeerMcpClient)({}),

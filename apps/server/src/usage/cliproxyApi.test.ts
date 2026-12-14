@@ -442,7 +442,7 @@ describe("CLIProxyAPI built-in management API", () => {
     ).toEqual([
       ["five_hour", "Session", 34, "2026-10-19T07:30:00.000Z"],
       ["seven_day", "Weekly", 65, "2026-10-19T20:00:00.000Z"],
-      ["seven_day_fable", "Weekly \u00b7 Fable", 100, "2026-10-19T20:00:00.000Z"],
+      ["seven_day_fable", "Fable", 100, "2026-10-19T20:00:00.000Z"], // loom: upstream's plain label (DL-3686)
     ]);
     // Over 30 minutes on, a window is dropped unless it was exhausted: that
     // holds until its reset; after that there is no reading.

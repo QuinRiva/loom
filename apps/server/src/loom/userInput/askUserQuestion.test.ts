@@ -234,9 +234,10 @@ it.layer(LoomOrchestratorTestLayer)("Loom mcp__t3-code__ask_user_question", (it)
           (message) => message.id === MessageId.make(`async-answer:${requestId}`),
         );
         assert.equal(answers.length, 1);
+        // Upstream's message now names each option by its label (pull 19, DL-3687).
         assert.equal(
           answers[0]?.text,
-          "Ship the change now?\nYes\n\nWhich extras should ship with it?\nDocs, Hints",
+          "Ship the change now?\nYes (Recommended)\n\nWhich extras should ship with it?\nDocs, Hints",
         );
         assert.equal(answers[0]?.loom?.humanAuthored, true);
         // Resolution and message commit together, so the reactor reads no pending request.
