@@ -30,7 +30,7 @@ import { CheckIcon } from "lucide-react";
 import { Atom } from "effect/reactivity";
 
 import { ProjectFavicon, type ProjectFaviconProject } from "../components/ProjectFavicon";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
+import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import {
   ATTENTION_LABELS,
   COLUMN_LABELS,
@@ -190,12 +190,7 @@ export function ThreadMentionView(props: {
     </Link>
   );
   if (!tooltip) return link;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={link} />
-      <TooltipPopup side="top">{tooltip}</TooltipPopup>
-    </Tooltip>
-  );
+  return <SharedTooltipTrigger side="top" label={tooltip} render={link} />;
 }
 
 /** A resolved (or unresolved, `thread` null) mention, written in `fromThreadRef`'s message. */
