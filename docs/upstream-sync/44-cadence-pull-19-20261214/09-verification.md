@@ -85,7 +85,7 @@ On the cockpit after the deploy unless stated.
 
 #### F. Pi threads (§6.16 to §6.22)
 
-1. In a pi thread, ask the agent to run a two-minute command with `bg_start` and wait on it; a pass is one wake row naming the job when it ends and no extra row with a log tail (DL-3518), and the session stays loaded while the job runs.
+1. In a pi thread, ask the agent to run a two-minute command with `bg_start` and wait on it; a pass is one wake row naming the job when it ends and no extra row with a log tail (DL-3518, now by `display: false` rather than a filter: DL-3793, DL-3765), and the session stays loaded while the job runs.
 2. In a pi thread that used a codex-family model, switch the model to Claude and send a message; a pass is a normal reply, no 400 about tool ids (the resume sanitiser, B.4 `adapter.ts` hunk 6).
 3. In a fresh pi thread with one short exchange, press Compact; a pass is a completed turn with no error banner and no automatic resume turn (#655).
 4. Leave a 1-hour-cache root idle past 30 minutes, then send a message; a pass is that its pi process was still loaded (no fresh launch in the server log before the reply) (DL-3514).

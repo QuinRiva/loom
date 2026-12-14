@@ -2762,8 +2762,6 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           }
           case "message_end": {
             const message = event["message"];
-            // loom: a background job's end already shows as Loom's wake row; no second notice with its log tail (DL-3518)
-            if (recordString(message, "customType") === "loom-bg-job") return;
             // pi.sendMessage({ display: true }) records, shown in Pi's own UI whenever they arrive.
             if (
               recordString(message, "role") === "custom" &&
