@@ -8,7 +8,7 @@ manager_sessions:
 
 # 44: Cadence pull 19 (base `4cf5a21959` → `upstream/main` `349fb6fb16`, 2026-12-14)
 
-**Status: runbook written (S0, 14 Dec), awaiting its review gate. Nothing is merged. Carl has not yet ruled on §8.1; no row blocks S1, and the build follows each row's recommendation until he does.**
+**Status: built and proved, awaiting Carl's word to ship (14 Dec). Merge commit `702bc22d063`, Gate 1 clean; S2a and S2b green; Gate 2 found three compile-only defects, fixed; a review of the integration tracks' edits found Loom's session composer unwired on the production root, fixed with a test (DL-3745); S3 green from a fresh install (`s3-record.md`); the hand-back eval's baseline is 41 of 41 (`eval-summary.md`); S4's two live passes pass, with one upstream behaviour recorded for Carl (Escape in the message box never stops a turn, `follow-ups.md` row 44); `origin/main` `08228f123a5` merged in (DL-3800). Carl ruled on §8.1 (DL-3785 to DL-3794): Node 26.14.0 is on the host, and Loom's background-job messages are no longer marked for display, which replaced DL-3518's filter.**
 
 This is the runbook for pull 19, in pull 18's shape (doc 43): the merge is
 resolved by a lead and three lane coders, cut this time by coupling (the
