@@ -173,6 +173,10 @@ export default defineConfig({
         new URL("./packages/shared/src/testing/providerEnv.ts", import.meta.url),
       ),
       NodeURL.fileURLToPath(new URL("./packages/shared/src/testing/gitEnv.ts", import.meta.url)),
+      // loom: agent shells' commit trailers stay out of tests.
+      NodeURL.fileURLToPath(
+        new URL("./packages/shared/src/testing/agentEnv.loom.ts", import.meta.url),
+      ),
     ],
     ...(isRepoRootTestRun
       ? {

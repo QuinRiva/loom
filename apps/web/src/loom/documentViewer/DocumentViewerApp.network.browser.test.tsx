@@ -26,7 +26,10 @@ it("draws a document without a single network request or socket", async () => {
     },
     "*",
   );
-  await vi.waitFor(() => expect(posted.some((data) => data.includes('"rendered"'))).toBe(true));
+  // A full plan's first render outlasts waitFor's 1 s default on a loaded host.
+  await vi.waitFor(() => expect(posted.some((data) => data.includes('"rendered"'))).toBe(true), {
+    timeout: 10_000,
+  });
   expect(fetchSpy).not.toHaveBeenCalled();
   expect(socketSpy).not.toHaveBeenCalled();
 });
