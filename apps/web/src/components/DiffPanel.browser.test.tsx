@@ -668,6 +668,7 @@ it.each([
       <RegistryContext.Provider value={context.registry}>
         <div style={{ width, height: 600, display: "flex", flexDirection: "column" }}>
           <DiffPanel
+            threadRef={context.threadRef} // loom: upstream made the prop required
             composerDraftTarget={context.threadRef}
             workspaceMutationId={null}
             mode={mode}

@@ -364,7 +364,7 @@ export function UserMessageRow({
       ) : resolveUserMessagePresentation(row.message).attribution === "automation" ? (
         <AutomationMessageRow row={row} note={note} />
       ) : (
-        <UserTimelineRow row={row} note={note} loomBubble={loomBubble} /> // loom: loomBubble
+        <UserTimelineRow row={row} note={note} loomBubble={loomBubble ?? null} /> // loom: loomBubble
       )}
     </>
   );

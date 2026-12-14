@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - build-time doc drift check reads/writes a repo file; no Effect runtime here.
+// oxlint-disable effecttsgo/node-builtin-import -- build-time doc drift check reads/writes a repo file; no Effect runtime here.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

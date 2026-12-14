@@ -147,7 +147,7 @@ function applyInstanceModelPreferences(
   return sortModelsForProviderInstance(
     options.map((option) =>
       isExcluded(option) && option.slug !== keptSlug ? { ...option, excluded: true } : option,
-    ), // loom: hidden models stay listed, flagged (DL-913); a started thread's kept model is not (#52773)
+    ), // loom: hidden models stay listed, flagged (DL-913); a started thread's kept model is not
     { modelOrder: preferences.modelOrder },
   );
 }

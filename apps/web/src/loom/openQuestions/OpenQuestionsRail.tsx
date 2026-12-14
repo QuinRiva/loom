@@ -421,7 +421,7 @@ function ExpandedQuestion({
 
 // Drawn with ui/radio-group's look instead of using its Radio: Radio only checks inside a
 // RadioGroup, whose arrow keys select options and would trip the single-select auto-advance.
-// Upstream's question panel no longer draws one (#53321), so the rail keeps its own.
+// Upstream's question panel no longer draws one, so the rail keeps its own.
 function OptionRadio({ checked }: { checked: boolean }) {
   return (
     <span

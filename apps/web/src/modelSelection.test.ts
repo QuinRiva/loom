@@ -366,7 +366,12 @@ describe("instance-scoped model selection", () => {
     const settings: UnifiedSettings = {
       ...settingsWithProviderInstances(),
       providerModelPreferences: {
-        [instanceId]: { hiddenModels: ["gpt-6.1-sol"], modelOrder: [] },
+        [instanceId]: {
+          hiddenModels: ["gpt-6.1-sol"],
+          modelOrder: [],
+          selectedModels: [], // loom: allow-list fields
+          showOnlySelectedModels: false, // loom
+        },
       },
     };
     const state = deriveEffectiveComposerModelState({
@@ -396,7 +401,9 @@ describe("instance-scoped model selection", () => {
     expect(
       getAppModelOptionsForInstance(settings, entry, "gpt-6-astra", {
         keepHiddenSelection: true,
-      }).map((option) => option.slug),
+      })
+        .filter((option) => !option.excluded) // loom: hidden models stay listed, flagged (DL-913)
+        .map((option) => option.slug),
     ).toEqual(["gpt-6-astra"]);
   });
 

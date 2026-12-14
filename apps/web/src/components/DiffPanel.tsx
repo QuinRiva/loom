@@ -332,7 +332,7 @@ export default function DiffPanel({
   const [openCommitMenu, setOpenCommitMenu] = useState<ReviewBranchCommitsResult | null>(null);
 
   // loom: diff author query — the panel reads and writes the review this thread follows, if any;
-  // links, file opens and comments stay with the panel's own thread (upstream's prop, #51939).
+  // links, file opens and comments stay with the panel's own thread (upstream's prop).
   const loomFollow = useReviewFollow(routedThreadRef);
   const threadRef = loomFollow.threadRef; // loom: upstream's reads below follow the review
   const activeThreadId = threadRef?.threadId ?? null;

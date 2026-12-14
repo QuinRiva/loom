@@ -1,5 +1,5 @@
 // loom: file-wide, since the .mdx worker alias below also reads the pnpm store with node:fs.
-// @effect-diagnostics nodeBuiltinImport:off - Vite config runs at build time before any Effect runtime exists; it reads the pnpm store to alias a worker-unsafe dep.
+// oxlint-disable effecttsgo/node-builtin-import -- Vite config runs at build time before any Effect runtime exists; it reads the pnpm store to alias a worker-unsafe dep.
 import * as NodeZlib from "node:zlib";
 
 import { vite as gtCompiler } from "@generaltranslation/compiler";

@@ -196,6 +196,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
           id: "file:src/app.ts",
           kind: "file",
           relativePath: "src/app.ts",
+          absolutePath: null, // loom: out-of-workspace file surfaces
           revealLine: null,
           revealRequestId: 0,
         },
@@ -211,7 +212,7 @@ describe("resolveActiveReferenceCopyTarget", () => {
 
     expect(
       resolveActiveReferenceCopyTarget({
-        activeSurface: { id: "files", kind: "files" },
+        activeSurface: { id: "files", kind: "files", revealPath: null, revealRequestId: 0 }, // loom: reveal fields
         workspaceRoot: "/repo",
         thread,
       }),

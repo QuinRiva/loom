@@ -478,6 +478,7 @@ describe("waitForRevertedMessage", () => {
       text: "build failed\nmissing dependency",
     });
     const review = reviewCommentContextRecord({
+      kind: "line", // loom: review comments are a union on kind
       id: "review",
       sectionId: "working-tree",
       sectionTitle: "Working tree",

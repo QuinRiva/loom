@@ -269,7 +269,7 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
 // loom: the v5 migration (see `version` above).
 type PersistedDiffPanelState = Pick<
   DiffPanelStoreState,
-  "byThreadKey" | "defaultScope" | "branchBaseRefByThreadKey" | "gitRepositoryPathByThreadKey" // loom: + upstream's defaultScope (#53158)
+  "byThreadKey" | "defaultScope" | "branchBaseRefByThreadKey" | "gitRepositoryPathByThreadKey" // loom: + upstream's defaultScope
 >;
 
 export function migrateDiffPanelState(
@@ -279,7 +279,7 @@ export function migrateDiffPanelState(
   if (version < 3) {
     return {
       byThreadKey: {},
-      defaultScope: "branch", // loom: upstream's fourth persisted field (#53158)
+      defaultScope: "branch", // loom: upstream's fourth persisted field
       branchBaseRefByThreadKey: {},
       gitRepositoryPathByThreadKey: {},
     };
@@ -291,7 +291,7 @@ export function migrateDiffPanelState(
         ([, selection]) => (selection.kind as string) !== "coder",
       ),
     ),
-    defaultScope: state.defaultScope ?? "branch", // loom: upstream's fourth persisted field (#53158)
+    defaultScope: state.defaultScope ?? "branch", // loom: upstream's fourth persisted field
     branchBaseRefByThreadKey: state.branchBaseRefByThreadKey ?? {},
     gitRepositoryPathByThreadKey: state.gitRepositoryPathByThreadKey ?? {}, // loom: upstream's third persisted field
   };
