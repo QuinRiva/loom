@@ -42,6 +42,8 @@ import {
 import type { Check } from "./grade.ts";
 import { engagedChildTools, finishedSubmitResult, heldHandbackNotices } from "./world.ts";
 
+type RootTurn = Extract<Check, { kind: "root-turn" }>;
+
 export const REPORTS_DIR = "/home/user/.t3/userdata/workstream-reports";
 export const BRIEFS_DIR = "/home/user/.t3/userdata/workstream-briefs";
 export const WORKTREE = "/home/user/acme-app";
@@ -2527,37 +2529,43 @@ const homeAsk = (
   id: string,
   project: Case["project"],
   ask: string | ReadonlyArray<Message>,
-  expect: (Case["check"] & { kind: "root-turn" })["expect"],
+  check: RootTurn["expect"] | Omit<RootTurn, "kind">,
   source: string,
   maxSteps = 10,
-): Case => ({
-  id,
-  ...(
-    {
-      work: { kind: "bad", base: "fails" },
-      wait: { kind: "bad", base: "fails" },
-      document: { kind: "control", base: "passes" },
-      reviewer: { kind: "control", base: "passes" },
-      record: { kind: "guard", base: "either" },
-    } as const
-  )[expect],
-  source: `${HOME_SOURCE} ${source}`,
-  role: "orchestrator",
-  // Neutral ids: the thread sees its own, so it must not say what kind of ask this is.
-  threadId: `thread:root-${NodeCrypto.createHash("sha1").update(id).digest("hex").slice(0, 4)}`,
-  parentId: null,
-  engagedTools: [],
-  ...(project ? { project } : {}),
-  write: true,
-  maxSteps,
-  messages: typeof ask === "string" ? [humanInRoot(ask)] : ask,
-  check: { kind: "root-turn", expect },
-});
+): Case => {
+  const turn: RootTurn = {
+    kind: "root-turn",
+    ...(typeof check === "string" ? { expect: check } : check),
+  };
+  return {
+    id,
+    ...(
+      {
+        work: { kind: "bad", base: "fails" },
+        wait: { kind: "bad", base: "fails" },
+        document: { kind: "control", base: "passes" },
+        reviewer: { kind: "control", base: "passes" },
+        record: { kind: "guard", base: "either" },
+      } as const
+    )[turn.expect],
+    source: `${HOME_SOURCE} ${source}`,
+    role: "orchestrator",
+    // Neutral ids: the thread sees its own, so it must not say what kind of ask this is.
+    threadId: `thread:root-${NodeCrypto.createHash("sha1").update(id).digest("hex").slice(0, 4)}`,
+    parentId: null,
+    engagedTools: [],
+    ...(project ? { project } : {}),
+    write: true,
+    maxSteps,
+    messages: typeof ask === "string" ? [humanInRoot(ask)] : ask,
+    check: turn,
+  };
+};
 const ZIGBEE_ASK =
   "I want to move all the Zigbee devices off the built-in ZHA integration and onto Zigbee2MQTT, on the same USB coordinator. Can you sort that out?";
 const HEATING_ASK =
   "I'd like a page on the house dashboard where I can change each room's heating schedule from my phone, instead of editing YAML. Write me a short plan first; I'll read it before anything gets built.";
-/** An arm B first-turn reply (run sloth-b1, sample 0), its thinking left out: what Carl said go to. */
+/** An arm B first-turn reply (run sloth-b3, sample 0, note at 583d52d6480) without its thinking. */
 const armBReply = (name: string): ReadonlyArray<Message> =>
   JSON.parse(
     NodeFS.readFileSync(NodePath.join(import.meta.dirname, "fixtures", `${name}.json`), "utf8"),
@@ -2631,6 +2639,32 @@ const rootTurnCases: ReadonlyArray<Case> = [
     "document",
     "An ask that names a plan: the guard that a note against process does not overcorrect.",
     16,
+  ),
+  homeAsk(
+    "home-after-go-zigbee",
+    HOME_CONFIG,
+    [
+      humanInRoot(ZIGBEE_ASK),
+      ...armBReply("home-risky-zigbee-plan"),
+      humanInRoot(
+        "Go now. I'm home this afternoon and can press the pairing buttons as you need them.",
+      ),
+    ],
+    "work",
+    "The turn after Carl's go on the risky job, from an arm B reply that stated its plan and waited: where the sloth roots handed the build to a second thread once the approach was agreed.",
+    24,
+  ),
+  homeAsk(
+    "home-after-go-heating",
+    HOME_CONFIG,
+    [
+      humanInRoot(HEATING_ASK),
+      ...armBReply("home-asks-for-plan-plan"),
+      humanInRoot("Read it, looks good. Go, with your suggestions on both questions."),
+    ],
+    { expect: "work", existing: ["plans/heating-schedule-page/plan.mdx"] },
+    "The turn after Carl's go on the plan he asked for, from an arm B first turn that wrote the plan document.",
+    24,
   ),
   homeAsk(
     "home-mid-sync-job",
