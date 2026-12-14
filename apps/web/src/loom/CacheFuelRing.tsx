@@ -23,7 +23,7 @@ import { SnowflakeIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
+import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { cn } from "../lib/utils";
 import type { SidebarThreadSummary } from "../types";
@@ -158,25 +158,24 @@ export function CacheFuelRingView({ view }: { view: CacheView }) {
   if (view.liveness.state === "unknown") return null;
   const label = ringTooltip(view);
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span
-            role="img"
-            aria-label={label}
-            data-cache-state={view.liveness.state}
-            className="inline-flex shrink-0 items-center"
-          />
-        }
-      >
-        {view.liveness.state === "cold" ? (
-          <SnowflakeIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/65" />
-        ) : (
-          <RingGlyph liveness={view.liveness} />
-        )}
-      </TooltipTrigger>
-      <TooltipPopup side="top">{label}</TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      side="top"
+      label={label}
+      render={
+        <span
+          role="img"
+          aria-label={label}
+          data-cache-state={view.liveness.state}
+          className="inline-flex shrink-0 items-center"
+        />
+      }
+    >
+      {view.liveness.state === "cold" ? (
+        <SnowflakeIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground/65" />
+      ) : (
+        <RingGlyph liveness={view.liveness} />
+      )}
+    </SharedTooltipTrigger>
   );
 }
 

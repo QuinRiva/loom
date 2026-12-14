@@ -1,11 +1,7 @@
 /**
  * loom: additions to upstream's RuntimeRequest panel so a question read cold is answerable: its
- * one-line summary and age, also read by the open-questions rail.
+ * age, also read by the sidebar and the open-questions rail.
  */
-import type { Nodes } from "mdast";
-import remarkGfm from "remark-gfm";
-import remarkParse from "remark-parse";
-import { unified } from "unified";
 
 import { useNowMinute } from "../hooks/useNowMinute";
 import { formatElapsedDurationLabel } from "../timestampFormat";
@@ -37,18 +33,3 @@ export function PendingQuestionAge({ createdAt }: { createdAt: string }) {
     </span>
   );
 }
-
-const markdownParser = unified().use(remarkParse).use(remarkGfm);
-const BLOCK_PARENTS = new Set(["root", "list", "listItem", "blockquote", "table", "tableRow"]);
-const plainText = (node: Nodes): string =>
-  "value" in node
-    ? node.value
-    : node.type === "break"
-      ? " "
-      : "children" in node
-        ? node.children.map(plainText).join(BLOCK_PARENTS.has(node.type) ? " " : "")
-        : "";
-
-/** The question as one line of plain text, for the collapsed panel's header. */
-export const questionSummary = (markdown: string) =>
-  plainText(markdownParser.parse(markdown)).replace(/\s+/g, " ").trim();
