@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // An eval script: it reads a run's files directly.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 /**
  * Grades a finished run again with this checkout's grader, from the samples it saved: for a grader
  * fix found after the run. A sample this grader would not have stopped at, or of a case since

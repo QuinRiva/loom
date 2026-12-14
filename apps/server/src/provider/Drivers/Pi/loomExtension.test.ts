@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- builds the extension and runs it in a vm against temp files
 /**
  * Loom's pi extension, built from its parts and run against a stub `pi` and `fetch`: the profile
  * and its per-turn re-assertion, the deny-list and human-input rule, ask_user_question across a

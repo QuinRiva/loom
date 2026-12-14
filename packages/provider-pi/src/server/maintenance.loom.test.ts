@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 /**
  * `pi update --self` must never run against the pi bundled with Loom: it would
  * replace the patched copy in node_modules (or update some other install). No

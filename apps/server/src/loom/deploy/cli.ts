@@ -1,8 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalTimers:off
-// @effect-diagnostics globalFetch:off
-// @effect-diagnostics extendsNativeError:off
-// @effect-diagnostics globalDate:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-fetch, effecttsgo/extends-native-error -- loom-deploy runs from source before any bundle, on Node built-ins, timers, fetch and its own Error classes
 // `loom-deploy` (plans/loom-deploy-redesign §3.2): its verbs, and the engine that builds a release,
 // trial-starts it and asks for the switch. Run from source by deploy/loom-deploy, which passes the
 // release folder it sits in first.

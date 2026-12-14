@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - fixture role files on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- fixture role files on disk.
 /**
  * The real composer over the real orchestrator and Loom store: byte-stable output, write-once launch
  * identity, first-launch fork replay and its drafter exceptions, the child readership clause, cache

@@ -3,7 +3,7 @@
  * and request key. With a `clientRequestId` a retry reproduces the ids and the command receipt makes
  * it a no-op; without one the key is a fresh uuid.
  */
-// @effect-diagnostics nodeBuiltinImport:off - a pure digest, no service needed.
+// oxlint-disable effecttsgo/node-builtin-import -- a pure digest, no service needed.
 import * as NodeCrypto from "node:crypto";
 
 import { CommandId, ThreadId } from "@t3tools/contracts";

@@ -3,7 +3,7 @@
  * created on a project, a task added and ticked, the tree rewritten from the
  * markdown `show` prints — all landing in `LoomStoreV2`.
  */
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration uses temporary Node paths.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration uses temporary Node paths.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

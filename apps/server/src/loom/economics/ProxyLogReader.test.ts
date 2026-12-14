@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- the fixture proxy log is a node:sqlite database.
 import * as NodeSqlite from "node:sqlite";
 
 import { assert, it } from "@effect/vitest";

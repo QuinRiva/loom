@@ -3,7 +3,7 @@
  * §7): the author is named from the commit or refused, also for lines the branch left unchanged;
  * one live query thread per author run; a deferred fork; the author is never changed.
  */
-// @effect-diagnostics nodeBuiltinImport:off -- the fixture repo is built with plain git and fs
+// oxlint-disable effecttsgo/node-builtin-import -- the fixture repo is built with plain git and fs
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

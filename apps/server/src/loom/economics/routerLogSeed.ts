@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads another program's SQLite file synchronously, a day at a time.
+// oxlint-disable effecttsgo/node-builtin-import -- reads another program's SQLite file synchronously, a day at a time.
 /**
  * The proxy routing helper's log (`~/cli-proxy/routing/router.sqlite`), opened read-only: each
  * seat's weekly and Fable weekly figures from its `ticks`, reduced by the change rule. Seeds

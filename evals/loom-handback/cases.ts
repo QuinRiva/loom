@@ -4,7 +4,7 @@
  * them is built from source, through `world.ts` where the change alters it. No real thread text:
  * `source` names the situation each mirrors.
  */
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

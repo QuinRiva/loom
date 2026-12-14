@@ -7,7 +7,7 @@
  */
 // Dev-only fixture tooling (not shipped): plain Error/Date/JSON and node:fs keep
 // the seeder legible, matching `scripts/*.ts`.
-// @effect-diagnostics nodeBuiltinImport:off globalErrorInEffectFailure:off globalDateInEffect:off globalDate:off globalJsonInEffect:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-error-in-effect-failure, effecttsgo/global-date, effecttsgo/global-json-in-effect
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off globalFetchInEffect:off globalJsonInEffect:off globalTimers:off - provider HTTP adapter at a Promise boundary.
+// oxlint-disable effecttsgo/global-fetch-in-effect, effecttsgo/global-json-in-effect -- provider HTTP adapter at a Promise boundary.
 import * as Effect from "effect/Effect";
 
 import { EmbeddingError, type EmbeddingProvider } from "./EmbeddingProvider.loom.ts";

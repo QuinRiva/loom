@@ -11,7 +11,7 @@ import type {
   LoomThreadWorkstream,
   ThreadId,
 } from "@t3tools/contracts";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a pure, synchronous digest; Effect's Crypto is effectful.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a pure, synchronous digest; Effect's Crypto is effectful.
 import * as NodeCrypto from "node:crypto";
 
 import {

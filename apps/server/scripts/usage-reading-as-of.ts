@@ -1,4 +1,4 @@
-// @effect-diagnostics globalConsole:off globalDate:off - standalone check run against the proxy log.
+// oxlint-disable effecttsgo/global-console -- standalone check run against the proxy log.
 /**
  * The `subscription_usage` reading as of a past moment, straight from the proxy's log with the
  * shipped functions and no server: `node scripts/usage-reading-as-of.ts --as-of <ISO time> [--log <path>]`.

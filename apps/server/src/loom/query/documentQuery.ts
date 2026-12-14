@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- hashes the document revision synchronously
 /**
  * Query threads (plan-query-threads §2): a read-only, visible fork of the document's author per
  * revision; a question after a rewrite supersedes it and forks afresh. The fork is

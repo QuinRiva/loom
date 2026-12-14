@@ -601,7 +601,7 @@ export class ProjectReadAbsoluteFileError extends Schema.TaggedError<ProjectRead
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
-  // @effect-diagnostics-next-line overriddenSchemaConstructor:off
+  // oxlint-disable-next-line effecttsgo/overridden-schema-constructor -- loom: derives `message` from the other fields so callers do not pass it
   constructor(props: ProjectAbsoluteFileFailureContext) {
     super({
       ...props,
@@ -677,7 +677,7 @@ export class ProjectListAbsoluteDirectoryError extends Schema.TaggedError<Projec
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
-  // @effect-diagnostics-next-line overriddenSchemaConstructor:off
+  // oxlint-disable-next-line effecttsgo/overridden-schema-constructor -- loom: derives `message` from the other fields so callers do not pass it
   constructor(props: ProjectAbsoluteFileFailureContext) {
     super({
       ...props,

@@ -4,7 +4,7 @@
  * and verified; the uncommitted work arrives as the branch's WIP commit. Export refuses a tree with
  * a running run, and import refuses ids that are already present.
  */
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration uses temporary homes, git and node:sqlite.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration uses temporary homes, git and node:sqlite.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

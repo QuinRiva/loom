@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- path rules for the signed document's location
 /**
  * Who a Query forks: the thread that signed the document. `sign_document`'s `manager_sessions`
  * manifest (YAML frontmatter or `<!--pi-manifest -->`) names the signing pi session, which the

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- walks up from cwd synchronously to read .t3code files
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

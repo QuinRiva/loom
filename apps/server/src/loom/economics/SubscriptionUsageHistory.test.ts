@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - writes a fixture proxy log.
+// oxlint-disable effecttsgo/node-builtin-import -- writes a fixture proxy log.
 /**
  * The record behind `subscription_usage`: the change rule decides what is written, a handed-out
  * reading is kept with its thread and names its scripts' draw above zero, and the proxy's log seeds

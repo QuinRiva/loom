@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
 // What a deploy changed, for the "Loom updated" notice: the first-parent PR merges between two
 // shas, with the `Loom-Summary:`, `Loom-Kind:` and `Loom-Thread:` trailers `pnpm ship` writes.
 // Ported from the bridge repository's deploy/changes.ts. Nothing here may fail or slow a deploy.

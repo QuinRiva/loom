@@ -16,7 +16,7 @@ import type * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- loom: loomBaselineRef needs a sync digest.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- loom: loomBaselineRef needs a sync digest.
 import * as NodeCrypto from "node:crypto"; // loom: loomBaselineRef (sync digest)
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

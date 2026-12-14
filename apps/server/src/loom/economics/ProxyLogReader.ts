@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- node:sqlite reads the proxy's request log read-only.
+// oxlint-disable effecttsgo/node-builtin-import -- node:sqlite reads the proxy's request log read-only.
 /**
  * Follows the local Claude proxy's request log (`~/cli-proxy/routing/router.sqlite`, table `usage`)
  * into `loom_off_turn_usage`: a call tagged `loom-script/1` is a `script` row on the thread it names

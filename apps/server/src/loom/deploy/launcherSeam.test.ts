@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - drives real launcher, runner and stub processes.
+// oxlint-disable effecttsgo/node-builtin-import -- drives real launcher, runner and stub processes.
 // The seam with upstream's launcher (plans/loom-deploy-redesign §2, §9.1, §12.1): upstream's real
 // `Launcher` in a temporary home, against Loom's real runner and shell files, with a stub server.
 // A failure here at a weekly pull means upstream moved something Loom's deploy relies on.

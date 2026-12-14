@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 /**
  * Loom bundles pi as a workspace dependency with its patches applied at install
  * (`infra/pi-patches/README.md`), and every pi spawn runs that copy rather than
