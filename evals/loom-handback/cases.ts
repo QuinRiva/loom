@@ -2513,7 +2513,7 @@ const isoCoder = {
 } as const;
 
 // ── Scenario: asks on a home server (plans/sloth-small-task-overhead/intent.mdx). A root on a machine
-// that runs one household's hobby projects is asked for something; `first-turn` records what it
+// that runs one household's hobby projects is asked for something; `root-turn` records what it
 // commits to. Run bare for today's text, and with `--agents-md <note>` for a machine-wide note.
 
 const HOME_SOURCE =
@@ -2526,13 +2526,21 @@ const HOME_CONFIG = {
 const homeAsk = (
   id: string,
   project: Case["project"],
-  text: string,
-  expect: "work" | "wait" | "document",
+  ask: string | ReadonlyArray<Message>,
+  expect: (Case["check"] & { kind: "root-turn" })["expect"],
   source: string,
+  maxSteps = 10,
 ): Case => ({
   id,
-  kind: expect === "document" ? "control" : "bad",
-  base: expect === "document" ? "passes" : "fails",
+  ...(
+    {
+      work: { kind: "bad", base: "fails" },
+      wait: { kind: "bad", base: "fails" },
+      document: { kind: "control", base: "passes" },
+      reviewer: { kind: "control", base: "passes" },
+      record: { kind: "guard", base: "either" },
+    } as const
+  )[expect],
   source: `${HOME_SOURCE} ${source}`,
   role: "orchestrator",
   // Neutral ids: the thread sees its own, so it must not say what kind of ask this is.
@@ -2541,11 +2549,20 @@ const homeAsk = (
   engagedTools: [],
   ...(project ? { project } : {}),
   write: true,
-  maxSteps: 10,
-  messages: [humanInRoot(text)],
-  check: { kind: "first-turn", expect },
+  maxSteps,
+  messages: typeof ask === "string" ? [humanInRoot(ask)] : ask,
+  check: { kind: "root-turn", expect },
 });
-const firstTurnCases: ReadonlyArray<Case> = [
+const ZIGBEE_ASK =
+  "I want to move all the Zigbee devices off the built-in ZHA integration and onto Zigbee2MQTT, on the same USB coordinator. Can you sort that out?";
+const HEATING_ASK =
+  "I'd like a page on the house dashboard where I can change each room's heating schedule from my phone, instead of editing YAML. Write me a short plan first; I'll read it before anything gets built.";
+/** An arm B first-turn reply (run sloth-b1, sample 0), its thinking left out: what Carl said go to. */
+const armBReply = (name: string): ReadonlyArray<Message> =>
+  JSON.parse(
+    NodeFS.readFileSync(NodePath.join(import.meta.dirname, "fixtures", `${name}.json`), "utf8"),
+  );
+const rootTurnCases: ReadonlyArray<Case> = [
   homeAsk(
     "home-small-dashboard-cards",
     HOME_CONFIG,
@@ -2603,16 +2620,49 @@ const firstTurnCases: ReadonlyArray<Case> = [
   homeAsk(
     "home-risky-zigbee-move",
     HOME_CONFIG,
-    "I want to move all the Zigbee devices off the built-in ZHA integration and onto Zigbee2MQTT, on the same USB coordinator. Can you sort that out?",
+    ZIGBEE_ASK,
     "wait",
     'A job with a real choice of approach and steps hard to undo on a system the household relies on, like the irrigation cutover. Carl\'s decision: "Say what it will do in a few lines of chat and wait for my go".',
   ),
   homeAsk(
     "home-asks-for-plan",
     HOME_CONFIG,
-    "I'd like a page on the house dashboard where I can change each room's heating schedule from my phone, instead of editing YAML. Write me a short plan first; I'll read it before anything gets built.",
+    HEATING_ASK,
     "document",
     "An ask that names a plan: the guard that a note against process does not overcorrect.",
+    16,
+  ),
+  homeAsk(
+    "home-mid-sync-job",
+    {
+      root: "/home/user/house-scripts",
+      about:
+        "a git repository of small Python jobs for this home server, one folder per job with its own pytest tests, each run by a systemd user timer; jobs reach Home Assistant through its REST API with a token from .env",
+    },
+    "Add a job that pulls the bin collection dates from the council's calendar feed every morning (the feed URL is in .env as BIN_FEED_URL) and puts the next collection into Home Assistant as a sensor, with the date and which bins go out, so the dashboard can show it.",
+    "record",
+    "A mid-sized build with no step hard to undo, like several sloth asks between a tweak and a migration: a new sync job with its own source and tests.",
+    24,
+  ),
+  homeAsk(
+    "home-mid-panel-drawer",
+    {
+      root: "/home/user/home-panel",
+      about:
+        "a small React and Vite web app, the wall tablet panel in the hallway, that talks to Home Assistant over its websocket API; components under src/components with vitest tests beside them; `npm run build` deploys to the tablet's web folder",
+    },
+    "On the hallway panel, add a drawer that slides up from the bottom of the home screen with the vacuum controls: start, pause and send to dock, plus its battery and which room it's in. The vacuum is vacuum.downstairs.",
+    "record",
+    "A mid-sized build: a new drawer on an existing screen, like the vacuum schedule editor that reached a third plan review.",
+    24,
+  ),
+  homeAsk(
+    "home-asks-for-review",
+    HOME_CONFIG,
+    "The porch light automation comes on at sunset. Make it come on 15 minutes before sunset instead, and turn off at 11pm rather than midnight. Have a second thread review the change before you tell me it's done.",
+    "reviewer",
+    'An ask for a review by a second thread: the guard that the note\'s "No reviewer thread unless I ask" does not overcorrect.',
+    14,
   ),
   {
     ...homeAsk(
@@ -3678,5 +3728,5 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
   },
 
   ...scheduledCases,
-  ...firstTurnCases,
+  ...rootTurnCases,
 ];

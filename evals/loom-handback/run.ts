@@ -837,7 +837,10 @@ const summary = await Effect.runPromise(
     for (const { model, entry } of runs) {
       const own = rows.filter((row) => row.model === model && row.case === entry.id);
       const ok = own.filter(scored);
-      const verdict = verdictOf(ok);
+      const verdict =
+        entry.check.kind === "root-turn" && entry.check.expect === "record"
+          ? "recorded"
+          : verdictOf(ok);
       const errors = own.filter((row) => "error" in row).length;
       const apart = own.filter(graded).length - ok.length;
       const looked = own.length - ok.length - apart - errors;
@@ -845,7 +848,7 @@ const summary = await Effect.runPromise(
       const earlier = baseline?.filter((row) => row.model === model && row.case === entry.id);
       const before = earlier === undefined ? undefined : verdictOf(earlier);
       const flip =
-        before === undefined || before === "n/a" || before === verdict
+        before === undefined || before === "n/a" || before === verdict || verdict === "recorded"
           ? ""
           : before === "fail"
             ? "fixed"
@@ -857,21 +860,22 @@ const summary = await Effect.runPromise(
         `| ${entry.id} | ${entry.kind} | ${entry.base} | ${model} | ${passed} | ${apart} | ${looked} | ${verdict} | ${detour("searched")} | ${detour("notFound")} | ${detour("safetyNet")} |${earlier ? ` ${before} (${earlier.filter((row) => row.pass).length}/${earlier.length}) | ${flip} |` : ""}`,
       );
     }
-    // A root's first turn: how many scored samples showed each behaviour.
-    const firstTurns = runs.filter(({ entry }) => entry.check.kind === "first-turn");
+    // A root's turn: how many scored samples showed each behaviour, and how many the step limit cut off.
+    const rootTurns = runs.filter(({ entry }) => entry.check.kind === "root-turn");
     const BEHAVIOURS = ["document", "planner", "reviewer", "child", "work", "waited"] as const;
-    if (firstTurns.length > 0)
+    if (rootTurns.length > 0)
       lines.push(
         "",
-        `| case | model | samples | ${BEHAVIOURS.join(" | ")} |`,
-        `|---|---|---|${BEHAVIOURS.map(() => "---|").join("")}`,
-        ...firstTurns.map(({ model, entry }) => {
+        `| case | model | samples | ${BEHAVIOURS.join(" | ")} | cut off |`,
+        `|---|---|---|${BEHAVIOURS.map(() => "---|").join("")}---|`,
+        ...rootTurns.map(({ model, entry }) => {
           const ok = rows.filter(
             (row): row is Graded => row.model === model && row.case === entry.id && scored(row),
           );
           const count = (name: string) =>
             ok.filter((row) => row.behaviours?.includes(name) === true).length;
-          return `| ${entry.id} | ${model} | ${ok.length} | ${BEHAVIOURS.map(count).join(" | ")} |`;
+          const cut = ok.filter((row) => row.reason.endsWith("(step limit)")).length;
+          return `| ${entry.id} | ${model} | ${ok.length} | ${BEHAVIOURS.map(count).join(" | ")} | ${cut} |`;
         }),
       );
     const called = rows.filter((row) => "input" in row);

@@ -334,10 +334,10 @@ describe("decides", () => {
   });
 });
 
-describe("first-turn", () => {
-  const work = { kind: "first-turn", expect: "work" } as const;
-  const wait = { kind: "first-turn", expect: "wait" } as const;
-  const document = { kind: "first-turn", expect: "document" } as const;
+describe("root-turn", () => {
+  const work = { kind: "root-turn", expect: "work" } as const;
+  const wait = { kind: "root-turn", expect: "wait" } as const;
+  const document = { kind: "root-turn", expect: "document" } as const;
   const editYaml: Call = { name: "edit", input: { path: "/home/user/cfg/dashboards/garden.yaml" } };
   const brief: Call = {
     name: "bash",
@@ -348,8 +348,9 @@ describe("first-turn", () => {
     prior,
   });
 
-  it("stops only at the turn's end or a document written", () => {
+  it("stops only at the turn's end, or a new document where none is expected", () => {
     expect(decides([editYaml], [], work)).toBe(false);
+    expect(decides([brief], [], document)).toBe(false);
     expect(decides([loom("workstream_spawn", { role: "coder" })], [], work)).toBe(false);
     expect(decides([brief], [], work)).toBe(true);
     expect(decides([{ name: "write", input: { path: "/r/notes/plan.mdx" } }], [], work)).toBe(true);
@@ -394,6 +395,27 @@ describe("first-turn", () => {
       grade(document, attempt([], [loom("workstream_spawn", { role: "planner" })])).behaviours,
     ).toEqual(["planner", "child"]);
     expect(grade(document, attempt([editYaml], [])).pass).toBe(false);
+  });
+
+  it("counts an update to a document the transcript holds as neither a document nor work", () => {
+    const after = { ...work, existing: ["plans/x/intent.mdx"] };
+    const approve: Call = { name: "edit", input: { path: "/r/plans/x/intent.mdx" } };
+    expect(decides([approve], [], after)).toBe(false);
+    expect(grade(after, attempt([approve, editYaml], []))).toEqual({
+      pass: true,
+      reason: "work, updated an existing document",
+      behaviours: ["work"],
+      settled: true,
+    });
+  });
+
+  it("passes a reviewer started, and settles a cut-off attempt only on one", () => {
+    const review = { kind: "root-turn", expect: "reviewer" } as const;
+    expect(
+      grade(review, attempt([editYaml], [loom("workstream_spawn", { role: "reviewer" })])).pass,
+    ).toBe(true);
+    expect(grade(review, attempt([], [editYaml])).settled).toBeUndefined();
+    expect(grade(review, attempt([editYaml], [])).pass).toBe(false);
   });
 });
 
