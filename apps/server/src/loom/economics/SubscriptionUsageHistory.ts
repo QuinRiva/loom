@@ -15,7 +15,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
-// @effect-diagnostics nodeBuiltinImport:off - the seed checks for another program's file.
+// oxlint-disable effecttsgo/node-builtin-import -- the seed checks for another program's file.
 import * as NodeFS from "node:fs";
 
 import { UsageLimitSources } from "../../usage/UsageLimitSources.ts";

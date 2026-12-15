@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - brief fixtures are written and the synthesised report read synchronously.
+// oxlint-disable effecttsgo/node-builtin-import -- brief fixtures are written and the synthesised report read synchronously.
 /**
  * A quiet control-started child gets a synthesised report and yields; a human-started turn under the
  * null human grace, and a child with a live child, do not; a quiet gate coder mid-rework yields and

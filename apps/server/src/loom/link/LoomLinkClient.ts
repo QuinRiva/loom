@@ -25,9 +25,6 @@ const fail = (message: string) => Effect.fail(new LoomToolError({ message }));
 const listed = (machines: ReadonlyArray<PeerLinkName>) =>
   machines.map((machine) => `${machine.label} (${machine.environmentId})`).join(", ");
 
-const LINKED_ENVIRONMENTS_OFF_HERE =
-  "Linked environments is off on this machine, so nothing reaches another machine. The human turns it on in Settings → Labs.";
-
 /** The §5.2 sentences an upstream link failure maps to. */
 export const linkFailure = {
   /** Only a message or a hand-off can land twice; a question or a search changes nothing there. */
@@ -56,7 +53,7 @@ const UPSTREAM_TRANSPORT_LOST = new Set([
   PeerMcpClient.transportFailure.replyLost.message,
 ]);
 const UPSTREAM_NO_LONGER_ACCEPTS = "The linked environment no longer accepts this link.";
-const UPSTREAM_OFF_THERE = "The linked environment has Linked environments turned off.";
+const UPSTREAM_OFF_THERE = "The linked environment has linked environments turned off";
 const UPSTREAM_UNREACHABLE = / did not answer at /;
 // A 5xx from the address: a machine shutting down, a tunnel timing out, or a relay whose machine is away.
 const UPSTREAM_GATEWAY =
@@ -93,7 +90,7 @@ const named = (machines: ReadonlyArray<PeerLinkName>, ref: string) => {
 /** The link `ref` names, if Linked environments is on and exactly one does; never fails. */
 export const machineNamed = Effect.fn("LoomLink.machineNamed")(function* (ref: string) {
   const links = yield* PeerLinks.PeerLinks;
-  if (!(yield* links.enabled)) return Option.none<PeerLinkName>();
+  if (links.disabled !== undefined) return Option.none<PeerLinkName>();
   const machines = yield* links.names.pipe(Effect.orElseSucceed(() => []));
   const matches = named(machines, ref);
   return matches.length === 1 ? Option.some(matches[0]!) : Option.none<PeerLinkName>();
@@ -102,7 +99,7 @@ export const machineNamed = Effect.fn("LoomLink.machineNamed")(function* (ref: s
 /** The unexpired link `ref` names: its environment id exactly, else its label in any case. */
 export const findMachine = Effect.fn("LoomLink.findMachine")(function* (ref: string) {
   const links = yield* PeerLinks.PeerLinks;
-  if (!(yield* links.enabled)) return yield* fail(LINKED_ENVIRONMENTS_OFF_HERE);
+  if (links.disabled !== undefined) return yield* fail(links.disabled);
   const machines = yield* links.names.pipe(
     Effect.mapError((error) => new LoomToolError({ message: error.message })),
   );

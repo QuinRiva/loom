@@ -45,9 +45,8 @@ it("orders the sequence set-default → commit → catch-up → gate → push �
     "commit",
     "fetch",
     "catch-up",
-    // Loom's limits vs main, vp check, typecheck, the unmarked-delta sweep, the agent-context tests.
+    // Loom's limits vs main, vp run check, the unmarked-delta sweep, the agent-context tests.
     "context-limits",
-    "check",
     "check",
     "check",
     "check",

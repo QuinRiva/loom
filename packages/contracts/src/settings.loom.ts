@@ -100,8 +100,8 @@ export type ThreadSearchEmbeddingSettings = typeof ThreadSearchEmbeddingSettings
 // Struct field records (shape c). Each is spread — HEAD position — into the
 // upstream struct that owns it.
 
-// Spread into the nested `providerModelPreferences` value struct in BOTH
-// `ClientSettingsSchema` and `ClientSettingsPatch` (byte-identical fields).
+// Spread into the nested `providerModelPreferences` value struct of
+// `ClientSettingsSchema`.
 export const LoomModelPreferenceFields = {
   // Allow-list mode: when `showOnlySelectedModels` is on, only slugs in
   // `selectedModels` (plus custom models) surface in the model picker;
@@ -124,15 +124,6 @@ export const LoomClientSettingsFields = {
   // The composer context ring, kept by Loom after upstream deleted it: default on, and
   // the same key so an existing opt-out still decodes.
   contextWindowMeterEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-} as const;
-
-// Spread into `ClientSettingsPatch`.
-export const LoomClientSettingsPatchFields = {
-  autoOpenWorkstreamPanel: Schema.optionalKey(Schema.Boolean),
-  contextVizTimeline: Schema.optionalKey(Schema.Boolean),
-  contextVizComposition: Schema.optionalKey(Schema.Boolean),
-  contextVizGrowth: Schema.optionalKey(Schema.Boolean),
-  contextWindowMeterEnabled: Schema.optionalKey(Schema.Boolean),
 } as const;
 
 // Spread into `ServerSettings`.

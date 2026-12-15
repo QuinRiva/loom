@@ -4,7 +4,7 @@ Loom is a fork of T3 Code, a GUI for coding agents: a Node WebSocket server wrap
 
 ## Task Completion Requirements (loom)
 
-- `vp check` and `vp run typecheck` must pass before considering tasks completed.
+- `vp run check` must pass before considering tasks completed: format, lint, type errors and the Effect rules in one pass. Plain `vp check` and `vp lint` stop with "Unknown plugin: 'effecttsgo'".
   - If changing native mobile code, `vp run lint:mobile` must also pass.
 - Use `vp test` for the built-in Vite+ test command and `vp run test` when you specifically need the `test` package script.
 - Pass test paths directly (`vp test run <path>` / `vpr test <path>`), never after `--`: `vpr test -- <dir>` turns the path into passthrough and runs the whole suite.
@@ -133,9 +133,9 @@ An empty database is a bad test. Seed your worktree's `.t3` with a copy of real 
 
 ## Verifying
 
-- Before you push, run `vp run check:changed`. It runs CI's fast checks for changed files: format, lint, knip, typecheck of affected packages and dependents, tests beside changes, and the cross-file checks those miss. CI still runs the full test suites.
-- Smallest proof that the change works: `vp test run <files>` for the tests you touched (add `-t "<name>"` for big files), targeted lint and typecheck for the scope you changed, then the completion gates above.
-- Use `vp run typecheck`; it caches per package. Each package runs `effect-tsgo tsrs --noEmit`, the Rust TypeScript 7 checker with Effect's diagnostics built in. There is no `typescript` package to run.
+- Before you push, run `vp run check:changed`. It runs CI's fast checks for changed files: format, knip, lint and type check of the affected packages and their dependents, tests beside changes, and the cross-file checks those miss. CI still runs the full test suites.
+- Smallest proof that the change works: `vp test run <files>` for the tests you touched (add `-t "<name>"` for big files), `vp run check <paths>` for the scope you changed, then the completion gates above.
+- `vp run check` runs through `effect-tsgo vp`, which loads the Effect build of Oxlint; its type-aware pass reports type errors and the Effect rules (`effecttsgo/*`) with the lint rules. It is not cached, so pass paths while iterating. There is no `typescript` package to run.
 - Run `node -e` snippets from `apps/server` or the owning package. `effect` does not resolve from the repo root.
 - Test meaningful logic or observable behaviour. Do not render components to static markup to assert props or attributes, or add tests that merely assert callback wiring or mirror the implementation.
 - Backend behaviour changes ship with focused tests for that behaviour.

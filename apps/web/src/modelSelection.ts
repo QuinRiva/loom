@@ -135,6 +135,7 @@ function readInstanceModelPreferences(
 function applyInstanceModelPreferences(
   options: ReadonlyArray<AppModelOption>,
   preferences: InstanceModelPreferences,
+  keptSlug?: string | null,
 ): AppModelOption[] {
   const hiddenModels = new Set(preferences.hiddenModels);
   const selectedModels = new Set(preferences.selectedModels);
@@ -144,7 +145,9 @@ function applyInstanceModelPreferences(
       ? !selectedModels.has(option.slug)
       : hiddenModels.has(option.slug));
   return sortModelsForProviderInstance(
-    options.map((option) => (isExcluded(option) ? { ...option, excluded: true } : option)),
+    options.map((option) =>
+      isExcluded(option) && option.slug !== keptSlug ? { ...option, excluded: true } : option,
+    ), // loom: hidden models stay listed, flagged (DL-913); a started thread's kept model is not
     { modelOrder: preferences.modelOrder },
   );
 }
@@ -220,6 +223,8 @@ export function getAppModelOptionsForInstance(
   settings: UnifiedSettings,
   entry: ProviderInstanceEntry,
   selectedModel?: string | null,
+  // A started thread keeps a model the user hid after picking it; hiding only affects new choices.
+  listOptions?: { readonly keepHiddenSelection?: boolean },
 ): AppModelOption[] {
   // loom: custom rows come from the config bucket, not the server snapshot: pi echoes
   // `config.customModels` back as `isCustom` models, and that echo lags settings writes, so a
@@ -249,7 +254,11 @@ export function getAppModelOptionsForInstance(
 
   const preferences = readInstanceModelPreferences(settings, entry.instanceId);
   return appendUnavailableDynamicModelSelection(
-    applyInstanceModelPreferences(options, preferences),
+    applyInstanceModelPreferences(
+      options,
+      preferences,
+      listOptions?.keepHiddenSelection ? selectedModel : null,
+    ),
     entry.models,
     entry.driverKind,
     selectedModel,
@@ -276,13 +285,23 @@ export function resolveAppModelSelectionForInstance(
   settings: UnifiedSettings,
   providers: ReadonlyArray<ServerProvider>,
   selectedModel: string | null | undefined,
-  resolutionOptions?: { readonly preserveUnavailableSelection?: boolean },
+  resolutionOptions?: {
+    readonly preserveUnavailableSelection?: boolean;
+    readonly preserveHiddenSelection?: boolean;
+  },
 ): string | null {
   const entry = deriveProviderInstanceEntries(providers).find(
     (candidate) => candidate.instanceId === instanceId,
   );
   if (!entry) return null;
-  const options = getAppModelOptionsForInstance(settings, entry);
+  const options = getAppModelOptionsForInstance(
+    settings,
+    entry,
+    resolutionOptions?.preserveUnavailableSelection || resolutionOptions?.preserveHiddenSelection
+      ? selectedModel
+      : null,
+    { keepHiddenSelection: resolutionOptions?.preserveHiddenSelection === true },
+  );
   const resolvedSelection = resolveSelectableModel(entry.driverKind, selectedModel, options);
   if (resolvedSelection) {
     return resolvedSelection;

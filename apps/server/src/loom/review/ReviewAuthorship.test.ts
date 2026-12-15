@@ -3,7 +3,7 @@
  * naming table (plans/diff-author-query/plan.mdx §3): each changed line is given the commit and
  * thread that wrote it, or none.
  */
-// @effect-diagnostics nodeBuiltinImport:off -- the fixture repo is built with plain git and fs
+// oxlint-disable effecttsgo/node-builtin-import -- the fixture repo is built with plain git and fs
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

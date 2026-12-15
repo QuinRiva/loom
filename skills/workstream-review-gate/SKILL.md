@@ -53,8 +53,8 @@ You may fix trivia inline: typos, dead imports, formatting, comment drift.
 Never anything behavioural, contract-shaped, or judgement-bearing — a
 null-guard or fallback value is behavioural (choosing the fallback is the
 judgement), so it goes in findings, not inline.
-If you fixed anything, you MUST re-run project verification (`vp check`,
-`vp run typecheck`) before submitting, and submit `fixed_inline` — not
+If you fixed anything, you MUST re-run project verification (`vp run check`)
+before submitting, and submit `fixed_inline` — not
 `clean` — so the reviewer-authored change is auditable.
 
 ## Escalation ladder (in order)

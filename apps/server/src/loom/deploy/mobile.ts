@@ -1,5 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalDate:off
+// oxlint-disable effecttsgo/node-builtin-import -- loom-deploy runs from source before any bundle, on Node built-ins only
 // The phone app's APK (plans/mobile-self-hosted-updates/plan.mdx §2, §4): when a release's app code
 // differs from every stored APK's, build one in its own unit, check it and publish it. Node
 // built-ins only, like the rest of loom-deploy, which runs from source.

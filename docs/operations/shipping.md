@@ -70,7 +70,7 @@ to this repo's issues (GitHub redirects a PR number to the PR).
 
 ## The gate
 
-`vp check` and `vp run typecheck` must pass on the branch caught up with
+`vp run check` must pass on the branch caught up with
 `origin/main`; native mobile changes also need `vp run lint:mobile`. "Checks
 passed" on a stale base proves nothing, which is why the script runs the gate
 after the catch-up. The script
@@ -100,8 +100,8 @@ files too (above). In order, the script:
    `--merge-only`): nothing when the branch already contains it, a merge when
    the branch carries a merge commit (a rebase would drop that merge and
    re-raise the conflicts it resolved), otherwise a rebase.
-4. Runs the gate: the agent-context limits against `origin/main`'s, `vp check`,
-   `vp run typecheck`, the unmarked-delta sweep, the agent-context tests.
+4. Runs the gate: the agent-context limits against `origin/main`'s, `vp run check`,
+   the unmarked-delta sweep, the agent-context tests.
 5. Pushes the branch with `git push --force-with-lease -u origin HEAD` (the
    lease lets a rebased, already-pushed branch update without clobbering
    anyone else's push).

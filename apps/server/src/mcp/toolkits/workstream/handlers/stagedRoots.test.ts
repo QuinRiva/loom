@@ -81,7 +81,11 @@ const LaunchStub = Layer.effect(
       isNonGitProject: () => Effect.die("unused"),
       childWorktreeRepositories: () => Effect.die("unused"),
       resolveClientWorkspaceStrategy: (input) =>
-        Effect.succeed(plainFolder ? { type: "root" } : input.workspaceStrategy),
+        Effect.succeed(
+          plainFolder
+            ? { type: "root" }
+            : (input.workspaceStrategy as ThreadLaunchService.ThreadLaunchWorkspaceStrategy),
+        ),
       retryPreparation: () => Effect.die("unused"),
       prepareRun: () => Effect.die("unused"),
     });

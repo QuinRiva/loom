@@ -353,7 +353,7 @@ const ageSeconds = (at: string, now: number) => {
  * hook (`useNowMinute`) where the age must tick: the React Compiler caches
  * a render that reads `Date.now()` only behind the call.
  */
-// @effect-diagnostics-next-line globalDate:off
+// oxlint-disable-next-line effecttsgo/global-date -- default for a synchronous render-time formatter; callers that must tick pass `now`
 export function formatCompactAge(at: string, now = Date.now()): string {
   const seconds = ageSeconds(at, now);
   if (seconds === null) return "-";
@@ -363,7 +363,7 @@ export function formatCompactAge(at: string, now = Date.now()): string {
   return `${Math.floor(seconds / 86_400)}d`;
 }
 
-// @effect-diagnostics-next-line globalDate:off
+// oxlint-disable-next-line effecttsgo/global-date -- default for a synchronous render-time formatter; callers that must tick pass `now`
 export const formatRelativeAge = (at: string, now = Date.now()) => {
   const compact = formatCompactAge(at, now);
   return compact === "-" ? compact : `${compact} ago`;
@@ -387,7 +387,7 @@ export interface WorkstreamStep {
  * the activity line — attention always wins. Cards pass a ticking `now`
  * (`useNowMinute`) so `long` advances between shell deltas.
  */
-// @effect-diagnostics-next-line globalDate:off
+// oxlint-disable-next-line effecttsgo/global-date -- default for a synchronous render-time formatter; callers that must tick pass `now`
 export function getStep(node: WorkstreamNode, now = Date.now()): WorkstreamStep | null {
   const step = node.activeStep;
   if (step === null || !isRunning(node) || node.reasons.length > 0) return null;

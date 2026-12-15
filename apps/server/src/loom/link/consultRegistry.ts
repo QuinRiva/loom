@@ -4,7 +4,7 @@
  * reads `lost`. One nobody has polled for ten minutes is cancelled and forgotten, so an asker that
  * vanished does not leave a fork running here.
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the consult id is minted inline.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the consult id is minted inline.
 import * as NodeCrypto from "node:crypto";
 
 import type { LoomLinkConsultPollResult } from "@t3tools/contracts";

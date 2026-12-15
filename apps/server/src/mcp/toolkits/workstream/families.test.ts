@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - enumerates the toolkit directories.
+// oxlint-disable effecttsgo/node-builtin-import -- enumerates the toolkit directories.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

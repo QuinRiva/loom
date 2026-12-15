@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- synchronous path containment checks
 // loom: refuse side effects that would land on another home's checkouts.
 //
 // The DB-copy smoke recipe (docs/dev-site-testing.md) boots a real server on a

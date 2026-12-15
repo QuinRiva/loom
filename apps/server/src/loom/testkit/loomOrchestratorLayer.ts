@@ -27,6 +27,7 @@ import {
   type WorkstreamRoute,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import { FetchHttpClient } from "effect/http";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -66,6 +67,7 @@ export const testModelSelection = {
 const PlatformTestLayer = Layer.mergeAll(
   NodeServices.layer,
   NodeCrypto.layer,
+  FetchHttpClient.layer,
   Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
     resolveLink: () => Effect.die("unused title link"),
   }),

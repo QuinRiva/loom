@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - drives the real shim and the real git in a temp repo.
+// oxlint-disable effecttsgo/node-builtin-import -- drives the real shim and the real git in a temp repo.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { ThreadId } from "@t3tools/contracts";

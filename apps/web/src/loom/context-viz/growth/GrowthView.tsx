@@ -74,7 +74,9 @@ export function GrowthView({
       className="@container flex flex-col gap-4 outline-none"
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && pinned !== null) setPinned(null);
+        if (event.key !== "Escape" || pinned === null) return;
+        event.preventDefault(); // Escape also stops a running turn unless consumed (DL-3527)
+        setPinned(null);
       }}
     >
       <Summary model={model} report={report} contextWindow={contextWindow} />

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - builds a real origin and mirror with git.
+// oxlint-disable effecttsgo/node-builtin-import -- builds a real origin and mirror with git.
 import * as NodeChildProcess from "node:child_process";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

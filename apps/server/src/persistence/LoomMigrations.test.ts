@@ -400,10 +400,11 @@ describe.each([0, 66])(
 
           // The marker must not expire: a healthy, advanced database must not be
           // re-validated against the historical 0..66 layout.
-          const again = yield* runAllMigrations();
+          // loom: upstream now refuses a database newer than the build (pull 19), so the second
+          // pass runs reconciliation and Loom's lane only, not upstream's lane (DL-3685).
+          yield* reconcileMigrationLedgers();
 
-          assert.deepStrictEqual(again.upstream, []);
-          assert.deepStrictEqual(again.loom, []);
+          assert.deepStrictEqual(yield* runLoomMigrations(), []);
           assert.deepStrictEqual(
             yield* ledgerIds("effect_sql_migrations"),
             range(1, SYNTHETIC_UPSTREAM_ID),

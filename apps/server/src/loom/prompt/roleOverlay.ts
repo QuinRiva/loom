@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- reads role files synchronously while composing the prompt
 /**
  * A thread's role: the built-in `roles/<role>.md` composed with the project's
  * `.t3code/roles/<role>.md`, giving prompt overlay, skills and active-tool profile.

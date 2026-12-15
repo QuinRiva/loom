@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the repo's skills and AGENTS.md.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the repo's skills and AGENTS.md.
 /**
  * The fixed text Loom puts in front of a root orchestrator and a coder child every turn (the
  * addendum less per-thread data, Loom's skills, `bg_*` and every resident MCP tool), and the repo's

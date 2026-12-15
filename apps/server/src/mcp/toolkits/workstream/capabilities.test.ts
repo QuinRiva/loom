@@ -69,8 +69,6 @@ it.effect(
               ),
           },
           loomStore: { getWorkstream: () => Effect.succeed(null) },
-          // Linking tools are hidden while the beta is off; on, the credential still refuses them.
-          settings: { linkedEnvironmentsEnabled: true },
           projects: {
             getShell: () => Effect.succeedSome(project),
             // Upstream's link path locates the PR's repository among every project.

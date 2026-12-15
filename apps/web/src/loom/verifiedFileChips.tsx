@@ -45,6 +45,7 @@ export type FileLinkChipRenderer = (
   copyMarkdown: string,
   spoken: boolean,
   mediaSource?: string,
+  linkLabel?: ReactNode,
 ) => ReactNode;
 
 const MISSING_CHIP_CLASS_NAME =
@@ -140,6 +141,7 @@ function VerifiedFileChip(props: {
   copyMarkdown: string;
   spoken: boolean;
   mediaSource?: string | undefined;
+  linkLabel?: ReactNode;
   renderChip: FileLinkChipRenderer;
 }) {
   const paths = upstreamResolvesAtOpen(props.meta, props.cwd) ? [] : [props.meta.filePath];
@@ -151,7 +153,13 @@ function VerifiedFileChip(props: {
       copyMarkdown={props.copyMarkdown}
     />
   ) : (
-    props.renderChip(props.meta, props.copyMarkdown, props.spoken, props.mediaSource)
+    props.renderChip(
+      props.meta,
+      props.copyMarkdown,
+      props.spoken,
+      props.mediaSource,
+      props.linkLabel,
+    )
   );
 }
 
@@ -165,7 +173,7 @@ export function makeVerifiedFileLinkChip(input: {
   renderChip: FileLinkChipRenderer;
 }): FileLinkChipRenderer {
   const { environmentId, cwd, renderChip } = input;
-  return (fileLinkMeta, copyMarkdown, spoken, mediaSource) => (
+  return (fileLinkMeta, copyMarkdown, spoken, mediaSource, linkLabel) => (
     <VerifiedFileChip
       environmentId={environmentId}
       cwd={cwd}
@@ -173,6 +181,7 @@ export function makeVerifiedFileLinkChip(input: {
       copyMarkdown={copyMarkdown}
       spoken={spoken}
       mediaSource={mediaSource}
+      linkLabel={linkLabel}
       renderChip={renderChip}
     />
   );

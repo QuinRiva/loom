@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- runs at boot before the Effect runtime, with synchronous file checks
 // loom: two boot-time answers to "which database may this server open".
 //
 // The incident (22 Sep 2026): an agent ran `node apps/server/src/bin.ts serve`

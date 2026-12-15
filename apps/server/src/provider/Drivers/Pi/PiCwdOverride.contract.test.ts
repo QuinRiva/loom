@@ -1,5 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalTimers:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- drives the bundled pi binary as a child process with timeouts
 /**
  * Pins Loom's pi patch 0001 on the bundled `bin.pi`: resuming a reaped worktree's session reopens
  * the same file elsewhere, via CLI `--session --cwd` and RPC `switch_session` with `cwdOverride`,

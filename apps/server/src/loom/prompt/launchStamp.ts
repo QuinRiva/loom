@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- hashes the commit and instruction files synchronously at launch
 /**
  * Launch provenance for the evals dashboard (plans/loom-evals §2.2): the commit and the
  * instruction files that composed a thread's prompt, as hashes, since the prompt-debug sidecar

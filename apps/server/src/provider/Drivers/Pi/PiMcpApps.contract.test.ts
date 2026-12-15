@@ -1,5 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalTimers:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- drives the bundled pi binary as a child process with timeouts
 /**
  * Pins MCP Apps' route out of the bundled pi (Loom's `mcp-apps` part wrapping pi's own MCP), driving
  * `bin.pi` over RPC with the probe server and a no-network fake model. Never skips: a pi bump that

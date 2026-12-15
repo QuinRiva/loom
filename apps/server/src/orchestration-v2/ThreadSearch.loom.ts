@@ -1,4 +1,4 @@
-// @effect-diagnostics globalJsonInEffect:off - id arrays are passed to SQLite as json_each() parameters.
+// oxlint-disable effecttsgo/global-json-in-effect -- id arrays are passed to SQLite as json_each() parameters.
 /**
  * Thread content search over `loom_thread_search` (+ the embedder's nearest roots, fused by RRF),
  * credited to roots; `scope: "roots"` (default, the human surfaces) reads a root's own text and

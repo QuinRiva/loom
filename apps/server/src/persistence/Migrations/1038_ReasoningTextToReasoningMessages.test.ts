@@ -83,10 +83,8 @@ layer("1038_ReasoningTextToReasoningMessages", (it) => {
       assert.deepEqual(yield* timeline, expected);
 
       // Idempotent: a second pass over the same rows adds nothing.
-      yield* Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        yield* sql`DELETE FROM loom_sql_migrations WHERE migration_id = 1038`;
-      });
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`DELETE FROM loom_sql_migrations WHERE migration_id = 1038`;
       yield* runAllMigrations({ toLoomMigrationInclusive: 1038 });
       assert.deepEqual(yield* timeline, expected);
     }),

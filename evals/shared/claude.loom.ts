@@ -1,7 +1,7 @@
 // How Loom's Claude evals reach the model, and the usage notice a run prints at each end. Every call
 // carries the launching thread in its caller name (plans/script-usage-attribution/plan.mdx §1), so a
 // new eval built on `claudeProxy` and `postMessages` is counted against its thread without trying.
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - streams a multi-MB jsonl line by line, as usageTranscriptReader.
+// oxlint-disable effecttsgo/node-builtin-import -- streams a multi-MB jsonl line by line, as usageTranscriptReader.
 /**
  * A pi session jsonl to calls and attributed items (plans/context-viz-experiment/plan.mdx §2.1). Per
  * call, input + cacheRead + cacheWrite is the whole prompt, so what entered between two valid calls is

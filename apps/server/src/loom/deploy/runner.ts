@@ -1,7 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalTimers:off
-// @effect-diagnostics globalDate:off
-// @effect-diagnostics globalFetch:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-date -- the release runner runs from source before any bundle, on Node built-ins and timers
 // The release runner (plans/loom-deploy-redesign §3.1). Upstream's launcher starts it as this
 // release; it starts the server as its child, holds the launcher's "started" until the watch has
 // passed, keeps the launcher's database copy, and never exits while its server is alive.

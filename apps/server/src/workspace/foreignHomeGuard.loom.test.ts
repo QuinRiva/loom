@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- path rules for the guard's inputs
 // loom: the guard that stops a server booted on a COPY of another home's
 // database from mutating that home's live checkouts. See
 // `foreignHomeGuard.loom.ts` and the DB-copy recipe in docs/dev-site-testing.md.

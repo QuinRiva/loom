@@ -1,4 +1,5 @@
 import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
+import { POP_DIRECTIONAL_ISOLATE, textDirectionIsolate } from "@t3tools/shared/textDirection";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 // loom: every indexed source, labelled, and the sub-thread line
 import {
@@ -55,6 +56,7 @@ export function ThreadSearchMatchExcerpt(props: {
         >
           {label}{" "}
         </Text>
+        {textDirectionIsolate(props.match.snippet)}
         {parts.map((part) => (
           <Text
             className={cn(
@@ -75,6 +77,7 @@ export function ThreadSearchMatchExcerpt(props: {
             {part.text}
           </Text>
         ))}
+        {POP_DIRECTIONAL_ISOLATE}
       </Text>
       {subThreadTitle === null ? null : (
         <Text

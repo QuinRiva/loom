@@ -4,7 +4,7 @@
  * full tool set (narrowing tools would miss the cache) and a READ-ONLY credential. No duration
  * bound: stopping the asker's turn interrupts this and kills the fork's process group.
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the consult id is minted inline.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the consult id is minted inline.
 import * as NodeCrypto from "node:crypto";
 
 import {

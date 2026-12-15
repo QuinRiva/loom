@@ -26,14 +26,17 @@ export const freshWorktreeStrategy = Effect.fn("loom.freshWorktreeStrategy")(fun
       Effect.map((status) => Option.fromNullishOr(status.refName)),
       Effect.orElseSucceed(() => Option.none<string>()),
     );
-  return yield* (yield* ThreadLaunchService.ThreadLaunchService).resolveClientWorkspaceStrategy({
-    projectId: project.id,
-    workspaceStrategy: {
-      type: "worktree",
-      baseRef: Option.getOrElse(baseRef, () => "HEAD"),
-      startFromOrigin: true,
-    },
-  });
+  return yield* (yield* ThreadLaunchService.ThreadLaunchService)
+    .resolveClientWorkspaceStrategy({
+      projectId: project.id,
+      workspaceStrategy: {
+        type: "worktree",
+        baseRef: Option.getOrElse(baseRef, () => "HEAD"),
+        startFromOrigin: true,
+      },
+      // A base ref is always given, so the base-ref-required failure cannot happen.
+    })
+    .pipe(Effect.orDie);
 });
 
 /**

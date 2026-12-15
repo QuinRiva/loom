@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeInspector from "node:inspector";
 import * as NodePerfHooks from "node:perf_hooks";
 import * as NodeV8 from "node:v8";

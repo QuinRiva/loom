@@ -1,3 +1,5 @@
+import { THREAD_SEARCH_QUERY_MAX_LENGTH } from "@t3tools/contracts";
+
 // loom: slugs for goal/plan identifiers.
 /**
  * Convert arbitrary text into a URL/identifier-safe slug: lowercase, with runs
@@ -74,7 +76,12 @@ export function truncate(text: string, maxLength = 50): string {
   if (characters.length <= maxLength) {
     return trimmed;
   }
+  end = graphemeCutIndex(characters, end);
+  return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}...`;
+}
 
+/** Moves a cut before `characters[end]` back so it does not split a grapheme cluster (UAX #29). */
+export function graphemeCutIndex(characters: readonly string[], end: number): number {
   // GB9: a joiner always belongs to the character before it.
   while (end > 0 && (EXTENDER.test(characters[end] ?? "") || characters[end] === ZWJ)) {
     end -= 1;
@@ -121,6 +128,22 @@ export function truncate(text: string, maxLength = 50): string {
     }
     end -= pairedIndicators % 2;
   }
+  return end;
+}
 
-  return `${trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "")}...`;
+/** Trims a thread search query and cuts it to the contract limit without splitting a grapheme. */
+export function normalizeThreadSearchQuery(query: string): string {
+  const trimmed = query.trim();
+  if (trimmed.length <= THREAD_SEARCH_QUERY_MAX_LENGTH) return trimmed;
+  const characters: string[] = [];
+  let units = 0;
+  let end = 0;
+  for (const character of trimmed) {
+    characters.push(character);
+    if (units + character.length > THREAD_SEARCH_QUERY_MAX_LENGTH) break;
+    units += character.length;
+    end += 1;
+  }
+  end = graphemeCutIndex(characters, end);
+  return trimCutPrefix(characters.slice(0, end).join(""), characters[end] ?? "");
 }
