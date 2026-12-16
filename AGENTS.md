@@ -70,9 +70,6 @@ HTML artefact.
 
 ## Fork-specific notes
 
-- Loom is a **Pi-first fork**: `PI_DEFAULT_MODEL` is the default model, and
-  pi is the only provider loom maintains; the other adapters remain as
-  upstream ships them.
 - Upstream sync doctrine and per-area resolutions live in
   [`docs/upstream-sync/`](docs/upstream-sync/).
 - **Mark every loom hunk.** Any hunk you add to a file that also exists
