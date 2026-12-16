@@ -60,6 +60,26 @@ A pull that touches `apps/server/src/serviceLauncher.ts`, `cloud/serviceProtocol
 `vp test run apps/server/src/loom/deploy/launcherSeam.test.ts`: Loom's deploy leans on those
 files without editing them (`deploy/README.md`).
 
+**Rule T: a Loom test case in a test upstream deletes or thins.** The case is
+kept (in place, or re-homed to a `*.loom.test.ts`) only if it is the only test
+of a Loom behaviour **and** clears the keep bar in
+[`docs/internals/15_testing.md`](../internals/15_testing.md), "What to test".
+Otherwise it goes with upstream's block and nothing replaces it. Pull 13 §5.2's
+other rules ([`05-test-prune.md`](38-cadence-pull-13-20261025/05-test-prune.md))
+stand; the behaviours its rule 3 names are examples, not cases that clear the
+bar.
+
+This replaces "No Loom case that is the only test of a Loom behaviour is
+dropped" (DL-3011, DL-3512; pull 19's §7.1 and its §8.2 bullet "Rule T
+(amended)"), under which pull 19 kept nine cases: the next S0 retires that
+bullet by name. The reason is the keep bar, not a ruling of Carl's; his word
+covers only the two paths of pull 19's `follow-ups.md` row 32, the thread
+settlement worker and a restart-continuation retry, whose lost upstream tests
+he called "exactly the sort of tests that *should* have been removed". Loom's
+own tests were cut to the same bar in December 2026, so a test an earlier
+runbook or `DL-` row names may be gone on purpose: point the row at a check
+that exists; do not restore the test.
+
 Before the shipper, a pull runs the whole hand-back eval once on its merged
 branch, on the eval's default model (`cd evals && pnpm loom-handback --out
 runs/pull-<n>`), and copies that run's `summary.md` into the runbook directory
