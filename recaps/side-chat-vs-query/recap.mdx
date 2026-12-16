@@ -99,7 +99,7 @@ The same question flow on the same pi thread: a thread wrote a short plan, then 
   rows={[
     ["**What it is anchored to**", "Text in an assistant reply, or nothing (type `/side` or `/btw`)", "A passage of a rendered plan, recap or explainer, or lines of a diff", "live; diff lines from code"],
     ["**Which thread it copies**", "The thread you are in", "The thread that signed the document, from wherever you opened it; an unsigned one goes to the thread you are in", "live; signer from code"],
-    ["**What the copy may do**", { md: "**Can edit.** Same folder and permissions as the parent; it edited the plan behind the author's back in the test", tone: "warning" }, { md: "**Read-only.** Reads files and consults; edits are refused", tone: "success" }, "live"],
+    ["**What the copy may do**", { md: "**Can edit.** Same folder as the parent, under whichever permission mode the parent's composer is set to; it edited the plan behind the author's back in the test. In 3 of your 4 real side chats the mode was ask-first, so those would have asked before editing", tone: "warning" }, { md: "**Read-only.** Reads files and consults; edits are refused", tone: "success" }, "live"],
     ["**How fresh the copy is**", "The parent as of its last finished turn, plus a summary (up to 8,000 characters) of anything since; it is told to consult the parent for live state", "The author as of its last finished turn; waits if the author is mid-turn. One query thread per version of the document; an edit by the author starts a fresh one", "code"],
     ["**Effect on the parent**", "None: parent's history unchanged, parent may keep working", "None: author's history unchanged", "live"],
     ["**How the answer comes back**", "Add to chat: a link in the parent's composer; pi reads it by consulting the side chat (a second copy)", "Promote to author: one comment, anchored to the passage, waiting in the author's composer", "live"],
@@ -117,7 +117,7 @@ The same question flow on the same pi thread: a thread wrote a short plan, then 
 
 <Card tone="info" eyebrow="Item A · Query" heading="Retire Query now that side chat exists?" badge="KEEP BOTH" meta={["overlap: partial", "upkeep: small", "confidence: high"]}>
 
-**No. Keep Query and keep side chat.** They overlap only when the passage you want to ask about is in a reply, where side chat is the right tool anyway. On a document, side chat cannot do the three things Query was built for.
+**No. Keep Query and keep side chat.** They never apply to the same text: side chat asks about a passage of a reply, Query about a passage of a document or diff. What they share is the intent, so side chat only stands in for Query when you ask about a document from a reply beside it, and there it cannot do the three things Query was built for.
 
 <Table
   density="compact"
@@ -127,12 +127,12 @@ The same question flow on the same pi thread: a thread wrote a short plan, then 
     ["Side chat use", "4 started: 2 answered (both 9 Nov), 2 closed unused (3 Nov, and 16 Dec, the morning after the deploy)", "live database, read-only"],
     ["When each arrived", "Query 26 Oct; side chat 31 Oct upstream (here 1 Nov, pull 14); Ask in side chat from a selection 7 Dec upstream (here with pull 19)", "git history"],
     ["Merge work Query caused", "Pull 13: one-off, Query landed mid-pull (a migration number clash, four web files re-homed). Pulls 14 to 18: one to four small hunks each (the Promote button beside upstream's Reply, the side-thread rows in the sidebar, the \"Forking the author once its turn ends\" label), all resolved by keeping both. Pull 19: one re-home when upstream moved the review-comment card into its own file", "pull runbooks, decision logs and lane notes"],
-    ["What retiring deletes", "About 1,700 lines in Query-only files, about 1,500 lines of tests, marked hooks in about a dozen upstream files, the `document_query_promote` agent tool, the pi read-only guard, `docs/user/plan-queries.md`, and the sidebar sub-rows (only query threads use them). Two database columns stay, since migrations are never removed", "the code"],
+    ["What retiring deletes", "About 1,700 lines in Query-only files, about 1,500 lines of tests, marked hooks in about a dozen upstream files, the `document_query_promote` agent tool, the pi read-only guard, `docs/user/plan-queries.md`, and the query rows under a thread in the sidebar. Three things stay: two database columns (migrations are never removed), the lookup of which thread signed a document (opening a document in its author's panel uses it, as do comments on mobile), and the sidebar rows for threads handed to another machine, which sit in the same slot", "the code"],
     ["Who decided its shape", "Routing to the signer and Promote were yours (\"why would we treat the *viewing* thread as the author, aren't nearly all mdx files signed by the true author?\"). Read-only, one thread per version, pins and the comment-in-composer delivery were the designing agent's choices", "the thread that designed Query, consulted"],
   ]}
 />
 
-**What you would lose by retiring it.** Asking the author of a plan while viewing it elsewhere (side chat copies the thread you are in, which may know nothing about the plan). The guarantee that the copy cannot touch the document: in the test, the side chat edited the author's plan when asked, and the author's own context then held a stale copy of its document. And the anchored comment: side chat hands the author a link, which on pi costs a second copy of the conversation to read and arrives as the whole exchange rather than one sentence on the passage.
+**What you would lose by retiring it.** Asking the author of a plan while viewing it elsewhere (side chat copies the thread you are in, which may know nothing about the plan). The guarantee that the copy cannot touch the document: in the test, the side chat edited the author's plan when asked, and the author's own context then held a stale copy of its document (a side chat set to ask first would ask you before editing, but nothing rules the edit out). And the anchored comment: side chat hands the author a link, which on pi costs a second copy of the conversation to read and arrives as the whole exchange rather than one sentence on the passage.
 
 **What you keep paying by not retiring it.** One to four small hunks a pull, plus an occasional re-home when upstream moves a file Query hooks into. That is modest next to the 125 handoff drafters and 1,000-plus consults that copy threads the same way and stay either way.
 
@@ -165,7 +165,7 @@ You open a plan written by a child from its parent's panel and want to ask why a
     ["Uses since 7 Oct", "0 forks made by an agent (all 7 forks on record were made from the web, 4 of them side chats)", "live database, read-only"],
     ["Before 7 Oct", "Unknown: older threads were imported without the field that says who forked them", "live database"],
     ["What it costs to keep", "Its description in every Loom agent's tool list; a 57-line cut in the pi adapter, one marked hunk in upstream's fork code, untouched by recent pulls", "the code; pull 17 lane notes"],
-    ["What retiring deletes", "The tool and its handler (about 70 lines), the pi cut (57 lines and its test), one line in the prompt-cache operations note", "the code"],
+    ["What retiring deletes", "The tool and its handler (about 70 lines), its entries in the agent tool definitions and prose, the pi cut (57 lines and its test), two test cases, one line of an eval grader and one line in the prompt-cache operations note", "the code"],
   ]}
 />
 
