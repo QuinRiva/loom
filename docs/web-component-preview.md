@@ -64,11 +64,6 @@ changes are required.
 
 ## Tests
 
-- `apps/web/src/components/chat/timelineLayout.test.ts` guards the CSS-variable contract
-  the bleed CSS depends on (name + rounding).
-- `apps/web/src/preview/fixtures.test.tsx` guards registry integrity (unique ids, every
-  fixture renders).
-
 ### Visual/DOM regression — deferred, on purpose
 
 A true pixel/computed-width regression test (asserting the table bleeds wider
