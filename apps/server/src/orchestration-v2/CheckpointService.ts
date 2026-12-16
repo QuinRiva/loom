@@ -16,7 +16,7 @@ import type * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- loom: loomBaselineRef needs a sync digest.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- loom: loomBaselineRef needs a sync digest.
 import * as NodeCrypto from "node:crypto"; // loom: loomBaselineRef (sync digest)
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -1005,7 +1005,18 @@ export const layer: Layer.Layer<
             Effect.forEach(
               snapshots.toReversed(),
               (snapshot) =>
-                withWorkspaceLock(snapshot.cwd, checkpointStore.restoreCheckpoint(snapshot)).pipe(
+                withWorkspaceLock(
+                  snapshot.cwd,
+                  checkpointStore
+                    .restoreCheckpoint(snapshot)
+                    .pipe(
+                      Effect.flatMap((restored) =>
+                        restored
+                          ? Effect.void
+                          : Effect.fail("Pre-rewind checkpoint ref is unavailable."),
+                      ),
+                    ),
+                ).pipe(
                   Effect.catchCause((cause) => {
                     unrecovered.add(snapshot.checkpointRef);
                     return Effect.logWarning("A failed rewind left a folder partly restored", {
@@ -1023,12 +1034,13 @@ export const layer: Layer.Layer<
               Effect.forEach(
                 snapshots.filter((snapshot) => !unrecovered.has(snapshot.checkpointRef)),
                 (snapshot) =>
-                  checkpointStore
-                    .deleteCheckpointRefs({
+                  withWorkspaceLock(
+                    snapshot.cwd,
+                    checkpointStore.deleteCheckpointRefs({
                       cwd: snapshot.cwd,
                       checkpointRefs: [snapshot.checkpointRef],
-                    })
-                    .pipe(Effect.ignore),
+                    }),
+                  ).pipe(Effect.ignore),
                 { discard: true },
               ),
             ),
@@ -1102,6 +1114,9 @@ export const layer: Layer.Layer<
               ordinalWithinScope: input.ordinalWithinScope,
               excludePaths: input.nested.get(scope.id),
             }).pipe(
+              Effect.catchTags({
+                VcsUnsupportedOperationError: () => Effect.void,
+              }),
               Effect.catch((cause) =>
                 Effect.logWarning("orchestration V2 repository baseline capture failed", {
                   scopeId: scope.id,

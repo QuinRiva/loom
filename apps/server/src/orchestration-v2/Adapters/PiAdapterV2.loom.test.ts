@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- temp folders and files for the stub pi
 // loom: the driver work item's adapter hunks (driver plan §2–§4): the Loom open-session field
 // reaches pi's argv, and the terminal tokenUsage carries the
 // turn's pi-priced costUsd (live frames its spend so far). Phase 3c: a pi quota error ends the turn as usage_limit with a reset
@@ -10,6 +10,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -46,7 +47,7 @@ import {
 import { PI_QUOTA_ERROR_TEXTS } from "../../provider/Drivers/Pi/piQuotaClassifier.fixtures.loom.ts";
 import { ProviderHealthRegistry } from "../../provider/ProviderHealthRegistry.ts";
 import { layerTest as serverSettingsLayerTest } from "../../serverSettings.ts";
-import { limitRecoveryCommand } from "../UsageLimitRecoveryWorker.ts";
+import { limitRecoveryCommand } from "../usageLimitRecovery.ts";
 import { notifyDeliveryCommand } from "../../mcp/toolkits/workstream/handlers/notify.ts";
 import { controlMessage } from "../../loom/orchestration/dispatcher/controlMessage.ts";
 import { AUTHOR_LABELS } from "@t3tools/provider-pi/server/loom";
@@ -67,14 +68,14 @@ import {
   LOOM_MCP_APP_STATUS_KEY,
 } from "@t3tools/provider-pi/server/loom";
 import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
-import { PiAdapterV2Driver } from "@t3tools/provider-pi/server";
+import { PiAdapterV2Driver, PiDriver } from "@t3tools/provider-pi/server";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import { makePiRpcConnection, type PiRpcRecord } from "@t3tools/provider-pi/server/rpc";
 import { buildPiRpcLaunch } from "@t3tools/provider-pi/server/mcpInjection";
 
 const testLayer = Layer.mergeAll(
   NodeServices.layer,
-  IdAllocator.layer,
+  IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
   McpProviderSessions.layer,
   TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
   ServerConfig.layerTest(process.cwd(), { prefix: "t3-pi-v2-loom-" }).pipe(
@@ -702,7 +703,7 @@ const resumeThroughDriver = Effect.fnUntraced(function* (withLoomLayer: boolean)
       environment: [],
       displayName: undefined,
       enabled: true,
-      config: { ...PiAdapterV2Driver.defaultConfig(), binaryPath: "pi" },
+      config: { ...PiDriver.defaultConfig(), binaryPath: "pi" },
     }).pipe(Effect.map((adapter) => [adapter])),
   ).pipe(Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, fake.spawner)));
   return yield* Effect.gen(function* () {

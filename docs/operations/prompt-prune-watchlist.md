@@ -60,8 +60,8 @@ mcp__t3-code__consult_thread: describe the incident and ask (a) why that sentenc
 the incident matches the risk the audit foresaw, and (c) whether to restore the baseline
 sentence verbatim or draft new minimal wording. Then make the smallest change that fixes
 it — restore or redraft, never re-add the whole deleted block — get a cross-family
-wording review (a GPT reviewer if the text is for Claude readers), run vp check and
-vp run typecheck, and ship through the guarded ship flow. Report the before/after
+wording review (a GPT reviewer if the text is for Claude readers), run vp run check,
+and ship through the guarded ship flow. Report the before/after
 sentence and its character cost.
 ```
 
@@ -80,7 +80,7 @@ sentence, if any, would have prevented this. Consult thread
 8256e5f2-9c8e-445c-b870-82f0eb060030 with mcp__t3-code__consult_thread for why it was cut and whether to
 restore it verbatim or redraft. If no deleted sentence explains it, say so — it may be a
 pre-existing behaviour, not a regression. Fix with the smallest change, get a cross-family
-wording review, run vp check and vp run typecheck, and ship through the guarded flow.
+wording review, run vp run check, and ship through the guarded flow.
 ```
 
 ### Full revert (it's just worse)
@@ -89,8 +89,8 @@ wording review, run vp check and vp run typecheck, and ship through the guarded 
 Revert the prompt pruning in the loom repo: git revert the commit that added
 docs/operations/prompt-prune-watchlist.md (it carries roles/orchestrator.md,
 roles/planner.md and the mcp__t3-code__ask_user_question prose in providerToolDefs.ts). Keep the
-watch-list page but add a line saying the prune was reverted and why. Run vp check and
-vp run typecheck, ship through the guarded flow. The pre-prune text is f773653414 if the
+watch-list page but add a line saying the prune was reverted and why. Run vp run check,
+ship through the guarded flow. The pre-prune text is f773653414 if the
 revert conflicts.
 ```
 

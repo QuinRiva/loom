@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import * as ServerConfig from "../../config.ts";
+import { redeliveredSteerText } from "../orchestration/dispatcher/controlMessage.ts";
 import * as PendingSteering from "./pendingSteering.ts";
 
 const layer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-pending-steering-" }).pipe(
@@ -14,6 +15,20 @@ const layer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-pending-steeri
 );
 
 it.layer(layer)("pending-steer stash", (it) => {
+  // loom: DL-1708; RestartContinuation.ts passes a failed continuation's prompt here
+  it.effect("carries a failed continuation's redelivered steer into its retry", () =>
+    Effect.gen(function* () {
+      const steer = redeliveredSteerText("[From the human] Use the staging database.");
+      const text = yield* PendingSteering.withStashedSteer(
+        ThreadId.make("retry"),
+        "run:failed-start",
+        "Continue.",
+        `Continue.\n\n${steer}`,
+      );
+      assert.equal(text, `Continue.\n\n${steer}`);
+    }),
+  );
+
   it.effect("reads a missing stash as null and clears it without failing", () =>
     Effect.gen(function* () {
       const threadId = ThreadId.make("no-stash");

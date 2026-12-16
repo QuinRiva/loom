@@ -193,7 +193,10 @@ export function QuestionRefChips({ refs }: { refs: QuestionRef[] }) {
     popoverRef.current?.focus();
     const dismiss = (event: Event) => {
       if (event.type === "keydown") {
-        if ((event as KeyboardEvent).key === "Escape") close();
+        if ((event as KeyboardEvent).key === "Escape") {
+          event.preventDefault(); // Escape also stops a running turn unless consumed (DL-3527)
+          close();
+        }
         return;
       }
       const target = event.target instanceof Node ? event.target : null;

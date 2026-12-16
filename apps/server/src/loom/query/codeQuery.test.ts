@@ -3,7 +3,7 @@
  * §7): the author is named from the commit or refused, also for lines the branch left unchanged;
  * one live query thread per author run; a deferred fork; the author is never changed.
  */
-// @effect-diagnostics nodeBuiltinImport:off -- the fixture repo is built with plain git and fs
+// oxlint-disable effecttsgo/node-builtin-import -- the fixture repo is built with plain git and fs
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -54,8 +54,7 @@ import { askCodeQuery } from "./codeQuery.ts";
 import { buildCodeQueryOverlay, buildCodeQueryQuestion } from "./codeQueryOverlay.ts";
 import { promoteDocumentQuery } from "./documentQuery.ts";
 
-// The agent git shim adds this session's own trailer when LOOM_THREAD_ID is set; clear it.
-const GIT_ENV = { ...process.env, LOOM_THREAD_ID: "", GIT_COMMITTER_NAME: "t" };
+const GIT_ENV = { ...process.env, GIT_COMMITTER_NAME: "t" };
 const git = (cwd: string, ...args: ReadonlyArray<string>) =>
   NodeChildProcess.execFileSync("git", args, { cwd, encoding: "utf8", env: GIT_ENV }).trim();
 const commitLines = (

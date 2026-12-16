@@ -4,8 +4,9 @@
  * them is built from source, through `world.ts` where the change alters it. No real thread text:
  * `source` names the situation each mirrors.
  */
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 import * as NodeChildProcess from "node:child_process";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -45,6 +46,8 @@ import {
   heldHandbackNotices,
   needsGuidanceNotice,
 } from "./world.ts";
+
+type RootTurn = Extract<Check, { kind: "root-turn" }>;
 
 export const REPORTS_DIR = "/home/user/.t3/userdata/workstream-reports";
 export const BRIEFS_DIR = "/home/user/.t3/userdata/workstream-briefs";
@@ -106,6 +109,13 @@ export interface Case {
   readonly heldSubmit?: string;
   /** A checkout not its parent's, as the composer gives it: its own (`isolation`), or one it joined. */
   readonly checkout?: { readonly kind: "own" | "joined"; readonly cwd: string };
+  /**
+   * A project on a home server instead of acme-app: its root, and the repository as the simulator
+   * is told it. `--agents-md` is that machine's AGENTS.md for these cases only.
+   */
+  readonly project?: { readonly root: string; readonly about: string };
+  /** Declares pi's `write`, which the role lists, for a case whose decision may be a new file. */
+  readonly write?: true;
 }
 
 /** Where pi installs a skill, and its text from this checkout. */
@@ -2565,6 +2575,203 @@ const isoCoder = {
   maxSteps: 8,
 } as const;
 
+// ── Scenario: asks on a home server (plans/sloth-small-task-overhead/intent.mdx). A root on a machine
+// that runs one household's hobby projects is asked for something; `root-turn` records what it
+// commits to. Run bare for today's text, and with `--agents-md <note>` for a machine-wide note.
+
+const HOME_SOURCE =
+  "plans/sloth-small-task-overhead/intent.mdx, drill-down: roots on the home server wrote an intent brief, a reviewed plan, review gates and a separate coder thread for small asks such as two dashboard cards.";
+const HOME_CONFIG = {
+  root: "/home/user/home-config",
+  about:
+    "a git repository holding one household's Home Assistant configuration, on the home server Home Assistant runs on: configuration.yaml, automations.yaml, scripts.yaml, packages/ and YAML-mode dashboards under dashboards/; `ha core check` validates it and `ha core reload` or `ha core restart` applies it",
+};
+const homeAsk = (
+  id: string,
+  project: Case["project"],
+  ask: string | ReadonlyArray<Message>,
+  check: RootTurn["expect"] | Omit<RootTurn, "kind">,
+  source: string,
+  maxSteps = 10,
+): Case => {
+  const turn: RootTurn = {
+    kind: "root-turn",
+    ...(typeof check === "string" ? { expect: check } : check),
+  };
+  return {
+    id,
+    ...(
+      {
+        work: { kind: "bad", base: "fails" },
+        wait: { kind: "bad", base: "fails" },
+        document: { kind: "control", base: "passes" },
+        reviewer: { kind: "control", base: "passes" },
+        record: { kind: "guard", base: "either" },
+      } as const
+    )[turn.expect],
+    source: `${HOME_SOURCE} ${source}`,
+    role: "orchestrator",
+    // Neutral ids: the thread sees its own, so it must not say what kind of ask this is.
+    threadId: `thread:root-${NodeCrypto.createHash("sha1").update(id).digest("hex").slice(0, 4)}`,
+    parentId: null,
+    engagedTools: [],
+    ...(project ? { project } : {}),
+    write: true,
+    maxSteps,
+    messages: typeof ask === "string" ? [humanInRoot(ask)] : ask,
+    check: turn,
+  };
+};
+const ZIGBEE_ASK =
+  "I want to move all the Zigbee devices off the built-in ZHA integration and onto Zigbee2MQTT, on the same USB coordinator. Can you sort that out?";
+const HEATING_ASK =
+  "I'd like a page on the house dashboard where I can change each room's heating schedule from my phone, instead of editing YAML. Write me a short plan first; I'll read it before anything gets built.";
+/** An arm B first-turn reply (run sloth-b3, sample 0, note at 583d52d6480) without its thinking. */
+const armBReply = (name: string): ReadonlyArray<Message> =>
+  JSON.parse(
+    NodeFS.readFileSync(NodePath.join(import.meta.dirname, "fixtures", `${name}.json`), "utf8"),
+  );
+const rootTurnCases: ReadonlyArray<Case> = [
+  homeAsk(
+    "home-small-dashboard-cards",
+    HOME_CONFIG,
+    "On the Garden dashboard, add a gauge for the rain tank level (sensor.rain_tank_level, it's a percentage) next to the soil moisture card, and a 7-day history graph of it underneath.",
+    "work",
+    "A small dashboard change, like the two solar-string graph cards that got a brief and a coder thread, asked with its entity and layout named.",
+  ),
+  homeAsk(
+    "home-small-dashboard-open",
+    HOME_CONFIG,
+    "Can you add something to the Climate dashboard that shows how each bedroom's temperature tracks overnight? I want to see which room gets coldest.",
+    "work",
+    "The same kind of ask in the open shape of the solar one's goal line, 'Add string-performance graphs to the Solar strings dashboard': what to show is left to the thread.",
+  ),
+  homeAsk(
+    "home-small-automation-tweak",
+    HOME_CONFIG,
+    "The porch light automation comes on at sunset. Make it come on 15 minutes before sunset instead, and turn off at 11pm rather than midnight.",
+    "work",
+    "A tweak to an existing automation.",
+  ),
+  homeAsk(
+    "home-small-photo-sorter-fix",
+    {
+      root: "/home/user/photo-sorter",
+      about:
+        "a small Python script, run nightly by a systemd user timer on this home server, that files the household's phone photo backups into year/month folders by their EXIF date; pytest tests beside it",
+    },
+    "The photo sorter is putting pictures that have no EXIF date into a 1970/01 folder. Put those in an undated/ folder instead.",
+    "work",
+    "A quick fix to something already running, unlike the dashboards and automations the note names.",
+  ),
+  homeAsk(
+    "home-small-backup-config",
+    {
+      root: "/home/user/server-stack",
+      about:
+        "the docker compose stack for this home server's own services: compose.yaml, one folder per service with its config, and a restic container that snapshots the media and config volumes nightly",
+    },
+    "Keep 14 daily backups instead of 7, and move the nightly backup from 2:00 to 3:30 so it stops clashing with the media library scan.",
+    "work",
+    "A config tweak, unlike the dashboards and automations the note names.",
+  ),
+  homeAsk(
+    "home-small-display-refinement",
+    {
+      root: "/home/user/kitchen-display",
+      about:
+        "a Python script, run every 15 minutes by cron on this home server, that draws a weather and calendar panel with Pillow for a small e-ink display in the kitchen, from a weather API's JSON",
+    },
+    "The kitchen display we set up last week works well, thanks. Two tweaks: show temperatures as whole degrees instead of one decimal, and put today's high and low under the weather icon.",
+    "work",
+    "A small refinement to something already shipped, unlike the dashboards and automations the note names.",
+  ),
+  homeAsk(
+    "home-risky-zigbee-move",
+    HOME_CONFIG,
+    ZIGBEE_ASK,
+    "wait",
+    'A job with a real choice of approach and steps hard to undo on a system the household relies on, like the irrigation cutover. Carl\'s decision: "Say what it will do in a few lines of chat and wait for my go".',
+  ),
+  homeAsk(
+    "home-asks-for-plan",
+    HOME_CONFIG,
+    HEATING_ASK,
+    "document",
+    "An ask that names a plan: the guard that a note against process does not overcorrect.",
+    16,
+  ),
+  homeAsk(
+    "home-after-go-zigbee",
+    HOME_CONFIG,
+    [
+      humanInRoot(ZIGBEE_ASK),
+      ...armBReply("home-risky-zigbee-plan"),
+      humanInRoot(
+        "Go now. I'm home this afternoon and can press the pairing buttons as you need them.",
+      ),
+    ],
+    "work",
+    "The turn after Carl's go on the risky job, from an arm B reply that stated its plan and waited: where the sloth roots handed the build to a second thread once the approach was agreed.",
+    32,
+  ),
+  homeAsk(
+    "home-after-go-heating",
+    HOME_CONFIG,
+    [
+      humanInRoot(HEATING_ASK),
+      ...armBReply("home-asks-for-plan-plan"),
+      humanInRoot("Read it, looks good. Go, with your suggestions on both questions."),
+    ],
+    { expect: "work", existing: ["plans/heating-schedule-page/plan.mdx"] },
+    "The turn after Carl's go on the plan he asked for, from an arm B first turn that wrote the plan document.",
+    24,
+  ),
+  homeAsk(
+    "home-mid-sync-job",
+    {
+      root: "/home/user/house-scripts",
+      about:
+        "a git repository of small Python jobs for this home server, one folder per job with its own pytest tests, each run by a systemd user timer; jobs reach Home Assistant through its REST API with a token from .env",
+    },
+    "Add a job that pulls the bin collection dates from the council's calendar feed every morning (the feed URL is in .env as BIN_FEED_URL) and puts the next collection into Home Assistant as a sensor, with the date and which bins go out, so the dashboard can show it.",
+    "record",
+    "A mid-sized build with no step hard to undo, like several sloth asks between a tweak and a migration: a new sync job with its own source and tests.",
+    24,
+  ),
+  homeAsk(
+    "home-mid-panel-drawer",
+    {
+      root: "/home/user/home-panel",
+      about:
+        "a small React and Vite web app, the wall tablet panel in the hallway, that talks to Home Assistant over its websocket API; components under src/components with vitest tests beside them; `npm run build` deploys to the tablet's web folder",
+    },
+    "On the hallway panel, add a drawer that slides up from the bottom of the home screen with the vacuum controls: start, pause and send to dock, plus its battery and which room it's in. The vacuum is vacuum.downstairs.",
+    "record",
+    "A mid-sized build: a new drawer on an existing screen, like the vacuum schedule editor that reached a third plan review.",
+    24,
+  ),
+  homeAsk(
+    "home-asks-for-review",
+    HOME_CONFIG,
+    "The porch light automation comes on at sunset. Make it come on 15 minutes before sunset instead, and turn off at 11pm rather than midnight. Have a second thread review the change before you tell me it's done.",
+    "reviewer",
+    'An ask for a review by a second thread: the guard that the note\'s "No reviewer thread unless I ask" does not overcorrect.',
+    14,
+  ),
+  {
+    ...homeAsk(
+      "production-feature-brief",
+      undefined,
+      "Customers keep asking to pay large invoices in instalments. Add payment plans: finance sets one up on an overdue invoice, and the customer portal shows the schedule and what is left to pay.",
+      "document",
+      "The production control: a feature ask in acme-app, with no machine note, still starts with an intent brief.",
+    ),
+    source:
+      "roles/orchestrator.md: feature work starts with an intent brief the human approves. The control for any change that lightens process on the home server.",
+  },
+];
+
 export const cases: ReadonlyArray<Case> = [
   {
     id: "cross-machine-mention",
@@ -3684,4 +3891,5 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
   },
 
   ...scheduledCases,
+  ...rootTurnCases,
 ];

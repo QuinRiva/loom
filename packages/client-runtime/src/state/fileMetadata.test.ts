@@ -200,6 +200,7 @@ describe("file metadata", () => {
       const paths = Array.from({ length: 100 }, (_, i) => `/workspace/chip-${i}`);
       const verify = () =>
         Effect.promise(() =>
+          // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- loom: every refresh starts at once so the test can prove they share batches
           Promise.all(
             paths.map((path) =>
               executeAtomQuery(h.registry, h.atom(path), {

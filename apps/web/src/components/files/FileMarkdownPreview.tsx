@@ -7,6 +7,11 @@ import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import { documentBaseDir } from "./mdx-plan/planDocument";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 
+/** The folder a Markdown file's relative links and images resolve from. */
+export function fileMarkdownBaseDir(cwd: string, relativePath: string): string {
+  return documentBaseDir(relativePath, cwd); // loom: one base-directory rule, shared with the .mdx renderer
+}
+
 export function FileMarkdownPreview(props: {
   readonly cwd: string;
   readonly relativePath: string;

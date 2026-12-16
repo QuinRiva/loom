@@ -223,7 +223,7 @@ pi.on("session_start", (_event, ext) => {
       job.lostAt ??= fs.statSync(job.log, { throwIfNoEntry: false })?.mtimeMs ?? job.startedAt;
       job.reported = true;
       writeRecord(job);
-      pi.sendMessage({ customType: MESSAGE_TYPE, content: lostText(job), display: true }, { deliverAs: "nextTurn" });
+      pi.sendMessage({ customType: MESSAGE_TYPE, content: lostText(job), display: false }, { deliverAs: "nextTurn" });
     }
   } catch {
     // No jobs dir yet, or an unreadable record: nothing to report.
@@ -303,7 +303,7 @@ pi.registerTool({
       const summary = "Background job " + ending(job.exit) + ": " + job.command.replace(/\s+/g, " ").trim().slice(0, 160);
       report({ summary, outcome: exitCode === 0 ? "completed" : "failed" });
       job.woke = true;
-      pi.sendMessage({ customType: MESSAGE_TYPE, content: exitText(job), display: true }, { triggerTurn: true });
+      pi.sendMessage({ customType: MESSAGE_TYPE, content: exitText(job), display: false }, { triggerTurn: true });
     };
     child.on("exit", (exitCode, signal) => settle(exitCode, signal));
     child.on("error", (error) => settle(null, null, error?.message ?? String(error)));

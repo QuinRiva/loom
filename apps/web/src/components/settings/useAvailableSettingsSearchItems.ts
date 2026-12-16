@@ -1,6 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useMessages } from "gt-react";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
-import { useAtomValue } from "@effect/atom-react"; // loom: deploy row
 import { AuthEnvironmentMaintainScope } from "@t3tools/contracts";
 
 import { usePrimaryCloudLinkState } from "~/cloud/cloudLinkState";
@@ -11,6 +11,7 @@ import { deployableEnvironmentIdsAtom } from "~/loom/LoomDeployRow"; // loom: de
 import { desktopWslStateAtom } from "~/state/desktopWslState";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { usePeerLinkHosts } from "~/state/peerLinks";
+import { hasMcpFailuresAtom } from "~/state/presentation";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
@@ -28,11 +29,19 @@ export function useHasSecretProvidersEnvironment() {
   );
 }
 
-/** Any environment with the Labs MCP gateway on; gates the Tools page, nav and search. */
+/** Keep Tools reachable after removal so the user can turn an agent's server back on. */
 export function useHasMcpGatewayEnvironment() {
   const { environments } = useEnvironments();
-  return environments.some(
-    (environment) => environment.serverConfig?.settings.mcpGatewayEnabled === true,
+  const hasFailures = useAtomValue(hasMcpFailuresAtom);
+  return (
+    hasFailures ||
+    environments.some(
+      ({ serverConfig }) =>
+        serverConfig !== null &&
+        (serverConfig.settings.mcpGatewayEnabled ||
+          serverConfig.settings.disabledAgentMcpServers.length > 0 ||
+          Object.keys(serverConfig.settings.mcpServers).length > 0),
+    )
   );
 }
 

@@ -1,5 +1,5 @@
 // loom: file-wide, since the .mdx worker alias below also reads the pnpm store with node:fs.
-// @effect-diagnostics nodeBuiltinImport:off - Vite config runs at build time before any Effect runtime exists; it reads the pnpm store to alias a worker-unsafe dep.
+// oxlint-disable effecttsgo/node-builtin-import -- Vite config runs at build time before any Effect runtime exists; it reads the pnpm store to alias a worker-unsafe dep.
 import * as NodeZlib from "node:zlib";
 
 import { vite as gtCompiler } from "@generaltranslation/compiler";
@@ -23,6 +23,7 @@ import { cliTestFiles } from "../../scripts/lib/cli-test-files";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
+import { desktopFrontendPlugin } from "./vite/desktopFrontend";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
@@ -433,18 +434,13 @@ export default defineConfig(({ command, mode }) => {
       : pkg.version);
   return {
     run: {
-      tasks: {
-        // A local tsbuildinfo is leftover build state, not a typecheck input.
-        typecheck: {
-          command: "effect-tsgo tsrs --noEmit",
-          cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
-        },
-      },
+      tasks: {},
     },
     assetsInclude: ["**/*.wasm"],
     plugins: [
       bootstrapTitlePlugin(),
       devCompressionPlugin(),
+      desktopFrontendPlugin(),
       chunkCycleGuardPlugin(),
       dropUnreferencedAssetsPlugin(),
       wholeCjkFontsOnlyPlugin(),
@@ -510,6 +506,12 @@ export default defineConfig(({ command, mode }) => {
         "decode-named-character-reference": decodeNamedCharacterReferenceNode, // loom: .mdx worker
       },
       dedupe: ["react", "react-dom"],
+    },
+    // Dev transforms default to esnext, so Safari gets `using` it cannot parse.
+    // Mirror the build's baseline-widely-available list; Oxc lowers `using` for
+    // chrome111 (its compat data has no Safari entry, so safari16.4 alone won't).
+    oxc: {
+      target: ["chrome111", "edge111", "firefox114", "safari16.4", "ios16.4"],
     },
     experimental: {
       bundledDev,

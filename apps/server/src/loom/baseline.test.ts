@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- runs against a real git repo in a temp folder
 /**
  * The Loom turn baseline on a real git repo: two threads share a checkout and B edits between A's
  * runs, yet A's run-2 summary and diff exclude B's edit. A thread without a sidecar keeps

@@ -11,7 +11,7 @@ import { memo, type ReactNode, useEffect, useState } from "react";
 
 import { providerClients } from "~/components/settings/providerDriverMeta";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
-import { useSidebarVisibility } from "~/components/ui/sidebar";
+import { useSidebarVisibleIfProvided } from "~/components/ui/sidebar";
 import { accountHue } from "~/components/usage/UsageLimitsPooled";
 import { cn } from "~/lib/utils";
 import { environmentPresentations } from "~/state/presentation";
@@ -689,5 +689,5 @@ function SubscriptionMeterChipLive() {
  * sidebar open or closed.
  */
 export const SubscriptionMeterChip = memo(function SubscriptionMeterChip() {
-  return useSidebarVisibility() ? null : <SubscriptionMeterChipLive />;
+  return useSidebarVisibleIfProvided() ? null : <SubscriptionMeterChipLive />;
 });

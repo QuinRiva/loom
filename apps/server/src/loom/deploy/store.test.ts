@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - publish is tested against real git repositories.
+// oxlint-disable effecttsgo/node-builtin-import -- publish is tested against real git repositories.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

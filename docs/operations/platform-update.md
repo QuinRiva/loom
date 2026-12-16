@@ -330,7 +330,7 @@ EOF
 
 Never open `state.sqlite` and never restart the cockpit for this.
 
-**Repo gate**: `vp check` (0 errors), `vp run typecheck` (exit 0),
+**Repo gate**: `vp run check` (exit 0),
 `docs/upstream-sync/pull7-tools/unmarkedsweep.sh` clean, and
 `rg -n "<old slug>|<Old Name>" --glob '!patches/**' --glob '!**/*.test.*'`
 leaves only legacy catalogue entries, the Codex fallback chain and historical
@@ -382,8 +382,8 @@ Each of these cost real time in the last two rounds.
 - **New pi packages need license notices.** `@earendil-works/*` packages ship
   no LICENSE file, so each one pi adds (0.99 added `pi-codemode` and
   `pi-mcp`) fails the web build's license generation until it has a
-  `packageOverrides` entry in `third-party-licenses.config.json`. Neither
-  `vp check` nor typecheck catches it; the README's verification list does.
+  `packageOverrides` entry in `third-party-licenses.config.json`. `vp run check`
+  does not catch it; the README's verification list does.
 - **Presets are settings, not code.** A shipped, deployed rollover changes
   nothing a child runs on until the skill writes the live cockpit settings. Conversely, the edit is live
   in seconds — there is no "deploy" to hide behind if it is wrong.

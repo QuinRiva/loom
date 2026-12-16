@@ -209,7 +209,7 @@ pnpm install                                      # confirm every patch lands in
 `pnpm patch-commit` rewrites the `patchedDependencies` entry with single quotes
 and drops it above the `# loom:` comment — put the comment back on top and
 requote. It also re-spaces the `supportedArchitectures` arrays (`[ current, x64 ]`);
-restore those, then `vp check --fix` the YAML.
+restore those, then `vp fmt pnpm-workspace.yaml`.
 
 **Adding a patch without a version bump** is the same flow minus the pin
 moves: `pnpm patch … --ignore-existing --edit-dir <dir>` gives a pristine copy
@@ -251,7 +251,7 @@ tarball) so `infra/pi-patches/` applies to the new dist at zero offset, then:
   idle ping after a `turn_end` handler rebuilds the messages (0004) — see those
   sections for the free checks;
 - `pnpm install` is idempotent (lockfile unchanged on a second run), and
-  `vp check` / `vp run typecheck` pass;
+  `vp run check` passes;
 - every package pi pulls in has a license notice: `generateThirdPartyLicenseManifest`
   (`scripts/lib/third-party-licenses.ts`) over the web, server and desktop
   manifests succeeds. A new `@earendil-works/*` package has no LICENSE file and

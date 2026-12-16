@@ -4,7 +4,7 @@
  * `T3CODE_HOME` (inside T3 Code that is the live install). A home a live server holds is refused.
  */
 // Dev-only fixture tooling (not shipped); see seedWorkstream.ts.
-// @effect-diagnostics nodeBuiltinImport:off globalErrorInEffectFailure:off
+// oxlint-disable effecttsgo/global-error-in-effect-failure
 import * as NodeUtil from "node:util";
 
 import * as Effect from "effect/Effect";

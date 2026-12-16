@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off
 /**
  * `pi update --self` must never run against the pi bundled with Loom: it would
  * replace the patched copy in node_modules (or update some other install). No
@@ -12,7 +11,7 @@ import * as Effect from "effect/Effect";
 import { ChildProcessSpawner } from "effect/process";
 
 import { resolveBundledPiCliPath, resolveLoomPiBinaryPath } from "./bundledPi.loom.ts";
-import { UPDATE as PI_UPDATE } from "./driver.ts";
+import { PiMaintenanceResolver as PI_UPDATE } from "./maintenance.ts";
 import { resolveProviderMaintenanceCapabilitiesEffect } from "@t3tools/provider-core/server/maintenanceResolver";
 
 const noSpawn = ChildProcessSpawner.make(() =>

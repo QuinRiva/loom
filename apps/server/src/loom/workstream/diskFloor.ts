@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - free disk space needs statfs, which FileSystem lacks.
+// oxlint-disable effecttsgo/node-builtin-import -- free disk space needs statfs, which FileSystem lacks.
 /**
  * The disk room an isolated checkout needs (sub-thread-diffs-and-isolation plan §4): checked at
  * spawn, at launch, and wherever a missing checkout is made again. Kept apart from

@@ -3,7 +3,7 @@
  * picks the mode: `steered` wakes queue after the active turn (upstream steers them in), `fyi` wakes
  * start only if idle. The message id derives from the command id, so a retry lands as the same message.
  */
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a pure, synchronous digest; Effect's Crypto is effectful.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a pure, synchronous digest; Effect's Crypto is effectful.
 import * as NodeCrypto from "node:crypto";
 
 import {

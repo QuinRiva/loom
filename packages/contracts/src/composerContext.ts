@@ -45,7 +45,7 @@ const KNOWN_KIND_PATTERN = new RegExp(`^(?!(?:${COMPOSER_CONTEXT_KINDS.join("|")
 export const COMPOSER_CONTEXT_LABEL_MAX_CHARS = 200;
 export const COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS = 64_000;
 const COMPOSER_CONTEXT_ELEMENT_HTML_MAX_CHARS = 8_000;
-const COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS = 8_000;
+export const COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS = 8_000;
 export const COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS = 16_000;
 export const COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS = 32_000;
 export const COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS = 8_000;
@@ -53,6 +53,8 @@ export const COMPOSER_CONTEXT_PAGE_URL_MAX_CHARS = 2_048;
 export const COMPOSER_CONTEXT_PAGE_TITLE_MAX_CHARS = 2_048;
 export const COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS = 2_048;
 export const COMPOSER_CONTEXT_TAG_NAME_MAX_CHARS = 255;
+export const COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX = 50;
+export const COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX = 200;
 
 export const ComposerContextId = TrimmedNonEmptyString.check(
   Schema.isMaxLength(CONTEXT_ID_MAX_CHARS),
@@ -169,13 +171,21 @@ export const PreviewAnnotationContextRecord = Schema.Struct({
   pageTitle: PageTitle,
   comment: BoundedString(COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS),
   targetSummary: ShortString,
-  styleChanges: Schema.Array(ShortString).check(Schema.isMaxLength(200)),
+  styleChanges: Schema.Array(ShortString).check(
+    Schema.isMaxLength(COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX),
+  ),
   // loom: optional record fields are exact-optional (`optionalKey`) throughout
   // this file. Records encode into `Schema.Unknown`, whose JSON check rejects an
   // explicit `undefined` and fails the whole send, so producers must omit an
   // absent key; the type now enforces that.
-  elements: Schema.optionalKey(Schema.Array(ElementContextDetails).check(Schema.isMaxLength(50))),
-  elementIds: Schema.optionalKey(Schema.Array(ShortString).check(Schema.isMaxLength(50))),
+  elements: Schema.optionalKey(
+    Schema.Array(ElementContextDetails).check(
+      Schema.isMaxLength(COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX),
+    ),
+  ),
+  elementIds: Schema.optionalKey(
+    Schema.Array(ShortString).check(Schema.isMaxLength(COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX)),
+  ),
   regionCount: Schema.optionalKey(NonNegativeInt),
   strokeCount: Schema.optionalKey(NonNegativeInt),
   styleChangeDetails: Schema.optionalKey(
@@ -187,7 +197,7 @@ export const PreviewAnnotationContextRecord = Schema.Struct({
         previousValue: BoundedString(COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS),
         value: BoundedString(COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS),
       }),
-    ).check(Schema.isMaxLength(200)),
+    ).check(Schema.isMaxLength(COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX)),
   ),
   screenshotContextId: Schema.optionalKey(ComposerContextId),
 });
@@ -196,7 +206,7 @@ export type PreviewAnnotationContextRecord = typeof PreviewAnnotationContextReco
 export const ReviewCommentContextRecord = Schema.Struct({
   ...recordBase,
   kind: Schema.Literal("review-comment"),
-  sectionId: Schema.NonEmptyString.check(Schema.isMaxLength(255)),
+  sectionId: Schema.NonEmptyString.check(Schema.isMaxLength(4_096)),
   sectionTitle: ShortString,
   filePath: Schema.NonEmptyString.check(Schema.isMaxLength(2_048)),
   startIndex: NonNegativeInt,

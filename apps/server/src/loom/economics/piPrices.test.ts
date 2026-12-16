@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- reads pi-coding-agent's package.json, which its exports map hides.
+// oxlint-disable effecttsgo/node-builtin-import -- reads pi-coding-agent's package.json, which its exports map hides.
 import * as NodeFS from "node:fs";
 
 import { PI_AI_VERSION } from "@earendil-works/pi-ai/utils/version";

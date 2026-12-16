@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- writes the run manifest under the home directory
 /**
  * `/retro`: a FRESH visible `retro-reviewer` root over the source's whole workstream, not a fork,
  * so it starts at once even mid-turn and carries none of the transcript. The server first writes
@@ -316,7 +316,7 @@ export const launchRetro = Effect.fn("retroDraft.launchRetro")(
     };
     yield* fileSystem.writeFileString(
       NodePath.join(runDir, "manifest.json"),
-      // @effect-diagnostics-next-line globalJsonInEffect:off -- a plain record, pretty-printed for the scanner and a human.
+      // oxlint-disable-next-line effecttsgo/global-json-in-effect -- a plain record, pretty-printed for the scanner and a human.
       `${JSON.stringify(manifest, null, 2)}\n`,
     );
 

@@ -138,9 +138,7 @@ export function useLoomChangeMarks({
   const changedOnly = useReviewBaselineStore((state) => state.changedOnly);
   const fetchedStatuses = useFetchedStatuses();
   const ignoreWhitespace = useClientSettings((settings) => settings.diffIgnoreWhitespace);
-  const selection = useDiffPanelStore((state) =>
-    selectThreadDiffPanelSelection(state.byThreadKey, threadRef),
-  );
+  const selection = useDiffPanelStore((state) => selectThreadDiffPanelSelection(state, threadRef));
   const intervals = useLoomReviewIntervals(enabled ? threadRef : null);
   const hasIntervals = (intervals.data?.intervals.length ?? 0) > 0;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- seeds the live interval into the review store once intervals load, never over a user's choice

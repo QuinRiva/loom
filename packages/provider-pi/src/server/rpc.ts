@@ -93,6 +93,8 @@ export interface PiRpcSpawnOptions {
   readonly env: NodeJS.ProcessEnv;
   /** loom: claims a record before the events queue (true keeps it out), for replies the pump awaits. */
   readonly loomRouteRecord?: (record: PiRpcRecord) => Effect.Effect<boolean>;
+  /** Puts the running Pi in its agent scope, where the platform can only do that after spawn. */
+  readonly hold?: ((pid: number) => Effect.Effect<void>) | undefined;
 }
 
 export interface PiRpcConnection {
@@ -297,6 +299,7 @@ export const makePiRpcConnection = Effect.fnUntraced(function* (options: PiRpcSp
 
   // Register teardown immediately after spawn so interrupted setup cannot leak a detached process.
   yield* Scope.addFinalizer(scope, terminateProcess.pipe(Effect.ignore, Effect.uninterruptible));
+  if (options.hold !== undefined) yield* options.hold(Number(child.pid));
 
   const pendingRequests = new Map<string, PendingPiRequest>();
   const events = yield* Queue.unbounded<PiRpcRecord, PiRpcError>();

@@ -456,6 +456,10 @@ const stampHandoffOrigin = Effect.fn("loomProjection.stampHandoffOrigin")(functi
   yield* writeWorkstream(sql, { ...destination, handoffOrigin, updatedAt: at });
 });
 
+/** Whether `applyLoomProjectionEvent` reads or writes anything for `event`. */
+export const touchesLoomProjection = (event: OrchestrationV2DomainEvent) =>
+  MIRRORED_THREAD_EVENTS.has(event.type) || isLoomDomainEvent(event);
+
 /**
  * Fold one V2 domain event into Loom's tables. Every upstream event other than
  * the four mirrored ones returns at once.

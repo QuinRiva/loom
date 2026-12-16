@@ -17,7 +17,7 @@ import {
 } from "~/components/chat/usePathExistence";
 import { useTheme } from "~/hooks/useTheme";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import { resolveInlineCodeFileLinkMeta, type MarkdownFileLinkMeta } from "~/markdown-links";
 import { basenameOfPath } from "~/pierre-icons";
@@ -45,6 +45,7 @@ export type FileLinkChipRenderer = (
   copyMarkdown: string,
   spoken: boolean,
   mediaSource?: string,
+  linkLabel?: ReactNode,
 ) => ReactNode;
 
 const MISSING_CHIP_CLASS_NAME =
@@ -64,30 +65,32 @@ function MissingFileChip(props: {
     if (environmentId !== null) revalidatePathExistence(environmentId, meta.filePath);
   };
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <ContextChip
-            kind="mention"
-            className={cn(MISSING_CHIP_CLASS_NAME, "select-text")}
-            data-markdown-copy={props.copyMarkdown}
-            data-file-missing="true"
-            aria-label={`${props.meta.basename}: ${MISSING_CHIP_TITLE}`}
-            onPointerEnter={recheck}
-          >
-            <FileTagChipContent
-              path={props.meta.filePath}
-              label={`${props.meta.basename} · missing?`}
-              theme={resolvedTheme}
-            />
-          </ContextChip>
-        }
-      />
-      <TooltipPopup side="top" className="max-w-[min(40rem,calc(100vw-2rem))]">
-        <div className="font-mono leading-tight wrap-anywhere">{props.meta.targetPath}</div>
-        <div className="mt-0.5">{MISSING_CHIP_TITLE}</div>
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      side="top"
+      className="max-w-[min(40rem,calc(100vw-2rem))]"
+      label={
+        <>
+          <div className="font-mono leading-tight wrap-anywhere">{props.meta.targetPath}</div>
+          <div className="mt-0.5">{MISSING_CHIP_TITLE}</div>
+        </>
+      }
+      render={
+        <ContextChip
+          kind="mention"
+          className={cn(MISSING_CHIP_CLASS_NAME, "select-text")}
+          data-markdown-copy={props.copyMarkdown}
+          data-file-missing="true"
+          aria-label={`${props.meta.basename}: ${MISSING_CHIP_TITLE}`}
+          onPointerEnter={recheck}
+        >
+          <FileTagChipContent
+            path={props.meta.filePath}
+            label={`${props.meta.basename} · missing?`}
+            theme={resolvedTheme}
+          />
+        </ContextChip>
+      }
+    />
   );
 }
 
@@ -138,6 +141,7 @@ function VerifiedFileChip(props: {
   copyMarkdown: string;
   spoken: boolean;
   mediaSource?: string | undefined;
+  linkLabel?: ReactNode;
   renderChip: FileLinkChipRenderer;
 }) {
   const paths = upstreamResolvesAtOpen(props.meta, props.cwd) ? [] : [props.meta.filePath];
@@ -149,7 +153,13 @@ function VerifiedFileChip(props: {
       copyMarkdown={props.copyMarkdown}
     />
   ) : (
-    props.renderChip(props.meta, props.copyMarkdown, props.spoken, props.mediaSource)
+    props.renderChip(
+      props.meta,
+      props.copyMarkdown,
+      props.spoken,
+      props.mediaSource,
+      props.linkLabel,
+    )
   );
 }
 
@@ -163,7 +173,7 @@ export function makeVerifiedFileLinkChip(input: {
   renderChip: FileLinkChipRenderer;
 }): FileLinkChipRenderer {
   const { environmentId, cwd, renderChip } = input;
-  return (fileLinkMeta, copyMarkdown, spoken, mediaSource) => (
+  return (fileLinkMeta, copyMarkdown, spoken, mediaSource, linkLabel) => (
     <VerifiedFileChip
       environmentId={environmentId}
       cwd={cwd}
@@ -171,6 +181,7 @@ export function makeVerifiedFileLinkChip(input: {
       copyMarkdown={copyMarkdown}
       spoken={spoken}
       mediaSource={mediaSource}
+      linkLabel={linkLabel}
       renderChip={renderChip}
     />
   );
@@ -364,51 +375,47 @@ export function ThreadLinkChip({
   const shell = useThreadShell(ref);
   if (ref === null) {
     return (
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <ContextChip
-              kind="neutral"
-              className="cursor-help text-info-foreground opacity-70"
-              aria-label={`${label}: ${UNSCOPED_THREAD_CHIP_TITLE}`}
-            />
-          }
-        >
-          <ThreadTagChipContent label={label} />
-        </TooltipTrigger>
-        <TooltipPopup side="top" className="max-w-[min(30rem,calc(100vw-2rem))]">
-          {UNSCOPED_THREAD_CHIP_TITLE}
-        </TooltipPopup>
-      </Tooltip>
+      <SharedTooltipTrigger
+        side="top"
+        className="max-w-[min(30rem,calc(100vw-2rem))]"
+        label={UNSCOPED_THREAD_CHIP_TITLE}
+        render={
+          <ContextChip
+            kind="neutral"
+            className="cursor-help text-info-foreground opacity-70"
+            aria-label={`${label}: ${UNSCOPED_THREAD_CHIP_TITLE}`}
+          />
+        }
+      >
+        <ThreadTagChipContent label={label} />
+      </SharedTooltipTrigger>
     );
   }
   // The tooltip carries the thread's OWN title: the chip's label is whatever the
   // author wrote, which is often not what the thread is called.
   const tooltip = shell?.title ?? UNLOADED_THREAD_CHIP_TITLE;
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <ContextChip
-            // The app's link colour, as a prose thread mention: the glyph takes it too.
-            kind="neutral"
-            render={<button type="button" />}
-            aria-label={shell ? `Open ${shell.title}` : `Open ${label}`}
-            className={cn("text-info-foreground hover:underline", shell === null && "opacity-70")}
-            onClick={() =>
-              void navigate({
-                to: "/$environmentId/$threadId",
-                params: buildThreadRouteParams(ref),
-              })
-            }
-          />
-        }
-      >
-        <ThreadTagChipContent label={label} />
-      </TooltipTrigger>
-      <TooltipPopup side="top" className="max-w-[min(30rem,calc(100vw-2rem))]">
-        {tooltip}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger
+      side="top"
+      className="max-w-[min(30rem,calc(100vw-2rem))]"
+      label={tooltip}
+      render={
+        <ContextChip
+          // The app's link colour, as a prose thread mention: the glyph takes it too.
+          kind="neutral"
+          render={<button type="button" />}
+          aria-label={shell ? `Open ${shell.title}` : `Open ${label}`}
+          className={cn("text-info-foreground hover:underline", shell === null && "opacity-70")}
+          onClick={() =>
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: buildThreadRouteParams(ref),
+            })
+          }
+        />
+      }
+    >
+      <ThreadTagChipContent label={label} />
+    </SharedTooltipTrigger>
   );
 }

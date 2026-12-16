@@ -4,7 +4,7 @@ Loom is a fork of T3 Code, a GUI for coding agents: a Node WebSocket server wrap
 
 ## Task Completion Requirements (loom)
 
-- `vp check` and `vp run typecheck` must pass before considering tasks completed.
+- `vp run check` must pass before considering tasks completed: format, lint, type errors and the Effect rules in one pass. Plain `vp check` and `vp lint` stop with "Unknown plugin: 'effecttsgo'".
   - If changing native mobile code, `vp run lint:mobile` must also pass.
 - Use `vp test` for the built-in Vite+ test command and `vp run test` when you specifically need the `test` package script.
 - Pass test paths directly (`vp test run <path>` / `vpr test <path>`), never after `--`: `vpr test -- <dir>` turns the path into passthrough and runs the whole suite.
@@ -41,7 +41,7 @@ migrations on existing databases). Rationale and the reconciliation design are i
 
 ## Loom UI state conventions
 
-Loom UI state belongs to one of four tiers, and automatic surface openers must _seed_ state without ever _overriding_ a user's persisted choice. Before adding client UI state, classify it against [`docs/architecture/loom-ui-state-tiers.md`](docs/architecture/loom-ui-state-tiers.md) (tier table, seed-not-override write policy, the retained plan-auto-open exception, and the orphan-key note).
+Loom UI state belongs to one of four tiers, and automatic surface openers must _seed_ state without ever _overriding_ a user's persisted choice. Before adding client UI state, classify it against [`docs/architecture/loom-ui-state-tiers.md`](docs/architecture/loom-ui-state-tiers.md) (tier table, seed-not-override write policy, and the orphan-key note).
 
 ## Live frontend verification
 
@@ -90,7 +90,7 @@ HTML artefact.
 ## The three ways to hurt yourself
 
 1. **Killing by pattern.** Never `pkill -f`, `pgrep | kill`, or `kill` a PID you found by matching a name, path, or worktree string. This machine runs other threads' dev servers and tool shells at once, and a tool shell's argv is the whole command it runs, so a loose pattern matches their work too. <!-- loom: pgrep-self-match --> Loom runs any bash call that names `pgrep` or `pkill` base64-encoded, so the pattern no longer matches your own tool shell, but it still matches everyone else's processes. Kill only a PID you captured at spawn, or the owner of your port from `ss -H -ltnp` after confirming `/proc/<pid>/cwd` is your worktree.
-2. **Writing to the live install.** <!-- loom: live cockpit database --> The live database is `$T3CODE_HOME/userdata/statev2.sqlite` (on the cockpit VM `~/.t3/cockpit/userdata/statev2.sqlite`, over 10 GB, in WAL mode and written to while you work; `state.sqlite` beside it is the frozen pre-V2 database). Query it in place, read-only, which is cheap and safe: `sqlite3 "file:$T3CODE_HOME/userdata/statev2.sqlite?mode=ro" "…"`. Never use `immutable=1` (it ignores the WAL and reads stale data), never open it read-write, never start a server against it, never clean it up.
+2. **Writing to the live install.** <!-- loom: live cockpit database --> The live database is `$T3CODE_HOME/userdata/statev2.sqlite` (on the cockpit VM `~/.t3/cockpit/userdata/statev2.sqlite`, several GB, in WAL mode and written to while you work; `state.sqlite` beside it is the frozen pre-V2 database). Query it in place, read-only, which is cheap and safe: `sqlite3 "file:$T3CODE_HOME/userdata/statev2.sqlite?mode=ro" "…"`. Never use `immutable=1` (it ignores the WAL and reads stale data), never open it read-write, never start a server against it, never clean it up.
 
    Do not copy the whole file. For a dev instance use `vp run migrate-dev-db` (see Test data; `--root <thread>` keeps one workstream tree). For analysis, query in place, or `ATTACH 'file:…?mode=ro'` (`file:` is required: without it sqlite creates a stray empty file beside the live database) and `CREATE TABLE … AS SELECT` only the rows you need. Only a migration test needs a full copy: `sqlite3 -readonly <live> "VACUUM INTO '<dest>'"`, run in the background and deleted afterwards. Never `.backup` (it restarts on every server write and never finishes) and never `cp` (a torn copy).
 
@@ -133,9 +133,9 @@ An empty database is a bad test. Seed your worktree's `.t3` with a copy of real 
 
 ## Verifying
 
-- Before you push, run `vp run check:changed`. It runs CI's fast checks for changed files: format, lint, knip, typecheck of affected packages and dependents, tests beside changes, and the cross-file checks those miss. CI still runs the full test suites.
-- Smallest proof that the change works: `vp test run <files>` for the tests you touched (add `-t "<name>"` for big files), targeted lint and typecheck for the scope you changed, then the completion gates above.
-- Use `vp run typecheck`; it caches per package. Each package runs `effect-tsgo tsrs --noEmit`, the Rust TypeScript 7 checker with Effect's diagnostics built in. There is no `typescript` package to run.
+- Before you push, run `vp run check:changed`. It runs CI's fast checks for changed files: format, knip, lint and type check of the affected packages and their dependents, tests beside changes, and the cross-file checks those miss. CI still runs the full test suites.
+- Smallest proof that the change works: `vp test run <files>` for the tests you touched (add `-t "<name>"` for big files), `vp run check <paths>` for the scope you changed, then the completion gates above.
+- `vp run check` runs through `effect-tsgo vp`, which loads the Effect build of Oxlint; its type-aware pass reports type errors and the Effect rules (`effecttsgo/*`) with the lint rules. It is not cached, so pass paths while iterating. There is no `typescript` package to run.
 - Run `node -e` snippets from `apps/server` or the owning package. `effect` does not resolve from the repo root.
 - Test meaningful logic or observable behaviour. Do not render components to static markup to assert props or attributes, or add tests that merely assert callback wiring or mirror the implementation.
 - Backend behaviour changes ship with focused tests for that behaviour.

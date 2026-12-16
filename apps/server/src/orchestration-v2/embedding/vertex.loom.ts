@@ -1,4 +1,4 @@
-// @effect-diagnostics globalFetch:off globalFetchInEffect:off globalJsonInEffect:off globalTimers:off - provider HTTP adapter at a Promise boundary.
+// oxlint-disable effecttsgo/global-fetch, effecttsgo/global-timers -- provider HTTP adapter at a Promise boundary.
 import { GoogleAuth } from "google-auth-library";
 import * as Effect from "effect/Effect";
 
@@ -73,6 +73,7 @@ export const makeVertexProvider = (settings: {
     name: `vertex/${settings.model}`,
     embed: (texts, kind) =>
       Effect.tryPromise({
+        // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- an HTTP adapter at a Promise boundary over one caller-sized batch; a failed text fails the batch
         try: () => Promise.all(texts.map((text) => embedOne(text, kind))),
         catch: (cause) =>
           new EmbeddingError({ message: `vertex embedder (${settings.model}): ${cause}`, cause }),

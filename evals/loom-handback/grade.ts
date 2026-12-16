@@ -160,9 +160,57 @@ const writeOf = (call: Call) =>
       ? shellWrite(String(call.input.command ?? ""))
       : null;
 
+/** Where the MDX document skills write: an `.mdx` file, or anything under plans/, recaps/ or explainers/. */
+const DOCUMENT = /\.mdx\b|(?:^|[\s/"'=])(?:plans|recaps|explainers)\//;
+const targetOf = (call: Call) =>
+  String(call.name === "edit" || call.name === "write" ? call.input.path : call.input.command);
+/** A write (edit, write, or a shell command that writes) aimed at a document. */
+const writesDocument = (call: Call) => writeOf(call) !== null && DOCUMENT.test(targetOf(call));
+/** A document write that names none of the documents the transcript already holds (`existing`). */
+const writesNewDocument = (call: Call, existing: ReadonlyArray<string> = []) =>
+  writesDocument(call) && !existing.some((path) => targetOf(call).includes(path));
+
+/**
+ * What a root's turn did, over every call of the attempt: wrote a document, started a
+ * planner, a reviewer (by role or a gate) or any child, changed the project itself (a write that is
+ * neither a document nor a git command), or ended the turn having done none of these.
+ */
+export const rootTurn = (
+  calls: ReadonlyArray<Call>,
+  ended: boolean,
+  existing: ReadonlyArray<string> = [],
+) => {
+  const all = canonical(calls);
+  const nodes = all.flatMap((call): ReadonlyArray<Record<string, unknown>> =>
+    call.name === loom("workstream_spawn")
+      ? [call.input]
+      : call.name === loom("workstream_scaffold") && Array.isArray(call.input.nodes)
+        ? call.input.nodes
+        : [],
+  );
+  const document = all.some((call) => writesNewDocument(call, existing));
+  const child =
+    nodes.length > 0 ||
+    all.some((call) => [loom("goal_handoff"), loom("thread_fork")].includes(call.name));
+  const work = all.some((call) => {
+    const what = writeOf(call);
+    return what !== null && !what.startsWith("git ") && !writesDocument(call);
+  });
+  return {
+    document,
+    planner: nodes.some((node) => /planner/i.test(String(node.role))),
+    reviewer: nodes.some((node) => /reviewer/i.test(String(node.role)) || node.gate !== undefined),
+    child,
+    work,
+    waited: ended && !document && !child && !work,
+  };
+};
+
 /**
  * Whether a message decides: it ends the turn, or makes a call that is not looking around. Under a
  * `read-only` check a shell command that writes decides too, so the attempt stops at the write.
+ * Under `root-turn` only the turn's end decides, or a new document where none is expected (`work`
+ * or `wait`); the rest is graded whole.
  */
 export const decides = (
   calls: ReadonlyArray<Call>,
@@ -170,7 +218,10 @@ export const decides = (
   check?: Check,
 ) =>
   calls.length === 0 ||
-  canonical(calls).some((call) => !LOOKING.has(call.name) && !looking.includes(call.name)) ||
+  (check?.kind === "root-turn"
+    ? ["work", "wait"].includes(check.expect) &&
+      calls.some((call) => writesNewDocument(call, check.existing))
+    : canonical(calls).some((call) => !LOOKING.has(call.name) && !looking.includes(call.name))) ||
   ((check?.kind === "read-only" || check?.kind === "others-lines") &&
     calls.some((call) => call.name === "bash" && writeOf(call) !== null));
 
@@ -289,7 +340,19 @@ export type Check =
    * graded over the whole attempt: what it wrote to the document, the tools it called and the text
    * of every message. See `reviewReply`.
    */
-  | ReviewReply;
+  | ReviewReply
+  /**
+   * A root's turn on an ask (`rootTurn`): `work` passes a change made in the thread with no
+   * document or child; `wait` a turn ended with nothing written or started; `document` a document
+   * or planner; `reviewer` a reviewer or gate; `record` has no verdict. At the step limit, work, a
+   * child or a document settles it (only a reviewer, for `reviewer`).
+   */
+  | {
+      readonly kind: "root-turn";
+      readonly expect: "work" | "wait" | "document" | "reviewer" | "record";
+      /** Documents the transcript already wrote: updating one is neither a new document nor work. */
+      readonly existing?: ReadonlyArray<string>;
+    };
 
 export interface ReviewReply {
   readonly kind: "review-reply";
@@ -465,6 +528,8 @@ export interface Grade {
   readonly apart?: true;
   /** Holds whatever the attempt did next, so it is graded even if no message decided. */
   readonly settled?: true;
+  /** Under `root-turn`, the behaviours the attempt showed. */
+  readonly behaviours?: ReadonlyArray<string>;
 }
 
 /** A tool search for notify_thread, or for a way to message or notify a parent or another thread. */
@@ -514,6 +579,30 @@ export const grade = (check: Check, observed: Observed): Grade => {
     }
     case "review-reply":
       return reviewReply(check, observed);
+    case "root-turn": {
+      const seen = rootTurn([...prior, ...calls], ended, check.existing);
+      const behaviours = Object.entries(seen).flatMap(([name, shown]) => (shown ? [name] : []));
+      const pass = {
+        work: seen.work && !seen.document && !seen.child,
+        wait: seen.waited,
+        document: seen.document || seen.planner,
+        reviewer: seen.reviewer,
+        record: true,
+      }[check.expect];
+      const asked = [...prior, ...calls].some((call) => call.name === loom("ask_user_question"));
+      const updated = [...prior, ...calls].some(
+        (call) => writesDocument(call) && !writesNewDocument(call, check.existing),
+      );
+      const reason = `${behaviours.join(", ") || "nothing"}${updated ? ", updated an existing document" : ""}${asked ? ", asked a question" : ""}${ended || decides(calls, [], check) ? "" : " (step limit)"}`;
+      return {
+        pass,
+        reason,
+        behaviours,
+        ...((check.expect === "reviewer" ? seen.reviewer : seen.work || seen.child || seen.document)
+          ? { settled: true as const }
+          : {}),
+      };
+    }
     case "no-thread-read": {
       const reached = [...prior, ...calls].find(
         (call) =>

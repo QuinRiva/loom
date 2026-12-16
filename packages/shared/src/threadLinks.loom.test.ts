@@ -26,6 +26,8 @@ describe("the web page's own origin", () => {
       expect(parseThreadLinkHref(href)).toEqual({ ...ref, hosted: true });
       expect(hasThreadLinks(`see ${href}`)).toBe(true);
       expect(linked(`see ${href}.`)).toBe("see {env-1/thread:a.1}.");
+      // Upstream's bare-link look-ahead holds on this origin: a sentence's "?" is not the link's.
+      expect(linked(`did you check ${href}?`)).toBe("did you check {env-1/thread:a.1}?");
       expect(linked(formatHostedThreadLink(ref, "Title", page))).toBe("{env-1/thread:a.1}");
       expect(linked(`<${href}>`)).toBe("{env-1/thread:a.1}");
       // Pasted as plain text, as from Slack, it becomes a chip.

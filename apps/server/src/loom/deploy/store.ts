@@ -1,7 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalTimers:off
-// @effect-diagnostics globalDate:off
-// @effect-diagnostics globalFetch:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date, effecttsgo/global-fetch -- the release store runs from source before any bundle, on Node built-ins and fetch
 // The release store Loom deploys from (plans/loom-deploy-redesign §3, §7). Node built-ins and
 // upstream's protocol module only: the runner and the command run from source, before any bundle.
 import * as NodeChildProcess from "node:child_process";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a pure path derivation, no service needed.
+// oxlint-disable effecttsgo/node-builtin-import -- a pure path derivation, no service needed.
 /**
  * Loom's durable directories under the server's state dir, derived here so upstream's `config.ts`
  * stays untouched. The names are V1's exactly, so the importer finds existing reports, briefs and

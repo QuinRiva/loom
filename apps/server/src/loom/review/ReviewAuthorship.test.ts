@@ -3,7 +3,7 @@
  * naming table (plans/diff-author-query/plan.mdx §3): each changed line is given the commit and
  * thread that wrote it, or none.
  */
-// @effect-diagnostics nodeBuiltinImport:off -- the fixture repo is built with plain git and fs
+// oxlint-disable effecttsgo/node-builtin-import -- the fixture repo is built with plain git and fs
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -35,8 +35,7 @@ import {
 } from "../testkit/loomOrchestratorLayer.ts";
 import * as ReviewAuthorship from "./ReviewAuthorship.ts";
 
-// The agent git shim adds this session's own trailer when LOOM_THREAD_ID is set; clear it.
-const GIT_ENV = { ...process.env, LOOM_THREAD_ID: "", GIT_COMMITTER_NAME: "t" };
+const GIT_ENV = { ...process.env, GIT_COMMITTER_NAME: "t" };
 const git = (cwd: string, ...args: ReadonlyArray<string>) =>
   NodeChildProcess.execFileSync("git", args, { cwd, encoding: "utf8", env: GIT_ENV }).trim();
 const write = (cwd: string, file: string, lines: ReadonlyArray<string>) =>

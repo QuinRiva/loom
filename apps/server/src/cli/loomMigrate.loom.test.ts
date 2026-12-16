@@ -4,7 +4,7 @@
  * and verified; the uncommitted work arrives as the branch's WIP commit. Export refuses a tree with
  * a running run, and import refuses ids that are already present.
  */
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration uses temporary homes, git and node:sqlite.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration uses temporary homes, git and node:sqlite.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -18,6 +18,7 @@ import { ThreadId } from "@t3tools/contracts";
 import * as NetService from "@t3tools/shared/Net";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import { Command } from "effect/cli";
 
@@ -26,7 +27,9 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 
 const runCli = (args: ReadonlyArray<string>) =>
   Command.runWith(cli, { version: "0.0.0" })(args).pipe(
-    Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer)),
+    Effect.provide(
+      Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, FetchHttpClient.layer),
+    ),
   );
 
 const git = (cwd: string, ...args: ReadonlyArray<string>) =>

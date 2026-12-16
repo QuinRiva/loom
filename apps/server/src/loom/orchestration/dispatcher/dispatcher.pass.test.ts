@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - brief and report fixtures are written synchronously at module load.
+// oxlint-disable effecttsgo/node-builtin-import -- brief and report fixtures are written synchronously at module load.
 /**
  * The dispatcher pass on the real orchestrator, sink, SQL projection and
  * receipts (Phase 2's testkit): promotion (smoke steps 1–2), the forkFrom

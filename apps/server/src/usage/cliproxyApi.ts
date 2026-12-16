@@ -655,6 +655,7 @@ export const makeCliproxyApi = Effect.gen(function* () {
     const file = yield* management(hub, `auth-files/download?name=${encodeURIComponent(id)}`).pipe(
       Effect.flatMap(decodeDownloadedAuthFile),
       Effect.mapError(
+        // oxlint-disable-next-line t3code/require-error-cause -- loom: RPC wire error with no cause field; clients show only this detail
         () => new UsageLimitSourceError({ detail: "The hub could not return an auth file." }),
       ),
     );

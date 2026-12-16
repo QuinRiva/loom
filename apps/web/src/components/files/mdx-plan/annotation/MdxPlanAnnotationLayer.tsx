@@ -1283,7 +1283,10 @@ function AnnotationComposer({
   useEffect(() => {
     const onPointerDown = () => onDismiss();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onDismiss();
+      if (event.key === "Escape") {
+        event.preventDefault(); // Escape also stops a running turn unless consumed (DL-3527)
+        onDismiss();
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);

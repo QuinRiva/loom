@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - the background-jobs cases run real processes on the wall clock.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- the background-jobs cases run real processes on the wall clock.
 // Loom's extension parts (plan track 3c, seam 3), each built exactly as 3a's assembler
 // wraps it — `(pi, ctx) => { <source> }` — and driven through a stub pi. The search-guard
 // cases are quarantine's searchGuardExtension.test.ts, unchanged but for the loader.

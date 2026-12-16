@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - migrations run with SqlClient only; report files are read synchronously.
+// oxlint-disable effecttsgo/node-builtin-import -- migrations run with SqlClient only; report files are read synchronously.
 // oxlint-disable-next-line t3code/no-low-value-comments -- the rowid encoding is a contract ThreadSearch.loom.ts decodes
 /**
  * `loom_thread_search` (FTS5, one row per text unit) and `loom_thread_embeddings` (one vector

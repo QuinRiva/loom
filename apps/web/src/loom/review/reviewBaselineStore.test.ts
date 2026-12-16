@@ -29,6 +29,7 @@ describe("diffPanelStore v5 migration", () => {
       byThreadKey: { b: turn, c: { kind: "branch", baseRef: "origin/main" } },
       branchBaseRefByThreadKey: { c: "origin/main" },
       gitRepositoryPathByThreadKey: { b: "/repo/nested" },
+      defaultScope: "branch",
     });
   });
 
@@ -37,6 +38,7 @@ describe("diffPanelStore v5 migration", () => {
       byThreadKey: {},
       branchBaseRefByThreadKey: {},
       gitRepositoryPathByThreadKey: {},
+      defaultScope: "branch",
     });
   });
 });

@@ -86,7 +86,7 @@ const linkedOrLocal = (
 const namesOnly = (names: ReadonlyArray<PeerLinkName>) =>
   Layer.mergeAll(
     Layer.mock(PeerLinks.PeerLinks)({
-      enabled: Effect.succeed(true),
+      disabled: undefined,
       names: Effect.succeed(names),
     }),
     Layer.mock(PeerMcpClient.PeerMcpClient)({}),
@@ -130,7 +130,10 @@ const launchingStubs = (launches: Array<ThreadLaunchService.ThreadLaunchInput>) 
           childWorktreeRepositories: () => Effect.die("unused"),
           retryPreparation: () => Effect.die("unused"),
           prepareRun: () => Effect.die("unused"),
-          resolveClientWorkspaceStrategy: (input) => Effect.succeed(input.workspaceStrategy),
+          resolveClientWorkspaceStrategy: (input) =>
+            Effect.succeed(
+              input.workspaceStrategy as ThreadLaunchService.ThreadLaunchWorkspaceStrategy,
+            ),
         }),
       ),
     ),
@@ -189,16 +192,20 @@ const serveSloth = Effect.fn("crossingTest.serveSloth")(function* (
 
 /**
  * Cockpit: a Loom with one root thread whose links are real, linked to `peer` with `access`. Every
- * hidden-tool call it sends passes through `tap`, which may rewrite its arguments.
+ * hidden-tool call it sends passes through `tap`, which may rewrite its arguments. A `settings`
+ * whose managed policy turns links off leaves it unlinked.
  */
 const cockpitLinkedTo = Effect.fn("crossingTest.cockpitLinkedTo")(function* (
   peer: Effect.Success<ReturnType<typeof serveSloth>>,
   access: AuthMcpClientAccess = "full-access",
   tap: (args: Record<string, unknown>) => Effect.Effect<Record<string, unknown>> = Effect.succeed,
+  settings = ServerSettings.layerTest(),
 ) {
-  const linking = yield* Layer.build(layerLinkingEnvironment(cockpit));
+  const linking = yield* Layer.build(
+    layerLinkingEnvironment(cockpit, undefined, undefined, settings),
+  );
   const links = Context.get(linking, PeerLinks.PeerLinks);
-  yield* linkTo(links, peer, access);
+  if (links.disabled === undefined) yield* linkTo(links, peer, access);
   const client = Context.get(linking, PeerMcpClient.PeerMcpClient);
   const loom = yield* Layer.build(
     Layer.fresh(
@@ -681,11 +688,6 @@ it.effect(
         named.text,
         `'Sloth' is a linked machine, not a project on this one. To start the goal there, call mcp__t3-code__linked_goal_handoff with environment: "Sloth" and the same title, brief and description; if it is not among your tools, call tool_search with query "linked machine" and limit 4 first.`,
       );
-      yield* here.settings.updateSettings({ linkedEnvironmentsEnabled: false });
-      assert.match(
-        (yield* here.handoff({ ...local, project: "Sloth" })).text,
-        /^Project 'Sloth' was not found\./,
-      );
       assert.lengthOf(launches, 0);
       yield* Scope.close(scope, Exit.void);
     }),
@@ -705,24 +707,24 @@ it.effect("sloth refuses a link below full access, naming cockpit as it calls it
   }),
 );
 
-it.effect("nothing crosses while Linked environments is off on either machine", () =>
+// loom: links are always on unless a managed policy turns them off (DL-3525); off there is
+// upstream's 403, pinned with the other wordings below.
+it.effect("nothing crosses while a managed policy turns links off here", () =>
   Effect.gen(function* () {
     const scope = yield* Scope.make();
     const peer = yield* serveSloth(scope);
-    const here = yield* cockpitLinkedTo(peer);
-
-    yield* here.settings.updateSettings({ linkedEnvironmentsEnabled: false });
-    assert.equal(
-      (yield* here.search({ query: "quokka", environment: "sloth" })).text,
-      "Linked environments is off on this machine, so nothing reaches another machine. The human turns it on in Settings → Labs.",
+    const here = yield* cockpitLinkedTo(
+      peer,
+      undefined,
+      undefined,
+      ServerSettings.layerTest(
+        {},
+        { organization: "Example Corp", lockedSettings: [], limits: { linkedEnvironments: false } },
+      ),
     );
-    yield* here.settings.updateSettings({ linkedEnvironmentsEnabled: true });
-    // Upstream's `/mcp` answers a link session 403 there.
-    yield* peer.settings.updateSettings({ linkedEnvironmentsEnabled: false });
-    assert.equal(
-      (yield* here.search({ query: "quokka", environment: "sloth" })).text,
-      linkFailure.offThere("sloth"),
-    );
+    const disabled = Context.get(here.loom, PeerLinks.PeerLinks).disabled;
+    assert.isDefined(disabled);
+    assert.equal((yield* here.search({ query: "quokka", environment: "sloth" })).text, disabled);
     yield* Scope.close(scope, Exit.void);
   }),
 );
@@ -859,6 +861,9 @@ it.effect("upstream's failure wordings still read as the §5.2 sentences", () =>
         yield* failCall(client),
         linkFailure.didNotAnswer("sloth", LOOM_LINK_SEARCH_TOOL),
       );
+
+    // Off there: its managed policy turns links off, so upstream's `/mcp` answers 403.
+    assert.equal(yield* failCall(answering(403)), linkFailure.offThere("sloth"));
   }),
 );
 

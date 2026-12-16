@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // An eval script, not server code: it shells out to git and reads files directly.
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

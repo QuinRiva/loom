@@ -1,6 +1,8 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import { CommandId, ProviderDriverKind, ProviderSessionId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 
 import {
   deriveProviderThread,
@@ -64,5 +66,5 @@ it.effect("derived ids are a bounded, deterministic digest separated by kind", (
       deriveProviderThread(providerThreadInput),
       derive.providerThread(providerThreadInput),
     );
-  }).pipe(Effect.provide(layer)),
+  }).pipe(Effect.provide(layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)))),
 );

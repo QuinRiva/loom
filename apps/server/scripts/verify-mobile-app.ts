@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off globalConsole:off globalDate:off globalDateInEffect:off globalJsonInEffect:off - Host-side verifier that plays the phone against a running server.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch, effecttsgo/global-console, effecttsgo/global-date-in-effect, effecttsgo/global-json-in-effect -- Host-side verifier that plays the phone against a running server.
 /**
  * Plays the phone against a running server (plans/mobile-self-hosted-updates/plan.mdx §9). Usage:
  * `node apps/server/scripts/verify-mobile-app.ts --origin http://127.0.0.1:<port> --token <pairing>
