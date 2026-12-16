@@ -1,0 +1,216 @@
+---
+kicker: "Decision batch · upstream's side chat against Loom's fork-based side questions · 16 Dec 2026, the day after pull 19"
+reader:
+  who: Carl, Loom's maintainer, deciding whether to retire his own way of asking a side question now that upstream ships "Ask in side chat"
+  knows: the thread model by its app names (roots, children, forks, consults, the workstream graph) and his own Query button; has used upstream's side chat a couple of times; none of the code
+  after_first_screen: side chat overlaps only Query, and only partly; keep both and retire nothing because of it; following that keeps a little Loom upkeep and keeps two buttons that look alike
+---
+
+# Side chat overlaps only Query, and only in part: keep both
+
+**Recommendation: retire nothing because of side chat.** The only feature of yours that upstream's "Ask in side chat" overlaps is **Query**, the button beside Comment on a plan, recap or diff. Both ask about a passage in a copy of a thread. Side chat is a **full-power copy of the thread you are in**: it can edit files, and it hands back a link. Query is a **read-only copy of the thread that wrote the document**: it can only read, and it hands back one comment pinned to the passage. Your other forks answer different questions, and side chat replaces none of them.
+
+<Stats
+  items={[
+    { value: "1 of 6", label: "fork-based Loom features side chat overlaps", detail: "Query, and only for questions about a passage", tone: "info" },
+    { value: "15 vs 2", label: "times used since late Oct", detail: "Query threads vs side chats that got an answer (2 more were opened and closed unused)", tone: "neutral" },
+    { value: "1 to 4", label: "small conflict hunks a pull for Query", detail: "all kept both sides; two re-homes in six pulls", tone: "success" },
+    { value: "~1,700", label: "lines Query-only code", detail: "plus ~1,500 lines of tests, a user-guide page and one agent tool", tone: "neutral" },
+  ]}
+/>
+
+<Callout focus tone="decision" title="What it means now">
+  Keep both buttons. If you follow this you lose nothing you use, but you keep **two look-alike ways to ask about a passage** (side chat on a reply, Query on a document) and **one to four small merge hunks a week** for Query. Retiring Query instead would cost you the three things side chat cannot do: ask the **author** of a plan from another thread, ask with a **guarantee nothing gets edited**, and send the author **one anchored comment** rather than a link. One side finding: the agent's **held fork** (`thread_fork`) has not been used once since 7 Oct; that is worth retiring on its own merits, not because of side chat (item C).
+</Callout>
+
+An item left undecided takes its recommendation. Everything below was tried live on a dev instance with real pi turns on Haiku, except where §4 says a claim rests on reading the code.
+
+## 1. All items
+
+<Table
+  filterable
+  density="compact"
+  columns={["Item", "Loom feature", "Overlap with side chat", "Recommendation"]}
+  rows={[
+    { tone: "info", cells: ["A", "**Query** on a plan, recap or diff passage, with Promote to author", { badge: { label: "partial", tone: "info" } }, { badge: { label: "KEEP BOTH", tone: "success" } }] },
+    { tone: "neutral", cells: ["B", "Hiding upstream's side chat so only Query remains", { badge: { label: "n/a", tone: "neutral" } }, { badge: { label: "DO NOT HIDE", tone: "neutral" } }] },
+    { tone: "warning", cells: ["C", "The agent's **held fork** (`thread_fork`)", { badge: { label: "none", tone: "neutral" } }, { badge: { label: "RETIRE SEPARATELY", tone: "warning" } }] },
+    { tone: "neutral", cells: ["D", "Consults, `/handoff`, `/retro`, children forked from a sibling", { badge: { label: "none", tone: "neutral" } }, { badge: { label: "KEEP", tone: "success" } }] },
+    { tone: "neutral", cells: ["E", "Rebuilding Query on upstream's side chat (the middle path)", { badge: { label: "n/a", tone: "neutral" } }, { badge: { label: "NOT NOW", tone: "neutral" } }] },
+  ]}
+/>
+
+**"Fork from this response"**, the button under an assistant message, is upstream's own: it arrived with upstream's new orchestrator in early October and Loom added nothing to it. It is a third, plainer copy: a normal new thread that carries on from that reply. Nothing to decide there.
+
+**Two names that clash.** Upstream's code calls side chats, subagents and linked threads "side threads" (they open beside the parent). Loom's code also has a "side thread" class: query threads and `/handoff` drafters, kept out of your inbox and nested under the thread they came from. The two share words and a little code and are different things. This document says "side chat" for upstream's feature and "query thread" for Loom's.
+
+## 2. The two side by side
+
+The same question flow on the same pi thread: a thread wrote a short plan, then each feature was used on it.
+
+### Starting one
+
+<Columns>
+  <Column label="Side chat: select text in a reply">
+    <Image src="shots/side-chat-start.png" alt="Selecting a phrase in an assistant reply shows Cite and Ask in side chat" />
+  </Column>
+  <Column label="Query: select text in a plan">
+    <Image src="shots/query-start.png" alt="Selecting a passage of a plan in the right panel shows Comment and Query" />
+  </Column>
+</Columns>
+
+### Where the answer comes
+
+<Columns>
+  <Column label="Side chat: a tab beside the parent">
+    <Image src="shots/side-chat-answer.png" alt="The side chat opens as a right-panel tab with the quoted phrase and the answer" />
+  </Column>
+  <Column label="Query: its own thread in the main view">
+    <Image src="shots/query-answer.png" alt="The query thread opens in the main view, labelled as a read-only fork of the writing thread, with Promote to author under the answer" />
+  </Column>
+</Columns>
+
+### Bringing the answer back
+
+<Image src="shots/side-chat-bring-back.png" caption="Side chat: Add to chat drops a link to the side chat into the parent's composer. On pi the parent then has to consult the side chat to read it, a second copy of the conversation (the Consulted card, 23 s)." alt="The parent's message carries a link chip to the side chat; the parent's reply shows a Consulted card for the side chat" width={780} />
+
+<Image src="shots/query-bring-back.png" caption="Query: Promote to author marks the passage in the plan (top) and leaves one comment, anchored to it, waiting in the author's composer (bottom). Nothing reaches the author until you send it." alt="The plan shows the queried passage highlighted with a marker; the author's composer holds a plan.mdx promoted chip" width={720} />
+
+### Asked to edit the plan
+
+<Columns>
+  <Column label="Side chat edits the parent's file">
+    <Image src="shots/side-chat-edits.png" alt="Asked to append a line to the plan, the side chat says Done; the line was in the file afterwards" />
+  </Column>
+  <Column label="Query refuses">
+    <Image src="shots/query-refuses.png" alt="Asked the same, the query thread replies that it cannot edit files as a read-only fork" />
+  </Column>
+</Columns>
+
+### Where each lives afterwards
+
+<Image src="shots/where-each-lives.png" caption="The query thread is a row under its author in the sidebar (top left). The side chat is hidden from the sidebar and listed under Side chats in the thread's details (right)." alt="Sidebar with a Query: plan.mdx row under the author thread; thread details panel listing one side chat" width={900} />
+
+### The differences that matter
+
+<Table
+  density="compact"
+  columns={["", "Upstream side chat", "Loom Query", "How we know"]}
+  rows={[
+    ["**What it is anchored to**", "Text in an assistant reply, or nothing (type `/side` or `/btw`)", "A passage of a rendered plan, recap or explainer, or lines of a diff", "live; diff lines from code"],
+    ["**Which thread it copies**", "The thread you are in", "The thread that signed the document, from wherever you opened it; an unsigned one goes to the thread you are in", "live; signer from code"],
+    ["**What the copy may do**", { md: "**Can edit.** Same folder and permissions as the parent; it edited the plan behind the author's back in the test", tone: "warning" }, { md: "**Read-only.** Reads files and consults; edits are refused", tone: "success" }, "live"],
+    ["**How fresh the copy is**", "The parent as of its last finished turn, plus a summary (up to 8,000 characters) of anything since; it is told to consult the parent for live state", "The author as of its last finished turn; waits if the author is mid-turn. One query thread per version of the document; an edit by the author starts a fresh one", "code"],
+    ["**Effect on the parent**", "None: parent's history unchanged, parent may keep working", "None: author's history unchanged", "live"],
+    ["**How the answer comes back**", "Add to chat: a link in the parent's composer; pi reads it by consulting the side chat (a second copy)", "Promote to author: one comment, anchored to the passage, waiting in the author's composer", "live"],
+    ["**Where it lives**", "Right-panel tab beside the parent; hidden from the sidebar; listed in thread details; an unused one is deleted on close", "Main view; a row under the author in the sidebar; question pins on the passages; a satellite on the workstream graph", "live; pins and graph from code"],
+    ["**Prompt cache and tokens**", "Reads the parent's cache when the parent ran recently (test: 26,980 tokens read, 744 written)", "The same (test: 27,438 read, 1,238 written)", "live; see the note below"],
+    ["**Mobile**", "Start with `/side`; listed above the composer. No selection button", "No Query button; a query thread opens and chats like any thread", "code only"],
+    ["**Over the relay or tunnel**", "Server commands over the normal connection", "Same", "code only"],
+    ["**Providers**", "Any provider that can fork its session; works on pi", "Pi only (the server refuses others)", "live for pi; others from code"],
+  ]}
+/>
+
+**On cost, they are the same feature.** Both copy the pi session, so the first answer is cheap when the copied thread ran in the last few minutes and expensive when it has been idle: the cache has gone and the whole conversation is written again, the same rule your consults follow. In your real data, **4 of 15** query threads found a warm cache (author idle 2 to 12 minutes); the other 11 paid $1.03 to $5.71 for the first answer at API prices (author idle 8 minutes to 15 days). Both real side chats, on 9 Nov, missed (parent idle three days) and paid about $5 each. Which feature you press does not change that bill; how long ago the thread last ran does.<Sidenote>First-turn usage read from each fork's pi session file; idle time is the gap to the copied thread's last reply.</Sidenote>
+
+## 3. The items
+
+<Card tone="info" eyebrow="Item A · Query" heading="Retire Query now that side chat exists?" badge="KEEP BOTH" meta={["overlap: partial", "upkeep: small", "confidence: high"]}>
+
+**No. Keep Query and keep side chat.** They overlap only when the passage you want to ask about is in a reply, where side chat is the right tool anyway. On a document, side chat cannot do the three things Query was built for.
+
+<Table
+  density="compact"
+  columns={["Fact", "Value", "Source"]}
+  rows={[
+    ["Query use", "15 query threads, 27 Oct to 9 Dec (about two a week); about $78 at API prices in total", "live database, read-only"],
+    ["Side chat use", "4 started: 2 answered (both 9 Nov), 2 closed unused (3 Nov, and 16 Dec, the morning after the deploy)", "live database, read-only"],
+    ["When each arrived", "Query 26 Oct; side chat 31 Oct upstream (here 1 Nov, pull 14); Ask in side chat from a selection 7 Dec upstream (here with pull 19)", "git history"],
+    ["Merge work Query caused", "Pull 13: one-off, Query landed mid-pull (a migration number clash, four web files re-homed). Pulls 14 to 18: one to four small hunks each (the Promote button beside upstream's Reply, the side-thread rows in the sidebar, the \"Forking the author once its turn ends\" label), all resolved by keeping both. Pull 19: one re-home when upstream moved the review-comment card into its own file", "pull runbooks, decision logs and lane notes"],
+    ["What retiring deletes", "About 1,700 lines in Query-only files, about 1,500 lines of tests, marked hooks in about a dozen upstream files, the `document_query_promote` agent tool, the pi read-only guard, `docs/user/plan-queries.md`, and the sidebar sub-rows (only query threads use them). Two database columns stay, since migrations are never removed", "the code"],
+    ["Who decided its shape", "Routing to the signer and Promote were yours (\"why would we treat the *viewing* thread as the author, aren't nearly all mdx files signed by the true author?\"). Read-only, one thread per version, pins and the comment-in-composer delivery were the designing agent's choices", "the thread that designed Query, consulted"],
+  ]}
+/>
+
+**What you would lose by retiring it.** Asking the author of a plan while viewing it elsewhere (side chat copies the thread you are in, which may know nothing about the plan). The guarantee that the copy cannot touch the document: in the test, the side chat edited the author's plan when asked, and the author's own context then held a stale copy of its document. And the anchored comment: side chat hands the author a link, which on pi costs a second copy of the conversation to read and arrives as the whole exchange rather than one sentence on the passage.
+
+**What you keep paying by not retiring it.** One to four small hunks a pull, plus an occasional re-home when upstream moves a file Query hooks into. That is modest next to the 125 handoff drafters and 1,000-plus consults that copy threads the same way and stay either way.
+
+**If nothing is decided:** nothing changes; both buttons stay.
+
+<Details summary="Why side chat on a document is not a substitute, in one worked case">
+
+You open a plan written by a child from its parent's panel and want to ask why a risk is ranked high. Side chat would copy the **parent**, which never saw the child's reasoning. Loom already moves a signed document to its author's panel, so in practice you would be in the child; select a line in a reply there and side chat copies the child with full permissions, in the child's folder, while the child may still be working. If the side chat's answer is "the plan should say X", Add to chat gives the child a link; the child must consult it and decide what to change. With Query: the question goes to a read-only copy of the child, the pin stays on the passage for the next reader, and Promote leaves the child one sentence on that passage, sent only when you choose.
+
+</Details>
+
+<ReviewChoice itemId="query-keep" label="Keep Query alongside side chat?" />
+</Card>
+
+<Card tone="neutral" eyebrow="Item B · the reverse" heading="Hide upstream's side chat so Query is the only way?" badge="DO NOT HIDE" meta={["more upkeep, not less"]}>
+
+**No.** Side chat covers what Query does not: a quick question about a reply, from any thread, on any provider, and on mobile with `/side`. Hiding it would add Loom hunks to upstream's busiest chat files (the selection toolbar, the composer's slash commands, the right panel's menu), which is the opposite of the upkeep you are trying to shed. Loom already carries a few small hunks beside side chat (the note that tells a side chat to consult its parent, and pull 14's guard for old imported threads); leaving side chat on costs nothing more.
+
+<ReviewChoice itemId="sidechat-keep" label="Leave upstream's side chat on?" />
+</Card>
+
+<Card tone="warning" eyebrow="Item C · the held fork" heading="Retire the agent's held fork (thread_fork)?" badge="RETIRE SEPARATELY" meta={["unused since 7 Oct", "not a side-chat question", "confidence: medium"]}>
+
+**Retire it, as its own small change; side chat is not the reason.** The held fork is the tool an agent calls to hand you a full copy of itself that waits for your first message. Nothing in side chat does that (side chat is started by you, not by an agent), so this is not an overlap. But no agent has used it since the current database began on 7 Oct, and when you want a copy of a thread to chat in, you already reach for side chat or "Fork from this response".
+
+<Table
+  density="compact"
+  columns={["Fact", "Value", "Source"]}
+  rows={[
+    ["Uses since 7 Oct", "0 forks made by an agent (all 7 forks on record were made from the web, 4 of them side chats)", "live database, read-only"],
+    ["Before 7 Oct", "Unknown: older threads were imported without the field that says who forked them", "live database"],
+    ["What it costs to keep", "Its description in every Loom agent's tool list; a 57-line cut in the pi adapter, one marked hunk in upstream's fork code, untouched by recent pulls", "the code; pull 17 lane notes"],
+    ["What retiring deletes", "The tool and its handler (about 70 lines), the pi cut (57 lines and its test), one line in the prompt-cache operations note", "the code"],
+  ]}
+/>
+
+**What you would lose:** an agent can no longer say "I have made you a copy of me to explore X; send a message there when you want". If you have been meaning to use that, keep it.
+
+<ReviewChoice itemId="held-fork-retire" label="Retire the held fork as a separate change?" />
+</Card>
+
+<Card tone="neutral" eyebrow="Item D · the other forks" heading="Do consults, /handoff, /retro or forked children overlap side chat?" badge="KEEP" meta={["no overlap"]}>
+
+**No; keep them.** They copy a thread too, but none is a side question you ask:
+
+- **Consults** are one agent asking another thread a read-only question, with no thread left behind. 1,054 since 1 Oct. Side chat depends on them in Loom: its starting note tells it to consult the parent, and Add to chat works on pi only because the parent consults the side chat.
+- **`/handoff` and `/retro`** copy a thread to draft a handoff brief or review the work. 125 handoff drafters since July. They share their launch code with Query, so retiring Query would not remove it.
+- **Children forked from a sibling** (`forkFrom`) are delegated work, part of the workstream graph.
+
+<ReviewChoice itemId="other-forks-keep" label="Keep consults, /handoff, /retro and forked children as they are?" />
+</Card>
+
+<Card tone="neutral" eyebrow="Item E · the middle path" heading="Rebuild Query on top of upstream's side chat?" badge="NOT NOW" meta={["possible", "more upkeep", "loses the guarantees"]}>
+
+**Possible, not worth it.** Upstream's side chat can copy any thread, so the Query button could open a side chat copied from the document's author with the passage quoted. That keeps one button on the document and upstream's tab, but the read-only guard, the pins, one thread per version and Promote would each have to be re-added as Loom edits inside upstream's side-chat code: the chat view, the side-chat hook and the orchestrator's side-chat branch, all files upstream changes weekly. Upkeep would rise, and the saving (Query's own launch code) is small because `/handoff` and `/retro` keep that machinery alive anyway.
+
+<ReviewChoice itemId="middle-path" label="Leave Query on its own mechanism?" />
+</Card>
+
+## 4. What was tried, and what rests on the code
+
+<Table
+  density="compact"
+  columns={["Claim", "Basis"]}
+  rows={[
+    ["Ask in side chat from a reply, the answer in a tab, Add to chat, the parent consulting the side chat", { badge: { label: "live", tone: "success" } }],
+    ["Query on a plan passage, the query thread's answer, Promote to author, the chip and the marked passage", { badge: { label: "live", tone: "success" } }],
+    ["Side chat edits the parent's file; Query refuses", { badge: { label: "live", tone: "success" } }],
+    ["Both read the copied thread's warm cache on the first answer", { badge: { label: "live", tone: "success" } }],
+    ["Cache misses and costs across your real use", { badge: { label: "real data", tone: "info" } }],
+    ["Query routing to the signer (the test plan was unsigned, so it went to the thread viewing it), pins, per-version threads, Query on diff lines", { badge: { label: "code", tone: "neutral" } }],
+    ["Mobile, relay and tunnel behaviour of either", { badge: { label: "code", tone: "neutral" } }],
+    ["Side chat on providers other than pi", { badge: { label: "code", tone: "neutral" } }],
+  ]}
+/>
+
+<Details summary="How the live pass was run">
+
+An isolated dev instance on seeded data, never the live install. One pi thread on Haiku 4.5 wrote a 15-line plan; then, in order: Ask in side chat on a phrase of its reply and one question; Add to chat and a message to the parent; Query on a passage of the plan and one question; Promote to author; one request each to the side chat and the query thread to append a line to the plan. Eleven Haiku turns in all. Usage figures come from the pi session files those turns wrote. The instance was stopped afterwards.
+
+</Details>
