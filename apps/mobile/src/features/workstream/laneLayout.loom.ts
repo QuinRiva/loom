@@ -7,7 +7,7 @@
 import type { WorkstreamNode } from "@t3tools/client-runtime/state/loom/workstreamNodes";
 import type { ThreadId } from "@t3tools/contracts";
 
-export type LaneNode = Pick<
+type LaneNode = Pick<
   WorkstreamNode,
   | "id"
   | "parentThreadId"
