@@ -34,9 +34,9 @@ export const reportFailure = (title: string) => (result: AtomCommandResult<unkno
 type LoomGoalMenuId = "loom-goal" | "loom-goal:tasks" | "loom-goal:rename";
 
 /**
- * `api.contextMenu.show` with a "Goal ▸" submenu first, set off from upstream's
- * thread items by a separator — one row, so the thread items (Archive thread
- * among them) stay within reach. Unchanged for a thread with no Loom goal.
+ * `api.contextMenu.show` with a "Goal ▸" submenu first, set off by a separator, so the thread
+ * items stay within reach. Unchanged for a thread with no Loom goal. It has an icon only where
+ * its neighbours do: the sidebar row menu is text-only, the chat header's thread menu is not.
  */
 export const showWithLoomGoalMenu =
   (api: LocalApi, goal: LoomGoalShell | null) =>
@@ -52,7 +52,7 @@ export const showWithLoomGoalMenu =
             {
               id: "loom-goal",
               label: "Goal",
-              icon: "target",
+              ...(items.some((item) => item.icon) ? { icon: "target" } : {}),
               children: [
                 { id: "loom-goal:tasks", label: "Open goal tasks" },
                 { id: "loom-goal:rename", label: "Rename goal\u2026" },
