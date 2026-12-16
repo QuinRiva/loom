@@ -1,5 +1,5 @@
 ---
-kicker: "Post-deploy recap · cadence pull 19 · merged as 239de67 (PR #718) · deployed 15 Dec 2026, 20:46 AEDT · read back 16 Dec, 09:00 to 09:30"
+kicker: "Post-deploy recap · cadence pull 19 · merged as 239de67 (PR #718) · deployed 15 Dec 2026, 20:46 AEDT · read back 16 Dec, 09:00 to 09:30 · your answers of 16 Dec added as §7"
 reader:
   who: Carl, Loom's maintainer, the morning after he deployed pull 19 and installed the rebuilt phone app; deciding what is left for him and whether anything the pull left behind was lost
   knows: Loom and upstream T3 Code as a user, that the pull merged and that he deployed it, his own rulings of 14 Dec, that he has a list of PRs waiting on his merge; none of the runbook's 45 leftovers by number, none of the morning's check reports, not that the two earlier post-deploy recaps are still open
@@ -376,3 +376,32 @@ These are written into the pull's `deploy.md`, which the next pull's first sessi
 />
 
 </Details>
+
+## 7. Your answers of 16 Dec, and what followed
+
+You answered five of the six cards and commented on nine other passages. Sections 1 to 6 are as you read them; this section records what you said and what was done about it.
+
+<Table
+  density="compact"
+  columns={["Where", "What you said", "What followed"]}
+  rows={[
+    ["The phone list", "“Let's make the changes that we need to make to the VM to install the android emulator to actually test these.  Then we can do a reboot.”", "A new goal, “Android emulator on the cockpit VM”. The machine has no hardware acceleration for an emulator today; switching it on is a setting changed while the machine is stopped, so the goal prepares everything first and hands you the restart as one act. The phone list stays on #721 for agents to run on the emulator"],
+    ["Call 1, pi reads Settings → Tools", "Discuss: “I'll check with the thread that built it directly - can you link me to that thread”", "Linked in the thread's reply. #720 stays open until you and that thread settle it"],
+    ["Call 2, the English-only sentence", "Accept", "Nothing added to `AGENTS.md`; #597 closed with the reason"],
+    ["Call 3, the two October PRs", "Accept: “Close them - but hand off to a new thread to evaluate if we should do these trims. I assume that there is *value* in trimming the agents.md, and  it seems that if the same behaviour if the same-ish behaviour can be achieved with a reduction to agents.md, then we should do it.”", "#460 and #470 closed. A new goal, “Agent-instruction trims re-evaluated from today's text”"],
+    ["Call 4, the failed release folders", "Accept", "Both deleted. Free space on the root disk went from 255 to 258 GB: less than the 7.1 GB they held, because most of their files were shared with other releases"],
+    ["Call 5, the two earlier recaps", "Accept", "#664 goes back to the thread that wrote it, with your approval quoted, to land as it stands. #641's thread is archived, so a shipper lands it"],
+    ["Row 18, the two question surfaces", "“Should we just make them consistent - a number of differences like this are just me developing a semantically similar concept prior to upstream developing it, and having slight different approaches”", "Yes. Being built: the rail's options take upstream's numbered-row look"],
+    ["Row 19, Quote behind the comment card", "“Is there any reason not to just make them consistent?”", "None for the extra step. Loom's card stays, because it asks the thread that wrote a line, which upstream has no equivalent for. Being built: Quote reachable in one step beside it"],
+    ["Row 28, Git polling in idle folders", "“Why not just change to be consistent? Is there any value in loom having a different approach?”", "There is value in half of it. Loom polls once per repository so that its many worktrees of one repository share one fetch; upstream polls each folder. What Loom lacks is upstream's slowing down when nothing changes. Being built: that back-off on Loom's poller"],
+    ["Row 31, the 40 test files exempt from the mock ban", "“I never *intentionally* wrote those test files - so we should consider whether those test files are actually valuable. I recall that in a recent video Theo discussed how there was a large number of pointless low value tests in T3 Code that he deleted - I suspect that probably applies to Loom too.”", "A new goal, “Loom test files audited for value”"],
+    ["Row 32, two paths that lost upstream's tests", "“Yes, these are exactly the sort of tests that *should* have been removed.”", "Stands as recommended: not replaced. Passed to the test audit as an example of your bar"],
+    ["Row 35, the folder tab's copy shortcut and quoting a shortened line", "“It probably doesn't matter either way - but are we deviating from upstream for a good reason?”", "Neither is Loom choosing differently from upstream. Both are Loom-only features, the folder tab and the shortening of very long lines, that upstream's new copy and quote actions do not know about. Left as they are"],
+    ["Row 36, the Goal entry's icon", "“Remove it”", "Being built, in the same PR as rows 18, 19 and 28"],
+    ["Row 10, pi's Fast option", "“What's this?”", "A new choice upstream added to the model picker for pi threads on three models: the same model answering faster, at a higher price. Nobody has checked that your model hub passes the setting on. It matters only if you pick Fast"],
+    ["Not in the document", "“A big thing that I've noted, is that upstream implemented a \"ask in a sidechat\" - this seems to duplicate the fork to chat that I already have (at least the intent, if not the mechanism) - so we should assess deprecating my version”", "A new goal, “Upstream side chat versus Loom's fork-to-chat”. It assesses and recommends; nothing is removed before you rule"],
+  ]}
+/>
+
+These answers change the first screen's counts. Of the 13 rows recommended to be left as they are, four are now being changed (18, 19, 28 and 36). One has become its own goal (31).
+
