@@ -19,7 +19,7 @@ pnpm explainer-density --out runs/<name> --skills-ref <base> --skills-ref <chang
 
 ## The grader
 
-`grade.ts` scores each output. `run.test.ts` tests it.
+`grade.ts` scores each output.
 
 - From `proseDensity.ts`, the lint's own module: sentences over 30 words, paragraphs over 100 words, bracketed inline-code citations.
 - Mean sentence length over the document's prose (the paragraphs the lint reads, notes excluded). This is the primary metric for the register question.
