@@ -76,7 +76,8 @@ bullet by name. The reason is the keep bar, not a ruling of Carl's; his word
 covers only the two paths of pull 19's `follow-ups.md` row 32, the thread
 settlement worker and a restart-continuation retry, whose lost upstream tests
 he called "exactly the sort of tests that *should* have been removed". Loom's
-own tests were cut to the same bar in December 2026, so a test an earlier
+own tests were cut to the same bar in December 2026
+(`recaps/loom-test-cut/recap.mdx`), so a test an earlier
 runbook or `DL-` row names may be gone on purpose: point the row at a check
 that exists; do not restore the test.
 
