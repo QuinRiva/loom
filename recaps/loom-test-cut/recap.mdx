@@ -1,0 +1,1760 @@
+---
+kicker: "Recap and decision batch · Loom's own tests cut to upstream's bar · branch t3/audit-loom-test-value, 61da7cc to dbfad87b03b · 16 Dec 2026"
+reader:
+  who: Carl, Loom's maintainer, reading once beside the PR to say "ship it" or to reverse a specific ruling
+  knows: "his two comments on the pull 19 recap that started this, and from chat that the bar is upstream's, that verdicts were per test case and that roughly 1,400 of 1,800 Loom cases went; none of the audit's reports, labels or verdict files"
+  after_first_screen: "how much went and how much stayed, by area; that the method was Theo's with four additions and one review pass fewer; what it saves at a weekly merge, in numbers; that every cut in the control plane, the migration ledgers, deploy and ship was read twice; and that eleven rulings in the PR and three follow-ups outside it are his, each on a stated recommendation with what reversing it restores"
+manager_sessions:
+  - id: 01a27cfc-4df4-7697-ba17-5fe6a80f04a6
+    name: Test-cut decision batch for Carl
+    role: recap
+    authored_at: 2026-12-16T04:14:44.930Z
+---
+
+# Loom's own tests, cut to upstream's bar: 1,411 of 1,823 cases gone, 412 kept
+
+The PR deletes **1,411 of the 1,823 test cases Loom added** (77%) and keeps **412**. The web and phone apps lose 92% of theirs and the server about two thirds; the workstream control plane keeps the most, **109 of its 298**. The bar is upstream's own, the one Theo cut 21,000 tests with, applied case by case, plus four additions that a fork merging upstream every week needs. The product does nothing differently. **Eleven rulings in the PR are yours, each already built on a recommendation, and three follow-ups outside it need a yes or no.**
+
+<Stats
+  items={[
+    { "value": "1,411", "label": "Loom test cases cut, of 1,823", "tone": "accent", "detail": "412 kept. 123 test files gone whole, 144 trimmed, 35,858 lines deleted and 335 added." },
+    { "value": "109", "label": "kept in the workstream control plane", "tone": "success", "detail": "Plus 14 on the two migration ledgers, 18 on deploy and 8 on ship. Every cut in those four areas was read twice (§4)." },
+    { "value": "27", "label": "upstream files back to upstream's exact text", "tone": "success", "detail": "They can no longer conflict at a merge. In the 71 upstream-owned files the cut touched, lines that differ from upstream fall from 6,047 to 2,526." },
+    { "value": "~250", "label": "lines of merge edits a week, gone", "tone": "info", "detail": "A third of what pulls 15 to 19 spent on Loom test code (1,282 of 3,876 lines) fell on files now deleted or free of Loom cases. Another 876 fell on files a test audit cannot touch (follow-up C)." },
+    { "value": "11 + 3", "label": "decisions that are yours", "tone": "accent", "detail": "Eleven are built into the PR and reversible. Three are follow-ups, not in it." }
+  ]}
+/>
+
+<Callout tone="decision" title="What it means now" focus>
+  You can say "ship it" from this page. The branch passes `vp run check`, the unused-code check and every trimmed test file. **Every cut in the workstream control plane, the two migration ledgers, deploy and ship was read twice.** Its auditor read it first. An independent reviewer then checked the expensive ones against the source, and found none that removes the only guard on a failure the bar counts as expensive (§4).
+
+  - **The method is the one in upstream's PR #49319**, step for step, with four additions and one step fewer: upstream ran two reviews for over-cutting, Loom ran one (§2).
+  - **Rulings 1 to 9** are kinds of test the bar did not settle by itself. The PR is built on the recommendation for each, and each card says how many cases reversing it restores or removes. A reversal restores cases from the base commit; none needs new code.
+  - **Rulings 10 and 11** are not test verdicts. They are a merge rule and two instruction edits that stop the cut tests growing back, and both replace rules that agents wrote, not rulings of yours.
+  - **Follow-ups A to C** are not in the PR.
+
+  On a card, **Accept** takes the recommendation and **Reject** reverses it; where a card can be reversed in two directions, say which in the note. An item left undecided takes its recommendation, except the three follow-ups: undecided, none of them starts.
+</Callout>
+
+## 1. What went and what stayed, by area
+
+A case here is one test as written in a file. A table-driven test counts once unless its rows got different verdicts. <Sidenote>Counted the way upstream counts, as tests the runner executes: Loom's own test files ran 1,772 before and run 404 now, and 139 more left upstream's files.</Sidenote> The third row's kept count includes nine cases held back for follow-up A and one cut that could not be applied (§8).
+
+<Table
+  density="compact"
+  columns={["Area", "Cases", "Cut", "Kept", "What stayed, for example"]}
+  align={["left", "right", "right", "right", "left"]}
+  rows={[
+    { "tone": "success", "cells": ["**Workstream control plane** (under `apps/server/src/loom`): waking, holds, review gates, restart recovery, the goal tree, isolated checkouts", "298", "189 (63%)", "**109**", "A child is started exactly once. A hand-back reaches its parent once. A queued steer survives a deploy. (Ruling 9 lists all 109 by kind.)"] },
+    ["**Other Loom server code** in the same folder: deploy, usage-limit rerouting, prompts, steering, questions to you, spend reporting", "171", "120 (70%)", "**51**", "A release that dies is put back with its database. A usage-limited thread is rerouted and resumed once. Your answer to a question is delivered once."],
+    ["**Loom tests elsewhere in the server**: the workstream MCP tools, orchestrator hooks, the pi adapter, migrations, home and worktree guards", "419", "281 (67%)", "**138**", "A notify does not clear a hold. A migration ledger Loom does not recognise is refused untouched. An agent's dev server never boots on the live database."],
+    ["**Web app**", "435", "400 (92%)", "**35**", "23 of the 35 stop an agent-written plan running script in your session. Most of the rest keep a review comment attached to the passage you selected."],
+    ["**Phone app**", "52", "48 (92%)", "**4**", "A thread waiting on you does not read \"Working\" (ruling 5)."],
+    ["**Shared packages** (`shared`, `client-runtime`, `contracts`, `provider-pi`)", "251", "197 (78%)", "**54**", "The pure review-gate and dependency rules the server runs (29 cases). Pi enabled by default."],
+    ["**`scripts/ship.test.ts` and the two eval graders**", "57", "46 (81%)", "**11**", "Ship never pushes to main and never rebases a branch that carries an upstream merge."],
+    ["**Loom cases inside upstream's own test files**", "140", "130 (93%)", "**10**", "A wake that lands while the control plane is mid-pass still starts a later pass."],
+    { "tone": "accent", "cells": ["**All of Loom's cases**", "**1,823**", "**1,411 (77%)**", "**412**", ""] }
+  ]}
+/>
+
+**What was cut, by reason.** The reasons are upstream's own leave-out list. The rows sum to the 1,412 cut verdicts, one of which could not be applied.
+
+<Table
+  density="compact"
+  columns={["Why a case went", "Cases", "One example"]}
+  align={["left", "right", "left"]}
+  rows={[
+    ["Wording, layout and presentation", "616", "`apps/server/src/loom/orchestration/dispatcher/digest.test.ts`, all 18 cases: the wording of the digest lines a parent agent is sent"],
+    ["Trivial logic, or what the types and schemas already guarantee", "301", "`packages/contracts/src/settings.loom.test.ts` › \"round-trips both through a patch\""],
+    ["A duplicate of a case that stays, or a table row taking the same branch as a kept row", "180", "`briefNeeded.test.ts` › \"is disjoint from isEligibleToStart\", already covered by the kept case that starts children"],
+    ["Tests of dev tooling, and smoke runs", "127", "`apps/web/src/preview/fixtures.test.tsx` › \"renders each fixture to a React element without throwing\""],
+    ["A rare edge whose failure is harmless or loud", "89", "`goalTaskMarkdown.test.ts` › \"is tolerant of bullet, checkbox and indent style\": a miss is a tool error the agent reads"],
+    ["A one-off fix or a migration that has already run", "71", "The ten per-migration files (ruling 3)"],
+    ["A test of its own mocks, of callback wiring or of static markup", "22", "`apps/mobile/src/features/threads/ControlCard.loom.test.tsx` › \"starts collapsed, expands to excerpts and the raw text, and opens report, thread and documents\""],
+    ["The thread settlement worker, on your ruling", "6", "`ThreadSettlementService.loom.test.ts` › \"settles a finished Loom root at its outcome despite recent activity\""]
+  ]}
+/>
+
+**What stayed, by what earned the keep.** The rows sum to the 411 keep verdicts; the 412th case still running is the cut that could not be applied.
+
+<Table
+  density="compact"
+  columns={["What earned the keep", "Cases", "One example"]}
+  align={["left", "right", "left"]}
+  rows={[
+    ["A stuck or lost run", "207", "`dispatcher.pass.test.ts` › \"promotion: briefed, unblocked children are kicked off exactly once\""],
+    ["Data loss", "42", "`isolatedCheckout.test.ts` › \"keeps a checkout with anything that could be lost\""],
+    ["Security", "38", "`sandboxedFrame.test.ts` › \"uses sandbox 'allow-scripts allow-forms' with NO allow-same-origin\", on frames that show agent-written HTML"],
+    ["A test that a standing doc names as a gate", "31", "`launcherSeam.test.ts` › \"a server that dies during the watch is put back with the database, and back refuses that copy\""],
+    ["Git and worktree safety", "22", "`scripts/ship.test.ts` › \"never pushes to main directly\""],
+    ["A failure users would hit and we would hotfix", "22", "`composerIntercepts.test.ts` › \"dispatches once for a burst of repeated submissions (the double-fire bug)\""],
+    ["A Loom line inside an upstream file that a merge could drop silently", "21", "`settings.loom.test.ts` › \"enables pi by default\""],
+    ["Protocol an agent relies on", "14", "`goalTaskMarkdown.test.ts` › \"reproduces the rendered tree's flat task list exactly\""],
+    ["Migrations", "14", "`LoomMigrations.test.ts` › \"a second run executes nothing and leaves both ledgers unchanged\""]
+  ]}
+/>
+
+## 2. The method was Theo's, with four additions and one review pass fewer
+
+You asked: "Theo documented the approach he took to trimming the tests - are you taking the same approach?" Yes. The left column is upstream's own account in PR #49319.
+
+<Table
+  density="compact"
+  columns={["Step", "Upstream, PR #49319", "Loom, this PR"]}
+  rows={[
+    ["The bar", "\"delete anything that doesn't name a realistic production bug we would actually fix soon\", with a list of what to keep", "The same text, read from `docs/internals/15_testing.md` (Loom's copy is byte-identical to upstream's), plus the four additions below"],
+    ["What gets a verdict", "One test case, matched by its describe path, title and occurrence", "The same"],
+    ["Who audited", "165 parallel batches against one rubric", "Five auditors, one per area, some splitting further, against one written bar with fourteen worked examples"],
+    { "tone": "warning", "cells": ["Review for over-cutting", "Two passes: 25 reviewers over 1,651 sensitive cuts, then 4 targeted auditors. They restored 87 cases.", "One pass by one reviewer across all five areas, then a second reviewer on the applied diff. One cut restored, five keeps cut, nine cuts held back (§4)."] },
+    ["How deletions were applied", "By syntax tree, then automated clean-up of unused imports and helpers and restoring file-header directives", "The same"],
+    ["After the cut", "Unused-code check clean; about 248 exports that only deleted tests used are un-exported; documented guards kept", "Unused-code check clean; about 125 exports un-exported; documented guards kept"],
+    ["Against regrowth", "A sentence in `AGENTS.md` pointing at the bar (upstream PR #49340)", "The same sentence, adopted (ruling 11)"],
+    ["Result", "20,900 of 38,122 executed tests, 54.8%", "1,411 of 1,823 cases as written, 77%"]
+  ]}
+/>
+
+**The four additions.** Upstream has no weekly merge and no workstream control plane, so its text needed these to be applied here. None lowers the bar.
+
+1. **Loom's areas mapped onto upstream's list of high-consequence areas.** The control plane counts as "stuck/lost runs", the two migration ledgers as "migrations", deploy and ship as "data loss" and "git/worktree safety". Living in one of those folders earns nothing: all 18 cases of `digest.test.ts` sit in the control plane's dispatcher folder and all went.
+2. **One regression source upstream does not have: a weekly merge silently dropping a Loom line inside an upstream file.** A case that pins such a line counts when losing it still compiles and costs something on upstream's list. `settings.loom.test.ts` › "enables pi by default" stays for this reason; 21 keeps rest on it. The researcher who wrote this addition called it the most contestable part of the bar.
+3. **A test that a standing doc names as a gate counts as upstream's "documented guard".** `launcherSeam.test.ts` stays whole because the deploy and upstream-sync docs name it. A test named only in one pull's checklist does not qualify.
+4. **The merge rule for a Loom case whose upstream test is deleted was tightened** (ruling 10).
+
+**On the depth.** Loom's cut is deeper than upstream's: 77% against 54.8%. I do not read the depth as a warning sign, for three reasons. Upstream's 38,122 tests had been pruned once already, six weeks earlier, and Loom's never had. Loom's agents were still being told "Backend behaviour changes ship with focused tests", the rule upstream retired. And the depth follows the kind of test: 92% in the web app against 63% in the control plane.
+
+**What is thinner here is the review for over-cutting.** Upstream ran two passes and restored 87 cases. Loom ran one and restored one. The 111 cuts an auditor marked as worth a second look are in §8, so you can restore any of them.
+
+## 3. What it saves at a weekly merge
+
+Pulls 15 to 19 spent 3,876 lines of merge edits on Loom test code. <Sidenote>Measured from the five pull PRs, #537, #595, #634, #651 and #718: Loom's own commits in each, and files the merge commit changed against both parents.</Sidenote> This is where those lines fell, and what the PR does to each place. It is a count of past edits, so a guide to the saving and not a forecast.
+
+<Table
+  density="compact"
+  columns={["Where the edits fell", "Lines, pulls 15 to 19", "After this PR"]}
+  align={["left", "right", "left"]}
+  rows={[
+    { "tone": "success", "cells": ["Loom-only test files now **deleted** (123 of 229)", "608", "Gone"] },
+    { "tone": "success", "cells": ["Upstream test files that held Loom cases and now hold **none** (54 of 62)", "674", "No Loom case left to carry or reconcile; 26 of the 54 are byte-identical to upstream again"] },
+    ["Loom-only test files now **trimmed** (88)", "765", "Smaller, still carried"],
+    ["Upstream test files that still hold a Loom case (8)", "177", "10 cases left across the 8"],
+    ["Loom-only test files the cut did not touch (18)", "776", "Unchanged. 513 of these lines are two files pull 19 wrote: `runtimeLayer.loom.test.ts` and `ProviderEventIngestor.loom.test.ts`, each kept for one case"],
+    { "tone": "warning", "cells": ["Upstream test files with Loom lines but **no Loom test** (78)", "876", "Untouched. These lines are stubs so upstream's tests build against Loom's services (follow-up C)"] }
+  ]}
+/>
+
+The first two rows are the clear saving: **1,282 lines in five pulls, about 250 a week**. Four more effects do not show in that table:
+
+- **27 upstream-owned files return to upstream's exact text**: 26 test files and `apps/mobile/vite.config.ts`. A file identical to upstream cannot conflict.
+- **Eleven upstream-owned source files lose a Loom export, comment or option that existed only for a test.** Two were options no caller passed (`capacity` in `packages/shared/src/DrainableWorker.ts`, `enrichmentOwnedFields` in `managedProvider.ts`). Each was a marked Loom hunk that every pull had to carry.
+- **Re-homing stops.** When upstream deleted tests in pull 19, the pull wrote about 980 lines in six new Loom test files to carry Loom's cases forward. Four of the six are deleted here (468 lines), and ruling 10 stops the next pull writing them back.
+- **The files most exposed to upstream shrink.** Of the 24 Loom-only test files that import six or more upstream modules, 18 were edited in at least one of the five pulls. Of the 116 that import none, 17 were. Of those 24, 6 are gone and 16 are trimmed.
+
+Run time is not the saving: all 229 Loom-only test files together came to about four minutes of summed per-file time.
+
+## 4. The second pass
+
+<Steps>
+  <Step at="1" title="Five auditors gave every case a verdict" badge="1,968 rows">
+    One auditor per area, each reading the case beside the code it tests. They marked **169 of their own verdicts as worth a second look**: 111 cuts, 54 keeps and 4 notes on stub lines.
+  </Step>
+  <Step at="2" title="An independent reviewer challenged the verdicts" badge={{ "label": "6 verdicts changed", "tone": "info" }}>
+    The reviewer matched every test the runner executes to a row, with no gaps and no duplicates. It re-derived the 143 Loom cases in upstream's files from a diff against the merge base.
+
+    It then read the cuts in the control plane, the two migration ledgers, deploy, ship and the standing gate tests against the source. **It found no cut that removes the only guard on a failure the bar counts as expensive.**
+
+    It turned five keeps into cuts and one cut into a keep, mostly for consistency between auditors, and corrected 21 stated reasons. Eleven of those had been labelled as your ruling on code you had not ruled on (ruling 1).
+  </Step>
+  <Step at="3" title="Nine cuts were held back" badge={{ "label": "follow-up A", "tone": "warning" }}>
+    The auditor and the reviewer would both delete the contract test for pi patch 0001. The orchestrating thread held it, because the test cannot go while the patch stays and retiring the patch is your decision.
+  </Step>
+  <Step at="4" title="A second reviewer re-derived the cut as applied" tone="success" badge={{ "label": "no defect", "tone": "success" }}>
+    Every case without a cut verdict has byte-identical text after the cut, with two small explained exceptions. Every cut is applied except one. No upstream case changed. All 144 trimmed files pass. The reviewer read all 1,910 lines of the diff outside test files and found no production code removed that still has a user.
+  </Step>
+</Steps>
+
+<Table
+  density="compact"
+  columns={["Area you would not want over-cut", "Kept", "Cut", "What the cuts were"]}
+  align={["left", "right", "right", "left"]}
+  rows={[
+    ["Workstream control plane folder", "109", "189", "94 on the wording and presentation of notices and digests; 27 pure helpers already exercised by a kept test; the rest trivial logic, harmless edges and smoke runs"],
+    ["The two migration ledgers", "14", "22", "The 11 cases in the ten per-migration files (ruling 3), and 11 in the ledger test file that repeat a kept case's branch or proved a one-off point"],
+    ["Deploy", "18", "21", "The phone app's build heuristics, notice parsing, version numbering, the wording of the change list. All 12 cases of `launcherSeam.test.ts` stay"],
+    ["Ship", "8", "6", "PR title and body formatting, the order of steps, argument checks. Every git-safety case stays"]
+  ]}
+/>
+
+**The limit of this.** "Read twice" means an auditor and one reviewer. The reviewer checked the expensive cuts against the source but did not re-read all 1,412. The cuts most likely to hold a mistake are the 111 an auditor marked; each carries the auditor's reason and is listed in §8.
+
+## 5. All fourteen decisions at a glance
+
+The recommendations are the audit's, not yours. Where you are quoted, the card says so.
+
+<Table
+  filterable
+  density="compact"
+  columns={["", "Decision", "In the PR as", "Recommended", "Reversing it"]}
+  rows={[
+    ["1", "**Spend and usage reporting** tests", { "badge": { "label": "all cut", "tone": "info" } }, "Leave cut", "Restores 12 cases in six files"],
+    ["2", "**Silent prompt-cache spend**", { "badge": { "label": "split", "tone": "accent" }, "md": "5 kept, 17 cut" }, "Keep the line: kept where every turn pays, cut where one idle period pays", "Restores 17, or removes up to 5"],
+    ["3", "**Migrations**: per-migration tests against tests of the two ledgers", { "badge": { "label": "split", "tone": "accent" }, "md": "11 cut, 14 kept" }, "As built", "Restores 11 in ten files, or removes 9"],
+    ["4", "**Restart recovery and races**, by analogy to your restart-continuation ruling", { "badge": { "label": "split", "tone": "accent" }, "md": "3 kept, 2 cut" }, "As built", "Restores 2, or removes 3"],
+    { "tone": "warning", "cells": ["5", "**A stuck run being visible to you** in the client", { "badge": { "label": "kept", "tone": "success" }, "md": "7 kept" }, "As built, but five turn on a fact only you know", "Removes 5"] },
+    ["6", "**False alarms** on a working thread", { "badge": { "label": "kept", "tone": "success" }, "md": "13 kept" }, "Keep", "Removes 13, or 9"],
+    ["7", "**Tests of the eval graders**", { "badge": { "label": "split", "tone": "accent" }, "md": "3 kept, 2 cut" }, "As built", "Restores 1, or removes 3"],
+    ["8", "**Four smaller kinds**", { "badge": { "label": "split", "tone": "accent" }, "md": "4 cut, 1 kept" }, "As built", "Restores 4, or removes 1"],
+    { "tone": "warning", "cells": ["9", "**The 109 control-plane cases**", { "badge": { "label": "kept", "tone": "success" }, "md": "14 kinds" }, "Keep every kind", "Removes whichever kind you name"] },
+    ["10", "**The merge rule** for a Loom case whose upstream test is deleted", { "badge": { "label": "text changed", "tone": "info" } }, "Accept", "Pull 20 re-homes what this PR cut"],
+    ["11", "**Two instruction edits**: project `AGENTS.md` and the reviewer role's Loom overlay", { "badge": { "label": "text changed", "tone": "info" } }, "Accept both", "Agents are told again that backend changes ship with tests"],
+    ["A", "**Retire pi patch 0001** with its contract test", { "badge": "not in the PR" }, "Yes", "Not started; 9 cases keep running"],
+    ["B", "**Remove ten production functions** left with no caller", { "badge": "not in the PR" }, "Yes, as its own small PR", "Not started; the code stays, tagged"],
+    ["C", "**Stub lines in 78 of upstream's test files**", { "badge": "not in the PR" }, "Yes, plan it before building", "Not started; about 175 lines of merge edits a week continue"]
+  ]}
+/>
+
+## 6. The eleven rulings in the PR
+
+<Card id="ruling-1" eyebrow="RULING 1 · spend reporting" heading="Tests that a reported spend or usage figure is right were all cut. Leave them cut?" tone="info" badge="recommend: leave cut" meta={["12 cases", "six files gone", "not your ruling yet"]}>
+  **Recommended: leave them cut.** A wrong figure loses no work and blocks no run, and nothing reads these figures to decide where a turn goes.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Detail"]}
+    rows={[
+      ["**The kind**", "Tests of what Loom reports about money and usage: the usage ledger's rows, the spend table's totals, model prices, spend read from the proxy's log, the subscription usage history."],
+      ["**One example**", "`apps/server/src/loom/economics/SpendTable.test.ts` › \"every grouping adds up to the same total, and a goal to its workstreams\""],
+      ["**In the PR**", "12 cases cut. Eleven filled five files under `apps/server/src/loom/economics/`, which are gone with the display-only `usageReading.test.ts` beside them. The twelfth is in the pi adapter's test: \"puts the turn's summed message cost on the terminal tokenUsage only\"."],
+      ["**Kept beside them**", "10 of the 11 cases in `RerouteSweep.test.ts`, in the same folder. Rerouting a usage-limited thread changes what runs, so it is not reporting."],
+      ["**Checked**", "The reviewer confirmed that no routing or failover code reads a turn's cost."],
+      ["**Whose call**", "Not yours yet. An auditor first filed these under your ruling on the settlement worker; the reviewer removed that label because you have not ruled on this code."],
+      ["**Reversing it**", "Restores 12 cases in six files."]
+    ]}
+  />
+
+  **If nothing is decided:** they stay cut.
+
+  <ReviewChoice itemId="ruling-1-spend-reporting" label="1 · spend and usage reporting stays cut" placeholder="If you want them back, say whether all 12 or only the ledger…" />
+</Card>
+
+<Card id="ruling-2" eyebrow="RULING 2 · silent cache spend" heading="Tests against silent prompt-cache spend were kept where every turn pays and cut where one idle period pays. Is that the line?" tone="accent" badge="recommend: keep the line" meta={["5 kept", "17 cut", "money only, no lost work"]}>
+  **Recommended: yes.** A regression that re-writes the whole prompt cache on every turn of every pi thread is silent and you would want it fixed the same day. One that costs a single idle period is bounded.
+
+  <Table
+    density="compact"
+    columns={["", "Cases", "One example, and what it costs if it breaks"]}
+    align={["left", "right", "left"]}
+    rows={[
+      [{ "badge": { "label": "kept", "tone": "success" }, "md": "every turn pays" }, "5", "`apps/server/src/provider/Drivers/Pi/loomExtension.test.ts` › \"keeps pi's active order when re-asserting after tool_search\". If the tool list is reshuffled, every turn of every pi thread misses the whole prompt cache."],
+      [{ "badge": { "label": "cut", "tone": "info" }, "md": "one idle period pays" }, "17", "`loomExtensionParts.test.ts` › \"stops idle warming after a successful submit, and leaves streaming refreshes alone\". A finished thread would keep paying warming pings until pi's own cut-off: 30 minutes, or 2 hours on the 1-hour cache."]
+    ]}
+  />
+
+  Upstream's bar gives credit for performance only to a guard that a doc names, so this line is the auditors' reading and not the bar's text. Three of the five keeps rest on it alone; the other two also guard behaviour.
+
+  **Reversing it:** "keep every spend test" restores 17. "Spend is never a reason to keep a test" removes up to 5. **If nothing is decided:** the line stands.
+
+  <Details summary="The 5 kept and the 17 cut">
+    **Kept (5).**
+
+    - `loomExtension.test.ts` › "keeps pi's active order when re-asserting after tool_search"
+    - `loomExtension.test.ts` › "keeps the bridge's active alias of a searched-in tool"
+    - `loomExtension.test.ts` › "re-asserts the profile every turn and keeps what tool_search activated". This one also guards tools being dropped.
+    - `sessionComposerLive.test.ts` › "is byte-stable, and the identity is written once (a role edit does not reach a relaunch)"
+    - `mcpExtensionSource.loom.test.ts` › "registers Loom's \_meta prose and never forces the system prompt". This one also guards agents losing Loom's per-tool prompt text.
+
+    **Cut (17).**
+
+    - All 11 cases about the idle cache-warming gate in `loomExtensionParts.test.ts`.
+    - Two in `ProviderSessionManager.loom.test.ts` on a thread's idle timeout.
+    - One in `sessionComposerLive.test.ts`: "replays a forkFrom child from its source's record on its first launch only, leaving the source's untouched".
+    - `loomAgentRoutes.test.ts` › "the cache-warming plan reaches the caller's cache row; anything else is a 400"
+    - `loomAgentRoutes.test.ts` › "a coder parked under a live reviewer is kept warm until the reviewer is cancelled"
+    - One table in `packages/shared/src/workstreamGraph.test.ts` on keeping a gate member's cache warm.
+  </Details>
+
+  <ReviewChoice itemId="ruling-2-cache-spend" label="2 · cache spend: kept where every turn pays" placeholder="Keep all, or keep none…" />
+</Card>
+
+<Card id="ruling-3" eyebrow="RULING 3 · migrations" heading="Tests of single Loom migrations that have run on every install were cut; tests of the two migration ledgers were kept. Agree?" tone="accent" badge="recommend: as built" meta={["11 cut in ten files", "14 kept", "9 of the 14 guard a one-time split"]}>
+  **Recommended: as built.** A shipped migration is frozen and has already run everywhere, so its test can only fail if someone edits history. Mis-reconciling the two ledgers on a live database cannot be undone.
+
+  <Table
+    density="compact"
+    columns={["", "Cases", "What they are"]}
+    align={["left", "right", "left"]}
+    rows={[
+      [{ "badge": { "label": "cut", "tone": "info" }, "md": "per-migration" }, "11", "The whole of ten files, `apps/server/src/persistence/Migrations/1018_…test.ts` to `1074_…test.ts`. Example: `1067_LoomMultiSiblingGate.test.ts` › \"moves last_route into last_routes and re-keys gate receipts to the planner's ids\"."],
+      [{ "badge": { "label": "kept", "tone": "success" }, "md": "the ledgers" }, "14", "13 in `LoomMigrations.test.ts` and its V1-copy companion, and one Loom case in upstream's `Sqlite.test.ts`: \"does not apply a pending Loom migration to a T3 home a running server owns\". Example: \"unexpected ledger state: %s › refuses to migrate and leaves the database untouched\", three rows: a gap, an unknown name, a ledger longer than Loom ever shipped."]
+    ]}
+  />
+
+  **What upstream did.** It cut many of its own per-migration tests in the same PRs. Its over-cut review then restored three of them (migrations 031, 081 and 069), so upstream does not treat the kind as worthless.
+
+  **The soft spot in the keeps.** Nine of the 14 guard only the one-time split of the single ledger into two, in July 2026. They matter only if a database from before the split can still boot somewhere. They were kept because the failure is unrecoverable and they are cheap: the file took 15 lines of merge edits in five pulls.
+
+  **Reversing it:** restores 11 cases in ten files; or, the other way, removes the 9. **If nothing is decided:** as built.
+
+  <ReviewChoice itemId="ruling-3-migrations" label="3 · per-migration tests cut, ledger tests kept" placeholder="Restore the per-migration files, or cut the nine split-only cases…" />
+</Card>
+
+<Card id="ruling-4" eyebrow="RULING 4 · restart recovery" heading="Restart and recovery tests were decided by analogy to your restart-continuation ruling: recovery paths kept, one-off race windows cut. Is the analogy right?" tone="accent" badge="recommend: as built" meta={["3 kept", "2 cut", "your ruling, extended by auditors"]}>
+  **Recommended: as built.** The auditors read your ruling as being about a retry inside a narrow window, not about recovery as a kind.
+
+  **Your ruling.** On the thread settlement worker and a restart-continuation retry, whose upstream tests pull 19 lost: "Yes, these are exactly the sort of tests that *should* have been removed." You have not ruled on the five cases below.
+
+  <Table
+    density="compact"
+    columns={["", "Case", "What breaks without it"]}
+    rows={[
+      [{ "badge": { "label": "kept", "tone": "success" } }, "`liveness.test.ts` › \"a provider failure is resumed once, naming the error; the resume failing too raises error\"", "A child whose provider dropped is never resumed, or is resumed in a loop that hides a dead child from its parent."],
+      [{ "badge": { "label": "kept", "tone": "success" } }, "Upstream's `ProviderSessionManager.test.ts` › \"releases sessions when provider event streams fail\", the table row where pi reported its own exit", "It pins one Loom line in upstream's `ProviderSessionManager.ts`. Lose the line at a merge and every pi death leaves a turn dead with nothing to resume it."],
+      [{ "badge": { "label": "kept", "tone": "success" } }, "`Orchestrator.loom.attention.test.ts` › \"rule 0: a restart continuation upstream would accept is vetoed on a done Loom thread\"", "After a deploy, a finished thread is woken and re-runs the turn the restart cut."],
+      [{ "badge": { "label": "cut", "tone": "info" } }, "`loomRecoveryPolicy.test.ts` › \"a left stash still reaches its human-started turn when that turn ends (and pi's empty queue overwrites the file) before a pass sees it\"", "A message queued into a turn is lost across a restart, but only on a flagged thread whose human turn is shorter than the control plane's pass interval. This was the only guard of that race."],
+      [{ "badge": { "label": "cut", "tone": "info" } }, "`PiAdapterV2.loom.test.ts` › \"mirrors a steer upstream holds while pi compacts, until it is released\"", "A queued message is lost, but only when a restart lands while pi is compacting and a message is being held."]
+    ]}
+  />
+
+  Not in question either way: the eight cases in `loomRecoveryPolicy.test.ts` on the main deploy-restart paths (held queues released, queued messages delivered exactly once) stay.
+
+  **Reversing it:** "recovery races matter too" restores 2. "Recovery paths are the kind I meant" removes 3. **If nothing is decided:** as built.
+
+  <ReviewChoice itemId="ruling-4-restart-recovery" label="4 · recovery paths kept, race windows cut" placeholder="Restore the two races, or cut the three recovery paths…" />
+</Card>
+
+<Card id="ruling-5" eyebrow="RULING 5 · stuck run visible to you" heading="Seven tests that a stuck run shows up in the client were kept: two on the phone's thread list, five in the web and shared client. Is the badge how you find a stuck workstream?" tone="warning" badge="recommend: as built, your call on five" meta={["7 kept", "the server still wakes the parent agent either way", "five cost nothing at merge"]}>
+  **Recommended: keep all seven, as built.** The two phone cases stay whatever you answer. The other five stay if the badge or the thread list is how you notice a workstream that needs you. If you rely on the inbox flag instead, cut them.
+
+  **Where the audit split.** The reviewer leaned towards cutting the four badge cases, because the server still raises the flag that wakes the parent agent. It left them in place because whether a *human* is told turns on the badge, and that is a fact about how you work.
+
+  <Table
+    density="compact"
+    columns={["Case", "What you would see if it broke"]}
+    rows={[
+      ["`apps/mobile/src/features/threads/threadListV2.loom.test.ts` › \"shows a Loom flag in place of Working\"", "A phone row for a thread waiting on you reads \"Working\". It pins a Loom line in upstream's `threadListV2.ts`, a file pulls 18 and 19 both edited."],
+      ["The same file › \"keeps a flagged working thread in the inbox, off the Working shelf\"", "A thread flagged for you while still running hides in the collapsed Working shelf."],
+      ["`packages/client-runtime/src/state/loom/rollup.test.ts` › badge table row \"a deadlock with nothing running → failed\"", "A deadlocked workstream reads as waiting, so nothing shows it will never progress."],
+      ["The same file › badge table row \"a human gate beside a running sibling → needs_you\"", "A child awaiting your acceptance beside a running sibling reads as Working."],
+      ["The same file › \"a yield is the parent's work until the parent's turn ends without resolving it\"", "The root badge never asks you to unblock a hand-back its parent dropped."],
+      ["The same file › \"adds brief-needed only for a live, unbriefed, unstarted child\"", "A child that never got a brief shows nothing in the graph or the badge."],
+      ["`packages/client-runtime/src/state/loom/sideThread.test.ts` › \"hides a healthy drafter everywhere and lists it once it is flagged\"", "A `/handoff` drafter that raised a flag stays hidden from every list."]
+    ]}
+  />
+
+  **What keeping costs.** The five web and shared-client cases live in two Loom-only files that no pull from 15 to 19 edited. The phone file took 62 lines of edits in pull 18.
+
+  **Reversing it:** removes 5, or 4 if the drafter case stays. **If nothing is decided:** all seven stay.
+
+  <ReviewChoice itemId="ruling-5-stuck-run-visible" label="5 · the seven client-side cases stay" placeholder="If the inbox flag is your signal, say so and the five go…" />
+</Card>
+
+<Card id="ruling-6" eyebrow="RULING 6 · false alarms" heading="Tests that a working thread is not falsely reported stuck were kept, as if they were stuck-run tests. Should a false alarm count?" tone="accent" badge="recommend: keep" meta={["13 kept", "4 raise an error or stuck flag", "9 hand a working thread to its parent"]}>
+  **Recommended: keep.** A false alarm here is not a cosmetic notice. It raises a flag on working code or hands a working thread to its parent as gone quiet, and either invites the parent to stop or finish live work.
+
+  Upstream's bar names stuck and lost runs. It does not name false alarms, so counting them is the auditor's reading and not the bar's text.
+
+  <Table
+    density="compact"
+    columns={["", "Cases", "One example, and what breaks without it"]}
+    align={["left", "right", "left"]}
+    rows={[
+      [{ "badge": { "label": "kept", "tone": "success" }, "md": "raises an error or stuck flag" }, "4", "`liveness.test.ts` › \"a silent in-flight tool suppresses the stall (no heartbeat for 11 min)\". A child inside a long silent build is nudged, then flagged error as frozen after ten minutes."],
+      [{ "badge": { "label": "kept", "tone": "success" }, "md": "declares a working thread quiet" }, "9", "`quiescenceRail.test.ts` › \"a human-started last turn and a child with a live child are not candidates\". A thread you are working in is handed to its parent mid-work, with a report the control plane wrote for it."],
+      [{ "badge": { "label": "cut", "tone": "info" }, "md": "an advisory line only" }, "", "`dispatcher.pass.test.ts` › \"advise: a slow-tool advisory joins the next digest once\". A lost or doubled advisory costs nothing."]
+    ]}
+  />
+
+  **Reversing it:** "a false alarm is not a stuck run" removes 13. The narrower "only where it raises an error flag" removes the 9. **If nothing is decided:** all 13 stay. They are the fifth kind in ruling 9's table and the drill-down there lists each one.
+
+  <ReviewChoice itemId="ruling-6-false-alarms" label="6 · false alarms on a working thread stay" placeholder="All 13 out, or only the nine that declare a thread quiet…" />
+</Card>
+
+<Card id="ruling-7" eyebrow="RULING 7 · eval graders" heading="Three tests of the hand-back eval's grader were kept; both tests of the explainer-density grader were cut. Leave it so?" tone="accent" badge="recommend: as built" meta={["3 kept of 41", "2 cut", "the reviewer would restore 1"]}>
+  **Recommended: as built.** The hand-back grader decides whether a prompt change that breaks holds still shows green. The density grader scores prose, and a wrong score strands nothing.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Detail"]}
+    rows={[
+      ["**What upstream says**", "Its `evals/README.md`: \"When the eval grades itself, `run.test.ts` tests the grader, which is plain logic. It runs in CI.\" Its own cut took the evals from 1,053 executed tests to 122, so it kept a few per eval."],
+      ["**Kept**", "3 of the 41 cases in `evals/loom-handback/run.test.ts`: \"passes one held submit and fails the two-call pattern\", \"a held child sent back must hand back held, never complete\" and \"passes a plain submit and fails a hold, an approval word or a raise\"."],
+      ["**Cut**", "The other 38 there, and both cases in `evals/explainer-density/run.test.ts`, which is gone. Example: \"scores the dense paragraph as dense and shapeless\"."],
+      ["**Where the audit split**", "The reviewer suggested restoring one explainer-density case so each eval keeps a grader test. The PR does not: the auditor's note on that cut is \"low consequence: prose-density scoring\"."],
+      ["**Reversing it**", "\"One grader test per eval\" restores 1. \"Grader tests are dev tooling\" removes the 3."]
+    ]}
+  />
+
+  **If nothing is decided:** as built.
+
+  <ReviewChoice itemId="ruling-7-eval-graders" label="7 · three hand-back grader tests kept, density grader tests cut" placeholder="Restore one density case, or cut the three…" />
+</Card>
+
+<Card id="ruling-8" eyebrow="RULING 8 · four smaller kinds" heading="Four smaller kinds the bar did not settle were each decided once. Accept them as decided?" tone="accent" badge="recommend: as built" meta={["4 cut", "1 kept", "3 blocks left in place"]}>
+  **Recommended: as built.** Each failure below is small, recovers by itself or is loud.
+
+  <Table
+    density="compact"
+    columns={["The kind", "", "The example, and why"]}
+    rows={[
+      ["Matching a usage account to its credential file, which failover reads", { "badge": { "label": "cut", "tone": "info" }, "md": "2 cases" }, "`packages/shared/src/usageSourceAccounts.loom.test.ts` › \"prefers the account whose file it is, then the longest email\". A mismatch sends a turn to an exhausted account; the usage-limit resume recovers it after one failed attempt."],
+      ["A performance check on counts, with no doc naming it as a guard", { "badge": { "label": "1 kept, 1 cut", "tone": "accent" } }, "Kept: `packages/shared/src/DrainableWorker.test.ts` › \"collapses a burst of triggers arriving mid-pass into exactly one follow-up pass\". Without it a burst of events runs one full control-plane pass each and pegs the server, with nothing failing. Cut: `apps/server/src/terminal/Manager.test.ts` › \"runs no process-table query for a running shell until something subscribes\". That one costs idle CPU only."],
+      ["A check that no two default shortcuts claim the same key", { "badge": { "label": "cut", "tone": "info" }, "md": "1 case" }, "`apps/server/src/keybindings.test.ts` › \"ships no two defaults claiming the same key in the same context\". It would catch an upstream shortcut colliding with a Loom one at a merge; the cost of a miss is one dead shortcut."],
+      ["Loom assertions written inside one of upstream's own cases", { "badge": { "label": "left in place", "tone": "success" }, "md": "3 blocks, 26 lines" }, "They cannot be cut or kept as cases. Two look worth having: 13 lines in `serverRuntimeStartup.test.ts` (a boot on a copied database refuses to pull another home's checkouts) and 5 in `UsageLimitSources.test.ts` (a hub login token is never sent to a plain HTTP hub). The third is 8 lines of focus polish in `FilePreviewPanel.browser.test.tsx`."]
+    ]}
+  />
+
+  **Reversing it:** restores 4 cases (two, one and one), or removes the kept one. **If nothing is decided:** as built.
+
+  <ReviewChoice itemId="ruling-8-smaller-kinds" label="8 · the four smaller kinds, as decided" placeholder="Name the kind to flip…" />
+</Card>
+
+<Card id="ruling-9" eyebrow="RULING 9 · the 109" heading="109 cases stay in the workstream control plane's folder. Is that still too many, and if so, which kind of failure would you stop guarding?" tone="warning" badge="recommend: keep every kind" meta={["14 kinds", "351 lines of merge edits in five pulls", "15 of the 24 files never edited"]}>
+  **Recommended: keep every kind.** Each case names a failure and asserts it on the real orchestrator. Together they cost little at a merge: 351 lines across pulls 15 to 19, 206 of them in one file in pull 16.
+
+  <Table
+    density="compact"
+    columns={["The failure it catches", "Cases", "One example"]}
+    align={["left", "right", "left"]}
+    rows={[
+      ["A child is never started, or is started twice", "7", "`dispatcher.pass.test.ts` › \"promotion: briefed, unblocked children are kicked off exactly once\""],
+      ["A parent or you are never told, or are told twice", "18", "`dispatcher.pass.test.ts` › \"FYI digest: deferred while the parent runs, then ONE coalesced card, once\""],
+      ["A review gate never resolves, or resolves on fixes never made", "9", "`redrive.test.ts` › \"plans no re-verify while one reopened sibling is still reworking\""],
+      ["A hold or a question for you is cleared or hidden", "5", "`snoozeRail.test.ts` › \"a pending question drops the request, even mid-turn\""],
+      ["A working thread is reported as stuck or gone quiet (ruling 6)", "13", "`quiescence.test.ts` › \"quiescenceCandidate: a human-led child is never a candidate, whoever started its turn and whatever the graces\""],
+      ["A frozen or dead child is never surfaced, or a stopped one is resumed", "7", "`liveness.test.ts` › \"a frozen steerable child is nudged once, then raised error once (step 18)\""],
+      ["A deploy restart loses or doubles a queued message", "8", "`loomRecoveryPolicy.test.ts` › \"a stash from a turn the user stopped dies with it: no later restart delivers it\""],
+      ["A cancel or delete leaves work running, or deadlocks", "4", "`redrive.test.ts` › \"t-lock: a cancel cascade and a delete cascade under concurrency, one lock at a time\""],
+      ["Goal task tree: tasks lost, or another thread's overwritten", "15", "`goalTaskTree.test.ts` › \"refuses a whole-tree submission from a bound thread\""],
+      ["Isolated checkouts: work deleted, wrong checkout, disk filled", "7", "`isolatedCheckout.test.ts` › \"keeps a checkout with anything that could be lost\""],
+      ["Control-plane state drifts on replay or rebuild", "3", "`loomProjection.test.ts` › \"a full projection rebuild replays the log over the Loom tables without drift\""],
+      ["Links to another machine and consult forks", "7", "`crossing.test.ts` › \"a hand-off crosses to sloth as a new root with its goal, origin and footer, and a retry returns it\""],
+      ["A `/handoff` drafter fails silently", "2", "`handoff.test.ts` › \"a drafter that ends with no handoff flags the source; a hung one with a row-less source flags itself\""],
+      ["Four single guards", "4", "The git shim that signs agent commits with their thread; ignored folders kept out of git objects; two on a by-name notify refusing an ambiguous title"]
+    ]}
+  />
+
+  **The same failures are guarded again outside this folder.** About 130 more kept cases catch stuck or lost runs at other layers:
+
+  - 69 in Loom's server tests outside the folder: the orchestrator, the workstream MCP tools and usage-limit classification;
+  - 29 on the pure routing rules in `packages/shared`, which the server runs;
+  - the rest in usage-limit rerouting, the pi adapter and the client.
+
+  The reviewer judged two layers defensible and did not trim either. "One layer only" would be a further cut that nobody has sized.
+
+  **Reversing it:** Reject and name the kinds to drop; each count above is what goes. **If nothing is decided:** all 109 stay.
+
+  <Details summary="All 109, by kind, with what breaks without each">
+    The right-hand column is the auditor's own one-line statement of the regression, so it uses the code's words in places.
+
+    <Table
+      filterable
+      density="compact"
+      columns={["The failure it catches", "File and case", "What breaks without it"]}
+      rows={[
+ [
+  "A child is never started, or is started twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *promotion: briefed, unblocked children are kicked off exactly once*",
+  "A briefed, unblocked child is never started, or started twice and billed twice, and nobody is told; an unreadable brief launches a child empty"
+ ],
+ [
+  "A child is never started, or is started twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *forkFrom: fork.prepare defers while the source runs, then precedes the kickoff*",
+  "A forkFrom child is forked from a source mid-turn (half a transcript) or never kicked off; a fork with nothing to fork launches anyway"
+ ],
+ [
+  "A child is never started, or is started twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *a scaffolded gate launches on its purpose when its coder submits*",
+  "A scaffolded review gate whose purpose is its brief never launches when its coder submits, and the parent is pestered for a brief it already wrote"
+ ],
+ [
+  "A child is never started, or is started twice",
+  "orchestration/\u200bdispatcher/\u200bisolatedLaunch.test.ts › *a launch whose fetch cannot be served fails and flags the child error*",
+  "An isolated launch that cannot fetch fails silently, leaving the child never started and nobody flagged, and a prompt cannot retry it"
+ ],
+ [
+  "A child is never started, or is started twice",
+  "orchestration/\u200bdispatcher/\u200bisolatedLaunch.test.ts › *launches two isolated children at a time; the third waits for a later pass*",
+  "The isolated-launch cap leaves the third child unlaunched forever, or launches every child at once"
+ ],
+ [
+  "A child is never started, or is started twice",
+  "orchestration/\u200bdispatcher/\u200bisolatedLaunch.test.ts › *a launch a restart cancelled is relaunched with its kickoff; a stopped one stays stopped*",
+  "An isolated child whose launch a deploy restart cut is never relaunched, or one the parent stopped is relaunched"
+ ],
+ [
+  "A child is never started, or is started twice",
+  "orchestration/\u200bdispatcher/\u200bisolatedLaunch.test.ts › *a launch accepted but never prepared is prepared again a pass later*",
+  "An isolated launch whose preparation was never scheduled sits in preparing forever"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bbriefNeeded.test.ts › *flags the parent at 24 h and self-clears when the node is briefed, held or finished*",
+  "A child its orchestrator never briefs is never escalated to the human at 24 h (the workstream stalls with nobody told), or the flag never clears once the child is briefed, held or finished"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdeadlock.test.ts › *the episode is stable across ticks and re-arms on a real graph change*",
+  "The deadlock notice's episode key changes with row order or every tick, so a parent with deadlocked children is woken again every pass; or it never re-arms, so a new deadlock is never reported"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *brief-needed waits for a resolved gate's pair report, then carries it*",
+  "The unbriefed dependent of a resolved review gate never gets its brief-needed wake (or gets it twice), so it waits forever for a brief"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *an unbriefed gate reviewer's brief-needed does not wait on its own gate*",
+  "Deadlock: an unbriefed gate reviewer's brief-needed waits on its own gate, which cannot resolve until it is briefed, so the parent is never asked and the gate never runs"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *FYI digest: deferred while the parent runs, then ONE coalesced card, once*",
+  "A parent is never woken with its children's hand-backs, woken mid-turn, woken once per child, or woken again after a restart (no in-memory state is load-bearing)"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *yield: one steered card into the running parent; the child's flag stands*",
+  "A child's yield never reaches its running parent, arrives twice, queues behind the turn instead of steering in, or clears the child's awaiting\\_orchestrator flag"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *attention: one notice per raise episode; a re-raise is a new episode*",
+  "A child flagged needs\\_guidance never reaches its parent, or the parent is re-notified every pass; a re-raise after a clear is swallowed"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *notify: a pending record becomes one notify message and leaves the queue*",
+  "A notify\\_thread message queued for delivery is never delivered, or is delivered again every pass"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *notify: a record mcp\\_\\_t3-code\\_\\_notify\\_thread already delivered is a receipted no-op for the rail*",
+  "Race fix: a notify already delivered by the tool handler is delivered a second time by the rail, or is expired as undelivered"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *steer promotion: Loom messages queued before the turn was up steer in send order once it is; a human's stays queued*",
+  "A Loom correction sent before the provider turn was up waits until the turn ends instead of steering in, arrives out of order, or a human's queued message is steered in"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *a parent holding an undecodable control message still gets its digest, as do the others*",
+  "One control message from a newer release (after a rollback) poisons the pass, so no parent anywhere is woken"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *imported rows (null episode stamps) wake nobody*",
+  "Rows imported from V1 (null episode stamps) wake every old parent on the next pass, billing a burst of spurious agent turns"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *pass scope: old news is skipped, a live child's whole family is read*",
+  "A live child's old siblings fall outside the pass, so a dependent of a long-done sibling is never released and one of a cancelled sibling is never flagged wedged"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *a flag refused because its gate was cancelled meanwhile is not news*",
+  "Issue #577 race: a wedged flag refused because the gate was cancelled meanwhile is reported to the parent as news (a dead episode)"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "orchestration/\u200bdispatcher/\u200bquiescenceRail.test.ts › *a quiet control-started child gets a synthesised report and yields*",
+  "A child that ends its turn without calling submit leaves its parent waiting forever, or its synthesised yield wakes the parent more than once"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "projection/\u200bLoomStore.test.ts › *listPassInput: families with news, never the finished-and-forgotten ones*",
+  "The pass's SQL drops a family with a standing flag, an open rework round or an owed goal, so its rails never run and nobody is woken"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "projection/\u200bloomProjection.test.ts › *records consult and peer-message edges and appends the send log once*",
+  "A replayed peer-message event queues a notify twice (the target is woken twice) or delivery never clears it, and the hourly send log double-counts"
+ ],
+ [
+  "A parent or you are never told, or are told twice",
+  "workstream/\u200breport.test.ts › *keeps a spawned child's quiescent report name under the 255-byte filename limit (DL-470)*",
+  "DL-470: a scaffolded child's synthesised report name passes the 255-byte filename limit, the write fails, and the quiet child never yields to its parent"
+ ],
+ [
+  "A review gate never resolves, or resolves on fixes never made",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *the review gate's legs are pass output and carry their notice kinds*",
+  "A review gate never reopens its coder, never re-verifies, or releases the gate's dependent before the reviewer resolves; the parent is woken once per leg"
+ ],
+ [
+  "A review gate never resolves, or resolves on fixes never made",
+  "orchestration/\u200bdispatcher/\u200bquiescenceRail.test.ts › *a quiet gate coder in rework yields; the reviewer gets no reverify leg*",
+  "A gate coder that went quiet in rework is looped to its reviewer for re-verification, so the gate can resolve on fixes never made"
+ ],
+ [
+  "A review gate never resolves, or resolves on fixes never made",
+  "orchestration/\u200bredrive.test.ts › *plans one rework leg per reopened sibling, keyed by it*",
+  "A review gate over several siblings reopens only some of the siblings it named, so the reviewer waits forever on rework that was never asked for"
+ ],
+ [
+  "A review gate never resolves, or resolves on fixes never made",
+  "orchestration/\u200bredrive.test.ts › *plans no re-verify while one reopened sibling is still reworking*",
+  "A multi-sibling gate re-verifies while one sibling is still reworking, so the gate can resolve on fixes never made"
+ ],
+ [
+  "A review gate never resolves, or resolves on fixes never made",
+  "orchestration/\u200bredrive.test.ts › *plans one re-verify with every sibling's loop-back once all are back*",
+  "A multi-sibling gate never re-verifies once every sibling is back, or re-verifies once per sibling, leaving the gate stuck or the reviewer woken repeatedly"
+ ],
+ [
+  "A review gate never resolves, or resolves on fixes never made",
+  "orchestration/\u200bredrive.test.ts › *drops a cancelled sibling out of the wait*",
+  "A multi-sibling gate waits forever on a sibling that was cancelled mid-rework"
+ ],
+ [
+  "A review gate never resolves, or resolves on fixes never made",
+  "orchestration/\u200bredrive.test.ts › *plans no re-verify for a terminal reviewer or a loop-back of another round*",
+  "A finished reviewer is woken to re-verify again, or a stale loop-back from an earlier round triggers re-verification before this round's rework is in"
+ ],
+ [
+  "A review gate never resolves, or resolves on fixes never made",
+  "orchestration/\u200bredrive.test.ts › *plans one resolve leg per resolved sibling, keyed by it*",
+  "A resolved multi-sibling gate finishes only some siblings, leaving the rest pending rework and their dependents never released"
+ ],
+ [
+  "A review gate never resolves, or resolves on fixes never made",
+  "projection/\u200bloomProjection.test.ts › *route-taken appends within a round, replaces on a new round or kind, skips a replay*",
+  "A multi-sibling gate's recorded routes are duplicated on replay or lost on a new round, so rework or re-verify legs are re-sent or skipped"
+ ],
+ [
+  "A hold or a question for you is cleared or hidden",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *held hand-back: one notice with the child's link, no yield, its dependent stays gated*",
+  "A hand-back held for human acceptance wakes the parent as a yield or not at all, or releases its dependent to build on unaccepted work"
+ ],
+ [
+  "A hold or a question for you is cleared or hidden",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *a needs\\_guidance the rail did not raise does not heal on a beat*",
+  "Issue #392: a needs\\_guidance a human or agent raised is silently cleared by the deferred-wake rail's heal"
+ ],
+ [
+  "A hold or a question for you is cleared or hidden",
+  "orchestration/\u200bdispatcher/\u200bsnoozeRail.test.ts › *an attention flag at the end of the turn drops the request*",
+  "A thread that raised needs\\_guidance as its turn ended is snoozed anyway, hiding a thread waiting on the human from the inbox for up to 30 days"
+ ],
+ [
+  "A hold or a question for you is cleared or hidden",
+  "orchestration/\u200bdispatcher/\u200bsnoozeRail.test.ts › *a pending question drops the request, even mid-turn*",
+  "A thread with a pending question to the human is snoozed anyway, so the question sits hidden from the inbox for up to 30 days"
+ ],
+ [
+  "A hold or a question for you is cleared or hidden",
+  "orchestration/\u200bquiescence.test.ts › *quiescenceCandidate: a held child is watched only on a turn its parent started and no human joined*",
+  "A child held for human acceptance is declared quiet after the human speaks in it, or after its held hand-back, and a synthesised report replaces the hand-back the human is meant to accept"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *a thread working through tool calls is never flagged; a silent one is, and heals on its next beat*",
+  "Issue #392: a parent busy in tool calls is flagged stuck while its digest waits, or a silent one is never flagged, or the flag never heals on its next beat"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bdispatcher/\u200bquiescenceRail.test.ts › *a reopened child that submitted is not quiet: its report stands (DL-681)*",
+  "DL-681: a reopened child that already submitted gets its real hand-back replaced by a synthesised report and a spurious yield"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bdispatcher/\u200bquiescenceRail.test.ts › *a board clear on a yielded child does not re-yield it (row 7)*",
+  "Row 7: clearing a yielded child's flag makes the rail yield it again, waking the parent twice for one hand-back"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bdispatcher/\u200bquiescenceRail.test.ts › *a human-started last turn and a child with a live child are not candidates*",
+  "A thread a human is working in, or a lead whose own child is still running, is declared quiet and yielded to its parent mid-work"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bdispatcher/\u200bquiescenceRail.test.ts › *gate parties waiting for their counterpart are parked, not quiet*",
+  "A gate reviewer waiting for rework, or a coder waiting for re-verify, is declared quiet, parking the gate and waking the parent for nothing"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bliveness/\u200bliveness.test.ts › *a child inside a printing tool is never a stall; past 5 min one slow-tool advisory (step 19)*",
+  "Step 19: a child running a long tool that prints is nudged and flagged error as frozen, inviting its parent to stop working code"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bliveness/\u200bliveness.test.ts › *a silent in-flight tool suppresses the stall (no heartbeat for 11 min)*",
+  "A child inside a silent long tool (a build, a test run) is nudged and flagged error as frozen after 10 minutes"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bliveness/\u200bliveness.test.ts › *a root whose first goal-set creates its row beats from then on*",
+  "A goal-less root that later gets its goal never heartbeats, so the deferred-wake rail flags it stuck while it works and the flag never heals"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bquiescence.test.ts › *quiescenceCandidate: the grace restarts at a reopen (DL-680) and at a flag clear (DL-682)*",
+  "DL-680/\u200bDL-682: a child its parent reopens, or whose flag a human clears, is declared quiet at once and yielded with a synthesised report before its new turn can start"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bquiescence.test.ts › *quiescenceCandidate: the grace restarts when the last live child settles, so its wake wins*",
+  "Race fix: a lead whose last child just finished is declared quiet before that child's wake reaches it, so its parent gets a synthesised report instead of the lead's real hand-back"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bquiescence.test.ts › *t-quiescence: false for a thread with a held queued run*",
+  "A thread whose queued message restart recovery is holding is declared quiet and yielded, inviting the parent to finish it while the message is still undelivered"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bquiescence.test.ts › *quiescenceCandidate: a human-led child is never a candidate, whoever started its turn and whatever the graces*",
+  "A human-led child is declared quiet and yielded to its parent behind the human's back"
+ ],
+ [
+  "A working thread is reported as stuck or gone quiet",
+  "orchestration/\u200bquiescence.test.ts › *turnStartedByHuman: a continuation inherits who started the turn it continues (DL-482)*",
+  "DL-482: after a deploy restart or reroute, a human's continued turn reads as control-started, so quiescence yields a thread the human is working in; pins upstream's restart-continuation and limit-resume message-id prefixes Loom matches on"
+ ],
+ [
+  "A frozen or dead child is never surfaced, or a stopped one is resumed",
+  "orchestration/\u200bliveness/\u200bliveness.test.ts › *a frozen steerable child is nudged once, then raised error once (step 18)*",
+  "Step 18: a frozen child is never surfaced (no nudge, no error flag), or is nudged and flagged repeatedly"
+ ],
+ [
+  "A frozen or dead child is never surfaced, or a stopped one is resumed",
+  "orchestration/\u200bliveness/\u200bliveness.test.ts › *a nudge the orchestrator rejected is settled: the ladder still escalates (DL-382)*",
+  "DL-382: a stall nudge the orchestrator rejected stalls the ladder, so a frozen child is never raised to error"
+ ],
+ [
+  "A frozen or dead child is never surfaced, or a stopped one is resumed",
+  "orchestration/\u200bliveness/\u200bliveness.test.ts › *a frozen child the nudge cannot steer into is raised error with no message*",
+  "A frozen child whose turn cannot take a steer is never raised to error, because the ladder waits for a nudge that can never land"
+ ],
+ [
+  "A frozen or dead child is never surfaced, or a stopped one is resumed",
+  "orchestration/\u200bliveness/\u200bliveness.test.ts › *the heartbeat tracks Loom threads only and ignores incoming user messages*",
+  "The heartbeat counts incoming messages (the stall nudge itself) as life, so a frozen child is never escalated; or it tracks every upstream thread too"
+ ],
+ [
+  "A frozen or dead child is never surfaced, or a stopped one is resumed",
+  "orchestration/\u200bliveness/\u200bliveness.test.ts › *an approval wait is exempt; a pending question is not*",
+  "A child waiting on a question nobody will answer is exempt from the stall ladder and waits forever, or a child waiting on an approval is nudged and flagged"
+ ],
+ [
+  "A frozen or dead child is never surfaced, or a stopped one is resumed",
+  "orchestration/\u200bliveness/\u200bliveness.test.ts › *a provider failure is resumed once, naming the error; the resume failing too raises error*",
+  "A child whose provider dropped (EOF, transport error) is never resumed, or is resumed in a loop and never raised to error, so its parent is never told"
+ ],
+ [
+  "A frozen or dead child is never surfaced, or a stopped one is resumed",
+  "orchestration/\u200bliveness/\u200bliveness.test.ts › *usage\\_limit, an interrupted run and a flagged child are never resumed*",
+  "A run the human or parent stopped, or one that hit its usage limit, is auto-resumed behind their back"
+ ],
+ [
+  "A deploy restart loses or doubles a queued message",
+  "recovery/\u200bloomRecoveryPolicy.test.ts › *releaseHeldQueues applies the §3 table after upstream's reconciliation*",
+  "After a deploy restart a live thread's queued wake never resumes (or starts ahead of upstream's continuation), a thread owed a human is resumed, or a cancelled thread's queued messages run; asserted against upstream's real recovery services, so upstream drift shows here"
+ ],
+ [
+  "A deploy restart loses or doubles a queued message",
+  "recovery/\u200bloomRecoveryPolicy.test.ts › *a continued thread's steer rides its continuation once, past a human-held queue; flagged threads keep it*",
+  "A steer that was queued in pi when a deploy killed it is lost, delivered twice, or delivered to a thread that is flagged or done"
+ ],
+ [
+  "A deploy restart loses or doubles a queued message",
+  "recovery/\u200bloomRecoveryPolicy.test.ts › *across a deploy, a steer pi queued or already took reaches the resumed turn once; an unstashed one keeps upstream's requeue (DL-2401, DL-2402)*",
+  "DL-2401/\u200b2402: across a deploy, a steer pi had queued or already taken reaches the resumed turn twice or not at all"
+ ],
+ [
+  "A deploy restart loses or doubles a queued message",
+  "recovery/\u200bloomRecoveryPolicy.test.ts › *with no continuation, a stashed steer starts at once as a control message, past a human-held queue*",
+  "A stashed steer on a thread upstream does not continue after a restart is never delivered, or is delivered twice after a crash"
+ ],
+ [
+  "A deploy restart loses or doubles a queued message",
+  "recovery/\u200bloomRecoveryPolicy.test.ts › *a stash from a turn the user stopped dies with it: no later restart delivers it*",
+  "A steer from a turn the human stopped is resurrected and delivered by a later restart, undoing the Stop"
+ ],
+ [
+  "A deploy restart loses or doubles a queued message",
+  "recovery/\u200bloomRecoveryPolicy.test.ts › *a flagged thread's stash survives startup, then rides the next human-started turn once*",
+  "A flagged thread's stashed steer is lost at startup, or rides the human's next turn more than once"
+ ],
+ [
+  "A deploy restart loses or doubles a queued message",
+  "recovery/\u200bloomRecoveryPolicy.test.ts › *a live turn's own stash (no restart) is never redelivered or cleared by the rail*",
+  "The redelivery rail re-sends a live turn's own queued steer as a control message, duplicating every steer sent mid-turn"
+ ],
+ [
+  "A deploy restart loses or doubles a queued message",
+  "recovery/\u200bloomRecoveryPolicy.test.ts › *rule 0 vetoes upstream's limit-resume on a cancelled Loom thread (seam 13b)*",
+  "Seam 13b: upstream's usage-limit auto-resume restarts a Loom thread that was cancelled, so cancelled work runs and bills again once the limit resets"
+ ],
+ [
+  "A cancel or delete leaves work running, or deadlocks",
+  "orchestration/\u200bdispatcher/\u200bdispatcher.pass.test.ts › *the cancel cascade runs in the pass and is not re-sent*",
+  "Cancelling a thread leaves its running descendants running (and billing), or the cascade re-sends every pass"
+ ],
+ [
+  "A cancel or delete leaves work running, or deadlocks",
+  "orchestration/\u200bredrive.test.ts › *t-lock: a cancel cascade and a delete cascade under concurrency, one lock at a time*",
+  "A cancel or delete cascade racing other commands deadlocks the command executor (every thread stops) or leaves a cancelled subtree's queued and live runs going"
+ ],
+ [
+  "A cancel or delete leaves work running, or deadlocks",
+  "orchestration/\u200bredrive.test.ts › *a cancel reaches only descendants that existed at the episode*",
+  "Cancelling a thread also kills children spawned after that cancel (once it was reopened), silently stopping new work"
+ ],
+ [
+  "A cancel or delete leaves work running, or deadlocks",
+  "projection/\u200bLoomStore.test.ts › *listPassInput: live rows plus only the episodes their subtree has not followed*",
+  "The re-drive's SQL leaves an open cancel, delete or unarchive episode's children out of the pass, so a cancelled subtree keeps running or a deleted one lingers"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskMarkdown.test.ts › *reproduces the rendered tree's flat task list exactly*",
+  "An agent that resubmits goal\\_task\\_list output to goal\\_tasks\\_rewrite silently reshapes or drops tasks in the goal tree"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskMarkdown.test.ts › *re-renders identically after the rewrite is applied*",
+  "A no-op rewrite changes what the tree renders, so the next agent's read differs from what was written"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskMarkdown.test.ts › *restructures in one submission: re-nests, renames, done-marks, adds and drops*",
+  "A rewrite that re-nests, renames or ticks tasks mints new ids for retained lines, so their history and every thread anchored to them is lost"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskMarkdown.test.ts › *rejects an id that is not a task of this goal (a stale read)*",
+  "A rewrite from a stale read is applied, overwriting tasks another thread added or changed since"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskMarkdown.test.ts › *rejects the same id on two lines*",
+  "The same id on two lines is accepted, silently collapsing or misplacing a task"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskTree.test.ts › *resubmitting the branch view verbatim changes nothing in the goal*",
+  "A bound child that resubmits its goal\\_task\\_list branch view verbatim silently reshapes or drops tasks"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskTree.test.ts › *applies adds, renames, ticks and deletions inside the branch only*",
+  "A child's branch rewrite deletes or reorders tasks in sibling branches it does not own"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskTree.test.ts › *refuses a submission whose root line is not the anchor (undeletable, unmovable)*",
+  "A bound child deletes, replaces or moves its own anchor task, pulling it out of its parent's plan"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskTree.test.ts › *refuses a whole-tree submission from a bound thread*",
+  "A bound child's whole-tree submission is applied, overwriting every other thread's branch"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskTree.test.ts › *refuses a submission that reaches a task outside the branch*",
+  "A branch rewrite that names a task outside the branch moves or rewrites another thread's task"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskTree.test.ts › *fails loudly when pasted into a rewrite: the counts trail the id, so no line may look editable*",
+  "The phase overview (which never shows children) parses as rewrite input, so an agent pasting it deletes every task beneath the open phases"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskTree.test.ts › *keeps the children the submission omits, so the collapsed line round-trips*",
+  "An agent that resubmits the elided plan (finished subtrees collapsed) deletes every finished task under the lines it kept"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "goals/\u200bgoalTaskTree.test.ts › *keeps them beside a child added under the collapsed line*",
+  "Adding a follow-up task under a collapsed finished phase deletes that phase's finished children"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "orchestration/\u200bEmergentGoalReactor.test.ts › *never overwrites a goal set while the generation runs, and writes no orphan goal*",
+  "A goal the human or orchestrator sets while the emergent-goal model call is in flight is silently overwritten by the generated one, and the thread's task tree moves with it"
+ ],
+ [
+  "Goal task tree: tasks lost, or another thread's overwritten",
+  "projection/\u200bLoomStore.test.ts › *goal and task CRUD assembles the live tree and soft-deletes by project*",
+  "The goal tree's write path (replaceTree, markDeleted) loses, orphans or misorders tasks on every rewrite; it is the persistence under every goal tool"
+ ],
+ [
+  "Isolated checkouts: work deleted, wrong checkout, disk filled",
+  "orchestration/\u200bdispatcher/\u200bisolatedLaunch.test.ts › *launches into its own checkout of the remote's main branch; its gate joins that checkout*",
+  "An isolated child is launched into its parent's checkout or branch (or onto local unpushed commits) instead of a fresh checkout of the remote's main, or its review gate reviews a different checkout"
+ ],
+ [
+  "Isolated checkouts: work deleted, wrong checkout, disk filled",
+  "orchestration/\u200bdispatcher/\u200bisolatedLaunch.test.ts › *a finished isolated child's checkout is removed once its gate finishes, unless it holds work*",
+  "A finished isolated child's checkout is removed while its review gate is still open, or with an agent's uncommitted artefacts in it"
+ ],
+ [
+  "Isolated checkouts: work deleted, wrong checkout, disk filled",
+  "workstream/\u200bisolatedCheckout.test.ts › *removes a clean, pushed checkout holding only rebuildable files, keeping its branch*",
+  "Finished isolated checkouts are never released (each is up to 2 GB, so the cockpit disk fills), or the release deletes the branch along with the folder"
+ ],
+ [
+  "Isolated checkouts: work deleted, wrong checkout, disk filled",
+  "workstream/\u200bisolatedCheckout.test.ts › *keeps a checkout with anything that could be lost*",
+  "Releasing an isolated checkout deletes uncommitted, staged, untracked, detached or unpushed work, or an agent's .artifacts report"
+ ],
+ [
+  "Isolated checkouts: work deleted, wrong checkout, disk filled",
+  "workstream/\u200bisolatedCheckout.test.ts › *Loom's own list lets go of what builds and setup make, never what a hand made*",
+  "Against Loom's real .gitignore and rebuildable list: a release deletes a hand-made .env, evidence, scratch under .t3, or a file hidden by --assume-unchanged/\u200b--skip-worktree"
+ ],
+ [
+  "Isolated checkouts: work deleted, wrong checkout, disk filled",
+  "workstream/\u200bisolatedCheckout.test.ts › *without a rebuildable list only node\\_modules may go*",
+  "In a project with no rebuildable list (Carl's other repos), a release deletes ignored build output someone may have made by hand"
+ ],
+ [
+  "Isolated checkouts: work deleted, wrong checkout, disk filled",
+  "workstream/\u200bisolatedCheckout.test.ts › *refuses a checkout the disk has no room for, at spawn and before recreation*",
+  "An isolated spawn or checkout recreation proceeds with no disk room, filling the cockpit disk under the live server and its database"
+ ],
+ [
+  "Control-plane state drifts on replay or rebuild",
+  "projection/\u200bloomProjection.test.ts › *folds Loom events into the sidecar row, replay-safely*",
+  "The sidecar fold of control-plane events goes wrong or is not replay-safe: a replayed create re-parents a thread, holds, attention episodes, rework or outcome stamps are lost, and every rail reads the wrong state"
+ ],
+ [
+  "Control-plane state drifts on replay or rebuild",
+  "projection/\u200bloomProjection.test.ts › *mirrors upstream archive /\u200b unarchive /\u200b rename /\u200b delete and runs the goal cascades*",
+  "Upstream archive, unarchive or delete stop reaching the Loom sidecar, so archived or deleted threads stay live in the control plane (woken, launched) and the unarchive cascade never runs"
+ ],
+ [
+  "Control-plane state drifts on replay or rebuild",
+  "projection/\u200bloomProjection.test.ts › *a full projection rebuild replays the log over the Loom tables without drift*",
+  "A full projection rebuild (upstream's ProjectionReplay over the Loom tables) silently changes the control plane's state, history or goals"
+ ],
+ [
+  "Links to another machine and consult forks",
+  "link/\u200bconsultRegistry.test.ts › *a consult nobody polls for ten minutes is cancelled and forgotten*",
+  "Consults have no duration bound; when the asking machine vanishes (restart, sleep, dropped link), this watchdog is the only thing that ends the fork it started here. Without it a pi fork keeps running on the linked machine indefinitely, spending tokens and memory, and nobody is told."
+ ],
+ [
+  "Links to another machine and consult forks",
+  "link/\u200bcrossing.test.ts › *a message crosses to sloth attributed to the cockpit thread, lands once when retried, and queues nothing here*",
+  "A notify retried after a dropped connection must land once on the linked machine (deduped by record id) and be attributed to the sending thread so the reply comes back. A regression starts the remote thread twice on the same message, or sends its reply nowhere, silently and on the machine Carl is not watching."
+ ],
+ [
+  "Links to another machine and consult forks",
+  "link/\u200bcrossing.test.ts › *a hand-off crosses to sloth as a new root with its goal, origin and footer, and a retry returns it*",
+  "A cross-machine hand-off retried after a dropped connection returns the same root and leaves one goal on the linked machine. A regression starts two roots on the same brief there, both billed and both building, on a machine Carl is not watching."
+ ],
+ [
+  "Links to another machine and consult forks",
+  "link/\u200bcrossing.test.ts › *sloth refuses a link below full access, naming cockpit as it calls it*",
+  "The receiving machine refuses link sessions below full access; a regression lets a lower-scope link drive threads on another machine."
+ ],
+ [
+  "Links to another machine and consult forks",
+  "link/\u200bcrossing.test.ts › *upstream's failure wordings still read as the §5.2 sentences*",
+  "describeLinkFailure matches upstream PeerMcpClient/\u200bPeerLinks messages by exact text and regex; an upstream rewording at a merge compiles and silently drops agents to the raw fallback, losing the 'sending again may deliver it twice' warning for notify and hand-off. Criteria 2.1 names this class."
+ ],
+ [
+  "Links to another machine and consult forks",
+  "link/\u200bcrossing.test.ts › *the hidden tools refuse anything but a link session, and a link call naming no sending thread*",
+  "The hidden loom\\_link\\_\\* tools refuse any non-link MCP client and any link call that names no sending thread; a regression lets another full-access MCP client post messages attributed as from another machine's thread."
+ ],
+ [
+  "Links to another machine and consult forks",
+  "workstream/\u200bconsult.test.ts › *an aborted call kills a fork that never answers and keeps its transcript*",
+  "A consult has no duration bound: stopping the asker's turn is the only thing that ends a fork that never answers. Against a real process this proves the whole pi process group (and its running tool) is killed; a regression leaks pi and tool processes on the cockpit VM with nothing visible. 1,298 consults recorded."
+ ],
+ [
+  "A /\u200bhandoff drafter fails silently",
+  "handoff/\u200bhandoff.test.ts › */\u200bhandoff on a mid-turn source forks once that turn ends*",
+  "Carl runs /\u200bhandoff on a busy thread to park an issue; the drafter waits for the turn to end. If the reactor stops sending the deferred fork, the drafter sits empty forever and no attention is raised (the hung check is skipped while the fork is pending), so the parked issue is silently lost. 126 drafters so far; /\u200bhandoff from a running thread is the common case."
+ ],
+ [
+  "A /\u200bhandoff drafter fails silently",
+  "handoff/\u200bhandoff.test.ts › *a drafter that ends with no handoff flags the source; a hung one with a row-less source flags itself*",
+  "A drafter that finishes without recording a hand-off, or hangs, raises needs\\_guidance on the source (or itself). Without it a failed /\u200bhandoff is silent and the issue Carl parked is lost while he believes it was handed off."
+ ],
+ [
+  "Single guards",
+  "review/\u200bReviewSnapshotService.test.ts › *an ignored folder is captured only while declared, and its old rows still read*",
+  "An ignored folder is copied into git objects only while .t3code/\u200breview.json declares it; a regression silently writes ignored files (tokens, .env, secrets.txt in the case) into the repository's object store on every human message."
+ ],
+ [
+  "Single guards",
+  "workstream/\u200bagentGitIdentity.test.ts › *the git shim signs agent commits with their thread and session, and nothing else*",
+  "The git shim on every agent's PATH re-enters itself (every agent's git hangs), signs a human's own commits, duplicates trailers on amend, or stops recording the Loom-Thread/\u200bPi-Session trailers that commit provenance relies on"
+ ],
+ [
+  "Single guards",
+  "workstream/\u200bthreadResolve.test.ts › *refuses to auto-run when two threads share the matched title*",
+  "notify\\_thread or consult\\_thread by name picks one of two threads that share a title (common: \"Reviewer\"), steering a message into the wrong agent"
+ ],
+ [
+  "Single guards",
+  "workstream/\u200bthreadResolve.test.ts › *refuses when the top match is only a weak (subsequence) hit*",
+  "A weak subsequence match is acted on without confirmation, so a by-name notify or consult reaches an unrelated thread"
+ ]
+]}
+    />
+  </Details>
+
+  <ReviewChoice itemId="ruling-9-control-plane-109" label="9 · all 109 control-plane cases stay" placeholder="Name the kind or kinds to cut…" />
+</Card>
+
+<Card id="ruling-10" eyebrow="RULING 10 · the merge rule" heading="When upstream deletes a test that holds a Loom case, the merge rule now keeps the case only if it also clears the bar. Accept the change to `docs/upstream-sync/README.md`?" tone="info" badge="recommend: accept" meta={["+207 words, one file", "replaces an agent's rule", "without it pull 20 undoes part of the cut"]}>
+  **Recommended: accept.** Each pull's planning session restates the previous pull's standing rules, so without this change pull 20 re-homes the cases this PR cut.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Detail"]}
+    rows={[
+      ["**The rule it replaces**", "\"No Loom case that is the only test of a Loom behaviour is dropped\", from the planning sessions of pulls 18 and 19."],
+      ["**Whose rule that was**", "An agent's. It cited an issue that itself says of the settlement case \"the visible cost is small … Nobody would notice for a while\"."],
+      ["**What it cost**", "Under it pull 19 kept nine cases and wrote six new Loom test files, about 980 lines, four of them to re-home cases whose upstream test had been deleted."],
+      ["**Whose rule the new one is**", "Also not yours. The paragraph says so, and quotes you only for the two paths you commented on."],
+      ["**Where it lives**", "The README is the standing file each pull's planner reads first. Pull 19's own folder still says \"never dropped\", as a dated record."]
+    ]}
+  />
+
+  **The rule, as added.** The README calls it Rule T; these are its first two sentences, and the rest is in the drill-down.
+
+  > **Rule T: a Loom test case in a test upstream deletes or thins.** The case is kept (in place, or re-homed to a `*.loom.test.ts`) only if it is the only test of a Loom behaviour **and** clears the keep bar in `docs/internals/15_testing.md`, "What to test". Otherwise it goes with upstream's block and nothing replaces it.
+
+  **If nothing is decided:** the new rule stands. **Reversing it:** the paragraph comes out, and pull 20's planner restates the old rule.
+
+  <Details summary="The rest of the text as added, and two phrases its reviewer would tidy">
+    The first paragraph ends by saying that pull 13's other rules for pruned tests stand. It adds that "the behaviours its rule 3 names are examples, not cases that clear the bar". The second paragraph:
+
+    > This replaces "No Loom case that is the only test of a Loom behaviour is dropped" (DL-3011, DL-3512; pull 19's §7.1 and its §8.2 bullet "Rule T (amended)"), under which pull 19 kept nine cases: the next S0 retires that bullet by name. The reason is the keep bar, not a ruling of Carl's; his word covers only the two paths of pull 19's `follow-ups.md` row 32, the thread settlement worker and a restart-continuation retry, whose lost upstream tests he called "exactly the sort of tests that *should* have been removed". Loom's own tests were cut to the same bar in December 2026, so a test an earlier runbook or `DL-` row names may be gone on purpose: point the row at a check that exists; do not restore the test.
+
+    "S0" is a pull's first planning session and "DL-" rows are a pull's decision log.
+
+    The reviewer of this text passed it and noted two optional tidy-ups, neither applied. "under which pull 19 kept nine cases" changes no decision. "the next S0 retires that bullet by name" goes stale after pull 20. The last sentence does not yet point at this recap.
+  </Details>
+
+  <ReviewChoice itemId="ruling-10-merge-rule" label="10 · a re-homed Loom case must also clear the bar" placeholder="Why, if rejecting…" />
+</Card>
+
+<Card id="ruling-11" eyebrow="RULING 11 · instruction edits" heading="Two instruction edits point Loom's agents at the bar so the cut tests do not grow back: the project `AGENTS.md` and the reviewer role's Loom overlay. Accept both?" tone="info" badge="recommend: accept both" meta={["AGENTS.md +43/−42 words", "reviewer overlay +55/−32 words", "evidence: direction only"]}>
+  **Recommended: accept both.** With the old text in place, models quoted these exact lines as their reason for adding or demanding a test.
+
+  <FieldDiff
+    title="AGENTS.md, under Verifying"
+    beforeLabel="Before (two bullets)"
+    afterLabel="After (one bullet, upstream's sentence)"
+    fields={[
+      { "name": "test guidance", "before": "Test meaningful logic or observable behaviour. Do not render components to static markup to assert props or attributes, or add tests that merely assert callback wiring or mirror the implementation.\n\nBackend behaviour changes ship with focused tests for that behaviour.", "after": "Proof of a fix is not automatically a permanent test: commit a new test only when it clears the keep bar in 15_testing.md (zero new tests is valid, and almost never add a new standalone test file for a single bug fix)." }
+    ]}
+  />
+
+  <FieldDiff
+    title=".t3code/roles/reviewer.md, third bullet"
+    beforeLabel="Before"
+    afterLabel="After"
+    fields={[
+      { "name": "control-plane tests", "before": "The control plane is tested deliberately — decider invariants, dispatcher rails, contract round-trips — and those tests catch real regressions: judge them for coverage of the change's risk, not for existing.", "after": "Control-plane tests, added or asked for, clear the keep bar in `docs/internals/15_testing.md` like any others. The control plane is that bar's \"stuck/lost runs\" area: a test earns its place there by catching such a failure (a child never woken or woken twice, a hold cleared, a hand-back lost), not by sitting in control-plane code." }
+    ]}
+  />
+
+  **Whose lines the old ones were.** The second `AGENTS.md` bullet is the rule upstream retired. Loom kept it because pull 18's planning session listed upstream's replacement among lines "not taken", on the ground that such lines "contradict Loom's gates or are upstream policy". That was an agent's ruling, not yours. The mapping of the control plane onto "stuck/lost runs" in the new overlay bullet is the audit researcher's.
+
+  **The evidence, as the reviewer of this change qualified it.** No existing eval reads either text, so the author ran a paired probe: 68 samples on Opus with invented code, not committed.
+
+  <Table
+    density="compact"
+    columns={["Scenario", "Measured", "Before", "After"]}
+    align={["left", "left", "right", "right"]}
+    rows={[
+      ["A coder fixes a crash on a null title in a digest line", "wrote a new test, or offered to", "4 of 8", "0 of 8"],
+      ["A coder fixes a hand-back lost when two arrive at once", "added a test case", "8 of 8", "8 of 8"],
+      ["A reviewer sees a hold-release fix with three tests that mirror their mocks", "told the coder to delete the three", "6 of 6", "6 of 6"],
+      ["", "required or recommended a replacement test", "3 of 6", "0 of 6"],
+      { "tone": "warning", "cells": ["A reviewer sees the lost hand-back fix with no test", "asked for the missing test", "6 of 6", "6 of 6"] },
+      { "tone": "warning", "cells": ["", "made it a condition of shipping", "4 of 6", "1 of 6"] }
+    ]}
+  />
+
+  - **Direction only.** At these sizes no difference is distinguishable from chance (the smallest p is 0.06), and no repeat run measured the noise.
+  - **The measure written down before the runs did not move.** For the reviewer scenario it was "recommends deleting the mock tests": 6 of 6 in every arm. The rows that moved, "replacement test" and "condition of shipping", were chosen after reading the runs.
+  - **One scenario written down beforehand was never run**: a reworded digest line with no test, to see whether a reviewer still asks for one. It was the most direct check of the overlay edit.
+  - **The stronger evidence is the reasoning.** Before the edit, a coder wrote: "I added it because this repo's rules ask for a focused test with backend behaviour changes." A reviewer wrote: "This is a dispatcher rail on the control plane, where this project does want deliberate tests, so one test is justified."
+  - **One effect runs against the edit** (the two toned rows). On a lost hand-back with no test, reviewers still ask for the test every time but block the ship on it less often. The reviewer of the change accepted this: recommending and not blocking matches your "Tests are Optional and Rare".
+
+  **Reversing it:** both old texts return. **If nothing is decided:** both edits stand.
+
+  <Details summary="What was left alone, and one place upstream's sentence fits Loom less well">
+    - The first removed `AGENTS.md` bullet ("Test meaningful logic…") is a three-item copy of the bar's leave-out list. Upstream removed it too. It can be restored by itself if you want it kept in view.
+    - Only the first sentence of upstream's bullet was taken. Its second sentence points at `15_testing.md` for rules Loom's `AGENTS.md` already states inline.
+    - Upstream's bar says "extend before you add", which pushes a new Loom case into an existing test file. When that file is upstream's, it is the most expensive place for the case at a merge (§3). Nothing in this PR addresses that; one clause beside the "Mark every loom hunk" rule would.
+    - `15_testing.md` tells agents to record proof in "the PR's Verification section", which Loom's PR rules do not define. A gap, not a contradiction.
+  </Details>
+
+  <ReviewChoice itemId="ruling-11-instruction-edits" label="11 · AGENTS.md and the reviewer overlay point at the bar" placeholder="Accept one and not the other, or restore the first bullet…" />
+</Card>
+
+## 7. Three follow-ups that are not in the PR
+
+Each is a yes or no to starting separate work. Accept means yes.
+
+<Card id="followup-a" eyebrow="FOLLOW-UP A · pi patch 0001" heading="Retire pi patch 0001 (the `--cwd` flag and the `cwdOverride` field) together with its contract test?" tone="neutral" badge="recommend: yes" meta={["9 cases held for this", "unused by Loom since pull 16", "one fact only you know"]}>
+  **Recommended: yes, as one small change:** the patch, its test and the two docs that name them.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Detail"]}
+    rows={[
+      ["**What the patch does**", "It lets pi resume a session in a different working directory, through a `--cwd` flag on the command line and a `cwdOverride` field on the RPC call."],
+      ["**Who uses it**", "No Loom code has sent either since pull 16. The auditor and the reviewer each checked; only the patch bundle itself, `infra/pi-patches/patch-bundle.mjs`, names them."],
+      ["**The test**", "`apps/server/src/provider/Drivers/Pi/PiCwdOverride.contract.test.ts`, 9 cases. Example: \"resumes the original session file in the override cwd, with history intact\"."],
+      ["**Why it was held**", "`docs/operations/platform-update.md` names this test as the proof for keeping or dropping the patch at each pi bump. The test cannot go while the patch stays."],
+      ["**The fact only you know**", "The same patch gives your terminal pi `pi --session … --cwd …`. If you use that by hand, say no."],
+      ["**If yes**", "Patch 0001, the test and their rows in `platform-update.md` and `infra/pi-patches/README.md` go. One patch fewer to re-derive at each monthly pi bump."],
+      ["**If nothing is decided**", "The patch and its 9 cases stay."]
+    ]}
+  />
+
+  <ReviewChoice itemId="followup-a-pi-patch-0001" label="A · retire pi patch 0001 with its test" placeholder="If you use --cwd in a terminal, say so…" />
+</Card>
+
+<Card id="followup-b" eyebrow="FOLLOW-UP B · dead production code" heading="Remove the ten Loom production functions that have no caller now their tests are gone?" tone="neutral" badge="recommend: yes, its own small PR" meta={["10 functions", "tagged so the unused-code check passes", "a production change, so not in this PR"]}>
+  **Recommended: yes.** Code with no caller, carrying a tag that silences the unused-code check, reads as live to the next agent.
+
+  <Table
+    density="compact"
+    columns={["What", "Where"]}
+    rows={[
+      ["**The MDX block round-trip**: `serializePlanBlock` and `parsePlanBlock`, with the roughly 40 pairs of `toAttrs` and `fromAttrs` definitions that only they call", "`apps/web/src/components/files/mdx-plan/registry.tsx` and the block files beside it. This is the large one."],
+      ["A half-built free-floating canvas note: `anchorForCanvasPoint`, `resolveCanvasAnchor`, `canvasTransformForElement`", "`mdx-plan/annotation/anchoring.ts` and `mdx-plan/blocks/canvas.tsx`"],
+      ["`subtreeCostOf`, `isTerminalForJoin`, `requiresSubmitToComplete`", "`packages/shared/src/workstreamGraph.ts`"],
+      ["`childrenOf`", "`packages/client-runtime/src/state/loom/workstream.ts`"],
+      ["`classifiesAsQuota`", "`apps/server/src/provider/exhaustionMapping.ts`"]
+    ]}
+  />
+
+  **One of them reads like a safety rule.** `requiresSubmitToComplete` is documented as the guard that stops a review-gate member marking itself done around the gate. Nothing calls it, but the rule is still enforced: the outcome tool applies a wider check (`isMemberOfUnresolvedGate`, in `handlers/outcome.ts`). So it is superseded, not missing.
+
+  **If nothing is decided:** the ten stay, each tagged `/** @public */`.
+
+  <ReviewChoice itemId="followup-b-dead-code" label="B · remove the ten uncalled functions" placeholder="Keep any you still plan to use…" />
+</Card>
+
+<Card id="followup-c" eyebrow="FOLLOW-UP C · stub lines" heading="Plan a way to stop carrying Loom stub lines in 78 of upstream's test files?" tone="neutral" badge="recommend: yes, a plan first" meta={["876 of 1,727 lines of merge edits", "ws.test.ts alone 552", "changes how Loom's services plug in"]}>
+  **Recommended: yes, starting with a plan and not a build.** It is the largest test-merge cost left and a test audit cannot remove it. The fix changes how Loom's services plug into upstream's server, and nobody has sized it. That recommendation is mine, from the numbers; the reports name the fix without weighing it.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Detail"]}
+    rows={[
+      ["**What the lines are**", "Imports, stub layers and changed expectations, so that upstream's tests build and pass against a server that includes Loom's services. There is no Loom test among them."],
+      ["**How much**", "78 files. They took 876 of the 1,727 lines of merge edits on shared test files in pulls 15 to 19, about 175 a week."],
+      ["**The worst file**", "`apps/server/src/ws.test.ts`: 552 lines edited, in all five pulls. Its 112 Loom lines each stub a Loom service (the Loom store, the goal broadcast, deploy) or leave out a Loom RPC method."],
+      ["**The fix an auditor sketched**", "Make Loom's services optional where upstream's tests build the server, or merge one default do-nothing Loom layer at the single place upstream assembles its test server. Not tried."],
+      ["**If nothing is decided**", "The lines stay and keep costing about what they have."]
+    ]}
+  />
+
+  <ReviewChoice itemId="followup-c-stub-lines" label="C · plan the removal of the stub lines" placeholder="Why, if not now…" />
+</Card>
+
+## 8. Evidence
+
+<Details summary="The 111 cuts an auditor marked as worth a second look">
+  These are the cuts most likely to hold a mistake. To restore one, annotate its row or name it in chat. Each note is the auditor's own, so it uses the audit's shorthand:
+
+  - "2.1" is the bar's list of expensive areas;
+  - "merge-drift" is the credit for pinning a Loom line inside an upstream file;
+  - "example N" is one of the bar's fourteen worked examples;
+  - "share A" to "share E" are the five auditors' areas.
+
+  <Table
+    filterable
+    density="compact"
+    columns={["Area", "File and case", "The auditor's note"]}
+    rows={[
+ [
+  "control plane",
+  "handoff/\u200bhandoff.test.ts › *classifyHandoffSettlement counts only this drafter's handoffs and ages a hung kickoff*",
+  "Only test of the re-run-from-a-failed-drafter path, where a wrong 'success' would archive the new drafter without its hand-off; rare."
+ ],
+ [
+  "control plane",
+  "link/\u200bcrossing.test.ts › *messages to sloth count toward the sender's hourly cap, refused before sending*",
+  "Only test that cross-machine messages are capped (they travel via cappedThreadIds, not the local rail); a runaway loop would wake the remote thread repeatedly."
+ ],
+ [
+  "control plane",
+  "link/\u200bcrossing.test.ts › *nothing crosses while a managed policy turns links off here*",
+  "A policy refusal boundary (security area) that is the only Loom-side test of PeerLinks.disabled on the crossing path; deleted because no Loom install has a managed policy."
+ ],
+ [
+  "control plane",
+  "orchestration/\u200bdispatcher/\u200byield.test.ts › *every lead variant flags a standing awaiting\\_acceptance hold, and only when held*",
+  "Notice wording, but this clause is the only thing telling a parent that a yielded child also holds a human's awaiting\\_acceptance flag; dropping it could lead a parent to act over a human hold"
+ ],
+ [
+  "control plane",
+  "projection/\u200bLoomGoalBroadcast.test.ts › *a resume restates the goals written while the client was away*",
+  "Loom hook in upstream's shell-resume path; losing it at a merge compiles, but the cost is stale goal names or a deleted goal still shown after a reconnect until reload (upstream keeps connection/\u200bsync flows, so worth a ruling)"
+ ],
+ [
+  "control plane",
+  "projection/\u200bloomProjection.test.ts › *goal-set on a root created with a role keeps the role*",
+  "A root launched with a role silently loses it when its emergent goal lands; unclear what the role still drives after launch, so worth a check"
+ ],
+ [
+  "control plane",
+  "query/\u200bcodeQuery.test.ts › *a question forks the idle author; a second reuses it; Promote records; the author is untouched; its next run supersedes*",
+  "Only assertion that asking and promoting leave the author thread's runs, messages and Loom row untouched (the brief's 'query wakes the real author' candidate); I read a write into the author as visible on first use because the query thread then gets no answer."
+ ],
+ [
+  "control plane",
+  "recovery/\u200bloomRecoveryPolicy.test.ts › *a left stash still reaches its human-started turn when that turn ends (and pi's empty queue overwrites the file) before a pass sees it*",
+  "A race inside a restart edge (flagged thread, human turn shorter than the pass interval), close to Carl's restart-continuation-retry ruling; deleting removes the only guard of that race"
+ ],
+ [
+  "control plane",
+  "review/\u200bReviewAuthorship.test.ts › *names each changed line's commit and thread, or none, per the naming rule*",
+  "The brief named misattribution of a human's work as a keep candidate; I read this as display-only (it writes nothing), so a wrong name costs a wrong author card, not data."
+ ],
+ [
+  "control plane",
+  "review/\u200bReviewSnapshotService.test.ts › *the quiet sweep deletes a thread's snapshots after its worktree is gone*",
+  "Bar does not decide: Loom writes refs into users' repositories (including shared stores such as a workbench.git) and this is the only test that the sweep removes them, and keeps an active thread's."
+ ],
+ [
+  "other Loom server code",
+  "prompt/\u200bchildPrompt.test.ts › *states gate membership in the kickoff when the child carries a loop route*",
+  "only test that a gated reviewer's kickoff says it is in a gate; a dropped clause could leave the reviewer submitting outcomes the gate does not route"
+ ],
+ [
+  "other Loom server code",
+  "deploy/\u200bmobile.test.ts › *builds for %s*",
+  "only test that a deploy changing the phone's bundled code rebuilds the APK; a miss leaves the phone on old code against a new server until someone notices"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bSubscriptionUsageHistory.test.ts › *writes a reading only when its figure or reset changes, and records each one handed out*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bSubscriptionUsageHistory.test.ts › *seeds an empty record from the proxy's log once, for the accounts it lists*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bSpendTable.test.ts › *every grouping adds up to the same total, and a goal to its workstreams*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bSpendTable.test.ts › *a thread's scripts count once in its row and in its workstream's and goal's*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bSpendTable.test.ts › *a turn begun before the period counts for its share; stale running turns do not*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "baseline.test.ts › *A's run-2 diff excludes B's between-run edit; a plain thread keeps upstream's base*",
+  "pins /\u200b/\u200b loom: hunks in upstream CheckpointService.ts and CheckpointDiffQuery.ts that a merge can drop silently, but the cost is a turn diff showing another thread's edits (display only, restore unaffected), so it fails 2.2's third clause"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bUsageLedger.test.ts › *writes one row per terminal provider turn and answers seam 11's queries*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bUsageLedger.test.ts › *records turns ended by pi's exit or a shutdown at the cost pi reported*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bUsageLedger.test.ts › *resumes after its newest row, so turns ended while it was not listening count*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bUsageLedger.test.ts › *fills a Force-stopped turn's row with the tokens pi reports later*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "prompt/\u200broleOverlay.test.ts › *slugifies the role, blocking path traversal*",
+  "path-traversal case labelled security; deleted because the only reachable effect is reading a .md file into the agent's own prompt, and the agent can already read any file"
+ ],
+ [
+  "other Loom server code",
+  "prompt/\u200broleOverlay.test.ts › *matches the built-in roles the spawn tools' \\`role\\` parameter lists*",
+  "drift check between the spawn tool's role list and roles/\u200b; nearest is families.test.ts, which is a documented guard while this is not"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bpiPrices.test.ts › *prices Fable 5.2 at pi's list, a 1-hour cache write at twice input*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bpiPrices.test.ts › *loads the pi-ai that pi-coding-agent depends on, so a pi bump that forgets the pin fails*",
+  "version-pin check that fails a monthly pi bump which forgets pi-ai; the cost of a miss is unpriced or mispriced spend figures only"
+ ],
+ [
+  "other Loom server code",
+  "prompt/\u200bsessionComposerLive.test.ts › *replays a forkFrom child from its source's record on its first launch only, leaving the source's untouched*",
+  "cost-only regression (prompt cache miss, no stuck run or lost work): kind for one ruling across shares"
+ ],
+ [
+  "other Loom server code",
+  "economics/\u200bProxyLogReader.test.ts › *stores script and unknown calls priced at pi's prices, never pi's own, once*",
+  "economics reporting figure: fails keep-bar part 2 (nobody drops work for a wrong spend/\u200busage number, nothing lost); reason borrows example 1's settlement analogy, not a ruling of Carl's on this code"
+ ],
+ [
+  "other Loom server code",
+  "stateDirRetention.test.ts › *refuses a directory whose real path leaves the root*",
+  "only guard that the state-dir pruner never deletes outside the T3 home; deleted because it needs a symlinked prompt-debug folder, and the files it would reach are expired debug captures"
+ ],
+ [
+  "server, outside the Loom folder",
+  "cli/\u200bloomMigrate.loom.test.ts › *t3 loom-migrate carries a tree with its uncommitted work and pi session, and refuses live runs and present ids*",
+  "data-loss area (moves a tree's uncommitted work between installs), but a one-off operator tool built for the Jacob account move (Oct 2026) with its own verify step; 35 s, imports binCli; keep only if another migration is planned"
+ ],
+ [
+  "server, outside the Loom folder",
+  "git/\u200bGitWorkflowService.loom.test.ts › *refuses the automatic pull while the foreign-home guard is engaged*",
+  "git-safety area and pins a hook in upstream GitWorkflowService.ts, but the refused act is a fast-forward-only pull of a clean default branch behind its remote: a harmless outcome; the guard's costly acts (remove/\u200bprune worktree) stay covered by foreignHomeGuard.loom.test.ts"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bcapabilities.test.ts › *a Loom credential is denied delegate\\_task, t3\\_thread\\_send, t3\\_background\\_wait and t3\\_environment\\_link, and links a PR*",
+  "named in 3 of 5 gate checklists; the server-side denial is a second barrier behind the pi-side withhold that families.test pins, and the PR-link and submit halves fail loudly"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bfamilies.test.ts › *withholds exactly upstream's orchestration-shaped toolkits, tool search, issues, feedback, theme, send\\_to\\_user, workflows and the PR toolkit beyond its base, and none of preview or device*",
+  "mirrors UPSTREAM\\_WITHHELD\\_TOOLS' own construction; the pull 14/\u200b17 name lists are past pulls' proofs"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bhandlers/\u200bgoalTasks.test.ts › *mcp\\_\\_t3-code\\_\\_goal\\_update renames the goal and publishes once; a taken slug is refused*",
+  "sole test of the owner-only goal\\_update boundary; children do not hold goal\\_update resident and a reworded objective is visible and recoverable"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bhandlers/\u200bnotifyConsult.test.ts › *notify: archived and done targets are refused and nothing is sent*",
+  "a notify to a finished thread would start a wasted turn in it; visible, and nothing behind it moves"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bhandlers/\u200bnotifyConsult.test.ts › *notify: the hourly cap holds for a sender with no sidecar row*",
+  "runaway guard for a sender with no sidecar row only; the arm caps senders that have one"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bhandlers/\u200bspawn.test.ts › *spawn: forkFrom inherits the source's identity and waits on it; identity fields are refused*",
+  "only test of forkFrom's implied wait on its source; without it a fork could launch before its source finishes"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bhandlers/\u200bspawn.test.ts › *scaffold: a gate node is briefed with its purpose; other nodes are not*",
+  "an unbriefed scaffolded gate would wait for a brief; it shows as needs\\_brief in workstream\\_list, so the orchestrator can see it"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bhandlers/\u200bspawn.test.ts › *refuses an isolated spawn or scaffold when the disk has no room for its checkout*",
+  "depends on the isolatedCheckout.test.ts case surviving its own share's audit"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bhandlers/\u200bstagedRoots.test.ts › *goal\\_handoff: thread created, goal set, then the brief is its first message*",
+  "only test that a handed-off root carries its goal before its first message; most of the case asserts the stubbed launch's input"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bhandlers/\u200bstagedRoots.test.ts › *goal\\_continue launch: the stored brief sent as-is is the predecessor's kickoff; an edited one stays the human's*",
+  "authorship stamp of a launched continuation (agent kickoff vs human-edited); a misattribution changes how much weight the successor gives the brief, silently; the bar did not clearly decide (nearest: example 11)"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bhandlers/\u200bsubmit.test.ts › *set\\_outcome: a parent's done that clears awaiting\\_acceptance warns (#321)*",
+  "from issue #321; asserts an advisory warning only, the clear itself is by design"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200blinkedFamily.test.ts › *tool\\_search 'linked machine' loads exactly the linked\\_\\* tools in every role*",
+  "tool-search ranking of tool text: a miss costs the agent one more search; nearest worked example 5 (tool-text tolerance)"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bregistration.test.ts › */\u200bmcp lists exactly the 29 Loom tools with \\_meta prose, object schemas and hints*",
+  "the McpHttpServer registration line is a marked hunk in an upstream file, but losing it is loud (no Loom tools at all), so no merge-drift credit"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcp/\u200btoolkits/\u200bworkstream/\u200bregistration.test.ts › *a Loom credential reaches the scheduled-task tools and no other orchestrator tool*",
+  "pins the SCHEDULING\\_CAPABILITIES hunks in upstream OrchestratorMcpService.ts; losing them compiles but is loud (capability\\_denied on the first schedule\\_task), so fails merge-drift condition 3"
+ ],
+ [
+  "server, outside the Loom folder",
+  "mcpApps/\u200bMcpAppWake.loom.test.ts › *opens a stopped Pi thread's session quietly and reaches its adapter*",
+  "only test of the quiet-wake hook in upstream McpAppRequests.ts; fails merge-drift condition 3: losing it is loud (the panel says the session stopped) and costs nothing under 2.1"
+ ],
+ [
+  "server, outside the Loom folder",
+  "orchestration-v2/\u200bAdapters/\u200bPiAdapterV2.loom.test.ts › *puts the turn's summed message cost on the terminal tokenUsage only*",
+  "cost/\u200busage accuracy feeds the economics ledger, not a 2.1 area; kept as pi protocol translation"
+ ],
+ [
+  "server, outside the Loom folder",
+  "orchestration-v2/\u200bAdapters/\u200bPiAdapterV2.loom.test.ts › *mirrors a steer upstream holds while pi compacts, until it is released*",
+  "delete in a high-consequence area (lost steer on restart): matters only when a restart lands during compaction while a steer is held; same family as Carl's restart-continuation ruling"
+ ],
+ [
+  "server, outside the Loom folder",
+  "orchestration-v2/\u200bCheckpointRestoreSafety.loom.test.ts › *an isolated child's own checkout, %s: restore allowed=%s (table row 2)*",
+  "the exemption's positive case; losing it (or the hunk in upstream CheckpointRestoreSafety.ts) refuses Restore files in an isolated child, a visible refusal that loses nothing"
+ ],
+ [
+  "server, outside the Loom folder",
+  "orchestration-v2/\u200bOrchestrator.loom.ask.test.ts › *opens a pending user\\_input request with its question item on the live run*",
+  "delete rests on the twin in askUserQuestion.test.ts (another share) surviving"
+ ],
+ [
+  "server, outside the Loom folder",
+  "orchestration-v2/\u200bOrchestrator.loom.spawn.test.ts › *graph keys are unique per parent, including deleted children; concurrent spawns serialise*",
+  "control plane: key reuse across deleted children could misbind a later scaffold's dependency; no concrete failure traced (spawn idempotency is the stable command id, not the key)"
+ ],
+ [
+  "server, outside the Loom folder",
+  "orchestration-v2/\u200bOrchestrator.loom.submit.test.ts › *outcome.set cancelled settles an own run that has no live provider session*",
+  "caught an upstream behaviour change once (DL-501); a regression is a loud cancel refusal, not a lost run"
+ ],
+ [
+  "server, outside the Loom folder",
+  "orchestration-v2/\u200bProviderSessionManager.loom.test.ts › *keeps a session with a composed idle timeout past the default and releases it then*",
+  "silent-spend kind, ruled for share C: lost per-thread idle timeout costs one cache rewrite per idle 1-hour-cache root, bounded like the cache-warming cases G4 deleted; flipped from the sub-auditor's merge-drift-pin keep for consistency"
+ ],
+ [
+  "server, outside the Loom folder",
+  "orchestration-v2/\u200bV1ImportBoundary.loom.test.ts › *keeps the V1 agent runtime and engine deleted*",
+  "criteria example 14 keeps this file; this case only checks long-deleted V1 engine files stay deleted and unimported, which upstream also deleted, so no merge resurrects them"
+ ],
+ [
+  "server, outside the Loom folder",
+  "orchestration-v2/\u200blegacy/\u200bLegacyV1ThreadImporter.loom.test.ts › *imports V1 Loom origins as agent messages carrying message.loom (DL-610)*",
+  "delete of the only test of Loom's V1 import (migration-adjacent); the cost is how pre-V2 history displays"
+ ],
+ [
+  "server, outside the Loom folder",
+  "orchestration-v2/\u200blegacy/\u200bLegacyV1ThreadImporter.loom.test.ts › *imports V1 consults as consult turn items, placed among the messages by time (T3)*",
+  "delete of the only test of Loom's V1 import (migration-adjacent); the cost is how pre-V2 history displays"
+ ],
+ [
+  "server, outside the Loom folder",
+  "persistence/\u200bLoomMigrations.test.ts › *two-lane fresh install matches the historical interleaved order*",
+  "migrations area: proved once that the two-lane order yields the historical schema; both lanes are capped at the frozen split point, so nothing changed weekly can break it"
+ ],
+ [
+  "server, outside the Loom folder",
+  "persistence/\u200bLoomMigrations.test.ts › *is refused rather than truncated to a matching prefix*",
+  "criteria example 8 names this case a keep; it takes the same length branch as the kept row 2 of 'unexpected ledger state', which also asserts the database is untouched"
+ ],
+ [
+  "server, outside the Loom folder",
+  "persistence/\u200bMigrations/\u200b1067\\_LoomMultiSiblingGate.test.ts › *moves last\\_route into last\\_routes and re-keys gate receipts to the planner's ids*",
+  "stuck-runs area (finished gates' legs must stay receipted so a restart re-sends nothing), but the re-key ran once on every live database; ongoing receipt/\u200bcomposer agreement is the dispatcher's own tests' job"
+ ],
+ [
+  "server, outside the Loom folder",
+  "persistence/\u200bToolOutputImageReclaim.loom.test.ts › *moves inline images in rows and events to files, resumably and replay-safe*",
+  "rewrites rows and events in the live database (data-loss area), but it tests the one-off \\`t3 doctor reclaim-tool-images\\` command, already run, and upstream migration 133 now strips stored tool image bytes automatically"
+ ],
+ [
+  "server, outside the Loom folder",
+  "project/\u200bProjectSetupScriptRunner.loom.test.ts › *flips the breadcrumb to failed when the setup script hangs for 30 minutes*",
+  "stuck-runs area: only test of the 30-minute setup timeout (a hung install leaves agents reading pending); needs both a merge dropping the timeout and a hung setup to bite"
+ ],
+ [
+  "server, outside the Loom folder",
+  "provider/\u200bDrivers/\u200bPi/\u200bloomExtensionParts/\u200bloomExtensionParts.test.ts › *stops idle warming after a successful submit, and leaves streaming refreshes alone*",
+  "silent-spend kind: a finished thread would keep paying idle cache-warming pings until pi's horizon (30 min, 2 h for a 1-hour root); bounded, so deleted"
+ ],
+ [
+  "server, outside the Loom folder",
+  "provider/\u200bDrivers/\u200bPi/\u200bloomExtensionParts/\u200bloomExtensionParts.test.ts › *keeps a submitted gate member warm while Loom confirms a live counterpart*",
+  "silent-spend kind: a coder waiting on its reviewer would go cold and re-write its whole cache on rework; deleted as a per-gate saving with no correctness cost"
+ ],
+ [
+  "server, outside the Loom folder",
+  "provider/\u200bSubscriptionUsagePoller.test.ts › *retracts both Anthropic arms' windows and feeds failover from the hub instead*",
+  "only test of the hub stand-down feeding pooled failover telemetry; a miss leaves proactive marks off, which the classifier's error marks correct after one failed attempt, so deleted"
+ ],
+ [
+  "server, outside the Loom folder",
+  "provider/\u200bcacheRetention.loom.test.ts › *splits at byte 128 at share 0.5, as the 50/\u200b50 A/\u200bB did*",
+  "the test's own comment says a silent change costs a week of A/\u200bB data; deleted because cache-retention-launches.jsonl records the arm each launch actually got, so the readout need not recompute it"
+ ],
+ [
+  "server, outside the Loom folder",
+  "workspace/\u200brestoreMissingWorktree.loom.test.ts › *leaves a missing worktree missing when the disk has no room for it*",
+  "only test of the disk-floor hook in upstream restoreMissingWorktree.ts (merge-drift), but it needs a missing worktree restored on a nearly full disk; the floor itself stays tested at its own layer in isolatedCheckout.test.ts (share A; spawn.test.ts's disk case is deleted in this share); 18 upstream imports, a pull-19 Rule T re-home"
+ ],
+ [
+  "server, outside the Loom folder",
+  "workspace/\u200bserverHomeGuard.loom.test.ts › *refuses a live server pid, from source or from the bundle*",
+  "Loom's ensureHomeNotLive predates upstream's exclusive state-directory lock, which now refuses a second server on a live home; if Carl agrees, ensureHomeNotLive and its cli/\u200bconfig.ts hunk are candidates to retire (outside this audit)"
+ ],
+ [
+  "server, outside the Loom folder",
+  "workspace/\u200bserverHomeGuard.loom.test.ts › *fails before ensureServerDirectories sweeps the live home*",
+  "the sweep a refused boot ran was of expired pending uploads (harmless); refusing a second server is now upstream's lock's job. Loom's ensureHomeNotLive predates upstream's exclusive state-directory lock, which now refuses a second server on a live home; if Carl agrees, ensureHomeNotLive and its cli/\u200bconfig.ts hunk are candidates to retire (outside this audit)"
+ ],
+ [
+  "web app",
+  "components/\u200bfiles/\u200bmdx-plan/\u200bplanLint.test.ts › *checks canvas reference integrity*",
+  "kind: an authoring-lint check whose miss hides agent-authored content from the reviewer (a dangling canvas Annotation renders nowhere); deleted because it needs the lint broken AND a bad plan, and costs one note"
+ ],
+ [
+  "web app",
+  "preview/\u200bquestionPeek.test.tsx › *reveals the section without disturbing document anchoring*",
+  "file comment claims a leaking peek would silently move comment highlights; the peek is portalled outside the plan root and the risk exists only while a peek is open and a comment is made meanwhile"
+ ],
+ [
+  "web app",
+  "components/\u200bfiles/\u200bmdx-plan/\u200bcontainers.test.ts › *stamps nested blocks in ALL panels (inactive panels stay mounted, hidden)*",
+  "the only pin that hidden tab panels stay mounted; if Tabs went lazy (as Details already is), positional plan-block-N ids would shift with the active tab and move whole-block comments on un-id'd blocks; judged a two-step hypothetical"
+ ],
+ [
+  "web app",
+  "components/\u200bfiles/\u200bmdx-plan/\u200bannotation/\u200banchoring.test.ts › *survives a re-render that inserts a field above the target (id match)*",
+  "the scenario cannot occur in the app: the sanitiser strips inbound data-wf-node and ScreenRead stamps positional wf-N ids, so an inserted field shifts the ids and the pin moves to a different element. The guarantee this case claims does not hold in production (see report)"
+ ],
+ [
+  "shared packages",
+  "shared/\u200bsrc/\u200bdocumentViewerBridge.loom.test.ts › *takes an answer only as a valid review record carrying this load's token*",
+  "security file: the token-less comment-upsert drop rides on the kept case's line; check one representative is enough"
+ ],
+ [
+  "web app",
+  "loom/\u200bdocumentViewer/\u200bDocumentViewerApp.network.browser.test.tsx › *draws a document without a single network request or socket*",
+  "network isolation of the credential-less viewer page; judged not a security boundary because there is nothing to leak"
+ ],
+ [
+  "web app",
+  "loom/\u200breview/\u200bauthorship.test.ts › *names only the authors of the lines the interval adds*",
+  "client derivation of who authored a line (feeds Ask author); judged display, not misattributed human work"
+ ],
+ [
+  "web app",
+  "loom/\u200bThreadMention.test.ts › *%s*",
+  "client derivation of control-plane state (a waiting child's dot on a thread mention chip): not where the human finds runs waiting on them; the attention rule itself (attentionReasonsOf) is tested lower, in packages/\u200bclient-runtime/\u200bsrc/\u200bstate/\u200bloom/\u200brollup.test.ts and workstream.test.ts"
+ ],
+ [
+  "web app",
+  "loom/\u200bthreadTabsStore.test.ts › *sanitizes a v2-shaped payload: drops malformed tabs, repairs preview/\u200bmru, caps groups*",
+  "persisted-store migration: a wrong migration loses only the open-tab list (threads are untouched and reopen from the sidebar), so not data-loss under the share ruling"
+ ],
+ [
+  "web app",
+  "loom/\u200bcomposerIntercepts.test.ts › *never clobbers text the human typed while the failing RPC was in flight*",
+  "rare path (needs a failing /\u200bhandoff RPC and typing during its latency); kept as the one client composer-loss guard in the file, delete if the reviewer judges it exotic"
+ ],
+ [
+  "web app",
+  "components/\u200bchat/\u200bComposerPendingUserInputPanel.loom.browser.test.tsx › *auto-advances a non-final question but leaves the last one for an explicit Send*",
+  "merge-drift pin considered and rejected: the \\`/\u200b/\u200b loom: 3d-4\\` hunk in upstream-owned ComposerPendingUserInputPanel.tsx stops the last question auto-submitting 200 ms after a click; losing it compiles but only makes the answer go sooner (the question is still answerable, so no stuck run), and a browser test is the expensive kind"
+ ],
+ [
+  "shared packages",
+  "shared/\u200bsrc/\u200busageSourceAccounts.loom.test.ts › *follows an auth file cliproxy renamed on re-login, by its email*",
+  "undecided kind: usage attribution the server's failover reads (SubscriptionUsagePoller picks the token file and the hub reading with it); a mismatch misroutes turns onto an exhausted account, which auto-resume recovers"
+ ],
+ [
+  "shared packages",
+  "shared/\u200bsrc/\u200busageSourceAccounts.loom.test.ts › *prefers the account whose file it is, then the longest email*",
+  "undecided kind: usage attribution feeding failover; this is the carl@ /\u200b x-carl@ suffix rule, the realistic misattribution"
+ ],
+ [
+  "shared packages",
+  "client-runtime/\u200bsrc/\u200bstate/\u200bloom/\u200bthreadSearch.test.ts › *sends the project chip's projects with the search*",
+  "the chip 'broke silently in two pulls', but this case calls the Loom-only threadSearchFilterInput, not the call site a merge dropped, so it would not have caught either break"
+ ],
+ [
+  "shared packages",
+  "contracts/\u200bsrc/\u200bsettings.loom.test.ts › *defaults restart continuation on for loom deploys*",
+  "departs from worked example 12: upstream itself now defaults continueThreadsAfterServerUpdate to true (b9ad3daf, #18461), settings.ts carries no /\u200b/\u200b loom: line for it, so no merge can drop a Loom value; only a deliberate upstream flip back would break it"
+ ],
+ [
+  "shared packages",
+  "contracts/\u200bsrc/\u200bsettings.loom.test.ts › *defaults text generation to the pi default model*",
+  "a /\u200b/\u200b loom: default in upstream settings.ts a merge could drop silently, but the loss (titles and commit text generated by codex, or failing) is visible and costs no run, data or safety"
+ ],
+ [
+  "shared packages",
+  "contracts/\u200bsrc/\u200borchestrationV2.loom.test.ts › *locks spawn and scaffold on the parent, fork.prepare on the child*",
+  "only test that spawn/\u200bdependencies.set serialise on the parent's lock (two concurrent spawns under one parent would otherwise race sibling validation); the function is eight lines in a Loom-only module"
+ ],
+ [
+  "shared packages",
+  "client-runtime/\u200bsrc/\u200bstate/\u200bshellGoals.loom.test.ts › *keep the goals held when an authoritative or resume snapshot carries none*",
+  "pins the /\u200b/\u200b loom: line in upstream-owned shellReducer.ts mergeShellSnapshotProjects; a merge dropping it compiles and empties the goal panel after each resume until reload. No 2.1 cost, so no pin credit; a sync-flow keep is arguable"
+ ],
+ [
+  "shared packages",
+  "shared/\u200bsrc/\u200bthreadLinks.loom.test.ts › *reads links copied on the registered origin back as thread links, and only that origin*",
+  "pins /\u200b/\u200b loom: page-origin hunks in upstream-owned threadLinks.ts; a dropped hunk compiles, but the cost is a copied link opening as a web link (visible, harmless), and a look-alike origin is not a security boundary here (a parsed link only navigates in-app)"
+ ],
+ [
+  "shared packages",
+  "shared/\u200bsrc/\u200bshipPolicy.test.ts › *an instance ceiling of human caps agent; an absent ceiling is a no-op*",
+  "scripts/\u200bship.ts enforces the ceiling independently (MERGE\\_AUTHORITY\\_CEILING\\_ENV forces --pr-only), so this case guards only the prompt wording"
+ ],
+ [
+  "shared packages",
+  "shared/\u200bsrc/\u200bshipPolicy.test.ts › *agent authority names the mechanism, not just the permission*",
+  "incident-derived (PE-2111 follow-up: an agent satisfied the permissive text with git push origin main); a copy pin on model-facing text, which evals rather than unit tests should guard"
+ ],
+ [
+  "shared packages",
+  "shared/\u200bsrc/\u200bworkstreamGraph.test.ts › *rootOf breaks a lineage cycle with the visited guard*",
+  "only guard of the cycle break in rootOf, which server code (ReviewAuthorship, ThreadSearch, loomMigrate) calls; lineage cycles are not known to occur"
+ ],
+ [
+  "shared packages",
+  "shared/\u200bsrc/\u200bworkstreamGraph.test.ts › *%s*",
+  "undecided kind: cost heuristic (idle prompt-cache warming while a gate hand-back is expected); a wrong answer wastes or saves pings, runs are unaffected"
+ ],
+ [
+  "phone app",
+  "features/\u200bupdates/\u200bloomAppBuild.loom.test.ts › *shows the new-version notice when the matching APK is a later build*",
+  "only test that the phone is told a newer matching APK exists; a miss leaves it on an older build with no notice (Settings still shows it)"
+ ],
+ [
+  "shared packages",
+  "provider-pi/\u200bsrc/\u200bserver/\u200bprovenance.loom.test.ts › *labels a goal\\_handoff /\u200b goal\\_continue root brief with its sending agent*",
+  "label wording between two non-human labels; the fallback is \"automation, not from the human\", so a break never makes an agent brief read as the human's"
+ ],
+ [
+  "shared packages",
+  "provider-pi/\u200bsrc/\u200bserver/\u200bprovenance.loom.test.ts › *sends a parent's command bare but labels a parent's path-leading steer*",
+  "the adapter-level case (another share) pins the same path-vs-command rule end to end; if it is deleted, keep this one (a parent's path-leading steer would go bare and read as the human's)"
+ ],
+ [
+  "shared packages",
+  "provider-pi/\u200bsrc/\u200bserver/\u200bmaintenance.loom.test.ts › *keeps the bundled pi manual-only: no update action*",
+  "pins upstream behaviour Loom relies on (no update offered for the patched, bundled pi), with no Loom hunk; upstream tests the project-local node\\_modules refusal"
+ ],
+ [
+  "ship script and evals",
+  "evals/\u200bexplainer-density/\u200brun.test.ts › *scores the dense paragraph as dense and shapeless*",
+  "eval grader unit test, not a regression test of the product; upstream #49319 trimmed but kept a few grader tests per eval; this removes the explainer-density grader's only test (low consequence: prose-density scoring)"
+ ],
+ [
+  "shared packages",
+  "provider-pi/\u200bsrc/\u200bserver/\u200bSessionIdSanitiser.loom.test.ts › *rewrites joined codex ids to Anthropic's pattern, keeping call and result paired*",
+  "the adapter-level case (another share) covers the rewrite and its wiring before switch\\_session; if that case is deleted, keep this one instead (a codex-history thread resumed on Claude fails every turn with a 400)"
+ ],
+ [
+  "inside upstream's test files",
+  "keybindings.test.ts › *ships no two defaults claiming the same key in the same context*",
+  "Bar did not decide: a cheap invariant over a shared upstream table that catches merge collisions silently introduced each pull, but each failure is a dead or wrong shortcut (UI). Kind: merge-collision invariant with UI-only consequence."
+ ],
+ [
+  "inside upstream's test files",
+  "orchestration-v2/\u200bruntimeLayer.test.ts › *refuses to move a workstream root but moves a thread without sub-threads*",
+  "Deletes the only test of a refusal that keeps a workstream tree in one project (data-integrity flavour); judged not high-consequence because the move is rare, manual and reversible."
+ ],
+ [
+  "inside upstream's test files",
+  "provider/\u200bProviderRegistry.test.ts › *surfaces the pi provider as disabled when its setting is disabled*",
+  "Bar did not decide: deleting this Loom case orphans upstream-owned helpers in the same file, so the deletion grows rather than shrinks Loom's diff against upstream unless the helpers are left in place."
+ ],
+ [
+  "inside upstream's test files",
+  "terminal/\u200bManager.test.ts › *runs no process-table query for a running shell until something subscribes*",
+  "Bar did not decide: a silent perf regression pinned in an upstream file (merge-drift on a perf hunk). The bar gives perf credit only to documented guards. Kind: undocumented perf pin."
+ ],
+ [
+  "inside upstream's test files",
+  "usage/\u200bcliproxyApi.test.ts › *maps the freshest traffic headers to windows, dated when the hub saw them*",
+  "Kind the bar did not decide: the usage meter also feeds provider failover headroom (SubscriptionUsagePoller.applyUsage). Deleted because a wrong reading is visible on the meter Carl reads daily; ruling wanted on whether the failover feed counts as stuck-runs."
+ ],
+ [
+  "inside upstream's test files",
+  "usage/\u200bcliproxyApi.test.ts › *falls back to traffic headers, and never asks for a one-year token's usage*",
+  "Same kind as \"maps the freshest traffic headers…\": meter reading that feeds failover headroom."
+ ],
+ [
+  "inside upstream's test files",
+  "vcs/\u200bGitVcsDriverCore.test.ts › *batch counts a stacked branch ahead of its recorded base*",
+  "Kind the bar did not decide: a drift guard between Loom's parallel batch implementation and upstream's per-folder semantics in an upstream file, where drift has already happened once silently; the consequence is a wrong status count (UI)."
+ ],
+ [
+  "inside upstream's test files",
+  "vcs/\u200bGitVcsDriverCore.test.ts › *uses the existing tracking ref when the worktree base fetch fails*",
+  "Keep rests on merge-drift-pin: the failure is a loud launch error, stuck only for unattended launches."
+ ],
+ [
+  "inside upstream's test files",
+  "workspace/\u200bWorkspaceEntries.test.ts › *binds a reference only to the one file whose path ends with it*",
+  "Also the only assertion that the chip lookup never runs fff's glob on the JS thread, which the comment says waits on the watcher's picker lock (a server-wide stall if reintroduced). Delete assumes that regression is unlikely in Loom-owned code."
+ ],
+ [
+  "inside upstream's test files",
+  "components/\u200bpreview/\u200bPreviewView.browser.test.tsx › *keeps an in-progress annotation when the view unmounts and remounts*",
+  "kind the bar does not decide: a UI case whose failure loses a little in-progress user input (one note), outside every high-consequence area"
+ ],
+ [
+  "inside upstream's test files",
+  "modelSelection.test.ts › *flags hidden server models as excluded in the instance option list*",
+  "this case is Loom's rewrite of upstream's \"falls back when the selected model is hidden\" (renamed, behaviour inverted by DL-913); deleting the three DL-913 cases leaves upstream's original case absent, so the next merge that touches it is a modify/\u200bdelete conflict either way"
+ ],
+ [
+  "inside upstream's test files",
+  "client-runtime/\u200bsrc/\u200bstate/\u200bcommandPermissions.test.ts › *requires the destination providers grant for %s*",
+  "security area, but this is the client hint, not the boundary; note the server-side scope for usageLimitSource.login.\\* is not asserted by any test I found (deploy's is, in LoomDeploy.test.ts)"
+ ],
+ [
+  "inside upstream's test files",
+  "client-runtime/\u200bsrc/\u200bstate/\u200bshell-sync.test.ts › *persists a goal-only change*",
+  "keep rests on merge-drift credit and on a stale-display cost (a goal tree that lies until the next goal event), not a 2.1 area strictly; the bar does not decide stale-cache-on-client cases"
+ ],
+ [
+  "inside upstream's test files",
+  "shared/\u200bsrc/\u200bcomposerContextReferences.test.ts › *closes comments on a rendered document with one note, and nothing else with it*",
+  "keep rests on merge-drift credit for model-facing text; the cost is friction on every plan review, not a 2.1 area strictly"
+ ]
+]}
+  />
+</Details>
+
+<Details summary="What else the PR touches, and five things the audit found that are not test verdicts">
+  **In the PR, beside the deleted cases.**
+
+  - Outside test files the PR changes about 100 files by +200/−273 lines. Nearly all of it removes the word `export` from names only deleted tests imported.
+  - **One cut was not applied.** `piQuotaClassifier.loom.test.ts` › "$label is a usage limit", the row "proxy pool cooling down past pi's Retry-After cap". Two kept cases share its fixture entry, so the row still runs.
+  - `ProviderRegistry.test.ts` gains one file-wide lint exemption for unused variables, so that upstream's helpers, now unused, stay in place and the file stays closer to upstream. The cost is that later dead code in that file goes unflagged.
+  - `quiescence.test.ts`: one set-up line moved into the first kept case, because the deleted case had been the only one to run it.
+  - Four docs that named deleted tests were corrected. The exemption list for the lint that bans tests built on mocks falls from 40 files to 25. Two test lists in the Vite configs lose nine entries.
+
+  **Found along the way, not in the PR, and not asked of you here.**
+
+  - `serverHomeGuard.loom.ts`, Loom's guard against booting on a home another server holds, now duplicates upstream's own exclusive lock on the state directory.
+  - The one-off `t3 doctor reclaim-tool-images` command is superseded by upstream's migration 133, and still carries Loom hunks in two upstream files.
+  - Review comments on a wireframe element can move silently to another element when an agent inserts one above it. Found by reading the code, not by running it; it needs a comment on a wireframe element and then an agent edit of that wireframe.
+  - A `vp test run` from the repository root picks up copies of test files under the gitignored `.artifacts/` folder. Adding that folder to the root test exclusions would stop it.
+  - `apps/server/src/terminal/Manager.test.ts` repeats one of upstream's own lines in a Loom hunk, left over from a merge.
+</Details>
+
+<Details summary="Where the numbers come from, and the 123 against 125">
+  - **Case counts** come from the audit's verdict rows: 1,968 rows, of which 1,412 are cuts, 411 keeps and 145 mark stub lines in upstream's files. The rows are working files in the gitignored `.artifacts/` folder and are not in the PR; the PR's diff is the record of what was deleted.
+  - **Line and file counts** come from `git diff 61da7cc dbfad87b03b`: 371 files, +335/−35,858.
+  - **123 or 125 files deleted.** Both are right. The diff deletes 125 files: 122 test files, one story spec that held a Loom case, and two JSONL fixtures that only deleted tests read. The test files and the story spec, `sender-note.loom.story.ts`, make the 123 gone whole.
+  - **Comparison with upstream** is against the merge base `349fb6fb16e`: 71 changed files exist there, and 27 of them are now identical to it.
+  - **Merge-edit lines** were measured when the bar was written, from pull PRs #537, #595, #634, #651 and #718, and re-joined here against what the diff deleted.
+  - **Executed-test counts** come from the test runner's own listing before and after the cut.
+  - **Upstream's account** is the body of PR #49319 in `pingdotgg/t3code`, read on 16 December 2026.
+</Details>
