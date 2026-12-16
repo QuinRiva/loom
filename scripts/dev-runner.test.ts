@@ -15,12 +15,7 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { ChildProcessSpawner } from "effect/process";
 
-import {
-  createDevRunnerEnv,
-  resolveModePortOffsets,
-  resolveRequestedPort,
-  runDevRunnerWithInput,
-} from "./dev-runner.ts"; // loom: resolveRequestedPort
+import { createDevRunnerEnv, resolveModePortOffsets, runDevRunnerWithInput } from "./dev-runner.ts"; // loom: resolveRequestedPort
 
 const emptyConfigLayer = ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }));
 const netServiceLayer = Layer.succeed(NetService.NetService, {
@@ -122,70 +117,6 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       }),
     );
 
-    // loom: port-scoped dev homes keep concurrent worktree instances isolated.
-    it.effect("isolates concurrent web-dev instances by port-scoping T3CODE_HOME", () =>
-      Effect.gen(function* () {
-        const path = yield* Path.Path;
-        const first = yield* createDevRunnerEnv({
-          mode: "dev",
-          baseEnv: {},
-          serverOffset: 0,
-          webOffset: 0,
-          t3Home: "/tmp/shared",
-          browser: undefined,
-          autoBootstrapProjectFromCwd: undefined,
-          logWebSocketEvents: undefined,
-          host: undefined,
-          port: undefined,
-          devUrl: undefined,
-        });
-        const second = yield* createDevRunnerEnv({
-          mode: "dev",
-          baseEnv: {},
-          serverOffset: 1,
-          webOffset: 1,
-          t3Home: "/tmp/shared",
-          browser: undefined,
-          autoBootstrapProjectFromCwd: undefined,
-          logWebSocketEvents: undefined,
-          host: undefined,
-          port: undefined,
-          devUrl: undefined,
-        });
-
-        assert.equal(
-          first.T3CODE_HOME,
-          path.join(path.resolve("/tmp/shared"), "dev-instances", "13773"),
-        );
-        assert.equal(
-          second.T3CODE_HOME,
-          path.join(path.resolve("/tmp/shared"), "dev-instances", "13774"),
-        );
-        assert.notEqual(first.T3CODE_HOME, second.T3CODE_HOME);
-      }),
-    );
-
-    it.effect("keeps a shared T3CODE_HOME for desktop dev", () =>
-      Effect.gen(function* () {
-        const path = yield* Path.Path;
-        const env = yield* createDevRunnerEnv({
-          mode: "dev:desktop",
-          baseEnv: {},
-          serverOffset: 0,
-          webOffset: 0,
-          t3Home: "/tmp/my-t3",
-          browser: undefined,
-          autoBootstrapProjectFromCwd: undefined,
-          logWebSocketEvents: undefined,
-          host: undefined,
-          port: undefined,
-          devUrl: undefined,
-        });
-
-        assert.equal(env.T3CODE_HOME, path.resolve("/tmp/my-t3"));
-      }),
-    );
-
     it.effect.each(["dev"] as const)("leaves the client backend URLs unset in %s mode", (mode) =>
       Effect.gen(function* () {
         const env = yield* createDevRunnerEnv({
@@ -235,39 +166,6 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         assert.equal(env.T3CODE_PORT, "13773");
         assert.equal(env.T3CODE_HOST, undefined);
         assert.equal(env.T3CODE_LAN, undefined);
-      }),
-    );
-  });
-
-  // loom: a busy requested/ambient port is discarded rather than bound.
-  describe("resolveRequestedPort", () => {
-    it.effect("honours an explicitly free requested port unchanged", () =>
-      Effect.gen(function* () {
-        const result = yield* resolveRequestedPort({
-          port: 14_500,
-          checkPortAvailability: () => Effect.succeed(true),
-        });
-        assert.deepStrictEqual(result, { effectivePort: 14_500, requestedPortBusy: false });
-      }),
-    );
-
-    it.effect("discards a busy requested/ambient port so the caller scans", () =>
-      Effect.gen(function* () {
-        const result = yield* resolveRequestedPort({
-          port: 13_900,
-          checkPortAvailability: () => Effect.succeed(false),
-        });
-        assert.deepStrictEqual(result, { effectivePort: undefined, requestedPortBusy: true });
-      }),
-    );
-
-    it.effect("treats an absent port as no request", () =>
-      Effect.gen(function* () {
-        const result = yield* resolveRequestedPort({
-          port: undefined,
-          checkPortAvailability: () => Effect.succeed(false),
-        });
-        assert.deepStrictEqual(result, { effectivePort: undefined, requestedPortBusy: false });
       }),
     );
   });

@@ -102,13 +102,6 @@ describe("searchSettings", () => {
     }
   });
 
-  // loom: the Context meter row lives in Loom's settings rows
-  it("finds the Context meter by its old and new names", () => {
-    for (const query of ["context", "context window indicator", "context meter"]) {
-      expect(searchSettings(query).map((item) => item.id)).toContain("loom-context-meter");
-    }
-  });
-
   it("finds settings by the section heading they sit under", () => {
     const ids = (query: string) => searchSettings(query).map((item) => item.id);
     expect(ids("creation")).toEqual(

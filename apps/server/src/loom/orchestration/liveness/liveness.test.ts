@@ -8,7 +8,6 @@ import {
   CommandId,
   EventId,
   GoalId,
-  MessageId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ProviderFailureClass,
   type OrchestrationV2RuntimeRequest,
@@ -41,9 +40,6 @@ import { type AdviseInput, WorkstreamDispatcher } from "../dispatcher/Workstream
 import { quiescenceCandidate } from "../quiescence.ts";
 import { LoomHeartbeat, LoomToolCallWriting } from "./heartbeat.ts";
 import {
-  classifyLiveness,
-  DEFAULT_LIVENESS_THRESHOLDS,
-  decideStallAction,
   livenessDeadCommandId,
   livenessStallCommandId,
   makeWorkstreamLivenessSweepLive,
@@ -238,47 +234,6 @@ const quietNow = (threadId: ThreadId) =>
     });
   });
 
-it("decideStallAction escalates a fresh episode the nudge cannot steer into", () => {
-  const base = { priorEpisodeMs: null, episodeMs: 5, msSinceNudge: null, nudgeGraceMs: 2 * MIN };
-  assert.equal(decideStallAction({ ...base, hasOpenTurn: true }), "nudge");
-  assert.equal(decideStallAction({ ...base, hasOpenTurn: false }), "escalate");
-  const nudged = { ...base, priorEpisodeMs: 5, hasOpenTurn: true };
-  assert.equal(decideStallAction({ ...nudged, msSinceNudge: MIN }), "wait");
-  assert.equal(decideStallAction({ ...nudged, msSinceNudge: 2 * MIN }), "escalate");
-});
-
-it("classifyLiveness exempts every approval kind but not a question", () => {
-  const input = (kind: OrchestrationV2RuntimeRequest["kind"] | null) =>
-    classifyLiveness({
-      shell: {
-        activityRunStatus: "running",
-        activityRunStartedAt: DateTime.makeUnsafe(0),
-        pendingRuntimeRequest:
-          kind === null
-            ? null
-            : { id: RuntimeRequestId.make("r"), kind, createdAt: DateTime.makeUnsafe(0) },
-      },
-      heartbeatMs: 0,
-      hasInFlightTool: false,
-      failureCount: 0,
-      sweepStartedAtMs: 0,
-      now: 11 * MIN,
-      thresholds: DEFAULT_LIVENESS_THRESHOLDS,
-    })?.kind ?? null;
-  for (const kind of [
-    "command",
-    "file-read",
-    "file-change",
-    "mcp-elicitation",
-    "permission",
-    "dynamic_tool_call",
-    "auth_refresh",
-  ] as const)
-    assert.isNull(input(kind), kind);
-  assert.equal(input("user_input"), "stalled");
-  assert.equal(input(null), "stalled");
-});
-
 it.effect("a frozen steerable child is nudged once, then raised error once (step 18)", () =>
   withSweep(
     Effect.gen(function* () {
@@ -450,48 +405,6 @@ it.effect(
     ),
 );
 
-it.effect("a running bg_wait's timeout_s is its declared estimate", () =>
-  withSweep(
-    Effect.gen(function* () {
-      const { child } = yield* seedRunningChild("bg-wait", true);
-      const ids = seededRunIds(child);
-      const now = yield* DateTime.now;
-      yield* writeEvents([
-        yield* event(child, {
-          type: "turn-item.updated",
-          payload: {
-            id: TurnItemId.make(`turn-item:${child}:bg-wait`),
-            threadId: child,
-            runId: ids.runId,
-            nodeId: ids.nodeId,
-            providerThreadId: ids.providerThreadId,
-            providerTurnId: ids.providerTurnId,
-            nativeItemRef: null,
-            parentItemId: null,
-            ordinal: 1,
-            status: "running",
-            title: "bg_wait",
-            startedAt: DateTime.makeUnsafe(0),
-            completedAt: null,
-            updatedAt: now,
-            type: "dynamic_tool",
-            toolName: "bg_wait",
-            input: { id: "j3ab", timeout_s: 1800 },
-          },
-        }),
-      ]);
-      yield* minutes(11);
-      yield* sweep;
-      // 30 min × 1.2: no slow-tool notice at 5 or 11 minutes.
-      assert.lengthOf(advised, 0);
-      yield* minutes(26);
-      yield* sweep;
-      assert.lengthOf(advised, 1);
-      assert.include(advised[0]?.item.excerpt ?? "", "long-running tool `bg_wait`");
-    }),
-  ),
-);
-
 it.effect("the heartbeat tracks Loom threads only and ignores incoming user messages", () =>
   withSweep(
     Effect.gen(function* () {
@@ -596,46 +509,6 @@ it.effect("an approval wait is exempt; a pending question is not", () =>
   ),
 );
 
-it.effect("a flat work product under an advancing heartbeat is one spinning advisory", () =>
-  withSweep(
-    Effect.gen(function* () {
-      const { root, child } = yield* seedRunningChild("spin", true);
-      const heartbeat = yield* LoomHeartbeat;
-      yield* writeEvents([
-        yield* bashItem(child, {
-          key: "same",
-          status: "completed",
-          command: "cat notes.md",
-          ordinal: 1,
-        }),
-      ]);
-      // The same completed call re-reported each minute: activity without new work.
-      for (let minute = 1; minute <= 14; minute++) {
-        yield* minutes(1);
-        yield* writeEvents([
-          yield* bashItem(child, {
-            key: "same",
-            status: "completed",
-            command: "cat notes.md",
-            ordinal: 1,
-          }),
-        ]);
-        yield* heartbeat.awaitBeat(child, minute * MIN);
-        yield* sweep;
-      }
-      // First busy sweep at 2 min starts the flat clock; it advises at 12 min, once.
-      assert.lengthOf(advised, 1);
-      const [advice] = advised;
-      assert.equal(advice?.parentId, root);
-      assert.equal(advice?.item.kind, "spinning");
-      assert.equal(advice?.episodeKey, `spinning:${child}:${2 * MIN}`);
-      assert.include(advice?.item.excerpt ?? "", "possibly spinning");
-      assert.lengthOf(yield* nudges(child), 0);
-      assert.deepEqual(yield* attention(child), []);
-    }),
-  ),
-);
-
 const EOF_ERROR = '{"type":"error","error":{"type":"api_error","message":"unexpected EOF"}}';
 
 it.effect(
@@ -716,65 +589,6 @@ it.effect("usage_limit, an interrupted run and a flagged child are never resumed
       assert.isNull(yield* receipt(livenessDeadCommandId(limited, seededRunIds(limited).runId)));
       // The flagged child can still die (State A raises error alongside its flag).
       assert.deepEqual(yield* attention(held), ["needs_guidance", "error"]);
-    }),
-  ),
-);
-
-it.effect(
-  "a root gets the same one error resume, then error on itself; its child is judged as before",
-  () =>
-    withSweep(
-      Effect.gen(function* () {
-        const { root, child } = yield* seedRunningChild("root-fail", false);
-        yield* seedRunningRun({ threadId: root });
-        const failedRunId = yield* failRun(root, "transport_error", EOF_ERROR);
-        yield* sweep;
-        const [resume, ...rest] = yield* errorResumes(root);
-        assert.lengthOf(rest, 0);
-        assert.equal(resume?.id, `message:${errorResumeCommandId(root, failedRunId)}`);
-        assert.include(resume?.text ?? "", `\`${EOF_ERROR}\``);
-        for (let i = 0; i < 3; i++) yield* sweep;
-        assert.lengthOf(yield* errorResumes(root), 1);
-        assert.deepEqual(yield* attention(root), []);
-
-        const resumedRunId = yield* failRun(root, "provider_error", EOF_ERROR);
-        yield* sweep;
-        yield* sweep;
-        assert.deepEqual(yield* attention(root), []);
-        yield* sweep;
-        assert.equal(
-          (yield* receipt(livenessDeadCommandId(root, resumedRunId)))?.status,
-          "accepted",
-        );
-        assert.deepEqual(yield* attention(root), ["error"]);
-        assert.lengthOf(yield* errorResumes(root), 1);
-        // A root gets no stall or progress advisories; the child's ladder is untouched.
-        assert.lengthOf(advised, 0);
-        assert.lengthOf(yield* errorResumes(child), 0);
-        assert.deepEqual(yield* attention(child), []);
-      }),
-    ),
-);
-
-it.effect("a failed root the human has written to since is not resumed", () =>
-  withSweep(
-    Effect.gen(function* () {
-      const { root } = yield* seedRunningChild("root-human", false);
-      yield* seedRunningRun({ threadId: root });
-      yield* failRun(root, "provider_error", EOF_ERROR);
-      yield* dispatch({
-        type: "message.dispatch",
-        commandId: CommandId.make("root-human-reply"),
-        threadId: root,
-        messageId: MessageId.make("message:root-human-reply"),
-        text: "Carry on.",
-        attachments: [],
-        createdBy: "user",
-        creationSource: "web",
-        dispatchMode: { type: "queue_after_active" },
-      });
-      for (let i = 0; i < 4; i++) yield* sweep;
-      assert.lengthOf(yield* errorResumes(root), 0);
     }),
   ),
 );

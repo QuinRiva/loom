@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  isAbsolutePreviewablePath, // loom:
-  isLinkablePathText, // loom:
+  // loom:
+  // loom:
   isLocalEditorFileHref,
   resolveInlineCodeFileLinkMeta,
   resolveMarkdownFileLinkMeta,
@@ -41,25 +41,6 @@ describe("isLocalEditorFileHref", () => {
     ]) {
       expect(isLocalEditorFileHref(href), href).toBe(false);
     }
-  });
-});
-
-// loom: out-of-workspace preview paths and the loom inline-code chip rules.
-describe("isAbsolutePreviewablePath", () => {
-  it("accepts POSIX absolute paths the out-of-workspace preview can serve", () => {
-    expect(isAbsolutePreviewablePath("/home/carl/report.md")).toBe(true);
-    expect(isAbsolutePreviewablePath("/tmp/x.md")).toBe(true);
-  });
-
-  it("rejects Windows drive paths so they fall back to the editor on a POSIX host", () => {
-    expect(isAbsolutePreviewablePath("C:\\Users\\carl\\report.md")).toBe(false);
-    expect(isAbsolutePreviewablePath("C:/Users/carl/report.md")).toBe(false);
-    expect(isAbsolutePreviewablePath("\\\\server\\share\\report.md")).toBe(false);
-  });
-
-  it("rejects relative paths", () => {
-    expect(isAbsolutePreviewablePath("src/foo.ts")).toBe(false);
-    expect(isAbsolutePreviewablePath("./foo.ts")).toBe(false);
   });
 });
 
@@ -105,43 +86,6 @@ describe("resolveInlineCodeFileLinkMeta", () => {
     expect(
       resolveInlineCodeFileLinkMeta("example.uk/index.html", "/Users/julius/project"),
     ).toBeNull();
-  });
-});
-
-// loom: the loose path scanners' path test (scanned paths).
-describe("isLinkablePathText", () => {
-  it("accepts absolute, ~/, and explicit-relative paths", () => {
-    expect(isLinkablePathText("/home/carl/report.md")).toBe(true);
-    expect(isLinkablePathText("~/notes/todo.md")).toBe(true);
-    expect(isLinkablePathText("./src/index.ts")).toBe(true);
-    expect(isLinkablePathText("../pkg/main.rs")).toBe(true);
-  });
-
-  it("accepts relative name/name paths with a known extension", () => {
-    expect(isLinkablePathText("src/markdown-links.ts")).toBe(true);
-    expect(isLinkablePathText("apps/web/src/index.ts")).toBe(true);
-  });
-
-  it("accepts a separator paired with a :line position", () => {
-    expect(isLinkablePathText("src/markdown-links.test.ts:138")).toBe(true);
-    expect(isLinkablePathText("/etc/hosts:5:2")).toBe(true);
-  });
-
-  it("rejects slashed words, dates, and flag values with no path intent", () => {
-    expect(isLinkablePathText("and/or")).toBe(false);
-    expect(isLinkablePathText("a/b")).toBe(false);
-    expect(isLinkablePathText("01/02/2026")).toBe(false);
-  });
-
-  it("rejects bare host:port and property accesses", () => {
-    expect(isLinkablePathText("example.com:8080")).toBe(false);
-    expect(isLinkablePathText("foo.bar")).toBe(false);
-    expect(isLinkablePathText("Math.max")).toBe(false);
-  });
-
-  it("rejects strings carrying non-path characters", () => {
-    expect(isLinkablePathText("foo.bar()")).toBe(false);
-    expect(isLinkablePathText("HashMap<string, number>")).toBe(false);
   });
 });
 

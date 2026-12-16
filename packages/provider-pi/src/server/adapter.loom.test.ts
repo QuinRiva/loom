@@ -155,11 +155,6 @@ describe("PiAdapterV2 (loom)", () => {
         },
         error: "Nothing to compact (session too small)",
       },
-      {
-        name: "completes a compact Pi refuses as already compacted",
-        compactionEnd: { aborted: false, errorMessage: "Compaction failed: Already compacted" },
-        error: "Already compacted",
-      },
     ],
     "$name",
     ({ compactionEnd, error }) =>

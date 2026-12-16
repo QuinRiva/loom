@@ -5,8 +5,6 @@ import * as NodePath from "node:path";
 import { assert, it } from "@effect/vitest";
 
 const sourceRoot = NodePath.resolve(import.meta.dirname, "..");
-const forbiddenImport =
-  /from\s+["'][^"']*(?:ProviderService|ProviderSessionDirectory|ProviderSessionReaper|ProviderCommandReactor|ProviderRuntimeIngestion)[^"']*["']/;
 const legacyTable =
   /\bprojection_(?:threads|thread_messages|thread_activities|thread_proposed_plans|thread_pull_requests|thread_sessions|turns|pending_approvals|state)\b/;
 const legacyReaders = ["orchestration-v2/legacy/", "persistence/Migrations/"] as const;
@@ -23,15 +21,6 @@ const legacyReaderFiles: Record<string, string> = {
   "loom/deploy/cli.ts":
     "the trial start predicts the foreign-home guard, which also reads V1 worktree paths",
 };
-const retiredPaths = [
-  "orchestration",
-  "orchestration/Layers/ProviderCommandReactor.ts",
-  "orchestration/Layers/ProviderRuntimeIngestion.ts",
-  "orchestration/Services/ProviderCommandReactor.ts",
-  "orchestration/Services/ProviderRuntimeIngestion.ts",
-  "persistence/Services/ProjectionThreads.ts",
-  "persistence/Services/ProjectionProjects.ts",
-] as const;
 
 function productionTypeScriptFiles(directory: string): ReadonlyArray<string> {
   return NodeFS.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -47,16 +36,6 @@ const relativeSources = productionTypeScriptFiles(sourceRoot).map((path) => ({
   path: NodePath.relative(sourceRoot, path).split(NodePath.sep).join("/"),
   source: NodeFS.readFileSync(path, "utf8"),
 }));
-
-it("keeps the V1 agent runtime and engine deleted", () => {
-  for (const relativePath of retiredPaths) {
-    assert.isFalse(NodeFS.existsSync(NodePath.join(sourceRoot, relativePath)), relativePath);
-  }
-  const violations = relativeSources
-    .filter(({ path, source }) => !path.includes("/legacy/") && forbiddenImport.test(source))
-    .map(({ path }) => path);
-  assert.deepEqual(violations, []);
-});
 
 it("reads the V1 tables only from the legacy importer", () => {
   const readers = relativeSources

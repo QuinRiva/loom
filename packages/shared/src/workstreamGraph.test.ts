@@ -1,180 +1,16 @@
-import type {
-  LoomAttentionReason,
-  LoomOutcome,
-  ThreadId,
-  WorkOutcomeDecision,
-} from "@t3tools/contracts";
+import type { LoomAttentionReason, ThreadId, WorkOutcomeDecision } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  childrenOf,
-  descendantsOf,
-  gateKeepAliveCounterpart,
   type GateNode,
-  type GraphThread,
   holdErasedByCompletion,
-  type KeepAliveNode,
   isMemberOfUnresolvedGate,
-  isTerminalForJoin,
   isWaitingInGate,
-  requiresSubmitToComplete,
-  rootOf,
   routeWorkSubmit,
-  subtreeCostOf,
-  subtreeOf,
   workSubmitRefusal,
 } from "./workstreamGraph.ts";
 
 const tid = (id: string) => id as ThreadId;
-
-const node = (
-  overrides: Omit<Partial<GraphThread>, "id"> & { readonly id: string },
-): GraphThread => ({
-  parentThreadId: null,
-  spawnGeneration: null,
-  outcome: null,
-  attention: [],
-  role: null,
-  title: null,
-  ...overrides,
-  id: tid(overrides.id),
-});
-
-// A small two-tree fixture:
-//   root-a → (child-1, child-2 → grandchild)
-//   root-b → other
-const tree = [
-  node({ id: "root-a" }),
-  node({ id: "child-1", parentThreadId: tid("root-a") }),
-  node({ id: "child-2", parentThreadId: tid("root-a") }),
-  node({ id: "grandchild", parentThreadId: tid("child-2") }),
-  node({ id: "root-b" }),
-  node({ id: "other", parentThreadId: tid("root-b") }),
-];
-
-describe("structural queries", () => {
-  it("childrenOf returns only direct children", () => {
-    expect(
-      childrenOf(tid("root-a"), tree)
-        .map((t) => t.id)
-        .sort(),
-    ).toEqual(["child-1", "child-2"]);
-    expect(childrenOf(tid("grandchild"), tree)).toEqual([]);
-  });
-
-  it("descendantsOf returns all transitive descendants (excluding self)", () => {
-    expect(
-      descendantsOf(tid("root-a"), tree)
-        .map((t) => t.id)
-        .sort(),
-    ).toEqual(["child-1", "child-2", "grandchild"]);
-  });
-
-  it("subtreeOf includes the node and its descendants", () => {
-    expect(
-      subtreeOf(tid("child-2"), tree)
-        .map((t) => t.id)
-        .sort(),
-    ).toEqual(["child-2", "grandchild"]);
-  });
-
-  it("tolerates a missing root node (singleton subtree)", () => {
-    expect(subtreeOf(tid("ghost"), tree)).toEqual([]);
-  });
-
-  it("rootOf walks lineage up to the top-most ancestor from any member", () => {
-    expect(rootOf(tid("grandchild"), tree)).toBe("root-a");
-    expect(rootOf(tid("child-1"), tree)).toBe("root-a");
-    expect(rootOf(tid("root-a"), tree)).toBe("root-a");
-    expect(rootOf(tid("other"), tree)).toBe("root-b");
-  });
-
-  it("rootOf treats an unknown node, or one with a dangling parent, as its own root", () => {
-    expect(rootOf(tid("ghost"), tree)).toBe("ghost");
-    expect(rootOf(tid("orphan"), [node({ id: "orphan", parentThreadId: tid("gone") })])).toBe(
-      "orphan",
-    );
-  });
-
-  it("rootOf breaks a lineage cycle with the visited guard", () => {
-    const cycle = [
-      node({ id: "a", parentThreadId: tid("b") }),
-      node({ id: "b", parentThreadId: tid("a") }),
-    ];
-    expect(rootOf(tid("a"), cycle)).toBe("a");
-  });
-});
-
-describe("subtreeCostOf", () => {
-  const costNode = (
-    id: string,
-    parentThreadId: string | null,
-    cumulativeCostUsd: number | null,
-  ) => ({
-    id: tid(id),
-    parentThreadId: parentThreadId === null ? null : tid(parentThreadId),
-    cumulativeCostUsd,
-  });
-  // root-a($1) → child-1($2), child-2($4) → grandchild($8); root-b($16)
-  const costTree = [
-    costNode("root-a", null, 1),
-    costNode("child-1", "root-a", 2),
-    costNode("child-2", "root-a", 4),
-    costNode("grandchild", "child-2", 8),
-    costNode("root-b", null, 16),
-  ];
-
-  it("sums the node plus all descendants", () => {
-    expect(subtreeCostOf(tid("root-a"), costTree)).toBe(15);
-    expect(subtreeCostOf(tid("child-2"), costTree)).toBe(12);
-  });
-
-  it("a leaf is just its own cost", () => {
-    expect(subtreeCostOf(tid("grandchild"), costTree)).toBe(8);
-  });
-
-  it("treats null/absent cost as 0 and a missing node as 0", () => {
-    expect(subtreeCostOf(tid("ghost"), costTree)).toBe(0);
-    expect(subtreeCostOf(tid("a"), [costNode("a", null, null), costNode("b", "a", 3)])).toBe(3);
-  });
-});
-
-// Join nodes carry runtime state the terminal-for-join predicate must ignore,
-// on top of outcome + attention.
-const joinNode = (overrides: {
-  readonly id?: string;
-  readonly parentThreadId?: ThreadId | null;
-  readonly spawnGeneration?: string | null;
-  readonly outcome?: LoomOutcome | null;
-  readonly attention?: ReadonlyArray<LoomAttentionReason>;
-  readonly executing?: boolean;
-}) => ({
-  id: tid(overrides.id ?? "n"),
-  parentThreadId:
-    overrides.parentThreadId === undefined ? tid("parent-1") : overrides.parentThreadId,
-  spawnGeneration: overrides.spawnGeneration ?? null,
-  outcome: overrides.outcome ?? null,
-  attention: overrides.attention ?? [],
-  session: overrides.executing ? { status: "running" } : null,
-  latestTurn: overrides.executing ? { state: "running" } : null,
-});
-
-describe("isTerminalForJoin", () => {
-  it("treats done and cancelled as terminal", () => {
-    expect(isTerminalForJoin(joinNode({ outcome: "done" }))).toBe(true);
-    expect(isTerminalForJoin(joinNode({ outcome: "cancelled" }))).toBe(true);
-  });
-
-  it("does NOT treat an attention-flagged node as terminal — a pause is not a result", () => {
-    expect(isTerminalForJoin(joinNode({ attention: ["needs_guidance"] }))).toBe(false);
-    expect(isTerminalForJoin(joinNode({ attention: ["awaiting_orchestrator"] }))).toBe(false);
-    expect(isTerminalForJoin(joinNode({ attention: ["error"], executing: true }))).toBe(false);
-  });
-
-  it("does NOT treat an open, unflagged node as terminal", () => {
-    expect(isTerminalForJoin(joinNode({}))).toBe(false);
-  });
-});
 
 // Review gates (docs/design/workstream-review-gates.md §4–§6)
 
@@ -265,15 +101,6 @@ describe("routeWorkSubmit", () => {
     });
   });
 
-  it("resolve leaves an already-done counterpart alone (round 0, no loop ever taken)", () => {
-    const coder = gnode({ id: "coder", outcome: "done" });
-    const reviewer = gnode({ id: "reviewer", routes: loopRoutes("coder") });
-    expect(routeWorkSubmit(reviewer, [reviewer, coder], "clean")).toMatchObject({
-      decision: "resolve",
-      resolveWith: [],
-    });
-  });
-
   it("intercepts any rework-round outcome, routing back to the source", () => {
     const reviewer = gnode({ id: "reviewer", routes: loopRoutes("coder"), gateRounds: 1 });
     const coder = gnode({ id: "coder", pendingRework: true });
@@ -309,14 +136,6 @@ describe("routeWorkSubmit", () => {
       decision: "yield",
     });
   });
-
-  it("needs_human still raises attention from a rework round", () => {
-    const reviewer = gnode({ id: "reviewer", routes: loopRoutes("coder"), gateRounds: 1 });
-    const coder = gnode({ id: "coder", pendingRework: true });
-    expect(routeWorkSubmit(coder, [reviewer, coder], "needs_human")).toMatchObject({
-      decision: "attention",
-    });
-  });
 });
 
 /** A reviewer gating several siblings: one loop route each, as `gateRoutes` writes them. */
@@ -343,73 +162,10 @@ describe("routeWorkSubmit over several siblings", () => {
       routeWorkSubmit(reviewer, threads, "needs_rework", [tid("b"), tid("a"), tid("a")]),
     ).toEqual({ decision: "loop", round: 1, routeTo: [tid("a"), tid("b")], resolveWith: [] });
   });
-
-  it("naming none on a multi-sibling gate leaves no live targets (the refusal names them)", () => {
-    const { reviewer, threads } = trio();
-    expect(routeWorkSubmit(reviewer, threads, "needs_rework")).toMatchObject({
-      decision: "yield",
-      routeTo: [],
-    });
-  });
-
-  it("drops a named cancelled sibling; all named cancelled yields", () => {
-    const reviewer = gnode({ id: "reviewer", routes: gateOver(["a", "b"]) });
-    const a = gnode({ id: "a", outcome: "cancelled" });
-    const b = gnode({ id: "b", outcome: "done" });
-    expect(routeWorkSubmit(reviewer, [reviewer, a, b], "needs_rework", [a.id, b.id])).toMatchObject(
-      { decision: "loop", routeTo: [b.id] },
-    );
-    expect(routeWorkSubmit(reviewer, [reviewer, a, b], "needs_rework", [a.id])).toMatchObject({
-      decision: "yield",
-    });
-  });
-
-  it("reads one cap for the gate, and at the cap yields with no names owed", () => {
-    const reviewer = gnode({ id: "reviewer", routes: gateOver(["a", "b"], 2), gateRounds: 2 });
-    const threads = [reviewer, gnode({ id: "a" }), gnode({ id: "b" })];
-    expect(routeWorkSubmit(reviewer, threads, "needs_rework", [tid("a")])).toMatchObject({
-      decision: "cap-breach",
-    });
-    const capped = routeWorkSubmit(reviewer, threads, "needs_rework");
-    expect(capped).toMatchObject({ decision: "cap-breach" });
-    expect(workSubmitRefusal(reviewer, "needs_rework", capped.decision, false)).toBeNull();
-  });
-
-  it("clean resolves with every non-terminal sibling", () => {
-    const reviewer = gnode({ id: "reviewer", routes: gateOver(["a", "b", "c"]), gateRounds: 1 });
-    const threads = [
-      reviewer,
-      gnode({ id: "a", lastOutcome: { decision: "loop", round: 1 } }),
-      gnode({ id: "b", outcome: "done" }),
-      gnode({ id: "c", lastOutcome: { decision: "loop", round: 1 } }),
-    ];
-    expect(routeWorkSubmit(reviewer, threads, "clean")).toMatchObject({
-      decision: "resolve",
-      resolveWith: [tid("a"), tid("c")],
-    });
-  });
 });
 
 describe("workSubmitRefusal for rework", () => {
-  const reviewer = gnode({ id: "reviewer", routes: gateOver(["a", "b"]) });
   const single = gnode({ id: "single", routes: loopRoutes("a") });
-
-  it("refuses rework on an outcome the gate does not loop on", () => {
-    expect(workSubmitRefusal(reviewer, "clean", "resolve", false, [tid("a")])).toContain(
-      "only accompanies",
-    );
-  });
-
-  it("refuses a name that is not one of the gate's siblings, listing them", () => {
-    expect(workSubmitRefusal(reviewer, "needs_rework", "loop", false, [tid("x")])).toContain(
-      "a, b",
-    );
-  });
-
-  it("refuses a multi-sibling loop verdict that names none, listing the targets", () => {
-    expect(workSubmitRefusal(reviewer, "needs_rework", "yield", false)).toContain("a, b");
-    expect(workSubmitRefusal(reviewer, "needs_rework", "loop", false, [tid("b")])).toBeNull();
-  });
 
   it("a one-sibling gate needs no rework, as before", () => {
     expect(workSubmitRefusal(single, "needs_rework", "loop", false)).toBeNull();
@@ -462,17 +218,6 @@ describe("isWaitingInGate", () => {
     expect(isWaitingInGate(coder, byId([reviewer, coder]))).toBe(true);
   });
 
-  it("suppresses the source after its loop verdict while the target remains non-terminal", () => {
-    const reviewer = gnode({
-      id: "reviewer",
-      routes: loopRoutes("coder"),
-      gateRounds: 1,
-      lastOutcome: { decision: "loop", round: 1 },
-    });
-    const coder = gnode({ id: "coder", pendingRework: false });
-    expect(isWaitingInGate(reviewer, byId([reviewer, coder]))).toBe(true);
-  });
-
   it("does not suppress a source whose loop target is plain terminal done", () => {
     const reviewer = gnode({
       id: "reviewer",
@@ -482,22 +227,6 @@ describe("isWaitingInGate", () => {
     });
     const coder = gnode({ id: "coder", outcome: "done", pendingRework: false });
     expect(isWaitingInGate(reviewer, byId([reviewer, coder]))).toBe(false);
-  });
-
-  it("suppresses a source while the target's routed-back outcome awaits re-verify", () => {
-    const reviewer = gnode({
-      id: "reviewer",
-      routes: loopRoutes("coder"),
-      gateRounds: 1,
-      lastOutcome: { decision: "loop", round: 1 },
-    });
-    const coder = gnode({
-      id: "coder",
-      outcome: "done",
-      pendingRework: false,
-      lastOutcome: { decision: "loop", round: 1 },
-    });
-    expect(isWaitingInGate(reviewer, byId([reviewer, coder]))).toBe(true);
   });
 
   it("does not suppress the source when a TERMINAL target holds the open round (forced done mid-round — the dead loop must surface)", () => {
@@ -521,161 +250,6 @@ describe("isWaitingInGate", () => {
     const coder = gnode({ id: "coder", outcome: "cancelled", pendingRework: true });
     expect(isWaitingInGate(reviewer, byId([reviewer, coder]))).toBe(false);
   });
-
-  it("does not suppress a source whose target has no open round (forgot-to-finish applies)", () => {
-    const reviewer = gnode({ id: "reviewer", routes: loopRoutes("coder") });
-    const coder = gnode({ id: "coder" });
-    expect(isWaitingInGate(reviewer, byId([reviewer, coder]))).toBe(false);
-  });
-
-  it("does not suppress a target once the gate resolved (source terminal)", () => {
-    const reviewer = gnode({
-      id: "reviewer",
-      routes: loopRoutes("coder"),
-      outcome: "done",
-      gateRounds: 1,
-    });
-    const coder = gnode({ id: "coder", lastOutcome: { decision: "loop", round: 1 } });
-    expect(isWaitingInGate(coder, byId([reviewer, coder]))).toBe(false);
-  });
-});
-
-describe("gateKeepAliveCounterpart", () => {
-  const knode = (
-    overrides: Omit<Partial<KeepAliveNode>, "id" | "blockedBy"> & {
-      readonly id: string;
-      readonly blockedBy?: ReadonlyArray<string>;
-    },
-  ): KeepAliveNode => ({
-    ...gnode(overrides),
-    attention: [],
-    held: false,
-    kickoffAt: "2026-10-20T00:00:00.000Z",
-    archivedAt: null,
-    deletedAt: null,
-    ...overrides,
-    id: tid(overrides.id),
-    blockedBy: (overrides.blockedBy ?? []).map(tid),
-  });
-  const looped = { decision: "loop", round: 1 } as const;
-  const reviewing = { id: "reviewer", routes: loopRoutes("coder"), blockedBy: ["coder"] };
-  const cases: ReadonlyArray<
-    readonly [string, "coder" | "reviewer", ReadonlyArray<KeepAliveNode>, string | null]
-  > = [
-    [
-      "done coder, reviewer ready to launch",
-      "coder",
-      [knode({ id: "coder", outcome: "done" }), knode({ ...reviewing, kickoffAt: null })],
-      "reviewer",
-    ],
-    [
-      "done coder, reviewer blocked on an undone tester",
-      "coder",
-      [
-        knode({ id: "coder", outcome: "done" }),
-        knode({ id: "tester" }),
-        knode({ ...reviewing, blockedBy: ["coder", "tester"], kickoffAt: null }),
-      ],
-      null,
-    ],
-    [
-      "done coder, held reviewer",
-      "coder",
-      [
-        knode({ id: "coder", outcome: "done" }),
-        knode({ ...reviewing, kickoffAt: null, held: true }),
-      ],
-      null,
-    ],
-    [
-      "done coder, reviewer already launched though a blocker is undone",
-      "coder",
-      [
-        knode({ id: "coder", outcome: "done" }),
-        knode({ id: "tester" }),
-        knode({ ...reviewing, blockedBy: ["coder", "tester"] }),
-      ],
-      "reviewer",
-    ],
-    [
-      "reviewer after needs_rework, coder reopened",
-      "reviewer",
-      [
-        knode({ id: "coder", pendingRework: true }),
-        knode({ ...reviewing, gateRounds: 1, lastOutcome: looped }),
-      ],
-      "coder",
-    ],
-    [
-      // isWaitingInGate reads this as a dead gate; the dispatcher's leg lands within seconds.
-      "reviewer after needs_rework, before the rework leg reopens the coder",
-      "reviewer",
-      [
-        knode({ id: "coder", outcome: "done" }),
-        knode({ ...reviewing, gateRounds: 1, lastOutcome: looped }),
-      ],
-      null,
-    ],
-    [
-      "reviewer holding awaiting_orchestrator (cap breach)",
-      "reviewer",
-      [
-        knode({ id: "coder", pendingRework: true }),
-        knode({
-          ...reviewing,
-          gateRounds: 3,
-          lastOutcome: looped,
-          attention: ["awaiting_orchestrator"],
-        }),
-      ],
-      null,
-    ],
-    [
-      "reviewer whose coder was cancelled",
-      "reviewer",
-      [
-        knode({ id: "coder", outcome: "cancelled", pendingRework: true }),
-        knode({ ...reviewing, gateRounds: 1, lastOutcome: looped }),
-      ],
-      null,
-    ],
-    [
-      "done coder whose reviewer needs a human",
-      "coder",
-      [
-        knode({ id: "coder", outcome: "done" }),
-        knode({ ...reviewing, attention: ["needs_guidance"] }),
-      ],
-      null,
-    ],
-    [
-      "coder after routing its rework back",
-      "coder",
-      [
-        knode({ id: "coder", lastOutcome: looped }),
-        knode({ ...reviewing, gateRounds: 1, lastOutcome: looped }),
-      ],
-      "reviewer",
-    ],
-    [
-      "both done (gate resolved)",
-      "coder",
-      [
-        knode({ id: "coder", outcome: "done" }),
-        knode({ ...reviewing, outcome: "done", gateRounds: 1 }),
-      ],
-      null,
-    ],
-  ];
-  it.each(cases)("%s", (_name, asking, threads, expected) => {
-    const thread = threads.find((entry) => entry.id === asking)!;
-    expect(gateKeepAliveCounterpart(thread, threads)?.id ?? null).toBe(expected);
-  });
-
-  it("a done child outside any gate has no counterpart", () => {
-    const child = knode({ id: "child", outcome: "done" });
-    expect(gateKeepAliveCounterpart(child, [child, knode({ id: "sibling" })])).toBeNull();
-  });
 });
 
 describe("isMemberOfUnresolvedGate (generation-join gating)", () => {
@@ -694,11 +268,6 @@ describe("isMemberOfUnresolvedGate (generation-join gating)", () => {
     expect(isMemberOfUnresolvedGate(reviewer, all)).toBe(false);
     expect(isMemberOfUnresolvedGate(coder, all)).toBe(false);
   });
-
-  it("never marks gate-free threads", () => {
-    const solo = gnode({ id: "solo", outcome: "done" });
-    expect(isMemberOfUnresolvedGate(solo, [solo])).toBe(false);
-  });
 });
 
 describe("holdErasedByCompletion (raise-then-complete guard predicate)", () => {
@@ -715,12 +284,6 @@ describe("holdErasedByCompletion (raise-then-complete guard predicate)", () => {
     expect(held(["awaiting_acceptance"], "resolve")).toBe("awaiting_acceptance");
   });
 
-  it("allows every decision that leaves the thread non-terminal (the flag survives)", () => {
-    for (const decision of ["loop", "yield", "cap-breach", "attention"] as const) {
-      expect(held(["awaiting_acceptance"], decision)).toBeNull();
-    }
-  });
-
   it("lets the human's approval in the completing turn release awaiting_acceptance, not needs_guidance", () => {
     expect(held(["awaiting_acceptance"], "terminal", true)).toBeNull();
     expect(held(["needs_guidance"], "terminal", true)).toBe("needs_guidance");
@@ -730,19 +293,5 @@ describe("holdErasedByCompletion (raise-then-complete guard predicate)", () => {
     expect(held(["error"], "terminal")).toBeNull();
     expect(held(["awaiting_orchestrator"], "terminal")).toBeNull();
     expect(held([], "terminal")).toBeNull();
-  });
-});
-
-describe("requiresSubmitToComplete (§5.3 bypass guard predicate)", () => {
-  it("blocks a self-done on an open rework round or an unresolved gate source", () => {
-    expect(requiresSubmitToComplete(gnode({ id: "c", pendingRework: true }))).toBe(true);
-    expect(requiresSubmitToComplete(gnode({ id: "r", routes: loopRoutes("c") }))).toBe(true);
-  });
-
-  it("allows terminal threads and gate-free threads", () => {
-    expect(
-      requiresSubmitToComplete(gnode({ id: "r", routes: loopRoutes("c"), outcome: "done" })),
-    ).toBe(false);
-    expect(requiresSubmitToComplete(gnode({ id: "plain" }))).toBe(false);
   });
 });

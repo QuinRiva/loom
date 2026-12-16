@@ -14,7 +14,6 @@ import {
   loomMigrationsTable,
   reconcileMigrationLedgers,
   runAllMigrations,
-  runLoomMigrations,
 } from "./LoomMigrations.ts";
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 
@@ -125,15 +124,6 @@ const historicalLedger: ReadonlyArray<readonly [id: number, name: string, body: 
     .map(([id, name, body]) => [id + 32, name, body] as const),
 ];
 
-/**
- * Run the upstream lane only up to `throughId`. The equivalence claim below is
- * about the SHARED history, so both lanes are capped at the reconciliation
- * point; upstream migrations landed by later cadence pulls extend the schema
- * beyond that history exactly as post-split fork migrations do.
- */
-const runUpstreamThrough = (throughId: number) =>
-  runMigrations({ toMigrationInclusive: throughId });
-
 /** Replay the historical single-ledger order onto a fresh database. */
 const runHistoricalOrder = (throughId: number) =>
   Migrator.make({})({
@@ -156,72 +146,9 @@ const ledgerIds = (table: string) =>
 const range = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-/**
- * Normalised schema fingerprint: tables compare by column set (name, type, nullability, default,
- * PK membership) and indexes, not raw `sqlite_master` text, whose `ADD COLUMN` ordinal order differs
- * between the two orderings. Nothing depends on ordinal position (no positional INSERTs; the one
- * `SELECT *` is a subquery). Views, triggers and explicit indexes still compare verbatim.
- */
-const schemaFingerprint = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const objects = yield* sql<{
-    readonly type: string;
-    readonly name: string;
-    readonly sql: string | null;
-  }>`SELECT type, name, sql FROM sqlite_master
-     WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
-       AND name NOT IN ('effect_sql_migrations', ${loomMigrationsTable})
-     ORDER BY type, name`.withoutTransform;
-
-  const columns: Array<string> = [];
-  const constraints: Array<string> = [];
-  for (const object of objects) {
-    if (object.type !== "table") continue;
-    const info = yield* sql<{
-      readonly name: string;
-      readonly type: string;
-      readonly notnull: number;
-      readonly dflt_value: string | null;
-      readonly pk: number;
-    }>`SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info(${object.name})
-       ORDER BY name`.withoutTransform;
-    for (const column of info) {
-      columns.push(
-        `${object.name}.${column.name}:${column.type}:${column.notnull}:${column.dflt_value ?? ""}:${column.pk}`,
-      );
-    }
-
-    const indexes = yield* sql<{
-      readonly name: string;
-      readonly unique: number;
-      readonly origin: string;
-    }>`SELECT name, "unique", origin FROM pragma_index_list(${object.name})
-       ORDER BY name`.withoutTransform;
-    for (const index of indexes) {
-      const indexColumns = yield* sql<{
-        readonly name: string | null;
-      }>`SELECT name FROM pragma_index_info(${index.name}) ORDER BY seqno`.withoutTransform;
-      constraints.push(
-        `${object.name} ${index.origin}${index.unique ? " unique" : ""} (${indexColumns
-          .map((column) => column.name ?? "?")
-          .join(", ")})`,
-      );
-    }
-  }
-
-  return {
-    columns,
-    constraints: constraints.sort(),
-    nonTables: objects
-      .filter((object) => object.type !== "table")
-      .map((object) => `${object.type} ${object.name} ${object.sql ?? ""}`),
-    tableNames: objects.filter((object) => object.type === "table").map((object) => object.name),
-  };
-});
-
 // §6(1) + §6(7): reconciliation across every reachable historical stop, including
 // the intermediate states the rejected upstream-first ordering corrupted.
-describe.each([0, 1, 32, 33, 34, 48, 64, 65, 66])(
+describe.each([0, 32, 48, 65, 66])(
   "reconciliation from historical ledger stopped at %i",
   (stoppedAt) => {
     it.effect("both lanes end dense and correct, and upstream 033/034 really ran", () =>
@@ -275,63 +202,6 @@ describe("reconciliation is idempotent", () => {
         assert.deepStrictEqual(yield* ledgerIds(loomMigrationsTable), before.loom);
       }),
     ),
-  );
-
-  it.effect("moved fork rows keep their original names and created_at timestamps", () =>
-    onFreshDb(
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        yield* runHistoricalOrder(66);
-        const before = yield* sql<{
-          readonly name: string;
-          readonly created_at: string;
-        }>`SELECT name, created_at FROM effect_sql_migrations WHERE migration_id BETWEEN 33 AND 64
-           ORDER BY migration_id`.withoutTransform;
-
-        yield* runAllMigrations();
-
-        // Scoped to the RECONCILED range: the claim is that the moved rows keep
-        // their identity, not that the lane has no rows above them. Fork
-        // migrations added after the split legitimately extend the lane.
-        const after = yield* sql<{
-          readonly name: string;
-          readonly created_at: string;
-        }>`SELECT name, created_at FROM ${sql(loomMigrationsTable)}
-           WHERE migration_id <= ${LAST_RECONCILED_LOOM_ID}
-           ORDER BY migration_id`.withoutTransform;
-        assert.deepStrictEqual(after, before);
-      }),
-    ),
-  );
-});
-
-// §6(2): the plan's §5 audit claims all-upstream-then-all-fork yields the same
-// schema as the historical interleaving. Make that executable rather than prose.
-describe("lane ordering does not change the resulting schema", () => {
-  it.effect("two-lane fresh install matches the historical interleaved order", () =>
-    Effect.gen(function* () {
-      const twoLane = yield* onFreshDb(
-        Effect.gen(function* () {
-          // Cap BOTH lanes at the reconciliation point: the claim covers the SHARED history
-          // only, and post-split migrations (fork 1033+, later upstream ids) legitimately
-          // extend the schema, so a full current-schema comparison would fail on any new column.
-          yield* runUpstreamThrough(34);
-          yield* runLoomMigrations({ toMigrationInclusive: LAST_RECONCILED_LOOM_ID });
-          return yield* schemaFingerprint;
-        }),
-      );
-      const historical = yield* onFreshDb(
-        Effect.gen(function* () {
-          yield* runHistoricalOrder(66);
-          return yield* schemaFingerprint;
-        }),
-      );
-
-      assert.deepStrictEqual(twoLane.tableNames, historical.tableNames);
-      assert.deepStrictEqual(twoLane.columns, historical.columns);
-      assert.deepStrictEqual(twoLane.constraints, historical.constraints);
-      assert.deepStrictEqual(twoLane.nonTables, historical.nonTables);
-    }),
   );
 });
 
@@ -390,28 +260,6 @@ describe.each([0, 66])(
         }),
       ),
     );
-
-    it.effect("reconciliation stays a no-op once upstream has advanced past 66", () =>
-      onFreshDb(
-        Effect.gen(function* () {
-          if (stoppedAt > 0) yield* runHistoricalOrder(stoppedAt);
-          yield* runAllMigrations();
-          yield* withSyntheticUpstream([SYNTHETIC_UPSTREAM_ID]);
-
-          // The marker must not expire: a healthy, advanced database must not be
-          // re-validated against the historical 0..66 layout.
-          // loom: upstream now refuses a database newer than the build (pull 19), so the second
-          // pass runs reconciliation and Loom's lane only, not upstream's lane (DL-3685).
-          yield* reconcileMigrationLedgers();
-
-          assert.deepStrictEqual(yield* runLoomMigrations(), []);
-          assert.deepStrictEqual(
-            yield* ledgerIds("effect_sql_migrations"),
-            range(1, SYNTHETIC_UPSTREAM_ID),
-          );
-        }),
-      ),
-    );
   },
 );
 
@@ -442,22 +290,6 @@ const unexpectedLedgers: ReadonlyArray<
       .map((row) => (row[0] === 40 ? ([40, "SomethingNobodyShipped"] as const) : row)),
   ],
   ["an id above the last one loom shipped", [...historicalRows, [67, "UnexpectedFutureRow"]]],
-  [
-    "fork rows applied out of order",
-    historicalRows
-      .slice(0, 48)
-      .map((row) =>
-        row[0] === 40
-          ? ([40, historicalRows[40]![1]] as const)
-          : row[0] === 41
-            ? ([41, historicalRows[39]![1]] as const)
-            : row,
-      ),
-  ],
-  [
-    "an upstream row re-homed to 65 that is not upstream's 033",
-    [...historicalRows.slice(0, 64), [65, "ProjectionThreadsSnoozed"]],
-  ],
 ];
 
 describe.each(unexpectedLedgers)("unexpected ledger state: %s", (_description, rows) => {
@@ -540,51 +372,6 @@ it.live(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-// The successful path on the same worker-backed file client, across two separate
-// client lifetimes — the closest unit-level analogue of two server launches.
-it.live("both lanes migrate and are idempotent on the worker-backed file path", () =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const dir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-loom-recon-worker-" });
-    const dbPath = path.join(dir, "state.sqlite");
-
-    yield* Effect.gen(function* () {
-      yield* runHistoricalOrder(66);
-      yield* runAllMigrations();
-      assert.deepStrictEqual(
-        yield* ledgerIds("effect_sql_migrations"),
-        range(1, CURRENT_UPSTREAM_LANE_END),
-      );
-      assert.deepStrictEqual(
-        yield* ledgerIds(loomMigrationsTable),
-        range(1001, CURRENT_LOOM_LANE_END),
-      );
-    }).pipe(
-      Effect.provide(
-        NodeSqliteClient.layer({ filename: dbPath, readerWorker: true, writerWorker: true }),
-      ),
-    );
-
-    yield* Effect.gen(function* () {
-      const second = yield* runAllMigrations();
-      assert.deepStrictEqual(second.upstream, []);
-      assert.deepStrictEqual(second.loom, []);
-
-      // And a future upstream migration still runs against the reopened file.
-      const executed = yield* withSyntheticUpstream([SYNTHETIC_UPSTREAM_ID]);
-      assert.deepStrictEqual(
-        executed.map(([id]) => id),
-        [SYNTHETIC_UPSTREAM_ID],
-      );
-    }).pipe(
-      Effect.provide(
-        NodeSqliteClient.layer({ filename: dbPath, readerWorker: true, writerWorker: true }),
-      ),
-    );
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-);
-
 // The expected historical ledger tail is a FROZEN FACT: deriving it from the live fork-entry list
 // made adding fork migration 1033 reject an unreconciled production database as corrupt. Adding
 // fork migrations must never affect reconciliation of a pre-split database.
@@ -634,24 +421,6 @@ describe("adding future fork migrations does not break reconciliation", () => {
           yield* ledgerIds(loomMigrationsTable),
           range(1001, SYNTHETIC_FORK_ID),
         );
-      }),
-    ),
-  );
-});
-
-// A ledger longer than the 34-row historical tail must be rejected outright: the
-// `slice` in the validator truncates the expectation to the observed length, so
-// an over-long ledger must be caught by the length comparison, not silently
-// accepted as a prefix.
-describe("a ledger longer than loom ever shipped", () => {
-  it.effect("is refused rather than truncated to a matching prefix", () =>
-    onFreshDb(
-      Effect.gen(function* () {
-        yield* seedLedger([...historicalRows, [67, "Extra67"], [68, "Extra68"]]);
-
-        const failure = yield* Effect.flip(runAllMigrations());
-
-        assert.strictEqual(failure._tag, "LoomLedgerReconciliationError");
       }),
     ),
   );

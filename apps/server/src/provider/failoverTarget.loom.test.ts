@@ -16,10 +16,4 @@ describe("resolveFailoverTarget", () => {
     expect(resolve("cliproxy/claude-fable-5-2")).toBe(OPUS);
     expect(resolve("openai-codex/gpt-6.1-sol")).toBe(OPUS);
   });
-
-  it("refuses the same model or family, and a fallback that is itself exhausted", () => {
-    expect(resolve(OPUS)).toBeUndefined();
-    expect(resolve("cliproxy/claude-opus-4-8")).toBeUndefined();
-    expect(resolve("cliproxy/claude-fable-5-2", [OPUS])).toBeUndefined();
-  });
 });

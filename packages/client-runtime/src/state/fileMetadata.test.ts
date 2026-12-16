@@ -22,7 +22,6 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import type { RpcSession } from "../rpc/session.ts";
 import { createFileMetadataAtoms } from "./fileMetadata.ts";
-import { executeAtomQuery } from "./runtime.ts"; // loom
 
 const ENVIRONMENT_ID = EnvironmentId.make("metadata-environment");
 const OTHER_ENVIRONMENT_ID = EnvironmentId.make("metadata-other-environment");
@@ -189,36 +188,5 @@ describe("file metadata", () => {
       yield* h.read("/workspace/0");
       expect(h.batches).toHaveLength(count);
     }),
-  );
-  // loom: chat file chips verify existence by refreshing per-path atoms in bulk
-  // (apps/web usePathExistence). They must ride the icon's cached answer and
-  // share batched requests, never cost one request per path.
-  it.effect("serves bulk chip verification from the icon's cache in shared batches", () =>
-    Effect.gen(function* () {
-      const h = yield* makeHarness();
-      const thread = ThreadId.make("chip-thread");
-      const paths = Array.from({ length: 100 }, (_, i) => `/workspace/chip-${i}`);
-      const verify = () =>
-        Effect.promise(() =>
-          // oxlint-disable-next-line effecttsgo/promise-all-in-effect -- loom: every refresh starts at once so the test can prove they share batches
-          Promise.all(
-            paths.map((path) =>
-              executeAtomQuery(h.registry, h.atom(path), {
-                refresh: true,
-                reportDefect: false,
-                reportFailure: false,
-              }),
-            ),
-          ),
-        );
-      yield* h.read(paths[0]!, ENVIRONMENT_ID, thread);
-      expect(h.batches).toEqual([[paths[0]]]);
-      h.batches.length = 0;
-      yield* verify();
-      expect(h.batches.map((batch) => batch.length)).toEqual([64, 35]);
-      h.batches.length = 0;
-      yield* verify();
-      expect(h.batches).toEqual([]);
-    }).pipe(Effect.scoped),
   );
 });

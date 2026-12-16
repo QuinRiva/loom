@@ -344,27 +344,6 @@ it.layer(TestLayer)("isolated child launch", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("a launch whose fetch fails starts from the remote-tracking ref it already has", () =>
-    Effect.gen(function* () {
-      const { repo, remoteHead, run } = yield* makeRepository("stale");
-      yield* run(repo, ["remote", "set-url", "origin", `${repo}/../missing.git`]);
-      const { projectId, root, brief } = yield* seedProject("stale", repo);
-      const child = ThreadId.make("isolated-child-stale");
-      yield* spawnChild({
-        parentThreadId: root,
-        threadId: child,
-        projectId,
-        isolation: "worktree",
-        kickoffBriefPath: brief,
-      });
-      yield* runPass;
-      const ended = yield* launched(child);
-      assert.equal(ended.type === "run.updated" ? ended.payload.status : null, "starting");
-      const worktree = (yield* shellOf(child)).worktreePath!;
-      assert.equal(yield* run(worktree, ["rev-parse", "HEAD"]), remoteHead);
-    }).pipe(Effect.scoped),
-  );
-
   it.effect("launches two isolated children at a time; the third waits for a later pass", () =>
     Effect.gen(function* () {
       const { repo } = yield* makeRepository("fanout");

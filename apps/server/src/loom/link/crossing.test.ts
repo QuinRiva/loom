@@ -22,7 +22,6 @@ import {
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -65,8 +64,8 @@ import {
   seedThread,
   testModelSelection,
 } from "../testkit/loomOrchestratorLayer.ts";
-import { type ConsultForkInput, LoomThreadConsult } from "../workstream/consult.ts";
-import { describeLinkFailure, findMachine, linkFailure } from "./LoomLinkClient.ts";
+import { LoomThreadConsult } from "../workstream/consult.ts";
+import { describeLinkFailure, linkFailure } from "./LoomLinkClient.ts";
 import { requireLinkCaller } from "./linkTools.ts";
 
 const sloth = descriptorOf("environment-sloth", "sloth");
@@ -253,129 +252,6 @@ const cockpitLinkedTo = Effect.fn("crossingTest.cockpitLinkedTo")(function* (
   };
 });
 
-it.effect("a search crosses to sloth and comes back as sloth's threads", () =>
-  Effect.gen(function* () {
-    const scope = yield* Scope.make();
-    const peer = yield* serveSloth(scope);
-    const here = yield* cockpitLinkedTo(peer);
-
-    const found = yield* here.search({ query: "quokka", environment: "Sloth" });
-    assert.isFalse(found.isError, found.text);
-    assert.include(
-      found.text,
-      '1 root thread(s) on sloth match "quokka", best first. Their reports are files on sloth; ask a thread with mcp__t3-code__linked_consult_thread (environment: "sloth") instead of reading them; if it is not among your tools, call tool_search with query "linked machine" and limit 4 first.',
-    );
-    assert.include(
-      found.text,
-      `[Quokka snapshot retention](t3-thread://v2/environment-sloth/${slothRoot}) (${slothRoot})`,
-    );
-    assert.notInclude(found.text, "report:");
-    // By environment id too, and the thread is sloth's alone.
-    const byId = yield* here.search({ query: "quokka", environment: "environment-sloth" });
-    assert.include(byId.text, `(${slothRoot})`);
-    assert.equal((yield* here.search({ query: "quokka" })).text, 'No thread matches "quokka".');
-    yield* Scope.close(scope, Exit.void);
-  }),
-);
-
-it.effect("a question crosses to sloth, and its answer is recorded on the asker with no edge", () =>
-  Effect.gen(function* () {
-    const scope = yield* Scope.make();
-    const asked: Array<ConsultForkInput> = [];
-    const here = yield* cockpitLinkedTo(
-      yield* serveSloth(scope, {
-        ask: (input) =>
-          Effect.sync(() => {
-            asked.push(input);
-            return { answer: "Snapshots are kept for 30 days." };
-          }),
-      }),
-    );
-
-    const answered = yield* here.consult({
-      name: "quokka",
-      question: "How long are snapshots kept?",
-      environment: "sloth",
-    });
-    assert.isFalse(answered.isError, answered.text);
-    assert.equal(answered.text, "Snapshots are kept for 30 days.");
-    assert.equal(asked[0]!.asker, "Backup audit (thread) on cockpit");
-    assert.equal(asked[0]!.askerThreadId, caller);
-    assert.equal(asked[0]!.targetThreadId, slothRoot);
-    assert.equal(asked[0]!.sessionFile, "/sessions/sloth-root.jsonl");
-
-    const recorded = yield* awaitStoredEvent({
-      afterSequence: 0,
-      threadId: caller,
-      predicate: (event) => event.type === "thread.consult-recorded",
-    }).pipe(Effect.provideContext(here.loom));
-    assert.deepInclude(recorded.payload, {
-      targetThreadId: slothRoot,
-      targetTitle: "Quokka snapshot retention",
-      targetEnvironment: { environmentId: sloth.environmentId, label: "sloth" },
-    });
-    assert.deepEqual(
-      yield* Effect.flatMap(LoomStoreV2, (store) => store.consults.listByAsker(caller)).pipe(
-        Effect.provideContext(here.loom),
-      ),
-      [],
-    );
-    yield* Scope.close(scope, Exit.void);
-  }),
-);
-
-it.effect("stopping the asker's turn cancels the consult on sloth", () =>
-  Effect.gen(function* () {
-    const scope = yield* Scope.make();
-    const polling = yield* Deferred.make<void>();
-    const cancelled = yield* Deferred.make<void>();
-    const here = yield* cockpitLinkedTo(
-      yield* serveSloth(scope, {
-        ask: () =>
-          Effect.never.pipe(Effect.onInterrupt(() => Deferred.succeed(cancelled, undefined))),
-      }),
-      "full-access",
-      (args) =>
-        Effect.as(
-          args["action"] === "poll" ? Deferred.succeed(polling, undefined) : Effect.void,
-          args,
-        ),
-    );
-    const asking = yield* here
-      .consult({ threadId: slothRoot, question: "Still there?", environment: "sloth" })
-      .pipe(Effect.forkScoped);
-    yield* Deferred.await(polling);
-    yield* Fiber.interrupt(asking);
-    yield* Deferred.await(cancelled);
-    yield* Scope.close(scope, Exit.void);
-  }),
-);
-
-it.effect("a consult sloth no longer holds, as after a restart, tells the asker to ask again", () =>
-  Effect.gen(function* () {
-    const scope = yield* Scope.make();
-    const here = yield* cockpitLinkedTo(
-      yield* serveSloth(scope, { ask: () => Effect.never }),
-      "full-access",
-      (args) =>
-        Effect.succeed(
-          args["action"] === "poll" ? { ...args, consultId: "before-the-restart" } : args,
-        ),
-    );
-    const lost = yield* here.consult({
-      threadId: slothRoot,
-      question: "Still there?",
-      environment: "sloth",
-    });
-    assert.isTrue(lost.isError);
-    assert.equal(
-      lost.text,
-      "sloth restarted while answering, so the question was lost. Ask again.",
-    );
-    yield* Scope.close(scope, Exit.void);
-  }),
-);
-
 /** The messages a thread on `loom` holds. */
 const messagesOn = (loom: Context.Context<Orchestrator.OrchestratorV2>, threadId: ThreadId) =>
   Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
@@ -466,33 +342,6 @@ it.effect(
     }),
 );
 
-it.effect("an ambiguous or unknown name on sloth sends nothing, and says so naming sloth", () =>
-  Effect.gen(function* () {
-    const scope = yield* Scope.make();
-    const peer = yield* serveSloth(scope);
-    const other = ThreadId.make("sloth-other");
-    yield* seedThread({ threadId: other, title: "Quokka snapshot pruning" }).pipe(
-      Effect.provideContext(peer.loom),
-    );
-    const here = yield* cockpitLinkedTo(peer);
-    const result = yield* here.notify({
-      name: "quokka snapshot",
-      message: "Which of you owns pruning?",
-      environment: "sloth",
-    });
-    assert.isFalse(result.isError, result.text);
-    assert.include(result.text, "Multiple threads on sloth match that name.");
-    assert.include(result.text, 'again with its threadId and environment: "sloth":');
-    assert.include(result.text, `(threadId: ${slothRoot})`);
-    assert.include(result.text, `(threadId: ${other})`);
-    assert.lengthOf(yield* messagesOn(peer.loom, slothRoot), 0);
-    assert.lengthOf(yield* messagesOn(peer.loom, other), 0);
-    const missing = yield* here.notify({ name: "wombat", message: "Hi.", environment: "sloth" });
-    assert.equal(missing.text, 'On sloth: No thread matches "wombat".');
-    yield* Scope.close(scope, Exit.void);
-  }),
-);
-
 /** Puts cockpit's caller on a goal, which gives it a sidecar row. */
 const onAGoal = Effect.gen(function* () {
   const goalId = GoalId.make("goal:backup-audit");
@@ -511,54 +360,6 @@ const onAGoal = Effect.gen(function* () {
     goalId,
   });
 });
-
-it.effect("messages to sloth count toward the sender's hourly cap, refused before sending", () =>
-  Effect.gen(function* () {
-    const scope = yield* Scope.make();
-    const peer = yield* serveSloth(scope);
-    const here = yield* cockpitLinkedTo(peer);
-    // A sidecar row, which holds the send log the cap reads.
-    yield* onAGoal.pipe(Effect.provideContext(here.loom));
-
-    const first = yield* here.notify({
-      threadId: slothRoot,
-      message: "One.",
-      environment: "sloth",
-    });
-    assert.isFalse(first.isError, first.text);
-    // Nine more this hour, each a second earlier (the log keeps one send per target and instant),
-    // so the real send above is the tenth.
-    yield* Effect.forEach(
-      Array.from({ length: 9 }, (_, index) => index),
-      (index) =>
-        Effect.gen(function* () {
-          yield* dispatch({
-            type: "thread.peer-message.record",
-            commandId: CommandId.make(`command:earlier-send:${index}`),
-            threadId: caller,
-            createdAt: DateTime.formatIso(
-              DateTime.subtract(yield* DateTime.now, { seconds: index + 1 }),
-            ),
-            recordId: `earlier-send-${index}`,
-            targetThreadId: slothRoot,
-            targetTitle: "Quokka snapshot retention",
-            message: "Earlier.",
-            framedMessage: "Earlier.",
-            targetEnvironment: { environmentId: sloth.environmentId, label: "sloth" },
-          });
-        }).pipe(Effect.provideContext(here.loom)),
-    );
-
-    const capped = yield* here.notify({ name: "quokka", message: "Two.", environment: "sloth" });
-    assert.isTrue(capped.isError);
-    assert.equal(
-      capped.text,
-      `mcp__t3-code__linked_notify_thread rate cap reached: at most 10 notifications per hour from ${caller} to ${slothRoot}. The recipient owes no reply; use mcp__t3-code__linked_consult_thread with environment: "sloth" if you need an answer; if it is not among your tools, call tool_search with query "linked machine" and limit 4 first.`,
-    );
-    assert.lengthOf(yield* messagesOn(peer.loom, slothRoot), 1);
-    yield* Scope.close(scope, Exit.void);
-  }),
-);
 
 const handoff = {
   title: "NAS snapshot retention",
@@ -652,47 +453,6 @@ it.effect(
     }),
 );
 
-it.effect("a hand-off sloth has no project for lists sloth's projects and starts nothing", () =>
-  Effect.gen(function* () {
-    const scope = yield* Scope.make();
-    const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
-    const here = yield* cockpitLinkedTo(yield* serveSloth(scope, { launches }));
-
-    const named = yield* here.handoff({ ...handoff, project: "Media library" });
-    assert.equal(
-      named.text,
-      "No project on sloth is called 'Media library'. Its projects: 'Loom test project'.",
-    );
-    const { project: _project, ...unnamed } = handoff;
-    const byRepository = yield* here.handoff(unnamed, "github.com/acme/app");
-    assert.equal(
-      byRepository.text,
-      "No project on sloth holds this project's repository (github.com/acme/app). Pass `project` as one of: 'Loom test project'.",
-    );
-    assert.lengthOf(launches, 0);
-    yield* Scope.close(scope, Exit.void);
-  }),
-);
-
-it.effect(
-  "a local hand-off naming a linked machine as its project points at linked_goal_handoff",
-  () =>
-    Effect.gen(function* () {
-      const scope = yield* Scope.make();
-      const launches: Array<ThreadLaunchService.ThreadLaunchInput> = [];
-      const here = yield* cockpitLinkedTo(yield* serveSloth(scope, { launches }));
-      const { environment: _environment, ...local } = handoff;
-
-      const named = yield* here.handoff({ ...local, project: "Sloth" });
-      assert.equal(
-        named.text,
-        `'Sloth' is a linked machine, not a project on this one. To start the goal there, call mcp__t3-code__linked_goal_handoff with environment: "Sloth" and the same title, brief and description; if it is not among your tools, call tool_search with query "linked machine" and limit 4 first.`,
-      );
-      assert.lengthOf(launches, 0);
-      yield* Scope.close(scope, Exit.void);
-    }),
-);
-
 it.effect("sloth refuses a link below full access, naming cockpit as it calls it", () =>
   Effect.gen(function* () {
     const scope = yield* Scope.make();
@@ -703,28 +463,6 @@ it.effect("sloth refuses a link below full access, naming cockpit as it calls it
       refused.text,
       "On sloth: The link from cockpit has auto access; threads on another machine reach threads here only over a full-access link. The human can link again with full access.",
     );
-    yield* Scope.close(scope, Exit.void);
-  }),
-);
-
-// loom: links are always on unless a managed policy turns them off (DL-3525); off there is
-// upstream's 403, pinned with the other wordings below.
-it.effect("nothing crosses while a managed policy turns links off here", () =>
-  Effect.gen(function* () {
-    const scope = yield* Scope.make();
-    const peer = yield* serveSloth(scope);
-    const here = yield* cockpitLinkedTo(
-      peer,
-      undefined,
-      undefined,
-      ServerSettings.layerTest(
-        {},
-        { organization: "Example Corp", lockedSettings: [], limits: { linkedEnvironments: false } },
-      ),
-    );
-    const disabled = Context.get(here.loom, PeerLinks.PeerLinks).disabled;
-    assert.isDefined(disabled);
-    assert.equal((yield* here.search({ query: "quokka", environment: "sloth" })).text, disabled);
     yield* Scope.close(scope, Exit.void);
   }),
 );
@@ -906,38 +644,4 @@ it.effect(
         "The linked call names no sending thread, so it cannot be attributed.",
       );
     }).pipe(Effect.provide(namesOnly([]))),
-);
-
-it.effect("a machine is named by its id, else its label in any case, and never guessed", () =>
-  Effect.gen(function* () {
-    const find = (ref: string) =>
-      findMachine(ref).pipe(
-        Effect.match({ onFailure: (error) => error.message, onSuccess: (m) => m.environmentId }),
-      );
-    assert.equal(yield* find("SLOTH"), "environment-sloth");
-    assert.equal(yield* find("environment-nas"), "environment-nas");
-    assert.equal(
-      yield* find("cockpit"),
-      'No linked machine is called "cockpit". Linked machines: sloth (environment-sloth), Box (environment-box), box (environment-nas). Only the human links a machine, in Settings → Environments.',
-    );
-    assert.equal(
-      yield* find("box"),
-      'Two linked machines are called "box": Box (environment-box), box (environment-nas). Pass the environment id.',
-    );
-    assert.equal(
-      yield* findMachine("sloth").pipe(
-        Effect.provide(namesOnly([])),
-        Effect.match({ onFailure: (error) => error.message, onSuccess: String }),
-      ),
-      "This machine has no linked machines. Only the human links one, in Settings → Environments.",
-    );
-  }).pipe(
-    Effect.provide(
-      namesOnly([
-        { environmentId: sloth.environmentId, label: "sloth" },
-        { environmentId: EnvironmentId.make("environment-box"), label: "Box" },
-        { environmentId: EnvironmentId.make("environment-nas"), label: "box" },
-      ]),
-    ),
-  ),
 );

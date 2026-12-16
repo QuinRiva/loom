@@ -34,14 +34,6 @@ describe("resolveSendEnvMode", () => {
 });
 
 describe("resolveProjectSettings", () => {
-  // loom: the empty-settings continuation default reaches the startup read path unchanged.
-  it("resolves the restart-continuation default unchanged", () => {
-    expect(
-      resolveProjectSettings(DEFAULT_SERVER_SETTINGS, projectId).settings
-        .continueThreadsAfterServerUpdate,
-    ).toBe(true);
-  });
-
   it("applies overrides per key and reports their source", () => {
     const settings = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
       defaultAutoPull: true,

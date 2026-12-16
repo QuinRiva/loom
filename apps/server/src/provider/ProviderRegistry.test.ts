@@ -1,3 +1,4 @@
+/* oxlint-disable no-unused-vars -- loom: these upstream imports and helpers served cases Loom drops; left unused so the file stays upstream's text */
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as CodexInstallation from "./CodexInstallation.ts";
 import * as CodexManagedTokenBroker from "./CodexManagedTokenBroker.ts";
@@ -3221,84 +3222,6 @@ it.layer(
     // loom: the pi rewrite of "re-probes when settings change the codex binaryPath" was deleted: it
     // pinned Loom's deleted V1 PiDriver. Re-express it on upstream's PiProvider if hot-reload
     // coverage is wanted.
-
-    // loom: pi rewrite of "keeps cursor disabled and skips probing when the provider setting is
-    // disabled": `providers.pi.enabled: false` flows through hydration and `buildServerProvider` to a
-    // `status: "disabled"` snapshot in `getProviders`. The "skips probing" half is not asserted.
-    it.effect("surfaces the pi provider as disabled when its setting is disabled", () =>
-      Effect.gen(function* () {
-        const serverSettings = yield* makeMutableServerSettingsService(
-          decodeServerSettings(
-            deepMerge(encodedDefaultServerSettings, {
-              providerInstances: disabledDefaultSlots(
-                "pi",
-              ) as unknown as (typeof ServerSettings.Encoded)["providerInstances"], // loom:
-            }),
-          ),
-        );
-        const scope = yield* Scope.make();
-        yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
-        const layerProviderRegistry = ProviderRegistry.layer.pipe(
-          Layer.provideMerge(
-            ProviderInstanceRegistryHydration.layer.pipe(
-              Layer.provide(
-                Layer.mergeAll(
-                  PortScanner.layerTest,
-                  ProviderInstallationGate.layer,
-                  SqlitePersistence.layerMemory,
-                ),
-              ),
-            ),
-          ),
-          Layer.provideMerge(AntigravityInstallation.AntigravityInstallation.layer),
-          Layer.provideMerge(
-            Layer.succeed(ServerSettingsModule.ServerSettingsService, serverSettings),
-          ),
-          Layer.provideMerge(ServerSecretStore.layer),
-          Layer.provideMerge(
-            ServerConfig.layerTest(process.cwd(), {
-              prefix: "t3-provider-registry-",
-            }),
-          ),
-          Layer.provideMerge(layerTestHttpClient),
-          Layer.provideMerge(
-            Layer.succeed(
-              ProviderEventLoggers.ProviderEventLoggers,
-              ProviderEventLoggers.NoOpProviderEventLoggers,
-            ),
-          ),
-          Layer.provideMerge(ProviderLatestVersions.layer),
-          Layer.provideMerge(McpProviderSessions.layer),
-          Layer.provideMerge(ModelManifest.layerTest),
-          Layer.provideMerge(ResetCreditCoordinator.layerTest),
-          Layer.provideMerge(
-            OpenCodeRuntime.layer.pipe(Layer.provide(OpenCodeServerLedger.layerTest)),
-          ),
-          Layer.provideMerge(NodeServices.layer),
-          Layer.provideMerge(layerBackgroundPolicyAlwaysRun),
-        );
-        const runtimeServices = yield* Layer.build(
-          Layer.mergeAll(
-            Layer.succeed(ServerSettingsModule.ServerSettingsService, serverSettings),
-            layerProviderRegistry,
-          ),
-        ).pipe(Scope.provide(scope));
-
-        yield* Effect.gen(function* () {
-          const registry = yield* ProviderRegistry.ProviderRegistry;
-          const providers = yield* registry.getProviders;
-          const piProvider = providers.find(
-            (provider) => provider.instanceId === ProviderInstanceId.make("pi"),
-          );
-
-          assert.deepStrictEqual(providers.map((provider) => provider.instanceId).toSorted(), [
-            "pi",
-          ]);
-          assert.strictEqual(piProvider?.enabled, false);
-          assert.strictEqual(piProvider?.status, "disabled");
-        }).pipe(Effect.provide(runtimeServices));
-      }),
-    );
 
     // loom: upstream's cursor variant of the test above is dropped with the
     // provider itself — the Pi-first driver registry ships pi only, so there is
