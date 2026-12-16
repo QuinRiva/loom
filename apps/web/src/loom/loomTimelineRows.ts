@@ -165,7 +165,7 @@ export function handoffReceiptRows(
   ].toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
 }
 
-export function promotionReceiptRows(
+function promotionReceiptRows(
   source: OrchestrationV2ThreadShell | undefined,
 ): ReadonlyArray<LoomPromotionRow> {
   const authorThreadId = source?.workstream?.forkFromThreadId;

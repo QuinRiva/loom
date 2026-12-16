@@ -173,7 +173,7 @@ function asElement(node: Node): Element | null {
 /** The plan block ([data-plan-block-type]) enclosing a node. Inside a container
  * (`Columns`/`Tabs`), `closest` returns the nested block, not the container, so
  * whole-block anchors key on the nested block's unique id. */
-export function enclosingBlock(node: Node): { element: Element; id: string; type: string } | null {
+function enclosingBlock(node: Node): { element: Element; id: string; type: string } | null {
   const element = asElement(node)?.closest("[data-plan-block-type]");
   if (!element) return null;
   return {
@@ -460,7 +460,7 @@ function resolveWireframeNode(artboard: Element, anchor: PlanCommentAnchor): Ele
 /** Serialise a pin on an element inside a wireframe/design artboard into a
  * `"wireframe"` anchor: the artboard selector, the element's `data-wf-node` id and a
  * structural path fallback. `null` when the element is not inside an artboard. */
-export function anchorForWireframeNode(
+function anchorForWireframeNode(
   target: Element,
   root: Element,
 ): { anchor: PlanCommentAnchor; quotedText: string } | null {
@@ -493,6 +493,7 @@ export function anchorForWireframeNode(
 /** Serialise a free-floating board-space point (optionally a region) into a
  * `"canvas"` anchor, resolved by {@link resolveCanvasAnchor}. Node-pinned canvas
  * notes use the wireframe branch instead. */
+/** @public */
 export function anchorForCanvasPoint(board: {
   x: number;
   y: number;
@@ -512,6 +513,7 @@ export function anchorForCanvasPoint(board: {
 /** Resolve a `"canvas"` anchor to a pixel-space box via the board→pixel
  * transform the canvas renderer provides, or `null` when the anchor carries no
  * board coordinates (detached). Guarded: never throws for a bad anchor. */
+/** @public */
 export function resolveCanvasAnchor(
   anchor: PlanCommentAnchor,
   transform: CanvasTransform,

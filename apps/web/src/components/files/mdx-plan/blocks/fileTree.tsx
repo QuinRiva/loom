@@ -81,10 +81,9 @@ interface TreeNode {
 }
 
 /** A node is a folder when anything nests under it or its own entry ends in `/`. */
-export const isFolder = (node: TreeNode) =>
-  node.children.size > 0 || !!node.entry?.path.endsWith("/");
+const isFolder = (node: TreeNode) => node.children.size > 0 || !!node.entry?.path.endsWith("/");
 
-export function buildTree(entries: FileTreeEntry[]): TreeNode {
+function buildTree(entries: FileTreeEntry[]): TreeNode {
   const root: TreeNode = { name: "", children: new Map() };
   for (const entry of entries) {
     const segments = entry.path.split("/").filter(Boolean);

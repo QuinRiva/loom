@@ -19,7 +19,7 @@ import { base64UrlDecodeUtf8, base64UrlEncode } from "../../auth/utils.ts";
 export const MOBILE_APK_ROUTE = "/loom/mobile/apk";
 const LINK_TTL_MS = 15 * 60_000;
 /** A build recorded as running longer than this died with its unit (a reboot, a kill). */
-export const BUILD_GIVE_UP_MS = 90 * 60_000;
+const BUILD_GIVE_UP_MS = 90 * 60_000;
 const POLL_INTERVAL = "5 seconds";
 
 const decodeFile = Schema.decodeUnknownEffect(Schema.fromJsonString(LoomMobileAppFile));
@@ -37,7 +37,7 @@ const sameState = Schema.toEquivalence(LoomMobileAppState);
 const EMPTY: LoomMobileAppState = { apks: [], current: null, build: null };
 
 /** The stream's value: the file without its paths, a stale running build read as failed. */
-export const mobileAppState = (file: LoomMobileAppFile | null, now: number): LoomMobileAppState => {
+const mobileAppState = (file: LoomMobileAppFile | null, now: number): LoomMobileAppState => {
   if (file === null) return EMPTY;
   const { build } = file;
   return {

@@ -149,6 +149,7 @@ export interface CostGraphNode extends GraphLineageNode {
  * same lineage walk as `subtreeOf`, so a thread sitting at the orchestrator root
  * sees its entire workstream's spend.
  */
+/** @public */
 export const subtreeCostOf = <T extends CostGraphNode>(
   id: ThreadId,
   threads: ReadonlyArray<T>,
@@ -166,6 +167,7 @@ export interface TerminalForJoinNode {
   readonly outcome: LoomOutcome | null;
 }
 
+/** @public */
 export const isTerminalForJoin = (node: TerminalForJoinNode): boolean => isTerminal(node.outcome);
 
 // Review gates (docs/design/workstream-review-gates.md §4–§6) — the pure gate
@@ -324,6 +326,7 @@ export const unresolvedGateSourcesOf = <T extends Pick<GateNode, "id" | "outcome
  * through `mcp__t3-code__workstream_submit`. Applies only to self-sets of the outcome;
  * parent/human overrides deliberately bypass it (decision 9).
  */
+/** @public */
 export const requiresSubmitToComplete = (
   thread: Pick<GateNode, "outcome" | "routes" | "pendingRework">,
 ): boolean =>

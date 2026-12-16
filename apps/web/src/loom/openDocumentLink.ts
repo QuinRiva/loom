@@ -99,7 +99,7 @@ async function follow(
  * document follows to it. Dropped if the lookup fails, the document never draws, the route has
  * left `ref`, or `ref`'s panel was used since the click.
  */
-export function openDocumentLink(
+function openDocumentLink(
   env: DocumentLinkEnvironment,
   ref: ScopedThreadRef,
   path: string,

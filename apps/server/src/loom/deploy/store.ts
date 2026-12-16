@@ -527,7 +527,7 @@ export interface SkillFlags {
 const unquote = (value: string) => value.replace(/^['"]/, "").replace(/['"]$/, "");
 
 /** `pi_global` and `pi_global_requires` (inline or block list) from a SKILL.md's frontmatter. */
-export function parseSkillFlags(markdown: string): SkillFlags {
+function parseSkillFlags(markdown: string): SkillFlags {
   const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(markdown)?.[1];
   if (frontmatter === undefined) return { piGlobal: false, requires: [] };
   const lines = frontmatter.split(/\r?\n/).map((line) => line.trim());
@@ -558,7 +558,7 @@ export function parseSkillFlags(markdown: string): SkillFlags {
 }
 
 /** Every `pi_global` skill and the sibling folders it requires, sorted and deduplicated. */
-export const desiredManagedSkills = (
+const desiredManagedSkills = (
   skills: ReadonlyArray<{ readonly name: string; readonly flags: SkillFlags }>,
 ): ReadonlyArray<string> =>
   [
@@ -570,10 +570,7 @@ export const desiredManagedSkills = (
   ].toSorted();
 
 /** Prune only names this installer linked before, so a user's own entries are never touched. */
-export const linkPlan = (
-  desired: ReadonlyArray<string>,
-  previouslyManaged: ReadonlyArray<string>,
-) => ({
+const linkPlan = (desired: ReadonlyArray<string>, previouslyManaged: ReadonlyArray<string>) => ({
   link: [...desired],
   prune: previouslyManaged.filter((name) => !desired.includes(name)),
 });

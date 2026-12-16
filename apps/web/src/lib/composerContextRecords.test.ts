@@ -2,7 +2,6 @@ import {
   EnvironmentId,
   MessageId,
   OrchestrationMessageContext,
-  // loom: the mdx-anchor wire case
   ThreadId,
   type PreviewAnnotationContextRecord,
   type PreviewAnnotationPayload,
@@ -21,7 +20,6 @@ import {
   selectedMessageContextFragment,
   reviewCommentContextRecord,
   reviewCommentContextReference, // loom: mdx-anchor block
-  // loom: mdx-anchor block
   terminalContextRecord,
   uploadedAttachmentContextRecord,
 } from "./composerContextRecords";

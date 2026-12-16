@@ -83,7 +83,7 @@ const toStoredRow = (row: LogRow) => {
 };
 
 /** Stores the non-pi calls among the next {@link PASS_ROWS} log rows past `after`. */
-export const readProxyLogPass = Effect.fn("loom.proxy-log.pass")(function* (
+const readProxyLogPass = Effect.fn("loom.proxy-log.pass")(function* (
   log: NodeSqlite.DatabaseSync,
   after: number,
 ) {

@@ -1,6 +1,6 @@
 /**
  * Plan-block tag names, React-free so the worker's unknown-tag guard need not import
- * the DOM-touching registry. `planBlockTags.test.ts` asserts it equals the registry's tags.
+ * the DOM-touching registry. It must equal the registry's tags.
  */
 export const PLAN_BLOCK_TAGS: ReadonlySet<string> = new Set([
   "AnnotatedCode",

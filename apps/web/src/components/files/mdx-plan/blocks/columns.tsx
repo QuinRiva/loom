@@ -21,7 +21,7 @@ const columnSchema = z.object({
   label: z.string().max(200).optional(),
 }) as unknown as z.ZodType<ColumnData>;
 
-export function ColumnRead({ data, children }: PlanBlockReadProps<ColumnData>) {
+function ColumnRead({ data, children }: PlanBlockReadProps<ColumnData>) {
   return (
     <div className="plan-column">
       {data.label ? <div className="plan-column-label">{data.label}</div> : null}
@@ -52,7 +52,7 @@ const columnsSchema = z.object({
   columns: z.number().int().min(2).max(6).optional(),
 }) as unknown as z.ZodType<ColumnsData>;
 
-export function ColumnsRead({ data, blockId, children }: PlanBlockReadProps<ColumnsData>) {
+function ColumnsRead({ data, blockId, children }: PlanBlockReadProps<ColumnsData>) {
   const count = Children.toArray(children as ReactNode).filter(isValidElement).length;
   return (
     <div

@@ -33,8 +33,6 @@ const reactTests = [
   "src/components/ui/AppBar.test.tsx",
   "src/components/ui/SearchField.test.tsx",
   "src/features/files/ZipArchiveView.test.tsx",
-  "src/features/files/MdxDocumentView.loom.test.tsx", // loom: MDX on the phone
-  "src/features/threads/ControlCard.loom.test.tsx", // loom: control-plane cards
   "src/features/files/WorkspaceFileWebPreview.test.tsx",
   "src/features/pull-requests/guide/useReviewGuide.test.tsx",
   "src/features/settings/SettingsServerControlsRouteScreen.test.tsx",

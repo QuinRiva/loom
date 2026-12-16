@@ -97,7 +97,7 @@ export const machineNamed = Effect.fn("LoomLink.machineNamed")(function* (ref: s
 });
 
 /** The unexpired link `ref` names: its environment id exactly, else its label in any case. */
-export const findMachine = Effect.fn("LoomLink.findMachine")(function* (ref: string) {
+const findMachine = Effect.fn("LoomLink.findMachine")(function* (ref: string) {
   const links = yield* PeerLinks.PeerLinks;
   if (links.disabled !== undefined) return yield* fail(links.disabled);
   const machines = yield* links.names.pipe(

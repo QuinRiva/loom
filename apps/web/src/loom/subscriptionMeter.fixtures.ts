@@ -108,7 +108,7 @@ const midnightOf = ({ day: [year, month, date] }: MeterFixtureState) =>
 export type MeterFixtureSource = "hub" | "tokenFiles";
 
 /** The state's presentations `ago` minutes before its `now`, from either source. */
-export function meterFixturePresentations(
+function meterFixturePresentations(
   state: MeterFixtureState,
   source: MeterFixtureSource,
   ago = 0,

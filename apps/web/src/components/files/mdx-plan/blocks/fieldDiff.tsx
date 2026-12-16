@@ -95,7 +95,7 @@ function FieldCell({
   );
 }
 
-export function FieldDiffRead({ data, blockId }: PlanBlockReadProps<FieldDiffData>) {
+function FieldDiffRead({ data, blockId }: PlanBlockReadProps<FieldDiffData>) {
   const fields = data.fields ?? [];
   const changed = fields.filter((field) => !field.kept).length;
   const beforeLabel = data.beforeLabel ?? "Before";

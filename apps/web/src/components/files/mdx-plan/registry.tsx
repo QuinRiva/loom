@@ -178,6 +178,7 @@ export const PLAN_BLOCK_COMPONENTS: Record<string, FC<Record<string, unknown>>> 
 /* Byte-stable MDX round-trip (authoring / import contract)                   */
 
 /** Serialize block `data` → a self-closing MDX element string. */
+/** @public */
 export function serializePlanBlock(entry: RegisteredBlock, data: unknown): string {
   const attrs = entry.block.mdx.toAttrs(data);
   const childrenField = entry.block.mdx.childrenField;
@@ -188,6 +189,7 @@ export function serializePlanBlock(entry: RegisteredBlock, data: unknown): strin
 }
 
 /** Parse an MDX block element string → block `data` (via the block's fromAttrs). */
+/** @public */
 export function parsePlanBlock(entry: RegisteredBlock, source: string): unknown {
   const node = parseFirstJsxBlock(source);
   if (!node) throw new Error(`No <${entry.tag}> element found in source`);

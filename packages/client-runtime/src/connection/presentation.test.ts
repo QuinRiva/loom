@@ -9,12 +9,11 @@ import {
 } from "./catalog.ts";
 import {
   BearerConnectionTarget,
-  // loom
   ConnectionTransientError,
   type SupervisorConnectionState,
 } from "./model.ts";
 import {
-  connectionStatusText, // loom
+  connectionStatusText,
   connectionStatusTitle,
   environmentMcpUrl,
   presentConnectionState,

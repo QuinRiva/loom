@@ -39,7 +39,7 @@ const SOURCE_MAP =
 const BUILT_APK = "apps/mobile/android/app/build/outputs/apk/release/app-release.apk";
 
 /** A source map's sources, as Metro writes them: `/<repo path>` and `/node_modules/.pnpm/<folder>/…`. */
-export function inputsFromSourceMap(sources: ReadonlyArray<string>): AppInputs {
+function inputsFromSourceMap(sources: ReadonlyArray<string>): AppInputs {
   const repoFiles = sources.filter((s) => s.startsWith("/") && !s.includes("/node_modules/"));
   const depFolders = sources.flatMap((s) => /\/node_modules\/\.pnpm\/([^/]+)\//.exec(s)?.[1] ?? []);
   return {
@@ -49,7 +49,7 @@ export function inputsFromSourceMap(sources: ReadonlyArray<string>): AppInputs {
 }
 
 /** The `apps/mobile` importer of pnpm-lock.yaml: every direct dependency's resolved version and patch. */
-export function mobileLockSection(lockfile: string): string | undefined {
+function mobileLockSection(lockfile: string): string | undefined {
   const lines = lockfile.split("\n");
   const start = lines.indexOf("  apps/mobile:");
   if (start === -1) return undefined;
@@ -63,7 +63,7 @@ const isTest = (path: string) => /(^|\/)__tests__\//.test(path) || /\.test\.[^/]
  * Why the app's code at a release differs from a stored APK's, or null when it does not (§2). The
  * cost of a wrong null is a phone silently behind, so whatever cannot be decided is a difference.
  */
-export function appChanged(input: {
+function appChanged(input: {
   /** `git diff --name-only --no-renames` between the two commits; null when git could not. */
   readonly changed: ReadonlyArray<string> | null;
   readonly inputs: AppInputs | null;
@@ -116,7 +116,7 @@ export type MobileAction =
   | { readonly kind: "build"; readonly stopBuild: boolean };
 
 /** The reconcile decision (§4) from the stored APKs (newest first), the match and the build on record. */
-export function chooseMobile(input: {
+function chooseMobile(input: {
   readonly sha: string;
   readonly apks: ReadonlyArray<{ readonly sha: string }>;
   readonly match: string | null;

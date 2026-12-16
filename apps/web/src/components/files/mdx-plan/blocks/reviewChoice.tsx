@@ -49,7 +49,7 @@ const VERDICTS: { id: ReviewVerdict; label: string; active: string }[] = [
   { id: "discuss", label: "Discuss", active: "bg-amber-500 text-white" },
 ];
 
-export function ReviewChoiceRead({ data, blockId }: PlanBlockReadProps<ReviewChoiceData>) {
+function ReviewChoiceRead({ data, blockId }: PlanBlockReadProps<ReviewChoiceData>) {
   const api = useContext(PlanReviewChoicesContext);
   const sectionRef = useRef<HTMLElement>(null);
   const choice = api ? api.getChoice(data.itemId) : EMPTY_REVIEW_CHOICE;

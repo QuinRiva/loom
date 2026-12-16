@@ -7,7 +7,7 @@ import { observeResize } from "~/lib/observeResize";
  * budget off it to escape the prose measure on wide displays (see the
  * `.chat-markdown-table-container` rules in `index.css`).
  */
-export const TIMELINE_AVAILABLE_WIDTH_VAR = "--timeline-available-width";
+const TIMELINE_AVAILABLE_WIDTH_VAR = "--timeline-available-width";
 
 /**
  * Centred prose column that every timeline row renders inside: upstream's

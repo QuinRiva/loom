@@ -32,7 +32,7 @@ export interface LoomDeployState {
 const EMPTY: LoomDeployState = { available: null, status: null, notice: null, restarting: null };
 
 /** A status sent again (on a resubscribe) or out of order keeps the state as it is. */
-export function foldDeployEvent(state: LoomDeployState, event: LoomDeployEvent): LoomDeployState {
+function foldDeployEvent(state: LoomDeployState, event: LoomDeployEvent): LoomDeployState {
   switch (event.type) {
     case "available":
       return { ...state, available: event };
@@ -87,7 +87,7 @@ export const subscribeDeployState = () =>
 const short = (sha: string) => sha.slice(0, 7);
 
 /** "about 2½ minutes", to the nearest half minute. */
-export function roughDuration(seconds: number): string {
+function roughDuration(seconds: number): string {
   if (seconds < 45) return "under a minute";
   const halves = Math.round(seconds / 30);
   const whole = Math.floor(halves / 2);

@@ -9,7 +9,7 @@ import type { LoomExtensionPart } from "../loomExtension.ts";
  * search on this repo's 238k-file worktree, 10x under the first slow-tool notice (5 min). It clips
  * only a raw `grep -rn` through node_modules, which the hint redirects; a rerun can pass a timeout.
  */
-export const SEARCH_GUARD_TIMEOUT_SECONDS = 30;
+const SEARCH_GUARD_TIMEOUT_SECONDS = 30;
 
 /**
  * The teaching escalation ladder, shared by the block reason and both hints. 99% of "file not

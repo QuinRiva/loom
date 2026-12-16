@@ -22,6 +22,7 @@ export type WorkstreamBoardColumn =
 export type WorkstreamIndex = ReadonlyMap<ThreadId, StartNode & LoomThreadShellFields>;
 
 /** Direct children by V2 lineage (authoritative; equals `workstream.parentThreadId`). */
+/** @public */
 export const childrenOf = <T extends Pick<OrchestrationV2ThreadShell, "lineage">>(
   parentThreadId: ThreadId,
   threads: ReadonlyArray<T>,

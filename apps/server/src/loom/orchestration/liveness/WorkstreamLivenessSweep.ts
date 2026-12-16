@@ -72,7 +72,7 @@ export interface LivenessSweepThresholds {
   readonly progressInputSampleSize: number;
 }
 
-export const DEFAULT_LIVENESS_THRESHOLDS: LivenessSweepThresholds = {
+const DEFAULT_LIVENESS_THRESHOLDS: LivenessSweepThresholds = {
   sweepIntervalMs: 60_000,
   startupGraceMs: 120_000,
   staleActivityWindowMs: 600_000,
@@ -136,7 +136,7 @@ export interface LivenessClassifyInput {
  * Pure liveness classification for one active sub-thread: the verdict to act
  * on, or `null` (healthy / waiting / within grace).
  */
-export const classifyLiveness = (input: LivenessClassifyInput): LivenessVerdict | null => {
+const classifyLiveness = (input: LivenessClassifyInput): LivenessVerdict | null => {
   const { shell, heartbeatMs, hasInFlightTool, failureCount, sweepStartedAtMs, now, thresholds } =
     input;
 
@@ -182,7 +182,7 @@ export type StallAction = "nudge" | "escalate" | "wait";
  * the nudge grace, or when no open turn can take the nudge (a queued run would wait behind the
  * frozen turn); `wait` while a nudged episode is within its grace. A new `episodeMs` re-arms.
  */
-export const decideStallAction = (input: {
+const decideStallAction = (input: {
   readonly priorEpisodeMs: number | null;
   readonly episodeMs: number;
   /** A running turn the nudge would steer into. */

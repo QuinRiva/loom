@@ -54,12 +54,7 @@ import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 
-import {
-  // loom: artefact-viewer cache control
-  assetResponseHeaders,
-  assetFileResponse,
-  downloadContentDisposition,
-} from "./http.ts";
+import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
 import * as ServerHttp from "./http.ts";
 
 describe("MCP app asset responses", () => {

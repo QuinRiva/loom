@@ -56,7 +56,7 @@ export type HandoffSettlementAction =
   | { readonly kind: "guidance"; readonly reasonKey: string };
 
 /** The settlement decision for one drafter (pure). */
-export const classifyHandoffSettlement = (
+const classifyHandoffSettlement = (
   row: Pick<LoomThreadWorkstream, "threadId" | "archivedAt" | "createdAt" | "handoffDestinations">,
   shell: Pick<
     OrchestrationV2ThreadShell,

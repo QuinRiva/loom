@@ -38,7 +38,7 @@ export interface LoomSurfaceEligibility {
  * thread, never over a persisted choice; the durable flag keeps a closed tab closed. Context is
  * never seeded, but both its switches off takes away a Context tab the thread holds.
  */
-export function autoOpenLoomSurfaces(ref: ScopedThreadRef, eligibility: LoomSurfaceEligibility) {
+function autoOpenLoomSurfaces(ref: ScopedThreadRef, eligibility: LoomSurfaceEligibility) {
   const opened = selectAutoOpenedSurfaces(useWorkstreamUiStore.getState(), ref);
   const tasks = eligibility.goalThread && !opened.tasks;
   const workstream =

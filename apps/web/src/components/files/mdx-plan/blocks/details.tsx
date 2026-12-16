@@ -30,7 +30,7 @@ const detailsMdx: BlockMdxConfig<DetailsData> = {
     ({ summary: attrs.string("summary") ?? "", open: attrs.bool("open") }) as DetailsData,
 };
 
-export function DetailsRead({ data, blockId, children }: PlanBlockReadProps<DetailsData>) {
+function DetailsRead({ data, blockId, children }: PlanBlockReadProps<DetailsData>) {
   const eager = useContext(PlanEagerMountContext);
   const initialOpen = data.open ?? false;
   const [open, setOpen] = useState(initialOpen);
