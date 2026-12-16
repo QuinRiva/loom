@@ -38,7 +38,6 @@ import {
   WindowsShellEnvironment,
   type WindowsShellEnvironmentReader,
   XcodeGitLocation,
-  // loom
 } from "./shell.ts";
 
 const decodeDesktopHostMessage = Schema.decodeUnknownSync(DesktopHostTelemetryMessage);

@@ -51,7 +51,7 @@ export const buildGateReworkMessage = (
  * routed its rework back: one reference and excerpt per sibling, delta-review discipline and how
  * each verdict routes.
  */
-export const buildGateReverifyMessage = (
+const buildGateReverifyMessage = (
   coders: ReadonlyArray<GateParty>,
   round: number,
   reports: ReadonlyArray<string | null>,

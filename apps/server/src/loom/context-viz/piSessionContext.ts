@@ -17,7 +17,7 @@ import type {
   LoomContextUserKind,
 } from "@t3tools/contracts";
 
-export const IMAGE_TOKENS = 1543;
+const IMAGE_TOKENS = 1543;
 // Labels cross the wire once per item on every thread open; 60 characters names a call.
 const LABEL_CHARS = 60;
 const IDLE_GAP_MINUTES = 60;

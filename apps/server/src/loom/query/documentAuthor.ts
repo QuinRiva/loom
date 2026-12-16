@@ -42,7 +42,7 @@ const MANIFEST =
   /^(?:---\r?\n([\s\S]*?)\r?\n---|(?:<!DOCTYPE[^>]*>\r?\n)?<!--pi-manifest\r?\n([\s\S]*?)\r?\n-->)/i;
 
 /** The document's well-formed `manager_sessions` entries, in file order. */
-export const parseManagerSessions = (contents: string): ReadonlyArray<ManagerSession> => {
+const parseManagerSessions = (contents: string): ReadonlyArray<ManagerSession> => {
   const match = MANIFEST.exec(contents);
   return Option.match(decodeManifest(match?.[1] ?? match?.[2] ?? ""), {
     onNone: () => [],
@@ -60,7 +60,7 @@ const isAuthoring = (entry: ManagerSession) => AUTHOR_ROLES.has(entry.role ?? ""
  * authoring-role signer first (the pick), then older authoring signers, then any other signer by
  * recency, so a deleted pick still lands on a signer before the viewing thread.
  */
-export const signingSessions = (entries: ReadonlyArray<ManagerSession>) =>
+const signingSessions = (entries: ReadonlyArray<ManagerSession>) =>
   entries
     .toSorted(
       (left, right) =>

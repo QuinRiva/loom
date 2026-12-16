@@ -545,7 +545,7 @@ function isLoopbackHostname(hostname: string): boolean {
  * only the entry document's cache, so a regenerated `./style.css` would otherwise be served stale.
  * Immutable content-addressed attachments keep the long cache.
  */
-export function assetCacheControl(mutable: boolean): string {
+function assetCacheControl(mutable: boolean): string {
   return mutable ? "private, no-cache" : "private, max-age=3600";
 }
 function resolveDevRedirectUrl(devUrl: URL, requestUrl: URL): string {

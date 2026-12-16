@@ -18,6 +18,7 @@ import {
   loomEvent,
   seededRunIds,
   seedRunningRun,
+  seedThread,
   spawnChild,
   writeEvents,
 } from "../testkit/loomOrchestratorLayer.ts";
@@ -54,6 +55,7 @@ it.layer(LoomOrchestratorTestLayer)("Loom quiescence", (it) => {
     () =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
+        yield* seedThread({ threadId: parent });
         const reopened = ThreadId.make("quiet-reopened");
         yield* spawnChild({ parentThreadId: parent, threadId: reopened, graphKey: "reopened" });
         yield* seedRunningRun({ threadId: reopened });

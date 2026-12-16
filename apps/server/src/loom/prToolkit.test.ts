@@ -1,8 +1,6 @@
 /**
- * A PR-watch wake leaves a Loom thread's `awaiting_acceptance` hold; a done shipper settles once
- * its run ends, never a child that has not handed back nor a root with unfinished children.
- * Loom children have `subagent` lineage, which upstream refuses PR watches for: a Loom sidecar
- * row exempts one; an upstream subagent with no row is still refused.
+ * A PR-watch wake leaves a Loom thread's `awaiting_acceptance` hold. Loom children have
+ * `subagent` lineage, which upstream refuses PR watches for: a Loom sidecar row exempts one.
  */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -10,21 +8,12 @@ import { assert, it } from "@effect/vitest";
 import { CommandId, GoalId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Stream from "effect/Stream";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 
-import * as GitManager from "../git/GitManager.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import * as PendingSettleScripts from "../orchestration-v2/PendingSettleScripts.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
-import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
-import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestWatchReactor from "../orchestration-v2/PullRequestWatchReactor.ts";
-import * as ThreadSettlementService from "../orchestration-v2/ThreadSettlementService.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
-import * as ServerSettings from "../serverSettings.ts";
-import * as TerminalManager from "../terminal/Manager.ts";
 import { LoomStoreV2 } from "./projection/LoomStore.ts";
 import {
   dispatch,
@@ -33,43 +22,7 @@ import {
   spawnChild,
 } from "./testkit/loomOrchestratorLayer.ts";
 
-const TestLayer = Layer.mergeAll(
-  Layer.effect(
-    ThreadSettlementService.ThreadSettlementServiceV2,
-    ThreadSettlementService.make,
-  ).pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        ServerSettings.layerTest({ sidebarAutoSettleOnMerge: true }),
-        Layer.mock(GitManager.GitManager)({
-          branchPullRequest: () => Effect.succeed(null),
-          invalidateStatus: () => Effect.void,
-        }),
-        Layer.mock(PullRequestService.PullRequestService)({
-          summary: () => Effect.die("no host lookup: the link snapshot is merged"),
-          subscribeMerges: Effect.succeed(Stream.empty),
-        }),
-        Layer.mock(TerminalManager.TerminalManager)({
-          closeIdle: () => Effect.void,
-          hasActiveSubprocess: () => Effect.succeed(false),
-        }),
-        PendingSettleScripts.layer,
-        // Read only when a closed PR's branch has a newer open one; these branches never do.
-        Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
-          resolve: () => Effect.succeed(null),
-        }),
-        Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
-          runForThread: () => Effect.succeed({ status: "no-script" } as const),
-        }),
-        Layer.succeed(
-          SecureRandom.SecureRandom,
-          SecureRandom.make((size) => new Uint8Array(size).fill(1)),
-        ),
-      ),
-    ),
-  ),
-).pipe(
-  Layer.provideMerge(Layer.mergeAll(ProjectionStore.layer, ProjectStore.layer)),
+const TestLayer = Layer.mergeAll(ProjectionStore.layer, ProjectStore.layer).pipe(
   Layer.provideMerge(LoomOrchestratorTestLayer),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );

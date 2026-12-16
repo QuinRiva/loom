@@ -1,7 +1,6 @@
 import {
   EnvironmentId,
   type ExecutionEnvironmentDescriptor,
-  // loom:
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ShellStreamItem,

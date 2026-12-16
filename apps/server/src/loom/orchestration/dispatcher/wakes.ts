@@ -76,7 +76,7 @@ const REPORT_REFERENCE = /`([^`\n]+)`|\]\(\s*<?([^)\s>]+)/g;
  */
 const HANDBACK_DIR = /(?:^|\/)(?:\.artifacts|plans|recaps|workbench)\//;
 
-export const reportDocuments = (report: string | null, reportPath: string | null): string[] => {
+const reportDocuments = (report: string | null, reportPath: string | null): string[] => {
   const reportsDir = reportPath?.slice(0, reportPath.lastIndexOf("/") + 1);
   const paths = [...(report ?? "").matchAll(REPORT_REFERENCE)].flatMap(([, code, link]) => {
     const path = (code ?? link ?? "")
@@ -302,7 +302,7 @@ const SLOW_TOOL_ESTIMATE_CAP_MS = 7_200_000;
  * Parses an intentional `# eta: <n>[m|h]` shell-comment marker from a command
  * (the `#` keeps incidental text like `echo eta 90m` out); ms, or null.
  */
-export const parseEtaMarkerMs = (commandText: string | null | undefined): number | null => {
+const parseEtaMarkerMs = (commandText: string | null | undefined): number | null => {
   if (commandText === null || commandText === undefined) return null;
   const match = /#\s*eta\s*[:=]?\s*(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m)?/i.exec(
     commandText,

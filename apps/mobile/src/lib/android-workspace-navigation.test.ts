@@ -36,7 +36,6 @@ const options = {
     "SettingsOpenSourceLicenses",
     "SettingsUsage",
     "SettingsUsageAccount",
-    "Workstream", // loom: workstream view
   ],
   routeParamList: {},
   routeGetIdList: {},

@@ -58,7 +58,7 @@ export const isReviewChoiceCommentId = (id: string): boolean =>
 /** The agent-facing decision prose carried as the comment text. Verdict is always
  * present; a note is appended when non-empty; a note with no verdict serialises
  * with the `comment` verb (e.g. `Review A-1 → comment: "…"`). */
-export function formatReviewChoiceText(label: string, choice: PlanReviewChoice): string {
+function formatReviewChoiceText(label: string, choice: PlanReviewChoice): string {
   const verb = choice.verdict ?? "comment";
   const note = choice.note.trim();
   return `Review ${label} → ${verb}${note ? `: "${note}"` : ""}`;

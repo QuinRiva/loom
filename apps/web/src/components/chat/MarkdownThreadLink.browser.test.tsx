@@ -22,14 +22,12 @@ const state = vi.hoisted(() => ({
   connected: [] as Array<string>,
 }));
 vi.mock(import("../../state/entities"), () => ({
-  useThreadShell: ((ref: { environmentId: string; threadId: string } | null) =>
+  useThreadShell: ((ref: { environmentId: string } | null) =>
     ref?.environmentId === "remote"
       ? state.remote
       : ref?.environmentId === "saved-vm"
         ? state.cached
-        : ref?.threadId === "held-thread" // loom: a local shell only under its decoded id
-          ? { ...(state.remote as object), environmentId: ref.environmentId, id: ref.threadId }
-          : null) as never,
+        : null) as never,
   // oxlint-disable-next-line typescript/no-useless-default-assignment -- mirrors the real useThreadRefs(enabled = true), which callers may call with no argument
   useThreadRefs: (enabled = true) =>
     enabled

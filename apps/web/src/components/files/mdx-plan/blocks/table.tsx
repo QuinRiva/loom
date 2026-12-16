@@ -43,7 +43,7 @@ export type TableCell = z.infer<typeof cellSchema>;
 export type TableRow = z.infer<typeof rowSchema>;
 export type TableData = z.infer<typeof tableSchema>;
 
-export const tableMdx: BlockMdxConfig<TableData> = {
+const tableMdx: BlockMdxConfig<TableData> = {
   tag: "Table",
   toAttrs: (data) => ({
     columns: data.columns,
@@ -67,7 +67,7 @@ export const rowParts = (row: TableRow): { cells: TableCell[]; tone?: Tone | und
   Array.isArray(row) ? { cells: row } : row;
 
 /** The searchable/sortable text of a cell: badge label, then markdown source. */
-export const cellText = (cell: TableCell): string =>
+const cellText = (cell: TableCell): string =>
   typeof cell === "string"
     ? cell
     : [cell.badge && resolveBadge(cell.badge).label, cell.md].filter(Boolean).join(" ");
@@ -130,7 +130,7 @@ function compareCells(a: string, b: string): number {
   return a.localeCompare(b, undefined, { numeric: true });
 }
 
-export function TableRead({ data, blockId }: PlanBlockReadProps<TableData>) {
+function TableRead({ data, blockId }: PlanBlockReadProps<TableData>) {
   const columns = data.columns ?? [];
   const rows = data.rows ?? [];
   const pad = CELL_PAD[data.density ?? "normal"];

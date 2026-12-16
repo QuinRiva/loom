@@ -18,7 +18,6 @@ import {
   AuthSourceControlWriteScope,
   ThreadId,
   EnvironmentId,
-  // loom
   ScheduledTaskId,
   WS_METHODS,
   type AuthSessionState,

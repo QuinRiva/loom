@@ -65,7 +65,7 @@ export const DELEGATION = prefixed([
 export const HISTORY = prefixed(["thread_search"] as const);
 
 /** A reading of the shared Claude accounts, for the roles that start large script runs. */
-export const USAGE = prefixed(["subscription_usage"] as const);
+const USAGE = prefixed(["subscription_usage"] as const);
 
 /**
  * A query thread's one write (`plans/plan-query-threads/plan.mdx` §2.3). No role lists it: a
@@ -89,7 +89,7 @@ export const LINK_ONLY = prefixed([
  * lists it; agents load it by `tool_search`, and a thread that received a crossing gets the reply
  * pair from its session profile (`LINKED_REPLY_TOOLS`).
  */
-export const LINKED = prefixed([
+const LINKED = prefixed([
   "linked_goal_handoff",
   "linked_notify_thread",
   "linked_consult_thread",

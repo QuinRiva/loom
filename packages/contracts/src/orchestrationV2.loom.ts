@@ -1349,7 +1349,7 @@ export const makeLoomDomainEventMembers = <const Base extends Schema.Struct.Fiel
 
 type AssertNever<T extends never> = T;
 
-export const LOOM_COMMAND_TYPES = [
+const LOOM_COMMAND_TYPES = [
   "thread.goal.set",
   "thread.outcome.set",
   "thread.attention.raise",

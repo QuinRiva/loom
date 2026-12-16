@@ -184,7 +184,7 @@ export const NOTIFY_PAIR_WINDOW_MS = 60 * 60 * 1000;
  * user + continuation) and a scheduled-task fire (the task's `createdBy`) are
  * automation, not a person.
  */
-export const isHumanAuthored = (
+const isHumanAuthored = (
   command: Pick<MessageDispatch, "createdBy" | "usageLimitContinuationOfRunId" | "scheduledTaskId">,
 ) =>
   command.createdBy === "user" &&
@@ -527,7 +527,7 @@ export const loomSettleBlockers = Effect.fn("loom.settleBlockers")(function* (
  * recovery, rollback state and PR links). `forkedFrom: null` keeps upstream's
  * delegated-task finalisation away from Loom children (D7).
  */
-export const makeLoomChildThread = (input: {
+const makeLoomChildThread = (input: {
   readonly id: ThreadId;
   readonly title: string;
   readonly modelSelection: OrchestrationV2AppThread["modelSelection"];

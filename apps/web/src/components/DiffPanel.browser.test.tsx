@@ -38,7 +38,6 @@ const state = vi.hoisted(() => ({
   project: { workspaceRoot: "/project", repositoryIdentity: null } as {
     workspaceRoot: string;
     repositoryIdentity: { rootPath: string } | null;
-    title?: string;
     trackedFolders?: ReadonlyArray<unknown>;
   },
   toolCallItem: null as unknown,
@@ -584,7 +583,6 @@ it("selects the first matching base ref on Enter after searching", async () => {
     expect(useDiffPanelStore.getState().branchBaseRefByThreadKey[key]).toBe("origin/orphan");
   });
 });
-
 it("skips diff, patch, status, checkpoint, and ref queries while hidden and loads them on show", async () => {
   using context = setup("origin/orphan");
   const path = "changed.ts";

@@ -1565,7 +1565,7 @@ const mdxDiffWordsFixture: PreviewFixture = {
  * higher up (the delivery order, the lane vocabulary, the schema table), which is
  * exactly the situation the chips are meant to rescue.
  */
-export const MDX_QUESTION_REFS_FIXTURE_SOURCE = [
+const MDX_QUESTION_REFS_FIXTURE_SOURCE = [
   "# Lane-aware dependency release",
   "",
   "Threads today release their dependents the moment their agent stops writing. That is wrong for review gates, where a thread is finished only once a human accepts it. This plan introduces an explicit lane per thread and makes release a function of the lane, not of process liveness.",

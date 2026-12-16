@@ -1,7 +1,6 @@
 import type { Element, Root } from "hast";
 import { toHtml } from "hast-util-to-html";
 import { describe, expect, it } from "vite-plus/test";
-
 import {
   escapeAsterisksOutsideMath,
   markdownReferenceDefinitions,

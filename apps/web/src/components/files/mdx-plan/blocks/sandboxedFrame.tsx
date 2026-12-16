@@ -107,7 +107,7 @@ function hostTokens(): string {
  * and the host theme (author `<style>` comes later, so it can override). The
  * CSP uses single-quoted keywords, safe to embed in the double-quoted `content`
  * attribute; the fragment itself is confined by the sandbox, not escaped here. */
-export function buildSrcDoc(html: string, csp: string, dark: boolean): string {
+function buildSrcDoc(html: string, csp: string, dark: boolean): string {
   // loom: Chromium answers `prefers-color-scheme` inside a frame from the OS, not
   // the app, so an author's `@media (prefers-color-scheme: dark)` is pinned to
   // the app theme: the matching scheme becomes an always-true feature, the other

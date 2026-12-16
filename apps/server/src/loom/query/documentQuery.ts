@@ -57,19 +57,13 @@ const isLiveQueryOn = (row: LoomThreadWorkstream, input: QueryKey) =>
   isLiveQueryOf(row, input.authorThreadId) && row.documentQuery?.filePath === input.filePath;
 
 /** The live query thread to reuse for (author, file, revision), else null: fork afresh. */
-export const reusableQueryThread = (
-  candidates: ReadonlyArray<LoomThreadWorkstream>,
-  input: QueryKey,
-) =>
+const reusableQueryThread = (candidates: ReadonlyArray<LoomThreadWorkstream>, input: QueryKey) =>
   candidates.find(
     (row) => isLiveQueryOn(row, input) && row.documentQuery?.revision === input.revision,
   ) ?? null;
 
 /** Live query threads on the same document whose revision is stale: superseded by this ask. */
-export const supersededQueryThreads = (
-  candidates: ReadonlyArray<LoomThreadWorkstream>,
-  input: QueryKey,
-) =>
+const supersededQueryThreads = (candidates: ReadonlyArray<LoomThreadWorkstream>, input: QueryKey) =>
   candidates.filter(
     (row) => isLiveQueryOn(row, input) && row.documentQuery?.revision !== input.revision,
   );
@@ -120,7 +114,7 @@ const decodeQuestion = Schema.decodeUnknownOption(QuestionJson);
  * machine-readable in a trailing comment (`>` escaped so the JSON never closes it), which the
  * reactor's deferred leg decodes.
  */
-export const buildDocumentQueryBrief = (overlay: string, input: DocumentQueryInput) =>
+const buildDocumentQueryBrief = (overlay: string, input: DocumentQueryInput) =>
   buildQueryBrief({
     marker: BRIEF_MARKER,
     overlay,

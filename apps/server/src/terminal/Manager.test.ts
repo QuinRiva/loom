@@ -273,8 +273,6 @@ interface CreateManagerOptions {
   maxRetainedInactiveSessions?: number;
   historyByteLimit?: number;
   ptyAdapter?: FakePtyAdapter;
-  // loom: terminal event subscription.
-  subscribeToEvents?: boolean;
   resolveProviderInstanceEnvironment?: Parameters<
     typeof TerminalManager.makeWithOptions
   >[0]["resolveProviderInstanceEnvironment"];
@@ -349,12 +347,10 @@ const createManager = (
             }),
       }).pipe(Effect.provideService(SpawnExecutableResolution, (command) => command));
       const eventsRef = yield* Ref.make<ReadonlyArray<TerminalEvent>>([]);
-      if (options.subscribeToEvents !== false) {
-        const unsubscribe = yield* manager.subscribe((event) =>
-          Ref.update(eventsRef, (events) => [...events, event]),
-        );
-        yield* Effect.addFinalizer(() => Effect.sync(unsubscribe));
-      }
+      const unsubscribe = yield* manager.subscribe((event) =>
+        Ref.update(eventsRef, (events) => [...events, event]),
+      );
+      yield* Effect.addFinalizer(() => Effect.sync(unsubscribe));
 
       return {
         baseDir,

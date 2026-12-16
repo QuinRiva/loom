@@ -33,7 +33,7 @@ const stepSchema = z.object({
   aside: z.string().trim().max(400).optional(),
 }) as unknown as z.ZodType<StepData>;
 
-export function StepRead({ data, children }: PlanBlockReadProps<StepData>) {
+function StepRead({ data, children }: PlanBlockReadProps<StepData>) {
   const tone = data.tone ?? "info";
   return (
     <div
@@ -96,7 +96,7 @@ export const stepBlock: PlanBlock<StepData> = {
 
 const stepsSchema = z.object({}) as unknown as z.ZodType<Record<string, never>>;
 
-export function StepsRead({ blockId, children }: PlanBlockReadProps<Record<string, never>>) {
+function StepsRead({ blockId, children }: PlanBlockReadProps<Record<string, never>>) {
   return (
     <section data-plan-block-id={blockId} data-plan-block-type="steps" className="plan-steps my-4">
       <div className="plan-steps-rail">{children as ReactNode}</div>

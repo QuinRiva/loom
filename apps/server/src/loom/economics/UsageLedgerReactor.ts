@@ -73,7 +73,7 @@ const recordTurnUsage = Effect.fn("loom.usage-ledger.record")(function* (event: 
  * Where the reactor resumes: the event of the newest row, so turns that ended while it was not
  * listening (boot recovery runs before activation; a shutdown can outrun it) are still read.
  */
-export const ledgerCursor = Effect.gen(function* () {
+const ledgerCursor = Effect.gen(function* () {
   const [row] = yield* (yield* SqlClient.SqlClient)<{ readonly sequence: number }>`
     SELECT e.sequence FROM loom_usage_ledger l
     JOIN orchestration_events e ON e.event_id = l.event_id
@@ -82,9 +82,7 @@ export const ledgerCursor = Effect.gen(function* () {
 });
 
 /** Writes a row for every terminal provider turn in `events` (a failed write is logged, not fatal). */
-export const recordTerminalTurns = <E, R>(
-  events: Stream.Stream<OrchestrationV2DomainEvent, E, R>,
-) =>
+const recordTerminalTurns = <E, R>(events: Stream.Stream<OrchestrationV2DomainEvent, E, R>) =>
   events.pipe(
     Stream.filter(isTerminalTurn),
     Stream.runForEach((event) =>

@@ -25,12 +25,12 @@ import { ScreenRead, type ScreenData, type ScreenFidelity, type WireframeSurface
  */
 
 /** ~2 board-units per pixel (BuilderIO's canvas scale). */
-export const CANVAS_BOARD_SCALE = 0.5;
+const CANVAS_BOARD_SCALE = 0.5;
 
 /** The board\u2192pixel transform the canvas provides for `anchorKind:"canvas"`
  * resolution. Pixels are relative to the board surface's top-left (the same
  * space the authored overlays live in), so no page offset is needed. */
-export function createCanvasTransform(scale: number = CANVAS_BOARD_SCALE): CanvasTransform {
+function createCanvasTransform(scale: number = CANVAS_BOARD_SCALE): CanvasTransform {
   return {
     boardScale: scale,
     boardToPixel: ({ x, y }) => ({ x: x * scale, y: y * scale }),
@@ -40,6 +40,7 @@ export function createCanvasTransform(scale: number = CANVAS_BOARD_SCALE): Canva
 /** Rebuild the transform from a rendered `<DesignBoard>` element (reads
  * `data-board-scale`). This is how the annotation overlay obtains the transform
  * for a board without React context. */
+/** @public */
 export function canvasTransformForElement(board: Element): CanvasTransform {
   const scale = Number(board.getAttribute("data-board-scale"));
   return createCanvasTransform(Number.isFinite(scale) && scale > 0 ? scale : CANVAS_BOARD_SCALE);
@@ -85,7 +86,7 @@ const designBoardSchema = z.object({
   height: z.number().min(0).max(20_000).optional(),
 }) as unknown as z.ZodType<DesignBoardData>;
 
-export function DesignBoardRead({ data, blockId, children }: PlanBlockReadProps<DesignBoardData>) {
+function DesignBoardRead({ data, blockId, children }: PlanBlockReadProps<DesignBoardData>) {
   const transform = createCanvasTransform();
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number }>({
@@ -242,7 +243,7 @@ const artboardSchema = z.object({
   fidelity: z.enum(["wireframe", "design"]).optional(),
 }) as unknown as z.ZodType<ArtboardData>;
 
-export function ArtboardRead({ data, blockId }: PlanBlockReadProps<ArtboardData>) {
+function ArtboardRead({ data, blockId }: PlanBlockReadProps<ArtboardData>) {
   const { boardToPixel } = useContext(CanvasTransformContext);
   const origin = boardToPixel({ x: data.x, y: data.y });
   const screen: ScreenData = {

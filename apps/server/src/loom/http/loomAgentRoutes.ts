@@ -113,7 +113,7 @@ const readership = Effect.fn("loom.sessionReadership")(function* (threadId: Thre
  * `mcp__t3-code__ask_user_question`; an engaged one also gets `mcp__t3-code__notify_thread`. A
  * thread that received a crossing from a linked machine gets `LINKED_REPLY_TOOLS`.
  */
-export const sessionProfile = Effect.fn("loom.sessionProfile")(function* (
+const sessionProfile = Effect.fn("loom.sessionProfile")(function* (
   threadId: ThreadId,
   readOnly = false,
 ) {

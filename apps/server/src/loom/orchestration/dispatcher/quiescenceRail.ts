@@ -19,7 +19,7 @@ import { quiescentSubmitCommandId } from "./controlMessage.ts";
 import { type PassContext, type PassStep, perThread } from "./WorkstreamDispatcher.ts";
 
 /** A grace in the report header's words: "10 minutes", "1 minute", "45 seconds". */
-export const formatGrace = (ms: number): string => {
+const formatGrace = (ms: number): string => {
   const [n, unit] = ms % 60_000 === 0 ? [ms / 60_000, "minute"] : [Math.round(ms / 1000), "second"];
   return `${n} ${unit}${n === 1 ? "" : "s"}`;
 };

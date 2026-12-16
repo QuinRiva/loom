@@ -22,10 +22,6 @@ import {
   resolveShortcutCommand,
   shouldShowThreadJumpHintsForModifiers,
   shortcutLabelForCommand,
-  // loom
-  // loom
-  // loom
-  // loom
   terminalNavigationShortcutData,
   type ShortcutEventLike,
 } from "./keybindings";

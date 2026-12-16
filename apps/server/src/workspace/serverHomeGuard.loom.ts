@@ -152,7 +152,7 @@ const readProcessCmdline = (pid: number): string | undefined => {
  * counts as held: proceeding costs a corrupted live database, refusing costs
  * one deleted file.
  */
-export const classifyRuntimeHolder = (input: {
+const classifyRuntimeHolder = (input: {
   readonly holderPid: number;
   readonly selfPid: number;
   readonly alive: boolean;

@@ -247,8 +247,7 @@ const makeDeriveSubagentThread =
     return ThreadId.make(`thread:subagent:${digest}`);
   };
 
-// loom: IdAllocator.loom.test.ts reads it (upstream dropped the export)
-export function deriveProviderThread(input: {
+function deriveProviderThread(input: {
   readonly driver: ProviderDriverKind;
   readonly providerInstanceId?: ProviderInstanceId;
   readonly nativeThreadId: string;

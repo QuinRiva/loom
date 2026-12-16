@@ -40,7 +40,7 @@ export class LoomCacheBroadcast extends Context.Service<
 >()("t3/loom/projection/LoomCacheBroadcast") {}
 
 /** Clients tick once a minute, so one write per thread per five seconds loses nothing. */
-export const COALESCE_WINDOW = Duration.seconds(5);
+const COALESCE_WINDOW = Duration.seconds(5);
 
 export const layer = Layer.effect(
   LoomCacheBroadcast,

@@ -2,7 +2,6 @@ import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   DEFAULT_SERVER_SETTINGS,
-  // loom: Pi-first auto-bootstrap
   ProjectId,
   ProviderInstanceId,
   ProviderDriverKind,

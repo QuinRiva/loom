@@ -18,7 +18,7 @@ const THREAD_TABS_STORAGE_KEY = "t3code:thread-tabs:v1";
 const THREAD_TABS_STORAGE_VERSION = 2;
 
 /** Soft cap on open tabs, applied per group; least-recently-activated non-preview tabs evict past it. */
-export const THREAD_TABS_CAP = 12;
+const THREAD_TABS_CAP = 12;
 const RECENTLY_CLOSED_CAP = 10;
 
 export type ThreadTabOpenMode = "preview" | "persistent";
@@ -232,10 +232,7 @@ function sanitizeGroup(value: unknown, activeKey: string | null): ThreadTabGroup
   return group;
 }
 
-export function migratePersistedThreadTabs(
-  persistedState: unknown,
-  version: number,
-): ThreadTabsInternal {
+function migratePersistedThreadTabs(persistedState: unknown, version: number): ThreadTabsInternal {
   // Any pre-v2 (flat) persisted shape is dropped: clean slate. Only a
   // v2-shaped `{ groups }` payload is carried forward (defensively sanitized).
   if (
@@ -602,7 +599,7 @@ export const useThreadTabsStore = create<ThreadTabsState>()(
 );
 
 /** The group key of the active group (the group that contains `activeKey`), or null. */
-export function selectActiveGroupKey(state: ThreadTabsState): string | null {
+function selectActiveGroupKey(state: ThreadTabsState): string | null {
   return findGroupKeyByTab(state.groups, state.activeKey);
 }
 

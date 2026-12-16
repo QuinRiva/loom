@@ -147,8 +147,7 @@ const retryWithBackoff =
       Effect.retry(backoff),
     );
 
-// loom: exported for KeepAwake.test.ts.
-export class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExited>()(
+class KeepAwakeInhibitorExited extends Schema.TaggedError<KeepAwakeInhibitorExited>()(
   "KeepAwakeInhibitorExited",
   { exitCode: Schema.Number, stderr: Schema.String },
 ) {
@@ -166,9 +165,7 @@ const isPolicyRefusal = (error: unknown): error is KeepAwakeInhibitorExited =>
 
 // loom: retries `holdOnce` like any other inhibitor exit, except that a policy refusal warns once
 // and turns every later hold into a no-op for the life of the server.
-export const holdUnlessRefused = <E, R>(
-  holdOnce: Effect.Effect<never, E | KeepAwakeInhibitorExited, R>,
-) =>
+const holdUnlessRefused = <E, R>(holdOnce: Effect.Effect<never, E | KeepAwakeInhibitorExited, R>) =>
   Ref.make(false).pipe(
     Effect.map((refused) =>
       holdOnce.pipe(
