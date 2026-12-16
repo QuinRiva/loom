@@ -3,7 +3,12 @@ kicker: "Decision batch · agent-instruction trims from closed PRs #460 and #470
 reader:
   who: Carl, Loom's maintainer, deciding whether to merge the trim PR as it stands or strike individual cuts first
   knows: that #460 and #470 existed and were closed stale, and his own rule that a cut is worth making if agents behave the same without the text; none of the PR diffs, the October audit, the session data or the eval runs behind this document
-  after_first_screen: 380 words come out of AGENTS.md (4,280 to 3,900) and 203 out of the coder role (507 to 304); nearly all of both PRs was still applicable but only six cuts met the bar; they rest on a 76-attempt eval, seven weeks of real sessions and hand-back eval runs; nothing is asked beyond merging, and any card can be struck without touching the others
+  after_first_screen: 380 words come out of AGENTS.md (4,280 to 3,900) and 203 out of the coder role (507 to 304); nearly all of both PRs was still applicable but only six cuts met the bar; they rest on a 76-attempt eval, seven weeks of real sessions and hand-back eval runs; nothing is asked beyond merging, and any card can be struck on its own (card 7's limits then rise by that cut's bytes)
+manager_sessions:
+  - id: 01a27c64-989e-75e5-9c27-4838987e659a
+    name: "Trim ledger and evidenced cuts"
+    role: recap
+    authored_at: 2026-12-16T02:12:26.117Z
 ---
 
 # Agent-instruction trims: six cuts that held up, and why most of the two PRs did not
@@ -101,7 +106,7 @@ The table lists every trim the two PRs proposed, grouped where several share a v
   ]}
 />
 
-**What an agent sees when it does trip a rule.** One eval attempt faked only some timers. The repo's lint answered: "Frame and transition waits race the renderer. Assert with `expect.element`/`vi.waitFor` (auto-retry), or install `fakeTimers()` (full set) and advance the timer the component sets." Neither `AGENTS.md` nor the doc mentions that rule, so text was never what caught it.
+**What an agent sees when it does trip a rule.** One eval attempt faked only some timers. The repo's lint answered: "Frame and transition waits race the renderer. Assert with `expect.element`/`vi.waitFor` (auto-retry), or install `fakeTimers()` (full set) and advance the timer the component sets." Both texts name that rule but say nothing of partial fake timers, the case this attempt hit, so text was never what caught it.
 
 **The eval.** An agent on Opus was asked to write a test for a real unit in this repo (two browser hooks, one server module) whose existing test was hidden from it. It could read and search the checkout and write the file; it had no shell, so these are first drafts with no lint loop. Five attempts per task per arm, so 15 per column. Each written file was then put through the repo's own formatter, lint, type check and test run.
 
@@ -219,7 +224,7 @@ Section 3 shows that a second copy of an instruction can matter. Those were proc
 
 **Why the last row matters.** With both reminders gone the coder still ticked, on the strength of seeing its branch and the tool's description. So the case shows no large break; it cannot show that the bullet does nothing in a long or messy session.
 
-**What real sessions say.** With the bullet in place, 535 of 616 coders that owned a task ticked it (87%). The only role without the bullet, the shipper, ticked in 12 of 56 (21%). But shippers run on Sonnet and coders on Opus, so that gap cannot be pinned on the bullet.
+**What real sessions say.** With the bullet in place, 535 of 616 coders that owned a task ticked it (87%). The shipper, a child role without the bullet, ticked in 12 of 56 (21%). But shippers run on Sonnet and coders on Opus, so that gap cannot be pinned on the bullet.
 
 **What still tells the coder.** Three things. The goal block in its prompt: "Tick your own tasks … as each lands". The tool description: "this is how you tick your own task the moment the work lands". And the result of its hand-back, which lists any task "Still open in your branch". A missed tick costs the parent a stale line to tick, not rework.
 
