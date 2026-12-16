@@ -134,8 +134,7 @@ An empty database is a bad test. Seed your worktree's `.t3` with a copy of real 
 - Smallest proof that the change works: `vp test run <files>` for the tests you touched (add `-t "<name>"` for big files), `vp run check <paths>` for the scope you changed, then the completion gates above.
 - `vp run check` runs through `effect-tsgo vp`, which loads the Effect build of Oxlint; its type-aware pass reports type errors and the Effect rules (`effecttsgo/*`) with the lint rules. It is not cached, so pass paths while iterating. There is no `typescript` package to run.
 - Run `node -e` snippets from `apps/server` or the owning package. `effect` does not resolve from the repo root.
-- Test meaningful logic or observable behaviour. Do not render components to static markup to assert props or attributes, or add tests that merely assert callback wiring or mirror the implementation.
-- Backend behaviour changes ship with focused tests for that behaviour.
+- Proof of a fix is not automatically a permanent test: commit a new test only when it clears the keep bar in [15_testing.md](docs/internals/15_testing.md) (zero new tests is valid, and almost never add a new standalone test file for a single bug fix).
 - The server is event-sourced, and side effects run after the command commits. In tests, drain the effect worker (`OrchestrationEffectWorkerV2.drain`) or await the specific persisted event or `Deferred` that marks the milestone. Never wait on sleeps or polling. A test that needs a timeout to pass is wrong.
 - Web browser tests are `*.browser.test.tsx` or `*.browser.test.ts` and render with `await using screen = await render(...)` from `apps/web/test/render.tsx`.
 - Lint enforces the test mechanics. [Testing](docs/internals/15_testing.md) lists them under "Waiting for work", and under "Web browser tests" the render conventions lint cannot see: read those two sections before writing a server or browser test.
