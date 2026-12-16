@@ -84,24 +84,22 @@ export const DeferringFailedCheck = Context.Reference<boolean>("t3/provider/Defe
  * Snapshot list fields whose content can regress across a refresh: the model
  * catalogue and the two command palettes.
  */
-export type EnrichableField = "models" | "slashCommands" | "skills";
+type EnrichableField = "models" | "slashCommands" | "skills";
 
 /**
  * Stops a periodic base refresh publishing a snapshot that lost palette content (the `$` palette and
- * model picker would blank until enrichment lands). Enrichment-owned fields keep the previous value;
- * others stay base-authoritative, carried forward only when the base is empty (a failed probe) and
- * not "not installed". A base-authoritative provider losing every skill at once stays until restart.
+ * model picker would blank until enrichment lands). A field is carried forward only when the base is
+ * empty (a failed probe) and not "not installed". A base-authoritative provider losing every skill at once stays until restart.
  */
 function carryForwardEnrichment(input: {
   readonly base: ServerProvider;
   readonly previous: ServerProvider;
-  readonly enrichmentOwnedFields: ReadonlyArray<EnrichableField>;
 }): ServerProvider {
   const carry = (field: EnrichableField) =>
     input.base.enabled &&
     input.base.installed &&
     input.previous[field].length > 0 &&
-    (input.enrichmentOwnedFields.includes(field) || input.base[field].length === 0);
+    input.base[field].length === 0;
   return {
     ...input.base,
     ...(carry("models") ? { models: input.previous.models } : {}),
@@ -152,11 +150,6 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
      */
     readonly signalEnriched: Effect.Effect<void>;
   }) => Effect.Effect<void>;
-  /**
-   * Fields `enrichSnapshot` re-probes and republishes itself, so the base check's values for them are
-   * placeholders, not observations. No live driver passes this today.
-   */
-  readonly enrichmentOwnedFields?: ReadonlyArray<EnrichableField>;
   /**
    * Set true when `enrichSnapshot` performs bounded one-shot work (such as version-advisory
    * lookup) that explicit `refresh` callers should wait for before publishing.
@@ -429,7 +422,6 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
                   ? { ...labeledProbe, auth: { ...labeledProbe.auth, workspaceId } }
                   : labeledProbe,
               previous: state.snapshot,
-              enrichmentOwnedFields: input.enrichmentOwnedFields ?? [],
             }),
             usageLimits,
           );
