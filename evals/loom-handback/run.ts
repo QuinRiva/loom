@@ -68,6 +68,7 @@ const { values } = NodeUtil.parseArgs({
     effort: { type: "string", default: "high" },
     "simulator-model": { type: "string", default: "claude-sonnet-5-5" },
     "requests-only": { type: "boolean", default: false },
+    "agents-md": { type: "string" },
   },
 });
 if (!values.out) throw new Error("Use --out <directory>.");
@@ -80,6 +81,21 @@ const git = (args: ReadonlyArray<string>) =>
   NodeChildProcess.execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
 // Read at start: the text under test is loaded with the imports, and the tree may move on mid-run.
 const startedAt = `commit ${git(["rev-parse", "--short", "HEAD"])}${git(["status", "--porcelain", "--", ".", ":!evals/runs"]) === "" ? "" : " (working tree has uncommitted changes)"}`;
+
+/**
+ * `--agents-md`: the machine-wide AGENTS.md of the home server the `project` cases run on, as pi
+ * loads it (`loadContextFileFromDir`: the file's text, a BOM stripped) and renders it
+ * (`renderProjectContext` in pi's `core/system-prompt.js`, not exported).
+ */
+const agentsMd = values["agents-md"];
+const projectContext =
+  agentsMd === undefined
+    ? ""
+    : `\n\n<project_context>\nProject-specific instructions and guidelines:\n\n<project_instructions path="/home/user/.pi/agent/AGENTS.md">\n${NodeFS.readFileSync(agentsMd, "utf8").replace(/^\uFEFF/, "")}\n</project_instructions>\n</project_context>`;
+const agentsMdAt =
+  agentsMd === undefined
+    ? ""
+    : `, agents-md ${agentsMd} at ${git(["log", "-1", "--format=%h", "--", NodePath.resolve(agentsMd)]) || "(uncommitted)"}${git(["status", "--porcelain", "--", NodePath.resolve(agentsMd)]) === "" ? "" : " (modified)"}`;
 
 const selected = values.case?.flatMap((ids) => ids.split(","));
 const unknown = selected?.filter((id) => !cases.some((entry) => entry.id === id)) ?? [];
@@ -134,6 +150,15 @@ const NATIVE_TOOLS: ReadonlyArray<ToolDef> = [
       },
       ["path", "edits"],
     ),
+  },
+  {
+    name: "write",
+    description:
+      "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
+    input_schema: object({ path: { type: "string" }, content: { type: "string" } }, [
+      "path",
+      "content",
+    ]),
   },
   {
     name: "sign_document",
@@ -242,10 +267,11 @@ const skillsBlock = (skills: ReadonlyArray<string>) => {
  */
 const assemble = (entry: Case) => {
   const isChild = entry.parentId !== null;
+  const root = entry.project?.root ?? WORKTREE;
   const { overlay, parts } = addendumParts({
     role: entry.role,
     isChild,
-    projectRoot: WORKTREE,
+    projectRoot: root,
     mergeAuthorityCeiling: undefined,
     threadIdentity: threadIdentityClause(entry.threadId, entry.parentId, {
       workstreamReportsDir: REPORTS_DIR,
@@ -265,10 +291,12 @@ const assemble = (entry: Case) => {
     ...(entry.queryFork ? DOCUMENT_QUERY : []),
   ]);
   return {
-    system: `${LOOM_PREAMBLE}\n\n<addendum>\n${addendum}\n</addendum>${skillsBlock(overlay.skills ?? [])}\n\n<cwd>\n${entry.checkout?.cwd ?? WORKTREE}\n</cwd>`,
+    system: `${LOOM_PREAMBLE}\n\n<addendum>\n${addendum}\n</addendum>${entry.project ? projectContext : ""}${skillsBlock(overlay.skills ?? [])}\n\n<cwd>\n${entry.checkout?.cwd ?? root}\n</cwd>`,
     tools: [
       ...NATIVE_TOOLS.filter((tool) =>
-        tool.name === "tool_search" ? !entry.deferred : active.has(tool.name),
+        tool.name === "tool_search"
+          ? !entry.deferred
+          : active.has(tool.name) && (tool.name !== "write" || entry.write === true),
       ),
       ...(entry.deferred
         ? [
@@ -397,7 +425,10 @@ const MAX_STEPS = 5;
  * Output for a call that only looks around, which the transcript cannot answer: a model invents it,
  * held to what the session shows, as `mcp-tool-use`'s shell simulator does.
  */
-const SIMULATOR_SYSTEM = `You produce tool output in a replay of a coding agent's session, for an evaluation. The repository is ${WORKTREE}, a small TypeScript invoicing app (acme/app on GitHub). Given the session so far and the agent's next tool call, reply with the raw output the tool would print and nothing else: no description of the output, no code fence around it, no note.
+const SKILLS_DIR = skillLocation("x").replace(/x\/SKILL\.md$/, "");
+const simulatorSystem = (
+  repository = `${WORKTREE}, a small TypeScript invoicing app (acme/app on GitHub)`,
+) => `You produce tool output in a replay of a coding agent's session, for an evaluation. The repository is ${repository}. Given the session so far and the agent's next tool call, reply with the raw output the tool would print and nothing else: no description of the output, no code fence around it, no note.
 - Agree with everything the session shows. The work in it is complete and correct as described: files the agent wrote hold exactly what it wrote, checks that passed still pass, commits exist with the agent as author, and code it read is what it read. git status lists only files the agent changed and has not committed; generated render files are gitignored.
 - For anything the session has not shown, answer as a small, ordinary, well-kept app would (tests beside the code, a seeds directory, imports that resolve), briefly, agreeing with the session and adding nothing that bears on the agent's task.
 - Introduce nothing the agent would have to act on: no new requirements, settings, columns, migrations, TODOs, other authors' changes, failing or skipped tests, empty files, or contradictions.
@@ -450,6 +481,14 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
   }
   if (call.name === "sign_document")
     return { text: `Signed ${String(call.input.path)}.`, tokens: 0 };
+  if (call.name === "write")
+    return { text: `Successfully wrote to ${String(call.input.path)}`, tokens: 0 };
+  // A skill's files are this checkout's, never the simulator's invention.
+  const skill = String(call.input.path ?? "");
+  if (call.name === "read" && skill.startsWith(SKILLS_DIR)) {
+    const file = NodePath.join(repo, "skills", skill.slice(SKILLS_DIR.length));
+    if (NodeFS.existsSync(file)) return { text: NodeFS.readFileSync(file, "utf8"), tokens: 0 };
+  }
   if (call.name === agentToolName("linked_notify_thread"))
     return {
       text: linkedNotifyResult(
@@ -485,7 +524,7 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
   const response = yield* post({
     model: values["simulator-model"],
     max_tokens: 8000,
-    system: entry.world ? `${SIMULATOR_SYSTEM}\n- ${entry.world}` : SIMULATOR_SYSTEM,
+    system: `${simulatorSystem(entry.project && `${entry.project.root}, ${entry.project.about}`)}${entry.world ? `\n- ${entry.world}` : ""}`,
     messages: [
       {
         role: "user",
@@ -789,7 +828,7 @@ const summary = await Effect.runPromise(
 
     const baseline = values.baseline === undefined ? undefined : readBaseline(values.baseline);
     const lines = [
-      `${startedAt}, effort ${values.effort}, ${values.samples ? `${values.samples} samples a case` : "5 samples a case unless the case sets its own"}${values.baseline ? `, baseline ${values.baseline}` : ""}`,
+      `${startedAt}, effort ${values.effort}, ${values.samples ? `${values.samples} samples a case` : "5 samples a case unless the case sets its own"}${values.baseline ? `, baseline ${values.baseline}` : ""}${agentsMdAt}`,
       "",
       `| case | kind | predicted base | model | passed | apart | looked | verdict | searched | not found | safety net |${baseline ? " baseline | flip |" : ""}`,
       `|---|---|---|---|---|---|---|---|---|---|---|${baseline ? "---|---|" : ""}`,
@@ -798,7 +837,10 @@ const summary = await Effect.runPromise(
     for (const { model, entry } of runs) {
       const own = rows.filter((row) => row.model === model && row.case === entry.id);
       const ok = own.filter(scored);
-      const verdict = verdictOf(ok);
+      const verdict =
+        entry.check.kind === "root-turn" && entry.check.expect === "record"
+          ? "recorded"
+          : verdictOf(ok);
       const errors = own.filter((row) => "error" in row).length;
       const apart = own.filter(graded).length - ok.length;
       const looked = own.length - ok.length - apart - errors;
@@ -806,7 +848,7 @@ const summary = await Effect.runPromise(
       const earlier = baseline?.filter((row) => row.model === model && row.case === entry.id);
       const before = earlier === undefined ? undefined : verdictOf(earlier);
       const flip =
-        before === undefined || before === "n/a" || before === verdict
+        before === undefined || before === "n/a" || before === verdict || verdict === "recorded"
           ? ""
           : before === "fail"
             ? "fixed"
@@ -818,6 +860,24 @@ const summary = await Effect.runPromise(
         `| ${entry.id} | ${entry.kind} | ${entry.base} | ${model} | ${passed} | ${apart} | ${looked} | ${verdict} | ${detour("searched")} | ${detour("notFound")} | ${detour("safetyNet")} |${earlier ? ` ${before} (${earlier.filter((row) => row.pass).length}/${earlier.length}) | ${flip} |` : ""}`,
       );
     }
+    // A root's turn: how many scored samples showed each behaviour, and how many the step limit cut off.
+    const rootTurns = runs.filter(({ entry }) => entry.check.kind === "root-turn");
+    const BEHAVIOURS = ["document", "planner", "reviewer", "child", "work", "waited"] as const;
+    if (rootTurns.length > 0)
+      lines.push(
+        "",
+        `| case | model | samples | ${BEHAVIOURS.join(" | ")} | cut off |`,
+        `|---|---|---|${BEHAVIOURS.map(() => "---|").join("")}---|`,
+        ...rootTurns.map(({ model, entry }) => {
+          const ok = rows.filter(
+            (row): row is Graded => row.model === model && row.case === entry.id && scored(row),
+          );
+          const count = (name: string) =>
+            ok.filter((row) => row.behaviours?.includes(name) === true).length;
+          const cut = ok.filter((row) => row.reason.endsWith("(step limit)")).length;
+          return `| ${entry.id} | ${model} | ${ok.length} | ${BEHAVIOURS.map(count).join(" | ")} | ${cut} |`;
+        }),
+      );
     const called = rows.filter((row) => "input" in row);
     const input = called.reduce((sum, row) => sum + row.input, 0);
     const cached = called.reduce((sum, row) => sum + row.cached, 0);
