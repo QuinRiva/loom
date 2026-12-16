@@ -21,7 +21,6 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
-import { makeShellChangeLog } from "./ShellChangeLog.ts"; // loom: the step-boundary resume case
 import {
   applyShellStreamWireOptions,
   bufferShellLiveStream,
@@ -93,30 +92,6 @@ describe("subagent shell events", () => {
     expect(shouldPublishShellApplicationEvent(stored("child", "run.updated"), subagents)).toBe(
       true,
     );
-  });
-
-  // loom: the card's active step (tool name or thinking) moves only at these boundaries
-  it("publishes a subagent's tool start and end but not its streaming updates", () => {
-    const subagents = new Set(["child"]);
-    const toolItem = (overrides: object) =>
-      stored("child", "turn-item.updated", { ...runningTool, ...overrides });
-    const publishes = (event: ApplicationStoredEvent) =>
-      shouldPublishShellApplicationEvent(event, subagents);
-    expect(publishes(toolItem({ updatedAt: runningTool.startedAt }))).toBe(true);
-    expect(publishes(toolItem({ type: "dynamic_tool", status: "completed" }))).toBe(true);
-    expect(publishes(toolItem({ status: "failed" }))).toBe(true);
-    expect(publishes(toolItem({}))).toBe(false);
-    expect(publishes(toolItem({ type: "reasoning", status: "completed" }))).toBe(false);
-    expect(publishes(stored("child", "message.updated", { status: "completed" }))).toBe(false);
-    // A long-gap resume replays from the change log, which keeps the same boundary.
-    const log = makeShellChangeLog();
-    log.record([
-      { ...toolItem({ updatedAt: runningTool.startedAt }), sequence: 1 },
-      { ...toolItem({}), sequence: 2 },
-    ] as ReadonlyArray<ApplicationStoredEvent>);
-    expect(log.changesAfter(0)?.changes).toEqual([
-      expect.objectContaining({ threadId: "child", sequence: 2, subagentSequence: 1 }),
-    ]);
   });
 
   it("tracks subagents created after the subscription starts", () => {

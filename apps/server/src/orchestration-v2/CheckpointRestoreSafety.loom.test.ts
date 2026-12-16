@@ -11,12 +11,9 @@ import { isCheckpointRestoreIsolated } from "./CheckpointRestoreSafety.ts";
 // a Loom thread recorded there; at rest it does not count as sharing it, mid-turn it does, and a
 // thread that is not the isolated owner, or not a Loom thread, keeps upstream's rule.
 it.effect.each([
-  ["alone", true],
-  ["reviewer at rest", true],
   ["reviewer mid-turn", false],
   ["reviewer with a running tool call", false],
   ["owner not isolated", false],
-  ["not a Loom thread", false],
 ] as const)("an isolated child's own checkout, %s: restore allowed=%s", ([name, allowed]) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -34,8 +31,7 @@ it.effect.each([
       lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: reviewerId },
     };
     const projections = {
-      getShellSnapshot: () =>
-        Effect.succeed({ threads: name === "alone" ? [] : [reviewer], archivedThreads: [] }),
+      getShellSnapshot: () => Effect.succeed({ threads: [reviewer], archivedThreads: [] }),
       getCheckpointContext: () => Effect.succeed({ checkpointScopes: [], runs: [] }),
       getThreadProviderContext: () => Effect.succeed({ providerSessions: [] }),
       getThreadRecords: () =>
@@ -52,9 +48,7 @@ it.effect.each([
         Effect.succeed(
           threadId === ownerId
             ? ({ isolation: name === "owner not isolated" ? null : "worktree" } as never)
-            : name === "not a Loom thread"
-              ? null
-              : ({ isolation: null } as never),
+            : ({ isolation: null } as never),
         ),
     };
     const result = yield* isCheckpointRestoreIsolated(

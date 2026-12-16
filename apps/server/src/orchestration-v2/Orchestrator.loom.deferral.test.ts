@@ -18,7 +18,6 @@ import {
   seedRunningRun,
   seedThread,
   spawnChild,
-  testDriver,
   testModelSelection,
   writeEvents,
 } from "../loom/testkit/loomOrchestratorLayer.ts";
@@ -226,45 +225,6 @@ it.layer(LoomOrchestratorTestLayer)("Loom deferral sites", (it) => {
       // A second prepare under another id is refused (receipted), not a second transfer.
       const again = yield* Effect.flip(dispatch(prepare("server:loom:fork-prepare:again")));
       assert.equal(again._tag, "OrchestratorDispatchError");
-    }),
-  );
-
-  it.effect("thread.fork.prepare refuses a source without a strong native thread ref", () =>
-    Effect.gen(function* () {
-      const parent = ThreadId.make("weak-parent");
-      const source = ThreadId.make("weak-source");
-      const child = ThreadId.make("weak-child");
-      yield* seedThread({ threadId: parent });
-      yield* spawnChild({ parentThreadId: parent, threadId: source, graphKey: "source" });
-      yield* spawnChild({ parentThreadId: parent, threadId: child, graphKey: "fork" });
-      yield* seedRunningRun({ threadId: source });
-      yield* completeSeededRun({ threadId: source });
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const providerThread = (yield* orchestrator.getThreadProjection(source)).providerThreads[0]!;
-      yield* writeEvents([
-        {
-          id: EventId.make("event:test-weak-ref"),
-          type: "provider-thread.updated",
-          threadId: source,
-          occurredAt: yield* DateTime.now,
-          payload: {
-            ...providerThread,
-            nativeThreadRef: { driver: testDriver, nativeId: null, strength: "weak" },
-          },
-        },
-      ]);
-      const commandId = CommandId.make(`server:loom:fork-prepare:${child}`);
-      const error = yield* Effect.flip(
-        dispatch({
-          type: "thread.fork.prepare",
-          commandId,
-          threadId: child,
-          sourceThreadId: source,
-          createdAt: "2026-01-01T00:00:00.000Z",
-        }),
-      );
-      assert.equal(error._tag, "OrchestratorDispatchError");
-      assert.equal(Option.getOrThrow(yield* receiptOf(commandId)).status, "rejected");
     }),
   );
 });

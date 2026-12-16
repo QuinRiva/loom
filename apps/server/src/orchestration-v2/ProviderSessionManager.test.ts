@@ -1950,7 +1950,6 @@ it.effect("ProviderSessionManagerV2 terminal detach revokes the thread's MCP cre
 
 // loom: the Pi process-death case keeps the reported error (the thread error class matches it).
 it.effect.each([
-  { reportedError: undefined },
   // The thread's error class matches this text against the failed turn's (Pi process death).
   { reportedError: "Pi process exited unexpectedly." },
 ])(

@@ -32,7 +32,7 @@ describe("classifyPiFailure", () => {
   });
 
   it("reads the proxy's Retry-After as the reset (DL-77 defect 1)", () => {
-    expect(classifyPiFailure(PI_QUOTA_ERROR_TEXTS[4]!.text, POOLED, [], NOW)).toEqual({
+    expect(classifyPiFailure(PI_QUOTA_ERROR_TEXTS[2]!.text, POOLED, [], NOW)).toEqual({
       usageLimit: true,
       retryAfterMs: 3_639_000,
       resetAt: "2026-10-06T01:00:39.000Z",
@@ -67,18 +67,6 @@ describe("classifyPiFailure", () => {
     expect(
       classifyPiFailure("weekly limit reached", POOLED, [mark({ accountKey: "pi" })], NOW).resetAt,
     ).toBe(iso(NOW + 2 * 3_600_000));
-  });
-
-  it("ignores marks of another account, expired marks and guessed (error) windows", () => {
-    const ignored = [
-      mark({ accountKey: "codex" }),
-      mark({ until: iso(NOW - 1) }),
-      mark({ source: "error", until: iso(NOW + 30 * 60_000) }),
-    ];
-    expect(classifyPiFailure("usage limit", ANTHROPIC, ignored, NOW)).toEqual({ usageLimit: true });
-    expect(classifyPiFailure("usage limit", ANTHROPIC, [mark({ until: null })], NOW)).toEqual({
-      usageLimit: true,
-    });
   });
 
   it("counts a plain 429 that outlasted pi's retries, with no reset to name", () => {

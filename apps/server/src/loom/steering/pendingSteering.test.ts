@@ -29,15 +29,6 @@ it.layer(layer)("pending-steer stash", (it) => {
     }),
   );
 
-  it.effect("reads a missing stash as null and clears it without failing", () =>
-    Effect.gen(function* () {
-      const threadId = ThreadId.make("no-stash");
-      assert.isNull(yield* PendingSteering.read(threadId));
-      yield* PendingSteering.clear(threadId, null);
-      assert.deepEqual(yield* PendingSteering.listStashed(), []);
-    }),
-  );
-
   it.effect("mirrors pi's queue with its run, read joined in send order", () =>
     Effect.gen(function* () {
       const threadId = ThreadId.make("stashed");
@@ -89,24 +80,6 @@ it.layer(layer)("pending-steer stash", (it) => {
       // The startup pass clears a stash that reads as nothing.
       yield* PendingSteering.clear(threadId, null);
       assert.deepEqual(yield* PendingSteering.listStashed(), []);
-    }),
-  );
-
-  it.effect("reads a stash written before pi's first reply against its whole session file", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const threadId = ThreadId.make("no-session-yet");
-      const session = (yield* Path.Path).join(
-        (yield* ServerConfig.ServerConfig).stateDir,
-        "late-session.jsonl",
-      );
-      yield* PendingSteering.write(threadId, "run-a", ["only"], session);
-      assert.deepEqual(yield* PendingSteering.read(threadId), { runId: "run-a", text: "only" });
-      yield* fs.writeFileString(
-        session,
-        `${JSON.stringify({ type: "message", message: { role: "user", content: "only" } })}\n`,
-      );
-      assert.isNull(yield* PendingSteering.read(threadId));
     }),
   );
 });

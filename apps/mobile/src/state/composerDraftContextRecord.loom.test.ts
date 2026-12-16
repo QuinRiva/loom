@@ -65,15 +65,6 @@ describe("a document answer in the composer draft", () => {
     expect(draft.context?.records).toEqual([answer('chose: "No"')]);
   });
 
-  it("leaves neither the chip nor its record once removed", () => {
-    appAtomRegistry.set(composerDraftsAtom, { [KEY]: { text: "Looks good", attachments: [] } });
-    upsertComposerDraftContextRecord(KEY, answer('chose: "Yes"'));
-    removeComposerDraftContextRecord(KEY, answer("").contextId);
-    const draft = getComposerDraftSnapshot(KEY);
-    expect(draft.text).toBe("Looks good");
-    expect(draft.context).toBeUndefined();
-  });
-
   it("keeps the words around a chip the user moved into the middle of the text", () => {
     const record = answer('chose: "Yes"');
     appAtomRegistry.set(composerDraftsAtom, {

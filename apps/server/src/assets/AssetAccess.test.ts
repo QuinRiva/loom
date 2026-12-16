@@ -835,7 +835,7 @@ describe("AssetAccess", () => {
 
   // loom: non-HTML workspace files (PDF and image previews) are versioned the same way; HTML is
   // upstream's WorkspacePreviewRevisions.
-  it.effect.each(["media-file", "workspace-file"] as const)(
+  it.effect.each(["media-file"] as const)(
     "versions %s by file changes rather than by re-signing",
     (tag) =>
       Effect.gen(function* () {

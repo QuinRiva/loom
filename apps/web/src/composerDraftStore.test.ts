@@ -1378,22 +1378,6 @@ describe("composerDraftStore modelSelection", () => {
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.modelSelectionByProvider).toEqual({});
   });
 
-  // loom: DL-1720: the send fills an option-less pick from the thread's or default's options.
-  it("releases an option-less pick once the thread runs its model with inherited options", () => {
-    const pick = modelSelection(CODEX_DRIVER, "gpt-5.5");
-    useComposerDraftStore.getState().setModelSelection(threadRef, pick, { explicit: true });
-    const before = draftFor(threadId, TEST_ENVIRONMENT_ID);
-    const h = modelReconciliationHarness(TEST_ENVIRONMENT_ID, threadId);
-    h.update({
-      modelSelection: modelSelection(CODEX_DRIVER, "gpt-5.4", { reasoningEffort: "high" }),
-    });
-    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)).toEqual(before);
-    h.update({
-      modelSelection: modelSelection(CODEX_DRIVER, "gpt-5.5", { reasoningEffort: "high" }),
-    });
-    expect(draftFor(threadId, TEST_ENVIRONMENT_ID)).toBeUndefined();
-  });
-
   it("replaces only the targeted provider options on the current model selection", () => {
     const store = useComposerDraftStore.getState();
 

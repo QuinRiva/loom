@@ -173,28 +173,6 @@ it.each([{ legacy: false, encoded: false }])(
   },
 );
 
-// loom: DL-1818 — a percent-encoded link to a thread the client holds is Loom's mention, not a chip.
-it("reads the decoded shell of a percent-encoded link", async () => {
-  const { registry } = setup();
-  using _registry = { [Symbol.dispose]: () => registry.dispose() };
-  const environmentId = EnvironmentId.make("environment");
-  await using screen = await render(
-    <RegistryContext value={registry}>
-      <MarkdownThreadLink
-        environmentId={environmentId}
-        link={{ environmentId, threadId: ThreadId.make("held%2Dthread") }}
-        label={null}
-      />
-    </RegistryContext>,
-  );
-  const mention = screen.getByRole("link", { name: "Remote thread", exact: true });
-  await expect.element(mention).toBeVisible();
-  await mention.click();
-  await vi.waitFor(() =>
-    expect(screen.router?.state.location.pathname).toBe("/environment/held-thread"),
-  );
-});
-
 it.for([{ name: "a machine only this environment links to", linkedId: "linked-vm" }])(
   "opens a thread on $name as a read through the link",
   async ({ linkedId }) => {

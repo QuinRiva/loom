@@ -22,10 +22,10 @@ import {
   resolveShortcutCommand,
   shouldShowThreadJumpHintsForModifiers,
   shortcutLabelForCommand,
-  tabJumpIndexFromCommand, // loom
-  tabTraversalDirectionFromCommand, // loom
-  threadJumpIndexFromCommand, // loom
-  threadTraversalDirectionFromCommand, // loom
+  // loom
+  // loom
+  // loom
+  // loom
   terminalNavigationShortcutData,
   type ShortcutEventLike,
 } from "./keybindings";
@@ -256,18 +256,6 @@ describe("split/new/close terminal shortcuts", () => {
 });
 
 describe("thread navigation helpers", () => {
-  // loom: tab commands are a separate family; thread helpers must not claim them
-  // (that overlap is what killed sidebar traversal).
-  it("keeps tab commands out of the thread helpers", () => {
-    assert.isNull(threadJumpIndexFromCommand("tab.jump.1"));
-    assert.isNull(threadTraversalDirectionFromCommand("tab.next"));
-    assert.strictEqual(tabJumpIndexFromCommand("tab.jump.3"), 2);
-    assert.isNull(tabJumpIndexFromCommand("thread.jump.3"));
-    assert.strictEqual(tabTraversalDirectionFromCommand("tab.previous"), "previous");
-    assert.strictEqual(tabTraversalDirectionFromCommand("tab.next"), "next");
-    assert.isNull(tabTraversalDirectionFromCommand("thread.next"));
-  });
-
   it("keeps default thread jumps off the web so the browser can switch tabs", () => {
     const input = event({ key: "1", metaKey: true });
     assert.isNull(

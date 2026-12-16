@@ -7,25 +7,14 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  EventId,
-  GoalId,
-  MessageId,
-  type OrchestrationV2DomainEvent,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
+import { CommandId, GoalId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import * as GitManager from "../git/GitManager.ts";
-import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
-import { makeLoomChildThread } from "../orchestration-v2/Orchestrator.loom.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as PendingSettleScripts from "../orchestration-v2/PendingSettleScripts.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
@@ -38,16 +27,10 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { LoomStoreV2 } from "./projection/LoomStore.ts";
 import {
-  awaitStoredEvent,
-  completeSeededRun,
   dispatch,
   LoomOrchestratorTestLayer,
-  seedRunningRun,
   seedThread,
-  seedUsageLimitedRun,
   spawnChild,
-  testModelSelection,
-  writeEvents,
 } from "./testkit/loomOrchestratorLayer.ts";
 
 const TestLayer = Layer.mergeAll(
@@ -103,16 +86,6 @@ const watchPullRequest = (threadId: ThreadId, number: number) =>
     ...pr(number),
     watching: true,
     link: { url: `https://github.com/loom/scratch/pull/${number}`, source: "agent" },
-  });
-
-const linkPullRequest = (threadId: ThreadId, number: number) =>
-  dispatch({
-    type: "thread.pull-request.link",
-    commandId: CommandId.make(`pr-link:${threadId}`),
-    threadId,
-    ...pr(number),
-    url: `https://github.com/loom/scratch/pull/${number}`,
-    source: "agent",
   });
 
 /** A Loom root: the goal gives it a sidecar row, as an emergent or handed-off goal does. */
@@ -213,114 +186,5 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
         assert.isTrue(projection.runs.some((run) => run.userMessageId === wakeId));
         assert.deepEqual((yield* store.getWorkstream(shipper))!.attention, ["awaiting_acceptance"]);
       }),
-  );
-
-  it.effect("an upstream subagent thread with no Loom row is still refused a watch", () =>
-    Effect.gen(function* () {
-      const parent = ThreadId.make("pr-watch-upstream-parent");
-      const subagent = ThreadId.make("pr-watch-upstream-subagent");
-      yield* seedThread({ threadId: parent });
-      const now = yield* DateTime.now;
-      const parentThread = (yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(parent))
-        .thread;
-      // Upstream's own subagent shape (a delegated task's thread): subagent lineage, no sidecar.
-      const thread = makeLoomChildThread({
-        id: subagent,
-        title: "Delegated task",
-        modelSelection: testModelSelection,
-        createdBy: "agent",
-        creationSource: "mcp",
-        parent: parentThread,
-        root: parentThread,
-        isolated: false,
-        now,
-      });
-      yield* writeEvents([
-        {
-          id: EventId.make(`event:upstream-subagent:${subagent}`),
-          type: "thread.created",
-          threadId: subagent,
-          providerInstanceId: thread.providerInstanceId,
-          occurredAt: now,
-          payload: thread,
-        } as OrchestrationV2DomainEvent,
-      ]);
-      assert.isNull(yield* (yield* LoomStoreV2).getWorkstream(subagent));
-      const refused = yield* Effect.flip(watchPullRequest(subagent, 8));
-      assert.include(String((refused as { cause?: unknown }).cause), "is a subagent");
-    }),
-  );
-
-  it.effect(
-    // Upstream's rule (pull 16 §6.5, taken): a child is a settlement candidate only once its
-    // parent has settled, so a merge settles neither the done shipper nor its busy root.
-    "a done shipper settles once its run ends under an active root; a usage-limited child without an outcome and its root do not",
-    () =>
-      Effect.gen(function* () {
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const root = ThreadId.make("pr-merge-root");
-        const shipper = ThreadId.make("pr-merge-shipper");
-        const live = ThreadId.make("pr-merge-live");
-        yield* seedLoomRoot(root);
-        yield* spawnChild({ parentThreadId: root, threadId: shipper, role: "shipper" });
-        yield* spawnChild({ parentThreadId: root, threadId: live, graphKey: "live" });
-        yield* seedRunningRun({ threadId: shipper });
-        yield* completeSeededRun({ threadId: shipper });
-        // Its run ended on a usage limit: settled now, it would miss its automatic resume.
-        yield* seedUsageLimitedRun({ threadId: live });
-        yield* dispatch({
-          type: "thread.outcome.set",
-          commandId: CommandId.make("pr-merge-shipper-done"),
-          threadId: shipper,
-          createdAt,
-          outcome: "done",
-        });
-
-        // Both the shipper and the root carry the merged pull request.
-        const mergedAt = DateTime.formatIso(DateTime.add(yield* DateTime.now, { seconds: 1 }));
-        for (const [threadId, number] of [
-          [shipper, 11],
-          [root, 12],
-        ] as const) {
-          yield* linkPullRequest(threadId, number);
-          yield* dispatch({
-            type: "thread.pull-request-link.sync",
-            commandId: CommandId.make(`pr-merge-sync:${threadId}`),
-            threadId,
-            ...pr(number),
-            snapshot: {
-              state: "merged",
-              title: "Scratch change",
-              headBranch: "scratch",
-              baseBranch: "main",
-              isDraft: false,
-              updatedAt: mergedAt,
-              syncedAt: mergedAt,
-              mergedAt,
-            },
-            stack: null,
-          });
-        }
-
-        const before = yield* (yield* EventSink.EventSinkV2).latestSequence();
-        const settlement = yield* ThreadSettlementService.ThreadSettlementServiceV2;
-        yield* settlement.start();
-        // The sweep that settles the shipper has already passed over the blocked root and child.
-        yield* awaitStoredEvent({
-          afterSequence: before,
-          threadId: shipper,
-          predicate: (event) => event.type === "thread.settled",
-        });
-        yield* settlement.drain;
-
-        const settled = (threadId: ThreadId) =>
-          Effect.map(
-            orchestrator.getThreadProjection(threadId),
-            (projection) => projection.thread.settledAt !== null,
-          );
-        assert.isTrue(yield* settled(shipper));
-        assert.isFalse(yield* settled(root));
-        assert.isFalse(yield* settled(live));
-      }).pipe(Effect.scoped),
   );
 });

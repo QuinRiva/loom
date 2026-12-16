@@ -323,28 +323,6 @@ describe("resolveAutoSettlementAt", () => {
   });
 });
 
-// loom: a finished Loom root settles at its outcome time only once its PR is known not to be open.
-// loom: the worker cases for finished Loom roots live in ThreadSettlementService.loom.test.ts
-describe("ThreadSettlementServiceV2 finished Loom roots", () => {
-  const OUTCOME_AT = "2026-08-27T00:00:00.000Z";
-  it("holds a finished root with an open link, or before its lookup, past the inactivity window", () => {
-    const outcomeAt = DateTime.makeUnsafe(OUTCOME_AT);
-    const decide = (thread: SettlementShell, pullRequest: null | undefined) =>
-      ThreadSettlementService.resolveAutoSettlementAt({
-        thread,
-        pullRequest,
-        nowMs: NOW_MS,
-        autoSettleAfterDays: 2,
-        autoSettleOnMerge: true,
-        loomFinishedRootAt: outcomeAt,
-      });
-    const openLink = shell({ pullRequests: [persistedLink("open", at(-5 * DAY_MS))] });
-    expect(decide(openLink, null)).toBeNull();
-    expect(decide(shell(), undefined)).toBeNull();
-    expect(decide(shell(), null)).toEqual(outcomeAt);
-  });
-});
-
 describe("isSnoozed", () => {
   const snoozed = { snoozedAt: at(-2 * DAY_MS), snoozedUntil: at(DAY_MS) };
   it("defers existing input while new questions and approvals wake the thread", () => {

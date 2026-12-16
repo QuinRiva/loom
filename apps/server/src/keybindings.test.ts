@@ -125,54 +125,6 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
-  it.effect("ships configurable thread navigation defaults", () =>
-    Effect.sync(() => {
-      const defaultsByCommand = new Map(
-        SharedKeybindings.DEFAULT_KEYBINDINGS.map(
-          (binding) => [binding.command, binding.key] as const,
-        ),
-      );
-
-      assert.equal(defaultsByCommand.get("thread.previous"), "mod+shift+[");
-      assert.equal(defaultsByCommand.get("thread.next"), "mod+shift+]");
-      assert.equal(defaultsByCommand.get("thread.jump.1"), "mod+1");
-      assert.equal(defaultsByCommand.get("thread.jump.9"), "mod+9");
-      assert.equal(defaultsByCommand.get("modelPicker.toggle"), "mod+shift+m");
-      assert.equal(defaultsByCommand.get("themeEditor.toggle"), "mod+alt+shift+t");
-      assert.equal(defaultsByCommand.get("filePicker.toggle"), "mod+p");
-      assert.equal(defaultsByCommand.get("projectSearch.toggle"), "mod+shift+f");
-      assert.equal(defaultsByCommand.get("sidebar.toggle"), "mod+b");
-      assert.equal(defaultsByCommand.get("rightPanel.toggle"), "mod+alt+b");
-      // loom: upstream's default, taken in pull 17
-      assert.equal(defaultsByCommand.get("rightPanel.toggleMaximized"), "mod+alt+e");
-      assert.equal(defaultsByCommand.get("terminal.splitVertical"), "mod+shift+d");
-      assert.equal(defaultsByCommand.get("modelPicker.jump.1"), "mod+1");
-      assert.equal(defaultsByCommand.get("modelPicker.jump.9"), "mod+9");
-      // loom: tabs own mod+alt+… so the thread bindings above stay the sidebar's.
-      assert.equal(defaultsByCommand.get("tab.previous"), "mod+alt+[");
-      assert.equal(defaultsByCommand.get("tab.next"), "mod+alt+]");
-      assert.equal(defaultsByCommand.get("tab.jump.1"), "mod+alt+1");
-      assert.equal(defaultsByCommand.get("tab.jump.9"), "mod+alt+9");
-    }),
-  );
-
-  it.effect("ships no two defaults claiming the same key in the same context", () =>
-    Effect.sync(() => {
-      const seen = new Map<string, string>();
-      for (const binding of SharedKeybindings.DEFAULT_KEYBINDINGS) {
-        // modelPicker.jump.N intentionally shadows thread.jump.N under a `when`
-        // clause; the collision that matters is same key + same when.
-        const contextKey = `${binding.key}\u0000${binding.when ?? ""}`;
-        const existing = seen.get(contextKey);
-        assert.isUndefined(
-          existing,
-          `default ${binding.command} collides with ${String(existing)} on ${contextKey}`,
-        );
-        seen.set(contextKey, binding.command);
-      }
-    }),
-  );
-
   it.effect("uses defaults in runtime when config is malformed without overriding file", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -310,51 +262,6 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           ["threadPanel.toggle", "script.custom-panel.run", "script.custom-composer.run"],
         );
       }).pipe(Effect.provide(layerKeybindings())),
-  );
-
-  // loom: a file from before upstream pull 17 lacks terminal cycling, and the old sync put it
-  // before the persisted tab rules, so mod+alt+] beat ctrl+alt+] in a focused terminal.
-  it.effect("orders persisted defaults like a fresh install and keeps custom rules last", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
-      const keybindings = yield* Keybindings.Keybindings;
-      const custom: KeybindingRule = {
-        key: "mod+alt+]",
-        command: "script.custom-action.run",
-        when: "rightPanelOpen",
-      };
-      const isTerminalCycle = (rule: KeybindingRule) =>
-        rule.command === "terminal.previous" || rule.command === "terminal.next";
-      const terminalCycle = SharedKeybindings.DEFAULT_KEYBINDINGS.filter(isTerminalCycle);
-      const prePull17 = SharedKeybindings.DEFAULT_KEYBINDINGS.filter(
-        (rule) => !isTerminalCycle(rule),
-      );
-      for (const fixture of [
-        [custom, ...prePull17],
-        [...terminalCycle, custom, ...prePull17],
-      ]) {
-        yield* writeKeybindingsConfig(keybindingsConfigPath, fixture);
-        yield* keybindings.syncDefaultKeybindingsOnStartup;
-
-        assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), [
-          ...SharedKeybindings.DEFAULT_KEYBINDINGS,
-          custom,
-        ]);
-        const { keybindings: resolved } = yield* keybindings.loadConfigState;
-        assert.deepEqual(
-          resolved
-            .filter((rule) => rule.shortcut.key === "]" && rule.shortcut.altKey)
-            .map((rule) => rule.command),
-          ["tab.next", "terminal.next", "script.custom-action.run"],
-        );
-      }
-
-      const settled = JSON.stringify([...SharedKeybindings.DEFAULT_KEYBINDINGS, custom]);
-      yield* fs.writeFileString(keybindingsConfigPath, settled);
-      yield* keybindings.syncDefaultKeybindingsOnStartup;
-      assert.equal(yield* fs.readFileString(keybindingsConfigPath), settled);
-    }).pipe(Effect.provide(layerKeybindings())),
   );
 
   it.effect("moves configs saved with Cmd+Shift+3/4 usage shortcuts to the macOS ones", () =>

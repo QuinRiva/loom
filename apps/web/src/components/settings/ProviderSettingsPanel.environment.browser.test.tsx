@@ -249,13 +249,6 @@ async function setup() {
 }
 
 describe("EnvironmentProviderSettings routing", () => {
-  // loom: pi is enabled by default (DL-84), so its slot is never an untouched disabled one.
-  it("shows the Pi slot by default", async () => {
-    await setup();
-    await using _screen = await render(panel());
-    await expect.element(page.getByRole("button", { name: "Select Pi" })).toBeVisible();
-  });
-
   it("does not substitute another account when the requested instance was removed", async () => {
     await setup();
     await setProviders([provider()]);

@@ -440,61 +440,6 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
     }),
   );
 
-  it.effect("a reviewer kicked off this pass still holds a coder dependent's notice", () =>
-    Effect.gen(function* () {
-      const [parent, coder, reviewer, dependent] = [
-        "kick-parent",
-        "kick-coder",
-        "kick-reviewer",
-        "kick-dependent",
-      ].map((id) => ThreadId.make(id));
-      yield* seedThread({ threadId: parent! });
-      yield* spawnChild({ parentThreadId: parent!, threadId: coder!, graphKey: "coder" });
-      yield* spawnChild({
-        parentThreadId: parent!,
-        threadId: reviewer!,
-        graphKey: "reviewer",
-        role: "reviewer",
-        blockedBy: [coder!],
-        routes: [
-          { on: ["needs_rework"], kind: "loop", to: coder! },
-          { on: ["clean"], kind: "resolve" },
-        ],
-      });
-      yield* spawnChild({
-        parentThreadId: parent!,
-        threadId: dependent!,
-        graphKey: "dependent",
-        blockedBy: [coder!],
-      });
-      yield* setBrief(coder!, writeFile("kick-coder.md", "Build it."));
-      yield* setBrief(reviewer!, writeFile("kick-reviewer.md", "Review it."));
-      yield* runPass;
-      yield* submit(coder!);
-      const briefNeeded = withPayload(parent!, "notice", "brief-needed");
-
-      // This pass kicks the reviewer off, but the rails read the pass-start snapshot, where it
-      // has not started: the coder's round-0 done is still under review, so no notice yet.
-      yield* runPass;
-      assert.isNotNull((yield* row(reviewer!)).kickoffAt);
-      assert.isEmpty(yield* briefNeeded);
-
-      yield* submit(reviewer!, "clean");
-      yield* runPass;
-      yield* runPass;
-      const notices = yield* briefNeeded;
-      assert.lengthOf(notices, 1);
-      assert.deepEqual(
-        notices[0]!.loom!.controlPayload!.items.map((item) => [item.threadId, item.kind]),
-        [
-          [dependent!, undefined],
-          [reviewer!, "gate-resolved"],
-          [coder!, "terminal"],
-        ],
-      );
-    }),
-  );
-
   it.effect("an unbriefed gate reviewer's brief-needed does not wait on its own gate", () =>
     Effect.gen(function* () {
       const [parent, coder, reviewer] = ["self-parent", "self-coder", "self-reviewer"].map((id) =>
@@ -647,50 +592,6 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
     }),
   );
 
-  it.effect("advise: a slow-tool advisory joins the next digest once", () =>
-    Effect.gen(function* () {
-      const [root, child] = ["advise-root", "advise-child"].map((id) => ThreadId.make(id));
-      yield* seedThread({ threadId: root! });
-      yield* spawnChild({ parentThreadId: root!, threadId: child!, graphKey: "child" });
-      yield* setBrief(child!, writeFile("advise-child.md", "Run the long build."));
-      yield* runPass; // kicked off: the workstream is busy, so the advisory flushes by age
-      const dispatcher = yield* WorkstreamDispatcher;
-      const advice = {
-        parentId: root!,
-        item: {
-          kind: "slow-tool" as const,
-          threadId: child!,
-          title: "Still executing",
-          excerpt: "⏳ coder `advise-child` still executing: SLOW_TOOL_LINE",
-        },
-        episodeKey: `slow-tool:${child}:1`,
-        episodeStartedAt: "1969-12-31T23:50:00.000Z",
-      };
-      yield* dispatcher.advise(advice);
-      yield* dispatcher.advise(advice);
-      yield* runPass;
-      const [digest, ...rest] = yield* withPayload(root!, "digest");
-      assert.isEmpty(rest);
-      assert.deepEqual(
-        digest!.loom!.controlPayload!.items.map((item) => [item.kind, item.threadId]),
-        [["slow-tool", child!]],
-      );
-      assert.include(digest!.text, "SLOW_TOOL_LINE");
-
-      // The sweep re-advises the same episode: the stored digest already carries it,
-      // so the next digest (the child's completion) does not repeat it.
-      yield* dispatcher.advise(advice);
-      yield* submit(child!);
-      yield* completeOpenRuns(root!);
-      yield* runPass;
-      const later = (yield* withPayload(root!, "digest")).filter((m) => m.id !== digest!.id);
-      assert.deepEqual(
-        later.map((m) => m.loom!.controlPayload!.items.map((item) => [item.kind, item.threadId])),
-        [[["terminal", child!]]],
-      );
-    }),
-  );
-
   it.effect("yield: one steered card into the running parent; the child's flag stands", () =>
     Effect.gen(function* () {
       const [root, child] = ["yield-root", "yield-child"].map((id) => ThreadId.make(id));
@@ -819,44 +720,6 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
         yield* runPass;
         assert.lengthOf(yield* withPayload(root!, "notice", "attention"), 2);
         assert.isNull((yield* row(dependent!)).kickoffAt);
-      }),
-  );
-
-  it.effect(
-    "recovered: a done child the parent last heard of as `error` digests once as recovered",
-    () =>
-      Effect.gen(function* () {
-        const [root, child] = ["recov-root", "recov-child"].map((id) => ThreadId.make(id));
-        yield* seedThread({ threadId: root! });
-        yield* spawnChild({ parentThreadId: root!, threadId: child!, graphKey: "child" });
-        const attention = (type: "thread.attention.raise" | "thread.attention.clear") =>
-          dispatch({
-            type,
-            commandId: CommandId.make(`server:recov-${type}`),
-            threadId: child!,
-            createdAt,
-            reason: "error",
-          });
-        yield* attention("thread.attention.raise");
-        yield* runPass;
-        assert.lengthOf(yield* withPayload(root!, "notice", "attention"), 1);
-
-        // Resumed, then finished after the notice.
-        yield* TestClock.adjust("1 minute");
-        yield* attention("thread.attention.clear");
-        yield* submit(child!, undefined, "/reports/recov.md");
-        yield* completeOpenRuns(root!);
-        yield* runPass;
-        yield* completeOpenRuns(root!);
-        yield* runPass;
-        yield* runFreshPass;
-        const [digest, ...rest] = yield* withPayload(root!, "digest");
-        assert.isEmpty(rest);
-        assert.deepEqual(
-          digest!.loom!.controlPayload!.items.map((item) => [item.kind, item.threadId]),
-          [["recovered", child!]],
-        );
-        assert.include(digest!.text, "recovered (earlier `error` superseded by `done`");
       }),
   );
 

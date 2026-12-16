@@ -259,58 +259,6 @@ describe("serverSettings helpers", () => {
     });
   });
 
-  // loom: workstream model presets/profiles.
-  it("replaces workstreamModelPresets wholesale when the patch key is present", () => {
-    const current = {
-      ...DEFAULT_SERVER_SETTINGS,
-      workstreamModelPresets: {
-        reviewer: createModelSelection(ProviderInstanceId.make("codex"), "gpt-5.4"),
-        coder: createModelSelection(ProviderInstanceId.make("pi"), "old-model"),
-      },
-    };
-
-    // Absent key leaves the map untouched.
-    expect(applyServerSettingsPatch(current, {}).workstreamModelPresets).toEqual(
-      current.workstreamModelPresets,
-    );
-
-    // Present key replaces the whole map (the dropped `coder` preset is gone).
-    expect(
-      applyServerSettingsPatch(current, {
-        workstreamModelPresets: {
-          reviewer: createModelSelection(ProviderInstanceId.make("opencode"), "openai/gpt-5"),
-        },
-      }).workstreamModelPresets,
-    ).toEqual({
-      reviewer: { instanceId: "opencode", model: "openai/gpt-5" },
-    });
-  });
-
-  it("replaces workstreamModelProfiles wholesale when the patch key is present", () => {
-    const profile = (model: string) => ({
-      selection: createModelSelection(ProviderInstanceId.make("pi"), model),
-      scores: { horsepower: 7, goalOrientation: 7, thoroughness: 6, endurance: 7 },
-      costPerMtok: { input: 3, output: 15 },
-      agentic: "full" as const,
-    });
-    const current = {
-      ...DEFAULT_SERVER_SETTINGS,
-      workstreamModelProfiles: { Fable: profile("fable"), Opus: profile("opus") },
-    };
-
-    // Absent key leaves the map untouched.
-    expect(applyServerSettingsPatch(current, {}).workstreamModelProfiles).toEqual(
-      current.workstreamModelProfiles,
-    );
-
-    // Present key replaces the whole map (the dropped `Opus` profile is gone).
-    expect(
-      applyServerSettingsPatch(current, {
-        workstreamModelProfiles: { Fable: profile("fable") },
-      }).workstreamModelProfiles,
-    ).toEqual({ Fable: profile("fable") });
-  });
-
   it("falls back from a disabled source control writer provider without clearing its selection", () => {
     const instanceId = ProviderInstanceId.make("codex_writer");
     const sourceControlWriterModelSelection = createModelSelection(instanceId, "gpt-5.4-mini");

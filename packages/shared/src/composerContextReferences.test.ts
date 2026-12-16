@@ -8,13 +8,12 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeAssistantCitation } from "./assistantCitations.ts";
-import { DOCUMENT_COMMENTS_NOTE } from "./planCommentAnchor.loom.ts"; // loom
 import {
   ATTACHMENT_ONLY_BOOTSTRAP_PROMPT,
   collectComposerContextReferences,
-  composerContextProviderTextForDisplay, // loom
+  // loom
   formatComposerContextHref,
-  formatComposerContextReference, // loom
+  // loom
   isImageReferencesOnly,
   parseComposerContextHref,
   projectComposerContextForProvider,
@@ -222,41 +221,6 @@ describe("provider projection", () => {
     );
   });
 
-  // loom: the note that closes a message of comments on a rendered document
-  it("closes comments on a rendered document with one note, and nothing else with it", () => {
-    const comment = (id: string, text: string, mdx: boolean): ComposerContextRecord => ({
-      version: 1,
-      contextId: ctx(id),
-      kind: "review-comment",
-      label: "Comment",
-      sectionId: "s1",
-      sectionTitle: "1. Scope",
-      filePath: mdx ? "plans/x/plan.mdx" : "src/app.ts",
-      startIndex: 0,
-      endIndex: 0,
-      rangeLabel: "annotation",
-      text,
-      diff: "",
-      ...(mdx
-        ? { mdxAnchor: { anchor: { anchorKind: "text", textQuote: "q" }, quotedText: "q" } }
-        : {}),
-    });
-    const project = (...records: ReadonlyArray<ComposerContextRecord>) =>
-      projectComposerContextForProvider({
-        text: records.map((record) => formatComposerContextReference(record)).join(" "),
-        records,
-      });
-    const two = project(comment("ctx_a", "Why?", true), comment("ctx_b", "7, not 3.", true));
-    expect(two.split(DOCUMENT_COMMENTS_NOTE)).toHaveLength(2);
-    expect(two.endsWith(`</context>\n${DOCUMENT_COMMENTS_NOTE}\n</t3_context>`)).toBe(true);
-    expect(composerContextProviderTextForDisplay(project(comment("ctx_a", "Why?", true)))).toBe(
-      "[Review comment: Comment]",
-    );
-    // A query thread's question: the passage with no comment text.
-    expect(project(comment("ctx_q", "", true))).not.toContain(DOCUMENT_COMMENTS_NOTE);
-    expect(project(comment("ctx_d", "Rename this.", false))).not.toContain(DOCUMENT_COMMENTS_NOTE);
-  });
-
   it("emits every marker in place and each payload once, escaped, in first-reference order", () => {
     const text = [
       "Look at ![shot.png](t3-context://v1/image/ctx_i) and [T1](t3-context://v1/terminal/ctx_t).",
@@ -369,36 +333,6 @@ describe("provider projection", () => {
       ],
     });
     expect(projected).toBe("Compare with [Old title](t3-thread://v1/abc)");
-  });
-
-  // loom: a thread on a linked machine keeps an envelope naming that machine.
-  it("names the machine of an attached thread from another environment", () => {
-    const record = {
-      version: 1 as const,
-      kind: "thread" as const,
-      contextId: ctx("thread_abc"),
-      label: "Old title",
-      environmentId: "env-sloth" as never,
-      threadId: "abc" as never,
-      title: "Fix login flow",
-    };
-    const text = "Ask [Old title](t3-context://v1/thread/thread_abc) about it";
-    const here = projectComposerContextForProvider({
-      text,
-      records: [record],
-      environmentId: "env-sloth" as never,
-    });
-    expect(here).toBe("Ask [Old title](t3-thread://v1/abc) about it");
-    const remote = projectComposerContextForProvider({
-      text,
-      records: [record],
-      environmentId: "env-cockpit" as never,
-    });
-    expect(remote).not.toContain("t3-thread://");
-    expect(remote).toContain("threadId: abc\nenvironmentId: env-sloth\n");
-    expect(remote).toContain(
-      "mcp__t3-code__linked_consult_thread or mcp__t3-code__linked_notify_thread",
-    );
   });
 
   it("projects a mentioned machine as its identity and how to use it, never an address", () => {

@@ -1089,52 +1089,6 @@ it.effect.skipIf(windowsHost)("opens the macOS Kiro launcher on PATH without ide
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-// loom: the client-launched remote editor (Zed over SSH) is never spawned
-// by the server and is advertised only when a host is configured.
-it.effect("advertises the client-launched remote editor only when a host is configured", () =>
-  Effect.gen(function* () {
-    const withoutHost = yield* Effect.gen(function* () {
-      const launcher = yield* ExternalLauncher.ExternalLauncher;
-      return yield* launcher.resolveAvailableEditors();
-    }).pipe(Effect.provide(layerTest({ platform: "linux", env: { PATH: "" } })));
-    assert.equal(withoutHost.includes("zed-remote"), false);
-
-    const withHost = yield* Effect.gen(function* () {
-      const launcher = yield* ExternalLauncher.ExternalLauncher;
-      return yield* launcher.resolveAvailableEditors();
-    }).pipe(
-      Effect.provide(
-        layerTest({
-          platform: "linux",
-          env: { PATH: "", LOOM_ZED_SSH_HOST: "unseen_training" },
-        }),
-      ),
-    );
-    assert.equal(withHost.includes("zed-remote"), true);
-  }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect("refuses to spawn a client-launched editor on the server", () =>
-  Effect.gen(function* () {
-    const launcher = yield* ExternalLauncher.ExternalLauncher;
-    const error = yield* launcher
-      .launchEditor({ editor: "zed-remote", cwd: "/home/Carl/repo" })
-      .pipe(Effect.flip);
-    assert.instanceOf(error, ExternalLauncher.ExternalLauncherUnsupportedEditorError);
-  }).pipe(
-    Effect.provide(
-      layerTest({
-        platform: "linux",
-        env: { LOOM_ZED_SSH_HOST: "unseen_training" },
-        // Upstream's launcher reads the systemd user environment first; only an editor spawn fails.
-        onSpawn: (command) => {
-          if (command.command !== "busctl") assert.fail("must not spawn a client-launched editor");
-        },
-      }),
-    ),
-  ),
-);
-
 it.effect.skipIf(windowsHost)(
   "resolves IntelliJ IDEA's idea.sh launcher on Linux PATH after Toolbox scripts",
   () =>

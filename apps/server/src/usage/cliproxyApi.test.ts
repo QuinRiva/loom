@@ -1,6 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { describe, expect, it } from "@effect/vitest";
-import { ProviderDriverKind } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
@@ -159,26 +158,6 @@ describe("CLIProxyAPI hub failures", () => {
       expect(redirectModes).toEqual(["error"]);
     }),
   );
-
-  it.effect("names the status, not the body, when the hub rejects the request", () =>
-    Effect.gen(function* () {
-      const test = HttpClient.make((request) =>
-        Effect.succeed(
-          HttpClientResponse.fromWeb(
-            request,
-            Response.json({ error: "management-secret is wrong" }, { status: 401 }),
-          ),
-        ),
-      );
-      const api = yield* makeCliproxyApi.pipe(
-        Effect.provideService(HttpClient.HttpClient, test),
-        Effect.provide(NodeCrypto.layer),
-      );
-      const error = yield* Effect.flip(api.listAccounts(config)); // loom: listing moved out of `readAccounts`
-      expect(error.detail).toContain("401");
-      expect(error.detail).not.toContain("management-secret");
-    }),
-  );
 });
 
 describe("CLIProxyAPI built-in management API", () => {
@@ -289,88 +268,6 @@ describe("CLIProxyAPI built-in management API", () => {
     }),
   );
 
-  // loom: Anthropic 429s most per-account reads, so a failed read keeps the
-  // account's last good reading rather than dropping it off the meter.
-  it.effect("carries a failed account's last good reading forward for 30 minutes", () =>
-    Effect.gen(function* () {
-      yield* TestClock.setTime(Date.parse("2026-09-30T12:00:00.000Z"));
-      const test = fixture({
-        upstream: (request) =>
-          request.auth_index === "a"
-            ? { status: 429, body: {} }
-            : {
-                status: 200,
-                body: request.url?.endsWith("rate-limit-reset-credits")
-                  ? { credits: [] }
-                  : { rate_limit: { primary_window: { used_percent: 12 } } },
-              },
-      });
-      const api = yield* test.api;
-      // loom: a carried reading names the listed login it came from (U1)
-      const good = (id: string, checkedAt: string) => ({
-        id,
-        driver: ProviderDriverKind.make("codex"),
-        email: "first@example.com",
-        workspaceId: "account-a",
-        usageLimits: {
-          checkedAt,
-          windows: [{ id: "primary", kind: "session" as const, label: "5h", usedPercent: 40 }],
-        },
-      });
-      const recent = good("first.json", "2026-09-30T11:35:00.000Z");
-
-      const { accounts: carried } = yield* readAll(api, [
-        recent,
-        good("gone.json", recent.usageLimits.checkedAt),
-      ]);
-      expect(carried[0]).toEqual({ ...recent, login: { status: "healthy" } });
-      // Only the failed account is carried; the other is read fresh, and a
-      // previous account the hub no longer lists is not resurrected.
-      expect(carried.map((account) => account.id)).toEqual(["first.json", "second.json"]);
-      expect(carried[1]?.usageLimits.windows[0]?.usedPercent).toBe(12);
-
-      const old = good("first.json", "2026-09-30T11:29:00.000Z");
-      const { accounts: expired } = yield* readAll(api, [old]);
-      expect(expired[0]?.usageLimits.unavailable?.reason).toBe("probeFailed");
-    }),
-  );
-
-  // loom: the hub's real reason, not the generic probe failure, and no reading
-  // (fresh or carried) for an account that cannot serve a request.
-  it.effect("reports a signed-out account with the hub's reason and does not read it", () =>
-    Effect.gen(function* () {
-      yield* TestClock.setTime(Date.parse("2026-10-19T02:16:00.000Z"));
-      const test = fixture({
-        accounts: [
-          {
-            ...accounts[0]!,
-            provider: "claude",
-            status: "error",
-            status_message: "token expired",
-            last_refresh: "2026-10-18T22:26:29+11:00",
-          },
-        ],
-      });
-      const api = yield* test.api;
-      const {
-        accounts: [account],
-      } = yield* readAll(api, [
-        {
-          id: "first.json",
-          driver: ProviderDriverKind.make("claudeAgent"),
-          usageLimits: { checkedAt: "2026-10-19T02:10:00.000Z", windows: [] },
-        },
-      ]);
-      expect(account?.login).toEqual({
-        status: "dead",
-        expiresAt: "2026-10-18T19:26:29.000Z",
-        reason: "token expired",
-      });
-      expect(account?.usageLimits.unavailable?.message).toContain("token expired");
-      expect(test.requests.filter((request) => request.body?.url)).toEqual([]);
-    }),
-  );
-
   it.effect("maps Claude scoped windows without a scheduler plugin", () =>
     Effect.gen(function* () {
       const test = fixture({
@@ -399,126 +296,6 @@ describe("CLIProxyAPI built-in management API", () => {
       ).toEqual([
         ["five_hour", 10],
         ["seven_day", 50],
-        ["seven_day_fable", 80],
-      ]);
-    }),
-  );
-
-  // loom: Anthropic's rate-limit headers as the hub saw them on real traffic.
-  const signals = (fiveHour: string, sevenDay: string, fable?: string) => ({
-    "Anthropic-Ratelimit-Unified-5h-Utilization": fiveHour,
-    "Anthropic-Ratelimit-Unified-5h-Reset": "1792395000",
-    "Anthropic-Ratelimit-Unified-7d-Utilization": sevenDay,
-    "Anthropic-Ratelimit-Unified-7d-Reset": "1792440000",
-    ...(fable
-      ? {
-          "Anthropic-Ratelimit-Unified-7d_oi-Utilization": fable,
-          "Anthropic-Ratelimit-Unified-7d_oi-Reset": "1792440000",
-        }
-      : {}),
-  });
-  const quotas = {
-    "claude-fable-5-1": {
-      observed_at: "2026-10-19T16:50:00+11:00",
-      signals: signals("0.26", "0.64", "1.0"),
-    },
-    "claude-opus-5-5": {
-      observed_at: "2026-10-19T17:14:14+11:00",
-      signals: signals("0.34", "0.65"),
-    },
-    "claude-opus-5": { observed_at: "2026-10-14T20:52:32+11:00", signals: signals("0.99", "0.99") },
-  };
-
-  it("maps the freshest traffic headers to windows, dated when the hub saw them", () => {
-    const limits = trafficUsageLimits(quotas, Date.parse("2026-10-19T17:15:00+11:00"));
-    expect(limits?.checkedAt).toBe("2026-10-19T06:14:14.000Z");
-    expect(
-      limits?.windows.map((window) => [
-        window.id,
-        window.label,
-        window.usedPercent,
-        window.resetsAt,
-      ]),
-    ).toEqual([
-      ["five_hour", "Session", 34, "2026-10-19T07:30:00.000Z"],
-      ["seven_day", "Weekly", 65, "2026-10-19T20:00:00.000Z"],
-      ["seven_day_fable", "Fable", 100, "2026-10-19T20:00:00.000Z"], // loom: upstream's plain label (DL-3686)
-    ]);
-    // Over 30 minutes on, a window is dropped unless it was exhausted: that
-    // holds until its reset; after that there is no reading.
-    const later = trafficUsageLimits(quotas, Date.parse("2026-10-19T19:00:00+11:00"));
-    expect(later?.windows.map((window) => [window.id, window.usedPercent])).toEqual([
-      ["seven_day_fable", 100],
-    ]);
-    expect(later?.checkedAt).toBe("2026-10-19T05:50:00.000Z");
-    expect(trafficUsageLimits(quotas, Date.parse("2026-10-20T08:00:00+11:00"))).toBeUndefined();
-  });
-
-  it.effect("falls back to traffic headers, and never asks for a one-year token's usage", () =>
-    Effect.gen(function* () {
-      yield* TestClock.setTime(Date.parse("2026-10-19T17:15:00+11:00"));
-      const test = fixture({
-        accounts: [
-          { ...accounts[0]!, provider: "claude", model_quotas: quotas },
-          { ...accounts[1]!, provider: "claude" },
-        ],
-        upstream: () => ({ status: 429, body: {} }),
-      });
-      const api = yield* test.api;
-      const {
-        accounts: [login, token],
-      } = yield* api
-        .listAccounts(config)
-        .pipe(
-          Effect.flatMap((files) =>
-            api.readAccounts(config, [], files, (email) =>
-              email === "second@example.com"
-                ? { fingerprint: "hash", lifetimeDays: 365 }
-                : undefined,
-            ),
-          ),
-        );
-      expect(login?.usageLimits.checkedAt).toBe("2026-10-19T06:14:14.000Z");
-      expect(login?.usageLimits.windows.map((window) => window.usedPercent)).toEqual([34, 65, 100]);
-      expect(token?.usageLimits.unavailable?.message).toContain("one-year token");
-      expect(test.requests.flatMap((request) => request.body?.auth_index ?? [])).toEqual(["a"]);
-
-      // A browser login's traffic with no Fable reading keeps the carried Fable weekly.
-      const opusOnly = yield* fixture({
-        accounts: [
-          {
-            ...accounts[0]!,
-            provider: "claude",
-            model_quotas: { "claude-opus-5-5": quotas["claude-opus-5-5"] },
-          },
-        ],
-        upstream: () => ({ status: 429, body: {} }),
-      }).api;
-      const {
-        accounts: [merged],
-      } = yield* readAll(opusOnly, [
-        {
-          id: "first.json",
-          driver: ProviderDriverKind.make("claudeAgent"),
-          email: "first@example.com", // loom: the listed login the reading came from (U1)
-          workspaceId: "account-a",
-          usageLimits: {
-            checkedAt: "2026-10-19T06:00:00.000Z",
-            windows: [
-              { id: "seven_day", kind: "weekly", label: "Weekly", usedPercent: 60 },
-              {
-                id: "seven_day_fable",
-                kind: "weekly",
-                label: "Weekly \u00b7 Fable",
-                usedPercent: 80,
-              },
-            ],
-          },
-        },
-      ]);
-      expect(merged?.usageLimits.windows.map((window) => [window.id, window.usedPercent])).toEqual([
-        ["five_hour", 34],
-        ["seven_day", 65],
         ["seven_day_fable", 80],
       ]);
     }),

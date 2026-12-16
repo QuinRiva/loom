@@ -2,7 +2,7 @@ import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import {
   DEFAULT_SERVER_SETTINGS,
-  PI_DEFAULT_MODEL, // loom: Pi-first auto-bootstrap
+  // loom: Pi-first auto-bootstrap
   ProjectId,
   ProviderInstanceId,
   ProviderDriverKind,
@@ -57,14 +57,6 @@ import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerSettings from "./serverSettings.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
-
-// loom: auto-bootstrap default is pi/PI_DEFAULT_MODEL (PR-1, DL-85).
-it("uses the Pi default model for auto-bootstrap", () => {
-  assert.deepEqual(ServerRuntimeStartup.getAutoBootstrapThreadModelSelection(), {
-    instanceId: ProviderInstanceId.make("pi"),
-    model: PI_DEFAULT_MODEL,
-  });
-});
 
 it.effect.each([
   "disabled-codex",

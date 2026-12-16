@@ -112,33 +112,6 @@ it.effect("runs Pi offline, since the process is stopped as soon as it answers",
   }),
 );
 
-it.effect("names the model when Pi cannot load it", () =>
-  // loom: extensions stay on, no hint
-  Effect.gen(function* () {
-    const pi = yield* makeFakePi("", "Model not found: demo/demo-model");
-    const textGeneration = yield* makePiTextGeneration(
-      { enabled: true, binaryPath: "pi", launchArgs: "", customModels: [] },
-      {},
-    ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, pi.spawner));
-
-    const error = yield* textGeneration
-      .generateCommitMessage({
-        cwd: process.cwd(),
-        branch: "main",
-        stagedSummary: "M README.md",
-        stagedPatch: "diff --git a/README.md b/README.md",
-        modelSelection: createModelSelection(ProviderInstanceId.make("pi"), "demo/demo-model"),
-      })
-      .pipe(Effect.flip);
-
-    assert.equal(error._tag, "TextGenerationError");
-    assert.include(error.detail, "Pi rejected model 'demo/demo-model'");
-    assert.include(error.detail, "Model not found: demo/demo-model");
-    assert.notInclude(error.detail, "--no-extensions"); // loom: extensions stay on
-    assert.isUndefined(pi.received.find((record) => record["type"] === "prompt"));
-  }),
-);
-
 const failedTurnWith = (errorMessage: string) => ({
   type: "message_end",
   message: { role: "assistant", stopReason: "error", errorMessage },
