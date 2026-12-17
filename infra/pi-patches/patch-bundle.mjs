@@ -127,7 +127,7 @@ const TARGETS = [
       ],
       [
         "0001 --cwd help text",
-        /( {2}--session-dir <dir> +Directory for session storage and lookup\n)/g,
+        /( {2}--session-dir <dir> +Directory for session storage and lookup[^\n]*\n)/g,
         "$1  --cwd <dir>                    Working directory for a --session resume, instead of the\n                                 session's recorded cwd (use when that directory is gone)\n",
         1,
       ],

@@ -1,6 +1,6 @@
 --- a/dist/cli/args.js
 +++ b/dist/cli/args.js
-@@ -99,6 +99,9 @@
+@@ -136,6 +136,9 @@
          else if (arg === "--session-dir" && i + 1 < args.length) {
              result.sessionDir = args[++i];
          }
@@ -10,15 +10,15 @@
          else if (arg === "--models" && i + 1 < args.length) {
              result.models = args[++i]
                  .split(",")
-@@ -304,6 +307,8 @@
+@@ -346,6 +349,8 @@
    --session-id <id>              Use the current directory's existing session with the ID, creating it otherwise
    --fork <path|id>               Fork a session by file path or full/partial ID into the current directory
-   --session-dir <dir>            Directory for session storage and lookup
+   --session-dir <dir>            Directory for session storage and lookup (overrides ${ENV_SESSION_DIR} and the sessionDir setting)
 +  --cwd <dir>                    Working directory for a --session resume, instead of the
 +                                 session's recorded cwd (use when that directory is gone)
+   --agent-dir <dir>              Config directory for settings, auth, and resources (overrides ${ENV_AGENT_DIR})
    --no-session                   Don't save session (ephemeral)
    --name, -n <name>              Set session display name
-   --models <patterns>            Comma-separated model patterns for Ctrl+P cycling
 --- a/dist/cli/args.d.ts
 +++ b/dist/cli/args.d.ts
 @@ -23,6 +23,8 @@
@@ -39,8 +39,8 @@
 +import { existsSync, statSync } from "node:fs";
  import { createInterface } from "node:readline";
  import { modelsAreEqual } from "@earendil-works/pi-ai";
- import { setCapabilityOverrides } from "@earendil-works/pi-tui";
-@@ -301,9 +302,39 @@
+ import { setCapabilityOverrides, takeProgramResumeToken } from "@earendil-works/pi-tui";
+@@ -302,9 +303,39 @@
          process.exit(1);
      }
  }
@@ -82,7 +82,7 @@
      }
      catch (error) {
          const message = error instanceof Error ? error.message : String(error);
-@@ -321,7 +352,7 @@
+@@ -322,7 +353,7 @@
          process.exit(1);
      }
  }
@@ -91,7 +91,7 @@
      if (parsed.noSession || parsed.help || parsed.listModels !== undefined) {
          return SessionManager.inMemory(cwd, parsed.sessionId !== undefined ? { id: parsed.sessionId } : undefined);
      }
-@@ -346,6 +377,12 @@
+@@ -347,6 +378,12 @@
      }
      if (parsed.session) {
          const resolved = await resolveSessionPath(parsed.session, cwd, sessionDir);
@@ -104,7 +104,7 @@
          switch (resolved.type) {
              case "path":
              case "local":
-@@ -571,6 +608,7 @@
+@@ -584,6 +621,7 @@
      }
      validateForkFlags(parsed);
      validateSessionIdFlags(parsed);
@@ -112,7 +112,7 @@
      // Run migrations (pass cwd for project-local migrations)
      const { migratedAuthProviders: migratedProviders, deprecationWarnings } = runMigrations(cwd);
      time("runMigrations");
-@@ -594,7 +632,7 @@
+@@ -607,7 +645,7 @@
      const sessionDir = (parsed.sessionDir ? normalizePath(parsed.sessionDir) : undefined) ??
          (envSessionDir ? expandTildePath(envSessionDir) : undefined) ??
          startupSettingsManager.getSessionDir();
