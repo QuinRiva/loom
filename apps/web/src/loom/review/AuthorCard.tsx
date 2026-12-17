@@ -22,6 +22,7 @@ import {
   ArrowUpRightIcon,
   MessageCircleIcon,
   MessageCircleQuestionIcon,
+  QuoteIcon,
   XIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -63,6 +64,8 @@ export interface AuthorCardSlot {
       readonly text: string;
       readonly setText: (text: string) => void;
       readonly comment: () => void;
+      /** Quotes the lines into the composer with no comment, as the draft box's Quote does. */
+      readonly quote: () => void;
       readonly close: () => void;
     },
   ) => ReactNode;
@@ -145,6 +148,7 @@ function AuthorCard({
   text,
   setText,
   comment,
+  quote,
   close,
   opensFile,
   section,
@@ -161,6 +165,7 @@ function AuthorCard({
   text: string;
   setText: (text: string) => void;
   comment: () => void;
+  quote: () => void;
   close: () => void;
   /** Open thread opens this file whole beside the author, not the Diff panel. */
   opensFile: boolean;
@@ -472,6 +477,10 @@ function AuthorCard({
             <Button variant="ghost-muted" size="xs" onClick={close}>
               <XIcon />
               Close
+            </Button>
+            <Button variant="outline" size="xs" onClick={quote}>
+              <QuoteIcon />
+              Quote
             </Button>
             <Button variant="outline" size="xs" onClick={comment}>
               <MessageCircleIcon />

@@ -52,7 +52,7 @@ import { VcsAutomaticFetchInterval } from "./VcsAutomaticFetchInterval.ts";
 const STATUS_REFRESH_JITTER_FRACTION = 0.2;
 const VCS_STATUS_REFRESH_FAILURE_BASE_DELAY = Duration.seconds(30);
 const VCS_STATUS_REFRESH_FAILURE_MAX_DELAY = Duration.minutes(15);
-// loom: the repository poller has no idle back-off yet (follow-up); upstream's VCS_STATUS_IDLE_POLL_MAX_DELAY went with its per-folder loop.
+const VCS_STATUS_IDLE_POLL_MAX_DELAY = Duration.minutes(5); // loom: upstream's, on the repository poller
 const VCS_STATUS_CACHE_CAPACITY = 256;
 const MAX_FAILURE_DIAGNOSTIC_VALUES = 8;
 // A held index.lock fails the read, and its removal moves no HEAD to trigger another.
@@ -1033,6 +1033,14 @@ export const make = Effect.gen(function* () {
     yield* Deferred.await(registered);
     const consecutiveFailuresRef = yield* Ref.make(0);
     const inputsAtLocalRead = yield* Ref.make<ReadonlyMap<string, string>>(new Map());
+    // loom: upstream's idle back-off, summed over the repository's subscribed checkouts. `ticks`
+    // counts intervals since the last poll; `activity` is their published changes when it ended.
+    let idle = { streak: 0, ticks: 0, activity: 0 };
+    const activityOf = (poller: ActiveRemotePoller | undefined) =>
+      [...(poller?.subscribers.keys() ?? [])].reduce(
+        (sum, cwd) => sum + (pollerActivity.get(cwd)?.changes ?? 0),
+        0,
+      );
     const readCycle = Effect.gen(function* () {
       const poller = (yield* SynchronizedRef.get(pollersRef)).get(repositoryKey);
       if (!poller) return null;
@@ -1065,18 +1073,31 @@ export const make = Effect.gen(function* () {
       const cwds = cycle.enabled.map(({ cwd }) => cwd);
       let nextDelay = cycle.activeInterval;
       let failed = false;
+      idle.ticks += 1;
+      const maxIdleTicks = Math.max(
+        1,
+        Math.floor(
+          Duration.toMillis(VCS_STATUS_IDLE_POLL_MAX_DELAY) /
+            Duration.toMillis(cycle.activeInterval),
+        ),
+      );
+      const resting =
+        cycle.poller.initialPending.size === 0 &&
+        activityOf(cycle.poller) === idle.activity &&
+        idle.ticks < Math.min(2 ** idle.streak, maxIdleTicks);
       // Upstream's background-policy gate, re-homed onto the per-repository
       // poller: a tick runs only while at least one subscribed cwd still wants
       // background work (an initial refresh always does — the subscriber is
       // waiting on its first status).
       const policyAllows =
-        cycle.poller.initialPending.size > 0 ||
-        (yield* Effect.forEach(
-          cwds,
-          (demandCwd) =>
-            backgroundPolicy.shouldRunScopeWork({ type: "vcs-status", cwd: demandCwd }),
-          { concurrency: "unbounded" },
-        )).some(Boolean);
+        !resting && // loom: idle back-off
+        (cycle.poller.initialPending.size > 0 ||
+          (yield* Effect.forEach(
+            cwds,
+            (demandCwd) =>
+              backgroundPolicy.shouldRunScopeWork({ type: "vcs-status", cwd: demandCwd }),
+            { concurrency: "unbounded" },
+          )).some(Boolean));
       if (cwds.length > 0 && policyAllows) {
         const exit = yield* withRemoteWriteLocks(
           cwds, // loom: upstream's stale-poll race fix, on the batch path (DL-99)
@@ -1090,6 +1111,14 @@ export const make = Effect.gen(function* () {
             (annotations) => ({ ...annotations, ...routineSpan }),
           ),
         ).pipe(Effect.exit);
+        // loom: idle back-off — a poll that published nothing doubles the wait, up to five minutes
+        const changes = activityOf((yield* SynchronizedRef.get(pollersRef)).get(repositoryKey));
+        idle = {
+          streak:
+            Exit.isSuccess(exit) && changes === idle.activity ? Math.min(idle.streak + 1, 30) : 0,
+          ticks: 0,
+          activity: changes,
+        };
         if (Exit.isSuccess(exit)) {
           yield* clearInitialPending(repositoryKey, cwds);
           yield* Ref.set(consecutiveFailuresRef, 0);
@@ -1283,6 +1312,7 @@ export const make = Effect.gen(function* () {
     const repositoryKey = repository?.gitCommonDir ?? cwd;
     yield* Ref.update(repositoryKeyByCwdRef, (byCwd) => new Map(byCwd).set(cwd, repositoryKey));
     const started = yield* SynchronizedRef.modifyEffect(pollersRef, (activePollers) => {
+      if (!pollerActivity.has(cwd)) pollerActivity.set(cwd, { changes: 0 }); // loom: idle back-off
       const existing = activePollers.get(repositoryKey);
       if (existing) {
         const subscriber = existing.subscribers.get(cwd);
@@ -1342,6 +1372,7 @@ export const make = Effect.gen(function* () {
       }
       const subscribers = new Map(existing.subscribers);
       subscribers.delete(cwd);
+      pollerActivity.delete(cwd); // loom: idle back-off
       const initialPending = new Set(existing.initialPending);
       initialPending.delete(cwd);
       const nextPollers = new Map(activePollers);

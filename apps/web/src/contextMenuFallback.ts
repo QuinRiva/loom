@@ -179,7 +179,7 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
     { tag: "circle", attrs: { cx: "17", cy: "15", r: "3" } },
     { tag: "path", attrs: { d: "m21 19-1.9-1.9" } },
   ],
-  // loom: icon for the sidebar's "Goal" submenu (sidebarGoalActions.ts).
+  // loom: icon for the "Goal" submenu in the chat header thread menu (sidebarGoalActions.ts).
   target: [
     { tag: "circle", attrs: { cx: "12", cy: "12", r: "10" } },
     { tag: "circle", attrs: { cx: "12", cy: "12", r: "6" } },

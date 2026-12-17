@@ -359,6 +359,7 @@ export function AnnotatableCodeView({
         text: draftText, // loom: code query — the card's question is the draft's text
         setText: setDraftText, // loom
         comment: () => setLoomCommenting(true),
+        quote: () => submitEntry(entry.id, ""), // loom: Quote in one step, as upstream's draft box
         close: () => removeEntry(entry.id),
       },
     );

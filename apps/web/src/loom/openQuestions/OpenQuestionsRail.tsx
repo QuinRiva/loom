@@ -5,17 +5,27 @@
  */
 import type { RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { ChevronDownIcon, ChevronUpIcon, MessageCircleQuestionIcon, XIcon } from "lucide-react";
-import { useEffect, useEffectEvent, useState } from "react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  MessageCircleQuestionIcon,
+  XIcon,
+} from "lucide-react";
+import { use, useEffect, useEffectEvent, useState } from "react";
 import { create } from "zustand";
 
 import ChatMarkdown from "../../components/ChatMarkdown";
+import { BackgroundThreadContext } from "../../components/chat/backgroundThread";
 import { ComposerBanner } from "../../components/chat/ComposerBanner";
 import { Button } from "../../components/ui/button";
 import { CheckboxMark } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
 import { Kbd } from "../../components/ui/kbd";
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { isEditableFocused } from "../../lib/editableFocus";
+import { useOwnerWindow } from "../../lib/ownerWindow";
+import { isInSideChatPane } from "../../lib/sideChatPane";
 import { cn } from "../../lib/utils";
 import {
   buildPendingUserInputAnswers,
@@ -248,28 +258,33 @@ function ExpandedQuestion({
     if (answers !== null) void onAnswer(answers);
   };
   const selectFromDigit = useEffectEvent(toggle);
-  // Digits select and never submit; typing in a field or the composer is left alone.
+  const ownerDocument = useOwnerWindow().document;
+  const listens = !use(BackgroundThreadContext) && !disabled && question !== null;
+  // Bare digits select and never submit, on upstream's question panel's terms: never from a text
+  // field, the side chat, a dialog or menu, nor while that panel is up and takes the digits itself.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a document keydown listener, held while this question is expanded
   useEffect(() => {
-    if (question === null) return;
+    if (!listens || question === null) return;
     const handler = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target;
+      if (isInSideChatPane(target) || isEditableFocused(target)) return;
       if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
+        ownerDocument.querySelector("[data-pending-user-input-options]") !== null ||
         (target instanceof HTMLElement &&
-          target.closest('[contenteditable]:not([contenteditable="false"])'))
+          target.closest(
+            '[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
+          ))
       )
         return;
       const option = question.options[Number.parseInt(event.key, 10) - 1];
       if (option === undefined) return;
       event.preventDefault();
-      selectFromDigit(option.value ?? option.label);
+      if (!event.repeat) selectFromDigit(option.value ?? option.label);
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [question]);
+    ownerDocument.addEventListener("keydown", handler);
+    return () => ownerDocument.removeEventListener("keydown", handler);
+  }, [listens, question, ownerDocument]);
   if (question === null) return null;
 
   return (
@@ -307,7 +322,8 @@ function ExpandedQuestion({
             className="pt-1.5 text-foreground/85"
             lineBreaks
           />
-          <div className="-ms-2 mt-1.5 sm:-ms-1.5">
+          {/* Drawn as upstream's question panel draws its options: rows led by their number key. */}
+          <div className="mt-1.5 flex min-w-0 flex-col rounded-lg border border-border bg-background p-1">
             {question.options.map((option, index) => {
               const value = option.value ?? option.label;
               const selected =
@@ -321,28 +337,24 @@ function ExpandedQuestion({
                   disabled={disabled}
                   onClick={() => toggle(value)}
                   className={cn(
-                    "flex w-full items-start gap-2.5 rounded-md py-1.5 ps-2 text-start outline-none transition-colors focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/25 sm:ps-1.5",
-                    selected ? "text-foreground" : "text-foreground/70 hover:bg-muted/30",
+                    "flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-start outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/25",
+                    selected
+                      ? "bg-foreground/5 text-foreground"
+                      : "text-foreground/85 hover:bg-muted/30",
                     disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
                   )}
                 >
-                  <span className="flex h-5 shrink-0 items-center">
-                    {question.multiSelect ? (
-                      <CheckboxMark checked={selected} />
-                    ) : (
-                      <OptionRadio checked={selected} />
-                    )}
-                  </span>
+                  {index < 9 ? (
+                    <span className="flex h-5 min-w-5 shrink-0 items-center justify-center">
+                      <Kbd>{index + 1}</Kbd>
+                    </span>
+                  ) : null}
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-sm font-medium">
                       {isRecommended ? recommended : option.label}
-                      {isRecommended && !request.blocking ? (
+                      {isRecommended ? (
                         <span className="ms-2 text-2xs font-normal text-muted-foreground">
-                          proceeding on this
-                        </span>
-                      ) : isRecommended ? (
-                        <span className="ms-2 text-2xs font-normal text-muted-foreground">
-                          recommended
+                          {request.blocking ? "recommended" : "proceeding on this"}
                         </span>
                       ) : null}
                     </span>
@@ -350,11 +362,13 @@ function ExpandedQuestion({
                       <span className="text-2xs text-secondary-label">{option.description}</span>
                     ) : null}
                   </span>
-                  {index < 9 ? (
-                    <span className="flex h-5 w-7 shrink-0 items-center justify-center sm:w-6">
-                      <Kbd>{index + 1}</Kbd>
-                    </span>
-                  ) : null}
+                  <span className="pointer-events-none flex h-5 shrink-0 items-center">
+                    {question.multiSelect ? (
+                      <CheckboxMark checked={selected} variant="contrast" />
+                    ) : selected ? (
+                      <CheckIcon aria-hidden className="size-3.5" />
+                    ) : null}
+                  </span>
                 </button>
               );
             })}
@@ -416,24 +430,5 @@ function ExpandedQuestion({
         </ComposerBanner.Body>
       </ComposerBanner.Scroll>
     </div>
-  );
-}
-
-// Drawn with ui/radio-group's look instead of using its Radio: Radio only checks inside a
-// RadioGroup, whose arrow keys select options and would trip the single-select auto-advance.
-// Upstream's question panel no longer draws one, so the rail keeps its own.
-function OptionRadio({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "relative inline-flex size-4.5 shrink-0 items-center justify-center rounded-full border border-foreground/55 bg-background not-dark:bg-clip-padding sm:size-4 dark:bg-input/32",
-        checked ? "shadow-none" : "shadow-xs/5",
-      )}
-    >
-      {checked ? (
-        <span className="-inset-px absolute flex items-center justify-center rounded-full bg-primary before:size-2 before:rounded-full before:bg-primary-foreground sm:before:size-1.5" />
-      ) : null}
-    </span>
   );
 }
