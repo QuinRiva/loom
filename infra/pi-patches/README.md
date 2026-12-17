@@ -91,13 +91,13 @@ for this copy it runs unmodified. Running pi processes keep the old code;
 nothing needs killing.
 
 0001/0002 were authored against pi **0.82.1** and 0003/0004 against **1.1.0**; all
-four diffs apply to **1.6.1**
+four diffs apply to **1.10.0**
 (the currently bundled pin). If a patch stops applying cleanly, upstream has
 moved: re-derive it against the new dist rather than force-applying.
 
 While the global install lags the bundled pin, `apply.sh` results on it say
 nothing about the bundled copy, and an older global pi may lack the RPC half
-of 0001 — harmless, since only Loom's server sends `cwdOverride`, and it spawns
+of 0001 — harmless, since only Loom's server ever sent `cwdOverride` (it no longer does; see 0001), and it spawns
 the bundled copy.
 
 ## Re-deriving after a pi version bump
@@ -170,11 +170,22 @@ a cwd, and the contract test against the stock 1.6.1 bundle fails the same
 byte-identical and `_refreshFinalizedContext` unchanged; the 0004 harness on the 1.6.1 bundle
 with only 0004 reverted → repro no ping, `REPRO=off` one ping at +54.0.
 
+**1.10.0 outcomes** (1.7.0–1.9.1 skipped). All four still needed. 0002:
+`auth-storage.js` byte-identical to 1.6.1. 0001: stock `args.js` has no
+`--cwd`, `rpc-mode.js` is byte-identical to 1.6.1, and the contract test
+against the stock 1.10.0 bundle fails the same 7 of 9. 0003: `cache-warmer.js`
+byte-identical to 1.6.1. 0004: `cacheContextIsCurrent` still compares by
+identity and `_refreshFinalizedContext` is unchanged; the 0004 harness on the
+1.10.0 bundle with only 0004 reverted → repro no ping, `REPRO=off` one ping
+at +54.0.
+
 ### 1. Move the version pins
 
 Both places matter:
 
-- `pnpm-workspace.yaml` → `catalog` — the exact pin (no caret).
+- `pnpm-workspace.yaml` → `catalog` — the exact pin (no caret), and the
+  `@earendil-works/pi-ai` pin beside it at the same version (apps/server prices
+  script usage through it).
 - `pnpm-workspace.yaml` → `patchedDependencies` — the version-scoped patch key.
   Remove the old entry; never leave both versions registered.
 
@@ -206,10 +217,12 @@ pnpm patch-commit /tmp/pi-patch-<newVersion>      # writes patches/… and regis
 pnpm install                                      # confirm every patch lands in the resolved copy
 ```
 
-`pnpm patch-commit` rewrites the `patchedDependencies` entry with single quotes
-and drops it above the `# loom:` comment — put the comment back on top and
-requote. It also re-spaces the `supportedArchitectures` arrays (`[ current, x64 ]`);
-restore those, then `vp fmt pnpm-workspace.yaml`.
+`pnpm patch-commit` moves the `patchedDependencies` entry away from its
+`# loom:` comment (pnpm 12 appends it to the end of the block; older pnpm put it
+above the comment in single quotes and re-spaced the `supportedArchitectures`
+arrays): put it back under the comment, check `git diff pnpm-workspace.yaml`
+shows only the pin and key changes, then `vp fmt pnpm-workspace.yaml`.
+`patch-commit` does not delete the old version's `patches/…patch`; `git rm` it.
 
 **Adding a patch without a version bump** is the same flow minus the pin
 moves: `pnpm patch … --ignore-existing --edit-dir <dir>` gives a pristine copy
@@ -305,7 +318,12 @@ resume with `--session`: it starts pi fresh and sends `switch_session
 { sessionPath }`, and pi builds the resumed runtime in the session's _recorded_
 cwd — so a reaped worktree fails the resume, and a recorded cwd that still
 exists but differs from the thread's runs the thread's tools in the wrong
-place. The runtime host already accepts `switchSession(path, { cwdOverride })`
+place. (Since upstream pull 16 the adapter no longer sends `cwdOverride`: when
+the recorded cwd differs from the thread's, it forks the session into the
+thread's cwd with CLI `--fork` (`sessionFileInCwd` in
+`packages/provider-pi/src/server/adapter.ts`), and nothing in Loom passes
+`--cwd` either. Both halves are kept until retiring 0001 is decided on its
+own.) The runtime host already accepts `switchSession(path, { cwdOverride })`
 (`core/agent-session-runtime.js` → `SessionManager.open(path, undefined,
 cwdOverride)`); only the RPC command handler never passed it. The patch adds an
 optional `cwdOverride` field to the `switch_session` command
@@ -386,6 +404,16 @@ lost its `rebindSession()` trailing context (re-derived; the edit is the same
 one line); `main.js` hunks moved 6–12 lines. `main()` and the RPC loop are in
 `chunk-ORY5MLDF.js`, auth storage in `chunk-DPMEYYP2.js`; all nine anchors
 matched first try, contract test 9 of 9.
+1.10.0 drift: the `--session-dir` help line gained "(overrides … and the
+sessionDir setting)" and an `--agent-dir` line follows it, so the readable
+`--cwd` help hunk was re-derived and the bundle anchor now allows trailing
+text on that line; `main.js` gained imports, so its `node:fs` import hunk was
+re-derived. Since 1.8.0, `SessionManager.open(path)` without a session dir
+puts new sessions (`/new`, `/fork`, `/clone`) in the default directory of the
+session's cwd, which is the override when one is given, and RPC
+`switch_session` now passes the current custom session dir through. `main()`
+and the RPC loop are in `chunk-A6IMDCBN.js`, auth storage in
+`chunk-SZMATOSV.js`; all nine anchors matched, contract test 9 of 9.
 
 ## 0002 — atomic `auth.json` write
 
@@ -451,6 +479,9 @@ good and zero of everything else per reader.
 1.6.1: the stored diff applied at zero offset (unchanged); auth chunk
 `chunk-DPMEYYP2.js`; the harness against the resolved 1.6.1 copy read ~10.1 k
 good and zero of everything else per reader.
+1.10.0: the stored diff applied at zero offset (unchanged); auth chunk
+`chunk-SZMATOSV.js`; the harness against the resolved 1.10.0 copy read ~9.6–9.9 k
+good and zero of everything else per reader.
 
 ## 0003 — configurable idle cache-warming horizon (`PI_CACHE_WARMING_IDLE_MAX_MS`)
 
@@ -477,7 +508,7 @@ economics gate does too, except that Loom's extension (`cacheWarmingGate`)
 answers `warm` to a 1-hour root's idle decision: pi prices a miss at the
 5-minute write rate, which would skip the ~54-minute ping for most contexts.
 
-**How the horizon counts, in pi 1.1.0–1.6.1** (`dist/core/cache-warmer.js`; 1.5.1 moved the constants and delay helper into pi-ai unchanged):
+**How the horizon counts, in pi 1.1.0–1.10.0** (`dist/core/cache-warmer.js`; 1.5.1 moved the constants and delay helper into pi-ai unchanged):
 
 - Idle age is measured from `run.startedAt`, the moment the **last real
   session request was dispatched** (`CacheWarmer.start`, called from the
@@ -514,8 +545,8 @@ the turn settles reads `Inactive (30-minute idle safety limit reached)` unset
 and `Decision in 54m (… -> warm)` with `5400000`.
 
 Files: `dist/core/cache-warmer.js` (plus the bundle: three anchors in the CLI
-chunk, `chunk-ORY5MLDF.js` on 1.6.1 — each idle-deadline read once, the stop
-reason twice — and the `__loomIdleWarmingMaxMs` header). On 1.3.0, 1.5.1 and 1.6.1 the
+chunk, `chunk-A6IMDCBN.js` on 1.10.0 — each idle-deadline read once, the stop
+reason twice — and the `__loomIdleWarmingMaxMs` header). On 1.3.0 through 1.10.0 the
 0004 harness's `REPRO=off` run doubles as the 0003 check: one ping at +54.0
 with `5400000` on the patched bundle, none on stock.
 Upstreamable as a setting rather than an env var.
@@ -549,15 +580,18 @@ prefix, a different model — still fails the check.
 **Free check** (`/home/Carl/scratch/prompt-cache-idle-gap/pi-0004-harness/`:
 the 0003 harness plus `repro.ts`, an empty `turn_end` handler and one custom
 message per turn; `PI_ROOT=<pi root> node run.mjs <label> [compactAtMin]`).
+For the "without 0004" run, copy the resolved package and replace the copy's
+`node_modules` with a symlink to the `.pnpm/<package>/node_modules` directory
+it came from; otherwise extensions fail to load with `Cannot find module 'jiti'`.
 1-hour fake provider, `PI_CACHE_WARMING_IDLE_MAX_MS=5400000`, 100 idle virtual
 minutes. On 1.1.0: without 0004, repro → no ping (control with `REPRO=off` →
 one ping at +54.0); with 0004, repro → one ping at +54.0 and a `cache_warm`
 entry; with 0004 and a compaction at +20 (`AGENT_DIR=agentdir-compact`) → no
-ping. 1.3.0, 1.5.1 and 1.6.1 reproduce all four results (the "without 0004" runs on
+ping. 1.3.0, 1.5.1, 1.6.1 and 1.10.0 reproduce all four results (the "without 0004" runs on
 the patched bundle with only the 0004 anchor reverted).
 
 Files: `dist/core/sdk.js` (plus the bundle: one anchor in the CLI chunk,
-`chunk-ORY5MLDF.js` on 1.6.1, and the `__loomSameRequestMessage` header).
+`chunk-A6IMDCBN.js` on 1.10.0, and the `__loomSameRequestMessage` header).
 Upstream issue drafted at `/home/Carl/scratch/prompt-cache-idle-gap/pi-upstream-issue.md`.
 
 > Note: `pnpm patch` byte-compares the whole package, so
