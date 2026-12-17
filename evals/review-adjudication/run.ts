@@ -1,8 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off
 // A plain async script with one HTTP call shape; Effect adds nothing here.
-// @effect-diagnostics globalFetch:off
-// @effect-diagnostics globalTimers:off
-// @effect-diagnostics globalConsole:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch, effecttsgo/global-timers, effecttsgo/global-console -- eval script, not server code
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
