@@ -1,0 +1,407 @@
+---
+kicker: "Post-deploy recap · cadence pull 19 · merged as 239de67 (PR #718) · deployed 15 Dec 2026, 20:46 AEDT · read back 16 Dec, 09:00 to 09:30 · your answers of 16 Dec added as §7"
+reader:
+  who: Carl, Loom's maintainer, the morning after he deployed pull 19 and installed the rebuilt phone app; deciding what is left for him and whether anything the pull left behind was lost
+  knows: Loom and upstream T3 Code as a user, that the pull merged and that he deployed it, his own rulings of 14 Dec, that he has a list of PRs waiting on his merge; none of the runbook's 45 leftovers by number, none of the morning's check reports, not that the two earlier post-deploy recaps are still open
+  after_first_screen: the deploy did what was predicted and nothing is broken; the slow start he had a lock file deleted for is gone; the phone app he installed kept its pairing but nobody has checked its screens for three pulls, so ten minutes on the phone is the one act left; five small calls each carry a recommendation and change nothing until he answers; every leftover has an outcome
+manager_sessions:
+  - id: 01a27bb9-5e27-77f6-95a4-947043e76058
+    name: Pull 19 post-deploy
+    role: recap
+    authored_at: 2026-12-15T22:33:56.423Z
+---
+
+# Pull 19's deploy went as predicted and nothing is broken. What is left for you is ten minutes on the phone and five small calls
+
+The deploy at 20:46 on 15 Dec did what the runbook said it would. The old server handed over and the new one was listening **52 seconds** later, against a budget of 30 to 60 and a limit of 240. Clients had no server for **27 seconds** of that. The live database sits at upstream migration **137** and Loom migration **1077**. The 25-second pause at every server start, reading `PATH` from your login shell, **is gone**: that is the wait you had a stale lock file deleted for on 14 Dec.
+
+Threads launched since the switch carry their role, their skills and Loom's idle times. Your phone downloaded the rebuilt app at 21:59 and reconnected on its existing pairing a minute later.
+
+The pull recorded **45 leftovers**. **8 are done** and **2 are moot**. **3 are dropped** because they cannot happen or touch only old state. **5 are small agent work**, on one new issue. **4 wait on a later event** and each has a place on the board. **3 matter only if you turn a feature on.** **13 I recommend leaving as they are.** The other **7 need you**: the phone list and the four checks beside it, four of the five calls below, and your merge list. Three PRs on that list now conflict with `main`.
+
+<Stats
+  items={[
+    { value: "52 s", label: "Old server's hand-off to new one listening", tone: "success", detail: "Budget 30 to 60 s; limit 240 s. Clients had no server for 27 s of it." },
+    { value: "137 / 1077", label: "Upstream and Loom migration ledgers", tone: "success", detail: "Four upstream migrations, no Loom migration, the three unused indexes gone." },
+    { value: "0", label: "Timeouts reading PATH at start", tone: "success", detail: "The 9 Dec start logged three, costing 25 s. The lock file has not come back." },
+    { value: "12.5 s", label: "The four upstream migrations", tone: "warning", detail: "Estimated 1 to 6 s. Inside every limit; the next pull's estimate is corrected (§5)." },
+    { value: "0 of 17", label: "Phone checks run", tone: "risk", detail: "True since pull 16. The rebuilt app is installed; §2 has what to tap." },
+  ]}
+/>
+
+<Callout tone="decision" title="What needs you, in order" focus>
+1. **Walk the phone list** in §2, about ten minutes. Pulls 17, 18 and 19 all changed the phone app and none of it has been checked on a phone.
+2. **Five small calls** in §2, each with a recommendation. Ship the finished “pi reads Settings → Tools” build. Leave a proposed sentence out of `AGENTS.md`. Close two October PRs. Delete two failed release folders. Merge the two earlier post-deploy recaps that still wait on you.
+3. **Three PRs on your merge list now conflict with `main`** (#698, #705, #708). The thread that holds your merge list has been told what the pull changed for each (§4). Nothing new is asked of you here: they wait on your merge, as before.
+
+<Badge tone="success">deploy as predicted</Badge> <Badge tone="success">slow start gone</Badge> <Badge tone="success">pi launches unchanged</Badge> <Badge tone="risk">phone checks not run</Badge> <Badge tone="success">no leftover lost</Badge>
+</Callout>
+
+A row in §3 left unanswered takes its recommendation; the five calls change nothing until you answer them. The deploy was read back from the live cockpit on 16 Dec between 09:00 and 09:30, read-only; §1 is that reading. The leftovers are the 45 rows of `docs/upstream-sync/44-cadence-pull-19-20261214/follow-ups.md`. Times are AEDT.
+
+## 1. What the deploy did, against what was predicted
+
+<Table
+  density="compact"
+  columns={["What", "Predicted", "Read back", ""]}
+  rows={[
+    ["Handover to the new server", "30 to 60 s; limit 240 s", "**51.8 s** from “handing off” (20:49:49) to `Listening on` (20:50:41)", { badge: { label: "as predicted", tone: "success" } }],
+    { tone: "warning", cells: ["What clients saw", "No separate figure; about 10.5 s at pull 18", "About **27 s** with no server, 20:50:14 to 20:50:41. The old server kept answering for the first 25 s after the hand-off began, then did not exit when told to stop and was killed 4.5 s later; then the new server's boot and the migrations", { badge: { label: "longer", tone: "warning" } }] },
+    { tone: "warning", cells: ["Upstream migrations 134 to 137", "1 to 6 s", "**12.5 s**. The first, which rewrites search text on messages holding a link, took 8.3 s; the third, which drops three unused indexes, took 4.2 s. No Loom migration ran", { badge: { label: "longer", tone: "warning" } }] },
+    ["The migration ledgers", "137 upstream, 1077 Loom", "**137** and **1077**; the three dropped indexes are gone", { badge: { label: "pass", tone: "success" } }],
+    ["The slow start", "About 25 s at every start, reading `PATH` from your login shell, unless deleting the stale lock file on 14 Dec cured it", "**Cured.** No “Failed to read PATH” line at this start; the 9 Dec start had three. The login shell now answers in 1.6 s and the lock file has not come back", { badge: { label: "better", tone: "success" } }],
+    ["Node", "26.14.0 already active; the deploy has nothing to do", "The install ran on pnpm 12.26.0. The server, its runner and the Slack bridge all run Node 26.14.0", { badge: { label: "pass", tone: "success" } }],
+    ["Install and build", "64 s and 36 s, as timed before the merge", "Install **49 s**, build **76 s**. The build was slower because the machine was busy (load average 10)", { badge: { label: "as predicted", tone: "success" } }],
+    ["Pi threads", "Launched with their role, skills and Loom's idle times, as before the pull", "Threads launched after the switch carry their role text and skill list. The two long-lived roots still had their pi process 57 minutes after their last turn; the six ordinary threads had been released", { badge: { label: "pass", tone: "success" } }],
+    ["A background job that ends after its agent's turn", "One row in the thread, no second row with the log tail", "Run in the post-deploy session's own thread at 09:27 on 16 Dec: one row, “Background job finished (exit 0): …”, the agent woke, no log-tail row", { badge: { label: "pass", tone: "success" } }],
+    ["`keybindings.json`", "107 rules become 110: three changes and nothing else", "**110** rules, changed once at 20:50. Escape → stop a running turn is there with upstream's condition, so you have not switched it off. Loom's tab shortcuts still sit above upstream's terminal ones", { badge: { label: "pass", tone: "success" } }],
+    ["Slack bridge", "Restarts by itself", "Running again 11 s after the new server listened, connected to Loom and Slack", { badge: { label: "as predicted", tone: "success" } }],
+    ["Phone app build", "Full rebuild, 10 to 16 min", "Built in **14 min 51 s**, all six post-build checks passed, published at 21:11", { badge: { label: "as predicted", tone: "success" } }],
+    ["Phone pairing", "The phone's session expires by itself on 15 Dec, so it must pair again", "You paired the app again at 17:26, before the deploy: its previous session had run out on 9 Dec. It downloaded the new build at 21:59 and reconnected a minute later on the same pairing. The session from this pairing moved its expiry forward when the app refreshed its sign-in; the one that expired on 15 Dec was the phone's browser session", { badge: { label: "better", tone: "success" } }],
+    ["The download link's token", "Logged as `REDACTED`, readable only while the download is in the trace file", "Read in time: the download's log line shows `REDACTED` in place of the token. This closes a check open since pull 16", { badge: { label: "pass", tone: "success" } }],
+    ["What rides along", "Nothing but the pull", "`main`, the release and the `cockpit-live` branch your home Loom follows are all `239de67`", { badge: { label: "as predicted", tone: "success" } }],
+    ["Disk", "Root disk 44 GB free on 14 Dec", "Root disk **257 GB free** (83% of 1.5 TB; it was enlarged). `/mnt/fast` 75 GB free. Room for many more releases", { badge: { label: "pass", tone: "success" } }],
+    ["Service launcher", "Still the process the 1 Dec reboot started; no restart owed", "It is, and it carried this switch. It still runs the old Node and pull 16's launcher code until the next restart or reboot", { badge: { label: "note", tone: "info" } }],
+    ["The first Loom migration after the pull", "The first live test of Loom's migrations running behind upstream's new history check", "Not yet: no deploy has carried one. PRs #701, #708 and #716 each bring one", { badge: { label: "not seen yet", tone: "neutral" } }],
+    ["A message sent into a running turn during the switch", "Answered once, nothing left queued", "Nobody sent one during this switch either", { badge: { label: "not seen yet", tone: "neutral" } }],
+  ]}
+/>
+
+**The migrations took twice the top of their estimate.** The estimate timed only the first one on the live file (5.8 s cold; it took 8.3 s). The third, which drops three indexes, took 0.1 s on a 1.8 GB slice of the database and 4.2 s on the 7 GB live file. Clients waited 27 seconds in all, so nothing needs doing beyond a better estimate next time.
+
+**The handover is no longer padded by the slow start, and still took 52 seconds.** The new server did not start until 31 seconds after the hand-off began; the old one kept answering for 25 of them. That wait was 24 seconds on 8 Dec and 28 on 9 Dec, and it is now the largest share.
+
+Part of it is the launcher copying the database for a roll-back. The copy finished 17 seconds after the hand-off, against 5 on 8 Dec and 11 on 9 Dec. The old server was then killed when it had not stopped 4.5 seconds after being told to; neither earlier switch needed that.
+
+## 2. What needs you
+
+<Card
+  id="phone"
+  eyebrow="ACT · YOUR PHONE"
+  heading="Three pulls of phone changes have not been seen on a phone. Will you walk this list on the app you installed last night?"
+  tone="risk"
+  badge="ONLY YOU CAN RUN THIS"
+  meta={["leftover rows 1, 9 and 42", "about ten minutes", "#721"]}
+>
+  This machine has no phone or emulator, so the phone changes of pulls 17, 18 and 19 rest on type checks and unit tests. The server's records show the rebuilt app connected and opened a thread; they cannot show what a screen looked like, and no message has been sent from it yet.
+
+  <Checklist
+    items={[
+      { id: "p-01", label: "Send a short message from the phone; it is answered once" },
+      { id: "p-02", label: "A thread with a Loom flag (a child awaiting acceptance, a root needing guidance) shows its Loom label and is not on the Working shelf" },
+      { id: "p-03", label: "A workstream root's row shows the sub-thread count and goal-tasks pill before the pull request item, lined up with the title" },
+      { id: "p-04", label: "Long-press a workstream root: More ▸ Organize has no “Move to project”; a thread with no sub-threads has it" },
+      { id: "p-05", label: "A full swipe settles and a short swipe snoozes; Settings → Thread rows changes them" },
+      { id: "p-06", label: "Tap a thread's title: Snooze, Settle and Wake work, and the workstream breadcrumb stays under the bar, also while the custom snooze sheet is open" },
+      { id: "p-07", label: "A waiting question: the card leads with the question, shows “Asked N ago” at its top, collapses to an “N questions” chip and expands again" },
+      { id: "p-08", label: "On a workstream root, open Agents: its sub-threads are listed. With the phone unfolded or on a tablet, note whether opening one replaces the root or opens beside it", note: "Not a pass or fail. By the code it opens beside the root. If you would rather it replaced the root, say so here and it becomes a few lines of work" },
+      { id: "p-09", label: "Search: excerpts show their labels and the “Sub-thread:” line; the palette's project chip narrows threads; the sub-thread and archived chips narrow Home search, and clearing the field resets them" },
+      { id: "p-10", label: "Usage: the used/left choice flips the bars; a failing-login banner, if one shows, sits above the limits" },
+      { id: "p-11", label: "Composer: the mic sits beside send and turns into Stop while recording; Settings → Voice → Enable dictation is on; a dictated message transcribes" },
+      { id: "p-12", label: "Open a Markdown file: it opens rendered; the quote-selected-lines bar appears only after View source" },
+      { id: "p-13", label: "A message sent from the web with a quoted excerpt shows its excerpt card on the phone" },
+      { id: "p-14", label: "Settings → Labs: the “Labs features are not stable” screen shows once, then the Labs list as before; the Linked environments switch is gone" },
+      { id: "p-15", label: "In a running turn, the stop action works" },
+      { id: "p-16", label: "From pull 18, still unrun: select two finished roots and Settle settles both; a child's non-blocking question appears in the workstream view without a pull to refresh; unfolded, the workstream pane covers the list, the compose button floats over it and Back closes it" },
+      { id: "p-17", label: "From pull 17, still unrun: a relative file link to a file not at the workspace root opens; hand-back cards render with no “N changed files” card; an .mdx attachment and the palette's fold row look right" },
+    ]}
+  />
+
+  Four more that only you can see, whenever each comes up. None is urgent.
+
+  <Checklist
+    items={[
+      { id: "e-01", label: "On the web, open an idle thread's menu and choose “Continue on another machine…”: does the dialog list your linked machine?", note: "If it does, you have two ways to move work there: this one, and Loom's own goal hand-off. Say whether both should stay" },
+      { id: "e-02", label: "Merge on a real pull request from the app: the PR merges and the thread shows it" },
+      { id: "e-03", label: "On a Mac with the Usage page open: Cmd+Alt+3 and Cmd+Alt+4 switch the period", note: "They replace Cmd+Shift+3 and 4, which macOS takes for screenshots. On the Usage page they win over Loom's jump to tab 3 or 4, which stands under your keybinding ruling" },
+      { id: "e-04", label: "Only if you use thread pop-outs in the desktop app (Labs, off): one opens and closes without a crash", note: "A crash there was fixed in the pull and rests on its tests" },
+    ]}
+  />
+
+  **If nothing is done:** a phone screen broken by any of the three pulls shows up only when you run into it.
+
+  <ReviewChoice itemId="phone-run" label="Walked the phone list" placeholder="What you saw, or what failed…" />
+</Card>
+
+<Card
+  id="pi-tools"
+  eyebrow="CALL 1 · ROW 16 · #720"
+  heading="The build that makes pi threads use the servers on Settings → Tools is finished and was never shipped. Ship it?"
+  tone="warning"
+  badge="RECOMMENDED · ship it"
+  meta={["you asked for it at pull 18", "no PR yet", "one session to rebase"]}
+>
+  **Yes, or drop it; waiting is the costly answer.** It is built and reviewed, and it changes nothing you use today, because you have no server on that page. Each pull it waits makes the rebase larger: this pull alone put it about 2,040 commits further back.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["What you asked", "“I reckon we should make pi actually read it - that seems like the intended approch”", "Your pull 18 ruling on the Settings Tools page"],
+      ["What happens today", "A server you add on Settings → Tools reaches Claude and Codex threads. Pi threads ignore the page", "`main` at `239de67`"],
+      ["State of the build", "Finished on a branch that exists only on this machine, last commit 8 Dec. Its review came back clean. About 2,159 commits behind `main`", "The thread that built it, asked on 16 Dec"],
+      ["What it waits on", "Your “ship it”. You also asked on 8 Dec: “Can we also do some basic tests with opus 5.5 to ensure that we don't get regressions”", "The same thread"],
+      ["How many servers you have on that page", "None. The cockpit's `settings.json` holds no server of its own, so today the build would change nothing you use. A server added there would not reach a pi thread, so there has been no reason to add one", "The live settings, read 16 Dec"],
+    ]}
+  />
+
+  **The change if accepted:** the thread that built it rebases onto `main`, reruns its tests and the Opus 5.5 check you asked for, and opens the PR for your merge. One question rides with it. Upstream's new “turn off this server for this agent” button works for Claude and Codex only. I recommend pi does not honour it: the button lives on a sign-in notice that pi threads never show.
+
+  **If nothing is decided:** the branch waits, and the rebase grows at each pull. If you no longer want it, say “drop it” and the branch and #720 are closed.
+
+  <ReviewChoice itemId="pi-tools-ship" label="Ship the pi reads Settings → Tools build" placeholder="Ship it, drop it, or what to change first…" />
+</Card>
+
+<Card
+  id="ui-strings"
+  eyebrow="CALL 2 · ROW 21 · #597"
+  heading="`AGENTS.md` has no rule that Loom's own screens stay English. Does it need one?"
+  tone="neutral"
+  badge="RECOMMENDED · leave it out"
+  meta={["48 words proposed", "text agents read", "no agent has been seen getting it wrong"]}
+>
+  **No.** Your own rule for that file is that a prohibition earns its place only on an action agents were seen taking, and nobody has recorded an agent getting this wrong.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["The policy", "Loom's own screens stay English and are excluded from upstream's translation lint. Recorded as your ruling of 24 Nov", "Pull 16's decision log"],
+      ["What stops a mistake today", "The lint: a string written the wrong way fails `vp run check` before it can merge", "`vite.config.ts` on `main`"],
+      ["The other half of the proposed rule", "“Never run `i18n:generate`”. The check that used to tell agents to run it is switched off", "PR #673's description"],
+      ["Agents seen breaking the policy", "None recorded", "Issue #597 and PR #673 cite no case"],
+    ]}
+  />
+
+  The sentence proposed in PR #673, should you want it anyway:
+
+  > **UI strings.** Loom's own screens are English-only and excluded from the `t3code/no-untranslated-copy` lint (the `// loom:` block in `vite.config.ts`); a Loom string inside an upstream component is written in `` gt`…` `` like the strings around it. Never run `i18n:generate`: Loom's strings never enter upstream's catalogues.
+
+  PR #673 merged on 14 Dec without it, because the wording was left for you. That merge closed issue #597 by accident; it is open again for this one question.
+
+  **The change if accepted:** nothing is added and I close #597 with this reason. If you say “add it”, the sentence goes under “Fork-specific notes” as its own small PR.
+
+  **If nothing is decided:** nothing is added and #597 stays open.
+
+  <ReviewChoice itemId="ui-strings-rule" label="Leave the UI strings sentence out of AGENTS.md and close #597" placeholder="Leave it out, add it, or your wording…" />
+</Card>
+
+<Card
+  id="october-prs"
+  eyebrow="CALL 3 · ROW 20"
+  heading="Two October PRs that trim agent instructions no longer merge. Close them?"
+  tone="neutral"
+  badge="RECOMMENDED · close both"
+  meta={["#460 and #470", "seven weeks old", "both conflict with main"]}
+>
+  **Yes.** #460 moves mechanics out of `AGENTS.md` into the docs it links, and #470 trims duplicated and stale text from the roles and prompts. Both were last touched on 26 and 27 Oct, and the files they rewrite have changed many times since. If the trimming is still wanted it is quicker to redo from today's text than to rebase.
+
+  **The change if accepted:** I close both with a comment saying why. **If nothing is decided:** they stay open.
+
+  <ReviewChoice itemId="october-prs-close" label="Close #460 and #470" placeholder="Close, or keep one and why…" />
+</Card>
+
+<Card
+  id="failed-folders"
+  eyebrow="CALL 4 · ROW 13"
+  heading="Two failed release folders from October sit where no clean-up reaches them. Delete them?"
+  tone="neutral"
+  badge="RECOMMENDED · delete"
+  meta={["7.1 GB", "no longer urgent", "cannot be undone"]}
+>
+  **Yes, though it no longer matters much.** The two folders named `20261012-…-failed` in `~/loom-releases/releases/` are builds that failed on 12 Oct. They are not in the release list, so the deploy's clean-up never removes them. Together they hold 7.1 GB. The row was written when the root disk was 96% full; it now has 257 GB free.
+
+  **The change if accepted:** I delete the two folders. **If nothing is decided:** they stay; nothing reads them.
+
+  <ReviewChoice itemId="failed-folders-delete" label="Delete the two failed release folders" placeholder="Delete, or keep…" />
+</Card>
+
+<Card
+  id="old-recaps"
+  eyebrow="CALL 5 · NOT A LEFTOVER ROW"
+  heading="The post-deploy recaps for pulls 17 and 18 are still open PRs waiting on you. Merge both as they stand?"
+  tone="neutral"
+  badge="RECOMMENDED · merge both"
+  meta={["#641, open since 2 Dec", "#664, open since 8 Dec", "documents only"]}
+>
+  **Yes.** Everything they asked of you has since been answered elsewhere or is carried by this document.
+
+  <Table
+    density="compact"
+    columns={["Recap", "What it asked", "Where that stands"]}
+    rows={[
+      ["Pull 17, #641", "Should Loom's sidebar pills be their own items in the row editor?", "Built as PR #705, on your merge list"],
+      ["Pull 17, #641", "Should Delete also clear Loom's own records of a thread?", "Built as PR #708 from the brief you approved on 8 Dec, on your merge list"],
+      ["Pull 17, #641", "Do you accept the study's recommendation against moving workstreams onto upstream's durable workflows?", "Unanswered. It takes its recommendation: do not move"],
+      ["Pull 18, #664", "Walk the phone list", "Folded into the list above"],
+    ]}
+  />
+
+  **The change if accepted:** I merge #641 and #664 unchanged. This one merges on your “ship it” once your answers above are written into it.
+
+  **If nothing is decided:** three recap PRs stay open. You may prefer that a post-deploy recap merges by itself once it is filed, with your later answers going to the issues. Say so in the note and the procedure changes for the next pull.
+
+  <ReviewChoice itemId="old-recaps-merge" label="Merge the pull 17 and pull 18 recaps" placeholder="Merge both, or what you still want from them…" />
+</Card>
+
+## 3. Left as they are unless you say otherwise
+
+Nothing is filed for these. Comment on a row to overrule it and it becomes an issue.
+
+<Table
+  density="compact"
+  columns={["Leftover", "What it is", "", "Why"]}
+  rows={[
+    ["Row 11", "The pre-push check on a two-file change takes 1 min 45 s, where about a minute was hoped for. The full check takes 38 to 58 s, well under its two-minute bar", { badge: { label: "leave", tone: "neutral" } }, "It is upstream's own check, run once before a push. Most of the time is its unused-code scan"],
+    ["Row 18", "The two places you answer an agent's question look different: Loom's open-questions rail has round radio buttons, upstream's question panel has numbered rows", { badge: { label: "leave", tone: "neutral" } }, "Cosmetic. It becomes work the day it bothers you"],
+    ["Row 19", "In the Diff panel, upstream's new Quote button sits behind Loom's comment card: Comment first, then Quote", { badge: { label: "leave", tone: "neutral" } }, "Quoting diff lines is rare"],
+    ["Row 28", "Upstream now polls Git less often in idle folders; Loom's own poller does not", { badge: { label: "leave", tone: "neutral" } }, "Loom polls once per repository and only for folders a client has open, so idle polling is already small"],
+    ["Row 31", "About 40 older Loom test files are exempt from upstream's new ban on mocks", { badge: { label: "leave", tone: "neutral" } }, "The list shrinks as those files are touched. Nothing to schedule"],
+    ["Row 32", "Two rarely used server paths lost the upstream tests that covered them", { badge: { label: "leave", tone: "neutral" } }, "Your rule: tests only where change risk is high. Add one if a bug appears"],
+    ["Row 34", "The component preview page has no example of a real user message with its chips", { badge: { label: "leave", tone: "neutral" } }, "The existing examples cover the bubble and control notices; the live check covers the rest"],
+    ["Row 35", "Copying with Cmd+Shift+C on a folder tab outside the workspace gives the thread's link, not the folder's path. Quoting a line Loom shortened quotes the shortened text", { badge: { label: "leave", tone: "neutral" } }, "The first behaves as it did before the pull. The second needs a line over 10,000 characters, and the quote shows a visible “more characters” marker"],
+    ["Row 36", "Loom's “Goal ▸” entry is the only one with an icon in the sidebar row menu, which upstream made text-only", { badge: { label: "leave", tone: "neutral" } }, "One line to change if it looks out of place to you"],
+    ["Row 37", "Loom forces one version of the speech and search runtime library, because one server process can load only one", { badge: { label: "leave", tone: "neutral" } }, "It must stay until the library upstream depends on catches up. Each pull's first session meets the marked line"],
+    ["Row 41", "Three Loom phone modules could move into the shared client package", { badge: { label: "leave", tone: "neutral" } }, "No change in behaviour. Useful only when a port to upstream's second phone app is planned"],
+    ["Row 12", "A browser's sign-in to the cockpit lasts 30 days and is not renewed by use, so each browser pairs again every month. The phone app's new kind of session does renew", { badge: { label: "leave", tone: "neutral" } }, "It is how upstream ships it. It becomes work if the monthly pairing bothers you"],
+    ["Row 42", "With the phone unfolded or on a tablet, a sub-thread opened from a root's Agents view opens beside the root, where the web replaces it", { badge: { label: "leave", tone: "neutral" } }, "Until you have seen it. It is on the phone list above as a thing to note"],
+    ["Row 44", "Escape typed in the message box never stops a running turn, though upstream's new shortcut says it should. It stops one only when the cursor is outside every text field and nothing is open", { badge: { label: "leave", tone: "neutral" } }, "It is upstream's own fault and it errs on the safe side: the accidental stop cannot happen while you type. You took Escape as shipped on 14 Dec. To switch the shortcut off altogether, set the `when` of the Escape rule in `keybindings.json` to `\"false\"`"],
+    ["Rows 15, 17, 40 and part of 35", "Four that matter only if you turn something on: thread groups hide Loom's attention label on grouped rows; background compaction for pi; a speech model's memory if you dictate through the cockpit; commenting in a desktop pop-out window", { badge: { label: "only if", tone: "neutral" } }, "Thread groups and background compaction are off on the cockpit and no speech model has been downloaded. Pop-outs are set per device, which the server cannot show"],
+    ["Trace file, #612", "The server's trace file held 21 to 90 minutes on 15 and 16 Dec, against about 15 before the pull. Spans forwarded from browsers are 15% of it, down from 30%", { badge: { label: "leave open", tone: "neutral" } }, "The bar is met. Under heavy agent load it is still about 21 minutes, and PR #679 on your merge list is the fix for that"],
+    ["Pull 18's device check, #652", "What each of your devices showed on first open after pull 18", { badge: { label: "drop", tone: "neutral" } }, "Nothing reported in nine days on the web. The phone app was signed out from 9 to 15 Dec, so its half is the Labs line on the phone list"],
+  ]}
+/>
+
+## 4. The issues, and your merge list
+
+This session filed three issues, reopened one and commented on nine. None is a credential or security matter.
+
+<Table
+  density="compact"
+  columns={["Issue", "From", "What it is, as you would meet it", "Now"]}
+  rows={[
+    { tone: "warning", cells: ["#721 new", "Rows 1, 7, 9, 10", "The checks that wait on your phone, your eyes or a later event: the phone list, the first deploy that carries a Loom migration, pi's Fast mode if you ever try it", { badge: { label: "phone is yours, §2", tone: "warning" } }] },
+    ["#719 new", "Rows 25, 26, 30, 43, 45", "Five small faults. The one you could meet: stopping a workstream thread from the app does not tell its parent orchestrator that a person stepped in. It has been so since the 26 Oct pull, and Escape now stops turns too. The other four are a few lines each", { badge: { label: "ready for a coder", tone: "info" } }],
+    ["#720 new", "Row 16", "Pi threads ignore the servers on Settings → Tools; the build is finished and unshipped", { badge: { label: "your call, §2", tone: "warning" } }],
+    ["#597 reopened", "Row 21", "The English-only rule for Loom's screens is still missing from `AGENTS.md`", { badge: { label: "your call, §2", tone: "warning" } }],
+    ["#652 updated", "Pull 18's unread checks", "Pi's cache-warming counts per day pass. The phone list moved to #721. The launcher's next restart is still to come", { badge: { label: "open, waits on a restart", tone: "neutral" } }],
+    ["#613 updated", "Pull 16's unread checks", "The download token passes. One is left: a message sent into a running turn during a switch", { badge: { label: "open, waits on an event", tone: "neutral" } }],
+    ["#612 updated", "Row 5", "The trace file's figures after the pull (§3)", { badge: { label: "open, PR #679", tone: "info" } }],
+    ["#607 updated", "Row 23", "The standing check each pull makes on upstream's trial second phone app: the store build still uses the current app. Its last item, PR #698, now conflicts", { badge: { label: "open, standing", tone: "neutral" } }],
+    ["#635 and #636 updated", "Rows 22, 24", "What the pull changed under PRs #705 and #708", { badge: { label: "PRs on your merge list", tone: "info" } }],
+    ["#598, #601, #609", "Rows 3, 4, 24", "Already closed; each has a comment on what the pull changed", { badge: { label: "closed", tone: "success" } }],
+  ]}
+/>
+
+**Your merge list.** Row 22 named the PRs held outside the pull. Three now conflict with `main` and the others still merge cleanly. Their threads rebase when you say merge; a rebase done sooner would go stale again. I have told the thread that holds your merge list the following.
+
+<Table
+  density="compact"
+  columns={["PR", "What it does", "After the pull"]}
+  rows={[
+    ["#708", "Delete removes everything Loom and pi hold for a thread", { md: "**Conflicts.** Its migration must be renumbered above 1077, and its counts of what the one-off sweep will remove (99 threads on 8 Dec) need rerunning before you merge" }],
+    ["#705", "Sub-threads and Goal tasks become their own items in the row editor", { md: "**Conflicts.** Upstream reworked sidebar and phone rows this week. Its phone half has never been run on a device, and its thread holds three questions for you" }],
+    ["#698", "Retires a pi patch Loom no longer uses", { md: "**Conflicts.** No visible change either way" }],
+    ["#701 and #716", "Remove the “looks wedged” check; reword the blocked-child notice", "Merge cleanly. #716 is stacked on #700 and #701 and carries #701's migration 1078, so the two bring one Loom migration between them and nothing is renumbered if they merge in order"],
+  ]}
+/>
+
+The first of #701, #708 or #716 to be deployed is also the first live test of Loom's migrations running behind upstream's new history check (§1). A thread reads the ledger after that deploy; it is on #721.
+
+## 5. Corrections for the next pull
+
+These are written into the pull's `deploy.md`, which the next pull's first session starts from.
+
+- **Handover:** budget about 40 seconds plus the migrations' time, and nothing for the slow start.
+- **Migrations:** on the live database they took about four times what the slice measured, and the index drop forty times. Time them on the live file where possible, or budget at least four times the slice's figure.
+- **Two checks in the deploy notes were wrong.** One looked for a log file the release folder does not hold. One would have printed a row on a correct database, because its pattern also matched an index nothing drops.
+- **The phone app's session from the 15 Dec pairing renews itself,** so the pull's warning that the phone would need pairing again was about the browser session only. The app's earlier session did not renew and ran out on 9 Dec.
+- **Checks read from the server's trace file** must be read within about 20 minutes of their event.
+
+## 6. Every leftover, with its outcome
+
+<Details summary="All 45 follow-up rows">
+
+<Table
+  filterable
+  density="compact"
+  columns={["Row", "What it is", "Outcome", "Evidence or where it went"]}
+  rows={[
+    ["1", "Nothing in pulls 17, 18 or 19 has run on a phone", { badge: { label: "yours", tone: "warning" } }, "§2; #721. The server saw the rebuilt app connect and open a thread"],
+    ["2", "First boot rewrites your keybindings file", { badge: { label: "done", tone: "success" } }, "§1: 110 rules, the three predicted changes and nothing else"],
+    ["3", "Thread search is rebuilt after a database compaction", { badge: { label: "done", tone: "success" } }, "The line is on `main` inside upstream's new compaction block. No test guards it, so each pull's first review reads it"],
+    ["4", "Loom's collapsed question summary", { badge: { label: "done", tone: "success" } }, "PR #682 merged on 14 Dec; #601 closed"],
+    ["5", "How long the server's trace file holds", { badge: { label: "done", tone: "success" } }, "§3: 21 to 90 minutes, forwarded spans 15%. Figures on #612"],
+    ["6", "The service launcher still runs pull 16's code", { badge: { label: "check waiting", tone: "neutral" } }, "Waits on the next restart or reboot; #652"],
+    ["7", "The first Loom migration after the pull", { badge: { label: "check waiting", tone: "neutral" } }, "No deploy has carried one; #721"],
+    ["8", "An empty comment on a plan document may show as an empty file quote", { badge: { label: "dropped", tone: "neutral" } }, "It cannot be sent: the comment box refuses empty text. Run against the code, not the live app"],
+    ["9", "“Continue on another machine” may offer your linked machine", { badge: { label: "yours", tone: "warning" } }, "§2, the second list. The menu entry is on every idle thread; whether the dialog lists the machine only opening it shows"],
+    ["10", "Pi's new Fast option", { badge: { label: "check waiting", tone: "neutral" } }, "None of the 20 runs since the switch used it; #721, only if you try it"],
+    ["11", "How long Loom's one-pass check takes", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["12", "The phone's session expires by itself on 15 Dec", { badge: { label: "moot", tone: "neutral" } }, "§1: you had paired again before the deploy, and the new pairing renews itself. Its side question, the 30-day browser sign-in, is in §3"],
+    ["13", "Two failed release folders from October", { badge: { label: "yours", tone: "warning" } }, "§2, call 4"],
+    ["14", "Background-job endings show once in pi threads", { badge: { label: "done", tone: "success" } }, "Your ruling of 14 Dec, built in the pull. §1: seen live on 16 Dec"],
+    ["15", "Thread groups hide Loom's attention label", { badge: { label: "only if", tone: "neutral" } }, "§3: thread groups are off"],
+    ["16", "Pi reading the servers on Settings → Tools", { badge: { label: "yours", tone: "warning" } }, "§2, call 1; #720"],
+    ["17", "Upstream can compact a pi conversation in the background", { badge: { label: "only if", tone: "neutral" } }, "§3: off"],
+    ["18", "The two places you answer a question look different", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["19", "Upstream's Quote button sits behind Loom's comment card", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["20", "Two October PRs rewrite parts of `AGENTS.md` that have moved", { badge: { label: "yours", tone: "warning" } }, "§2, call 3"],
+    ["21", "`AGENTS.md` has no rule for Loom's English-only screens", { badge: { label: "yours", tone: "warning" } }, "§2, call 2; #597"],
+    ["22", "Open PRs held outside the merge need a rebase", { badge: { label: "yours", tone: "warning" } }, "§4, your merge list"],
+    ["23", "The standing check on upstream's second phone app needs a home if #607 closes", { badge: { label: "check waiting", tone: "neutral" } }, "#607 is still open and says where the check moves when its last PR lands"],
+    ["24", "Comment on the open issues this pull changes", { badge: { label: "done", tone: "success" } }, "§4"],
+    ["25", "Stopping a Loom thread from the app does not flag it for its parent", { badge: { label: "agent work", tone: "info" } }, "#719 item 1"],
+    ["26", "A steer upstream re-sends after a failed run loses Loom's fields", { badge: { label: "agent work", tone: "info" } }, "#719 item 2. Rare: an unread steer, then a failed run or a restart"],
+    ["27", "Loom's search misses a file name written as an escaped link label", { badge: { label: "moot", tone: "neutral" } }, "The premise was wrong: a test against the index found `posts.\\$postId.tsx` both as a phrase and as `postId`"],
+    ["28", "Idle worktrees could poll Git less often", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["29", "A test for thread links that end in a question mark", { badge: { label: "done", tone: "success" } }, "The case is on `main`"],
+    ["30", "Agent instructions give commands that now fail", { badge: { label: "agent work", tone: "info" } }, "#719 item 3: one line in the platform-update skill, two in `AGENTS.md`"],
+    ["31", "Older Loom tests exempt from the mock ban", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["32", "Two server paths lost upstream test cover", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["33", "Loom's 30-minute idle value restates upstream's", { badge: { label: "done", tone: "success" } }, "Decided in the pull: kept, because removing it changes what its test asserts"],
+    ["34", "No preview example of a real user message", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["35", "Three small panel gaps", { badge: { label: "left as is", tone: "neutral" } }, "§3; the pop-out one only if you use pop-outs"],
+    ["36", "Loom's Goal entry is the only one with an icon", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["37", "Loom forces one version of a runtime library", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["38", "The build tool hides token variables from cached tasks", { badge: { label: "dropped", tone: "neutral" } }, "No Loom task reads one"],
+    ["39", "A database from before pull 9 is refused at boot", { badge: { label: "dropped", tone: "neutral" } }, "Old state only, under your ruling on pull 15's leftovers"],
+    ["40", "A speech model's memory on the cockpit is an estimate", { badge: { label: "only if", tone: "neutral" } }, "§3: no speech model has been downloaded"],
+    ["41", "Three phone modules could move to the shared package", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["42", "Unfolded, a sub-thread opens beside its root", { badge: { label: "left as is", tone: "neutral" } }, "§3, and a line on the phone list"],
+    ["43", "Two upstream tests fail only on this machine", { badge: { label: "agent work", tone: "info" } }, "#719 item 5"],
+    ["44", "Escape typed in the message box never stops a running turn", { badge: { label: "left as is", tone: "neutral" } }, "§3"],
+    ["45", "Compact on a short pi thread shows a red failure row", { badge: { label: "agent work", tone: "info" } }, "#719 item 4. Cosmetic: pi only declined"],
+  ]}
+/>
+
+</Details>
+
+## 7. Your answers of 16 Dec, and what followed
+
+You answered five of the six cards and commented on nine other passages. Sections 1 to 6 are as you read them; this section records what you said and what was done about it.
+
+<Table
+  density="compact"
+  columns={["Where", "What you said", "What followed"]}
+  rows={[
+    ["The phone list", "“Let's make the changes that we need to make to the VM to install the android emulator to actually test these.  Then we can do a reboot.”", "A new goal, “Android emulator on the cockpit VM”. The machine has no hardware acceleration for an emulator today; switching it on is a setting changed while the machine is stopped, so the goal prepares everything first and hands you the restart as one act. The phone list stays on #721 for agents to run on the emulator"],
+    ["Call 1, pi reads Settings → Tools", "Discuss: “I'll check with the thread that built it directly - can you link me to that thread”", "Linked in the thread's reply. #720 stays open until you and that thread settle it"],
+    ["Call 2, the English-only sentence", "Accept", "Nothing added to `AGENTS.md`; #597 closed with the reason"],
+    ["Call 3, the two October PRs", "Accept: “Close them - but hand off to a new thread to evaluate if we should do these trims. I assume that there is *value* in trimming the agents.md, and  it seems that if the same behaviour if the same-ish behaviour can be achieved with a reduction to agents.md, then we should do it.”", "#460 and #470 closed. A new goal, “Agent-instruction trims re-evaluated from today's text”"],
+    ["Call 4, the failed release folders", "Accept", "Both deleted. Free space on the root disk went from 255 to 258 GB: less than the 7.1 GB they held, because most of their files were shared with other releases"],
+    ["Call 5, the two earlier recaps", "Accept", "Both are on `main`, unchanged. #664 merged from its own thread. #641's thread was archived, so its recap merged through a new PR, #724, and #641 was closed pointing there"],
+    ["Row 18, the two question surfaces", "“Should we just make them consistent - a number of differences like this are just me developing a semantically similar concept prior to upstream developing it, and having slight different approaches”", "Yes. Built in PR #725: the rail's options take upstream's numbered-row look"],
+    ["Row 19, Quote behind the comment card", "“Is there any reason not to just make them consistent?”", "None for the extra step. Loom's card stays, because it asks the thread that wrote a line, which upstream has no equivalent for. Built in PR #725: Quote is one click on the card"],
+    ["Row 28, Git polling in idle folders", "“Why not just change to be consistent? Is there any value in loom having a different approach?”", "There is value in half of it. Loom polls once per repository so that its many worktrees of one repository share one fetch; upstream polls each folder. What Loom lacks is upstream's slowing down when nothing changes. Built in PR #725: that back-off on Loom's poller"],
+    ["Row 31, the 40 test files exempt from the mock ban", "“I never *intentionally* wrote those test files - so we should consider whether those test files are actually valuable. I recall that in a recent video Theo discussed how there was a large number of pointless low value tests in T3 Code that he deleted - I suspect that probably applies to Loom too.”", "A new goal, “Loom test files audited for value”"],
+    ["Row 32, two paths that lost upstream's tests", "“Yes, these are exactly the sort of tests that *should* have been removed.”", "Stands as recommended: not replaced. Passed to the test audit as an example of your bar"],
+    ["Row 35, the folder tab's copy shortcut and quoting a shortened line", "“It probably doesn't matter either way - but are we deviating from upstream for a good reason?”", "Neither is Loom choosing differently from upstream. Both are Loom-only features, the folder tab and the shortening of very long lines, that upstream's new copy and quote actions do not know about. Left as they are"],
+    ["Row 36, the Goal entry's icon", "“Remove it”", "Built in PR #725. The icon is gone from the sidebar row menu; the same entry keeps its icon in the chat header's thread menu, where every item has one"],
+    ["Row 10, pi's Fast option", "“What's this?”", "A new choice upstream added to the model picker for pi threads on three models: the same model answering faster, at a higher price. Nobody has checked that your model hub passes the setting on. It matters only if you pick Fast"],
+    ["Not in the document", "“A big thing that I've noted, is that upstream implemented a \"ask in a sidechat\" - this seems to duplicate the fork to chat that I already have (at least the intent, if not the mechanism) - so we should assess deprecating my version”", "A new goal, “Upstream side chat versus Loom's fork-to-chat”. It assesses and recommends; nothing is removed before you rule"],
+  ]}
+/>
+
+These answers change the first screen's counts. Of the 13 rows recommended to be left as they are, four are now being changed (18, 19, 28 and 36). One has become its own goal (31).
+
