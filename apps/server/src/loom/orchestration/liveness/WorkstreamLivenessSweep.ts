@@ -479,7 +479,8 @@ const make = Effect.fn("WorkstreamLivenessSweep.make")(function* (
       shell.activeRunId !== null &&
       startedAtMs !== null &&
       now - startedAtMs >= thresholds.startupGraceMs;
-    if (!busy) {
+    // A call still being written reads as flat by construction, like one in flight.
+    if (!busy || heartbeat.writingToolCall(row.threadId)) {
       progressLoop.delete(row.threadId);
       return;
     }
