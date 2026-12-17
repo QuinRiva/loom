@@ -13,6 +13,7 @@ import {
   RuntimeRequestId,
   type ThreadId,
 } from "@t3tools/contracts";
+import { routineSpan } from "@t3tools/shared/observability";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -281,58 +282,58 @@ const closeAsk = Effect.fn("askUserQuestion.closeAsk")(function* (
 });
 
 /** One committed domain event's effect on `loom-ask:` requests and their waiters. */
-export const reactToAskEvent = Effect.fn("loom.askUserQuestion.react")(function* (
-  event: OrchestrationV2DomainEvent,
-) {
-  if (event.type === "runtime-request.updated") {
-    const request = event.payload;
-    if (request.status === "pending" || !request.id.startsWith(LOOM_ASK_REQUEST_PREFIX)) return;
-    const waiters = yield* LoomAskWaiters;
-    const waiter = waiters.get(request.id);
-    if (waiter !== undefined)
-      yield* waiters.settle(
-        request.id,
-        renderAskOutcome(request, waiter.questions, waiter.closing),
-      );
-    return;
-  }
-  // Rule 6: a human message written after a blocking question was asked settles it. An answer to
-  // another question (upstream's `async-answer:` message, stamped human-authored) is not one.
-  if (
-    event.type === "message.updated" &&
-    event.payload.role === "user" &&
-    event.payload.loom?.humanAuthored === true &&
-    !event.payload.id.startsWith("async-answer:")
-  ) {
-    const message = event.payload;
-    const { runtimeRequests } = yield* (yield* OrchestratorV2).getThreadRecords(event.threadId, [
-      "runtimeRequests",
-    ]);
-    const asked = runtimeRequests.find(
-      (request) =>
-        isWaitedAsk(request) &&
-        DateTime.toEpochMillis(request.createdAt) <= DateTime.toEpochMillis(message.createdAt),
-    );
-    if (asked !== undefined) yield* closeAsk(event.threadId, asked.id, "superseded");
-    return;
-  }
-  // The run that asked ended while its question stood (an interrupt, a dead pi).
-  if (event.type === "run.updated" && TERMINAL_RUN.has(event.payload.status)) {
-    const records = yield* (yield* OrchestratorV2).getThreadRecords(
-      event.threadId,
-      ["runtimeRequests", "turnItems"],
-      { turnItemTypes: ["user_input_request"], turnItemRunIds: [event.payload.id] },
-    );
-    for (const request of records.runtimeRequests.filter(isWaitedAsk)) {
-      if (
-        records.turnItems.some(
-          (item) => item.type === "user_input_request" && item.requestId === request.id,
-        )
-      )
-        yield* closeAsk(event.threadId, request.id, "run-ended");
+export const reactToAskEvent = Effect.fn("loom.askUserQuestion.react", { attributes: routineSpan })(
+  function* (event: OrchestrationV2DomainEvent) {
+    if (event.type === "runtime-request.updated") {
+      const request = event.payload;
+      if (request.status === "pending" || !request.id.startsWith(LOOM_ASK_REQUEST_PREFIX)) return;
+      const waiters = yield* LoomAskWaiters;
+      const waiter = waiters.get(request.id);
+      if (waiter !== undefined)
+        yield* waiters.settle(
+          request.id,
+          renderAskOutcome(request, waiter.questions, waiter.closing),
+        );
+      return;
     }
-  }
-});
+    // Rule 6: a human message written after a blocking question was asked settles it. An answer to
+    // another question (upstream's `async-answer:` message, stamped human-authored) is not one.
+    if (
+      event.type === "message.updated" &&
+      event.payload.role === "user" &&
+      event.payload.loom?.humanAuthored === true &&
+      !event.payload.id.startsWith("async-answer:")
+    ) {
+      const message = event.payload;
+      const { runtimeRequests } = yield* (yield* OrchestratorV2).getThreadRecords(event.threadId, [
+        "runtimeRequests",
+      ]);
+      const asked = runtimeRequests.find(
+        (request) =>
+          isWaitedAsk(request) &&
+          DateTime.toEpochMillis(request.createdAt) <= DateTime.toEpochMillis(message.createdAt),
+      );
+      if (asked !== undefined) yield* closeAsk(event.threadId, asked.id, "superseded");
+      return;
+    }
+    // The run that asked ended while its question stood (an interrupt, a dead pi).
+    if (event.type === "run.updated" && TERMINAL_RUN.has(event.payload.status)) {
+      const records = yield* (yield* OrchestratorV2).getThreadRecords(
+        event.threadId,
+        ["runtimeRequests", "turnItems"],
+        { turnItemTypes: ["user_input_request"], turnItemRunIds: [event.payload.id] },
+      );
+      for (const request of records.runtimeRequests.filter(isWaitedAsk)) {
+        if (
+          records.turnItems.some(
+            (item) => item.type === "user_input_request" && item.requestId === request.id,
+          )
+        )
+          yield* closeAsk(event.threadId, request.id, "run-ended");
+      }
+    }
+  },
+);
 
 /** Runs `reactToAskEvent` over the orchestrator's live tail after activation. */
 export const LoomAskReactorLive = Layer.effectDiscard(
