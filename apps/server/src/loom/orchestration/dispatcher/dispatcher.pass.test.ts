@@ -7,7 +7,14 @@
  */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { CommandId, EventId, MessageId, ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  EventId,
+  MessageId,
+  type OrchestrationV2DomainEvent,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
 import { dependenciesSatisfied } from "@t3tools/shared/workstreamStart.loom";
@@ -37,6 +44,7 @@ import {
   completeSeededRun,
   dispatch,
   LoomOrchestratorTestLayer,
+  seededRunIds,
   seedRunningRun,
   seedThread,
   spawnChild,
@@ -127,6 +135,38 @@ const submit = (threadId: ThreadId, outcome?: string, reportPath?: string) =>
     createdAt,
     reportPath: reportPath ?? `/reports/${threadId}-${submits}.md`,
     ...(outcome === undefined ? {} : { outcome }),
+  });
+
+/** A Pi tool call still running on the seeded run. */
+const runningToolCall = (threadId: ThreadId, toolName: string) =>
+  Effect.map(DateTime.now, (now) => {
+    const ids = seededRunIds(threadId);
+    return {
+      id: EventId.make(`event:running-tool:${threadId}`),
+      type: "turn-item.updated",
+      threadId,
+      runId: ids.runId,
+      occurredAt: now,
+      payload: {
+        id: TurnItemId.make(`turn-item:${threadId}:running-tool`),
+        threadId,
+        runId: ids.runId,
+        nodeId: ids.nodeId,
+        providerThreadId: ids.providerThreadId,
+        providerTurnId: ids.providerTurnId,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        status: "running",
+        title: toolName,
+        startedAt: now,
+        completedAt: null,
+        updatedAt: now,
+        type: "dynamic_tool",
+        toolName,
+        input: { timeout_s: 1800 },
+      },
+    } as unknown as OrchestrationV2DomainEvent;
   });
 
 it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
@@ -599,23 +639,23 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
       assert.equal((yield* row(c!)).updatedAt, before);
     }),
   );
-  it.effect("FYI digest: deferred while the parent runs, then ONE coalesced card, once", () =>
+  it.effect("FYI digest: ONE coalesced card steered into the busy parent, once (#570)", () =>
     Effect.gen(function* () {
       const [root, a, b] = ["digest-root", "digest-a", "digest-b"].map((id) => ThreadId.make(id));
       yield* seedThread({ threadId: root! });
       yield* spawnChild({ parentThreadId: root!, threadId: a!, graphKey: "a" });
       yield* spawnChild({ parentThreadId: root!, threadId: b!, graphKey: "b" });
-      yield* seedRunningRun({ threadId: root!, live: true });
+      const { runId } = yield* seedRunningRun({ threadId: root!, live: true });
+      yield* writeEvents([yield* runningToolCall(root!, "bash")]);
       yield* submit(a!, undefined, "/reports/digest-a.md");
       yield* submit(b!, undefined, "/reports/digest-b.md");
 
       yield* runPass;
-      assert.isEmpty(yield* withPayload(root!, "digest"));
-
-      yield* completeSeededRun({ threadId: root! });
-      yield* runPass;
       const [digest, ...rest] = yield* withPayload(root!, "digest");
       assert.isEmpty(rest);
+      // Steered into the running turn, whatever tool it is in, not queued behind it.
+      assert.equal(digest?.runId, runId);
+      assert.isEmpty((yield* projection(root!)).runs.filter((run) => run.status === "queued"));
       assert.equal(digest?.loom?.origin, "control_notice");
       assert.isDefined(digest?.notification);
       const items = digest!.loom!.controlPayload!.items;
@@ -637,7 +677,6 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
       const c = ThreadId.make("digest-c");
       yield* spawnChild({ parentThreadId: root!, threadId: c, graphKey: "c" });
       yield* submit(c);
-      yield* completeOpenRuns(root!);
       yield* runFreshPass;
       const later = (yield* withPayload(root!, "digest")).find((m) => m.id !== digest!.id);
       assert.deepEqual(
