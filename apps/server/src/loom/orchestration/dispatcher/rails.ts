@@ -87,7 +87,7 @@ const ATTENTION_NOTICE_REASONS = [
 ] as const satisfies ReadonlyArray<LoomAttentionReason>;
 
 /**
- * Brief-needed and deadlock wait this long for a BUSY parent (V1 deferred them
+ * Brief-needed and the blocked-child alarms wait this long for a BUSY parent (V1 deferred them
  * until idle): the parent is usually mid-scaffold or mid-replan, and a steer
  * then is noise; an idle parent hears at once.
  */
@@ -619,25 +619,75 @@ export const briefNeededRail: PassStep = {
   }),
 };
 
+/** How long a block must stand, counted from the graph change that caused it, before it is told. */
+const BLOCK_SETTLE_MS = 60_000;
 /**
- * Deadlock: a parent whose every unfinished child is unheld, unstarted and
- * waiting on another stuck sibling hears it once per episode — not while a
- * stuck child carries attention (that rail already spoke).
+ * The one rule for an alarm that a child can never start (both kinds in `blockedChildRail`): the
+ * latest graph change among `nodes` (creation, dependencies, outcome, archive) is a minute old, and
+ * the parent is idle or has had `PARENT_BUSY_GRACE_MS` since. A parent mid-turn is usually still
+ * re-planning, cancelling a chain one node at a time.
  */
-export const deadlockRail: PassStep = {
-  name: "deadlock",
-  run: Effect.fn("loom.dispatcher.deadlock")(function* (ctx: PassContext) {
+const blockMaySpeak = (
+  ctx: PassContext,
+  parentId: ThreadId,
+  nodes: ReadonlyArray<LoomThreadWorkstream>,
+) => {
+  const sinceMs = Math.max(
+    ...nodes.flatMap((node) =>
+      [node.createdAt, node.dependenciesSince, node.outcomeAt, node.archivedAt].flatMap((at) =>
+        at === null ? [] : [Date.parse(at)],
+      ),
+    ),
+  );
+  return nowMs(ctx) - sinceMs >= BLOCK_SETTLE_MS && parentIdleOrPastGrace(ctx, parentId, sinceMs);
+};
+
+/**
+ * A child that can never start, told once per episode when `blockMaySpeak` allows: the deadlock
+ * notice when every unfinished child is stuck (not while one carries attention), else a
+ * `needs_guidance` flag on each unstarted child waiting on a cancelled sibling.
+ */
+export const blockedChildRail: PassStep = {
+  name: "blockedChild",
+  run: Effect.fn("loom.dispatcher.blockedChild")(function* (ctx: PassContext) {
     const parents = new Set(
       ctx.rows.flatMap((row) => (row.parentThreadId === null ? [] : [row.parentThreadId])),
     );
     for (const parentId of parents) {
-      if (!fyiParent(ctx, parentId)) continue;
-      const stuck = deadlockedNodes(siblingNodes(ctx, parentId), ctx.nodesById);
-      if (stuck === null || stuck.some((child) => child.attention.length > 0)) continue;
-      const onsetMs = Math.max(
-        ...stuck.map((child) => Date.parse(child.dependenciesSince ?? child.createdAt)),
-      );
-      if (!parentIdleOrPastGrace(ctx, parentId, onsetMs)) continue;
+      const siblings = siblingNodes(ctx, parentId);
+      const stuck = fyiParent(ctx, parentId) ? deadlockedNodes(siblings, ctx.nodesById) : null;
+      if (stuck === null) {
+        for (const child of siblings) {
+          const unstarted = child.outcome === null && child.kickoffAt === null;
+          if (!unstarted || child.attention.includes("needs_guidance")) continue;
+          for (const dep of child.blockedBy.flatMap((id) => ctx.nodesById.get(id) ?? [])) {
+            if (
+              dep.outcome !== "cancelled" ||
+              dep.outcomeEventId === null ||
+              dep.parentThreadId !== parentId ||
+              !blockMaySpeak(ctx, parentId, [child, dep])
+            )
+              continue;
+            yield* ctx.dispatch("blocked-child", {
+              type: "thread.attention.raise",
+              commandId: CommandId.make(`server:loom:wedged:${dep.outcomeEventId}:${child.id}`),
+              threadId: child.id,
+              createdAt: createdAt(ctx),
+              reason: "needs_guidance",
+            });
+          }
+        }
+        continue;
+      }
+      if (
+        stuck.some((child) => child.attention.length > 0) ||
+        !blockMaySpeak(
+          ctx,
+          parentId,
+          [...ctx.nodesById.values()].filter((node) => node.parentThreadId === parentId),
+        )
+      )
+        continue;
       const titled = stuck.map((child) => ({ ...child, title: ctx.shells.get(child.id)?.title }));
       const piggyback = piggybackFor(ctx, parentId);
       const outcome = yield* ctx.dispatch(

@@ -80,8 +80,8 @@ import { quiescenceRail } from "./quiescenceRail.ts";
 import { snoozeRail } from "./snoozeRail.ts";
 import {
   attentionRail,
+  blockedChildRail,
   briefNeededRail,
-  deadlockRail,
   digestFlush,
   notifyDelivery,
   surfaceDeferredWakes,
@@ -269,7 +269,7 @@ export interface PassStep {
 }
 
 /**
- * Step 1 — re-drive: cascades, wedged dependents, archive / unarchive / delete,
+ * Step 1 — re-drive: cascades, archive / unarchive / delete,
  * goal attach and gate legs (`planReDrive`), with the real gate-leg composer.
  * The reports of live gate parties are read first so the composer stays pure.
  */
@@ -384,7 +384,7 @@ const PASS_STEPS: ReadonlyArray<PassStep> = [
   attentionRail,
   yieldRail,
   briefNeededRail,
-  deadlockRail,
+  blockedChildRail,
   digestFlush,
   notifyDelivery,
   queuedSteerPromotion,
