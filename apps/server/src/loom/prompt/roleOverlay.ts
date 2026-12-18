@@ -41,8 +41,8 @@ export interface RoleOverlay {
    * holding `.t3code/`) and passed to pi as repeated `--skill` args (additive
    * to normal discovery). */
   readonly skills?: ReadonlyArray<string>;
-  /** ACTIVE-tool profile, not an allowlist: unlisted tools stay registered but deferred (reachable via
-   * `tool_search`). LEAF_CORE and `toolsets:` families are auto-unioned in, so a role lists only
+  /** ACTIVE-tool profile, not an allowlist: unlisted tools stay registered, and `tool_search` reaches only
+   * those their extension registered `deferred`; an unlisted `direct` one is unreachable. LEAF_CORE and `toolsets:` families are auto-unioned in, so a role lists only
    * the tools it works with. A role that declares no `tools:` takes the orchestrator's, less scheduling. */
   readonly tools: ReadonlyArray<string>;
   /** Whether this role can spawn children: its profile keeps the `delegation` toolset. Gates
