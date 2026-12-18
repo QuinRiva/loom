@@ -28,26 +28,6 @@ const snapshot: PreviewSessionSnapshot = {
 };
 
 describe("closedViewStore", () => {
-  // loom: Loom's own panel tabs survive a reload too.
-  it("preserves Loom panel tabs and their restore data", async () => {
-    const surfaces = [
-      { kind: "tasks", id: "tasks" },
-      { kind: "workstream", id: "workstream" },
-      { kind: "dir", id: "dir:/tmp/out", absolutePath: "/tmp/out" },
-    ];
-    const entries = surfaces.map((surface, index) => ({
-      id: String(index),
-      kind: "panel-tab",
-      threadRef: refA,
-      surface,
-    })) as ClosedViewEntry[];
-    const { storage, name } = useClosedViewStore.persist.getOptions();
-    await storage!.setItem(name!, { state: { entries }, version: 0 });
-    await useClosedViewStore.persist.rehydrate();
-    expect(useClosedViewStore.persist.hasHydrated()).toBe(true);
-    expect(useClosedViewStore.getState().entries).toEqual(entries);
-  });
-
   it("keeps private tabs available in memory without saving their metadata", async () => {
     const store = useClosedViewStore.getState();
     const publicId = store.remember(diff(refA));

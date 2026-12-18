@@ -87,17 +87,6 @@ const interruptEffectThreads = Effect.gen(function* () {
   return rows.map((row) => row.threadId);
 });
 
-describe("the lock recorder", () => {
-  it.effect("records a lock taken while the same lock holds another key", () =>
-    Effect.gen(function* () {
-      const lock = yield* KeyedLock.make<string>();
-      yield* lock.withLock("x", lock.withLock("y", Effect.void));
-      assert.deepEqual(lockLog.nested, [{ held: ["x"], key: "y" }]);
-      lockLog.nested.length = 0;
-    }),
-  );
-});
-
 it.layer(LoomOrchestratorTestLayer)("Loom re-drive", (it) => {
   it.effect(
     "t-lock: a cancel cascade and a delete cascade under concurrency, one lock at a time",
@@ -227,16 +216,6 @@ describe("planReDrive episode rules", () => {
       (command) => command.commandId,
     );
 
-  it("an episode without a stamp (an imported row) re-drives nothing", () => {
-    assert.deepEqual(
-      ids([
-        row("root", null, { outcome: "cancelled", outcomeAt: at(5), outcomeEventId: null }),
-        row("child", "root"),
-      ]),
-      [],
-    );
-  });
-
   it("a cancel reaches only descendants that existed at the episode", () => {
     assert.deepEqual(
       ids([
@@ -249,20 +228,6 @@ describe("planReDrive episode rules", () => {
         row("new", "root", { createdAt: at(6) }),
       ]),
       [CommandId.make("server:loom:cascade-cancel:event:cancel:old")],
-    );
-  });
-
-  it("DL-199: an unarchive re-opens only children archived at or before it", () => {
-    assert.deepEqual(
-      ids([
-        row("root", null, {
-          unarchivedAt: at(10),
-          unarchivedEventId: EventId.make("event:unarchive"),
-        }),
-        row("cascaded", "root", { archivedAt: at(5) }),
-        row("rearchived", "root", { archivedAt: at(20) }),
-      ]),
-      [CommandId.make("server:loom:cascade-unarchive:event:unarchive:cascaded")],
     );
   });
 

@@ -112,8 +112,6 @@ export const termBlock: PlanBlock<TermData> = {
   mdx: {
     tag: "Term",
     childrenField: "definition",
-    toAttrs: (data) => ({ name: data.name }),
-    fromAttrs: (attrs, children) => ({ name: attrs.string("name") ?? "", definition: children }),
   },
 };
 
@@ -135,5 +133,5 @@ function GlossaryRead({ blockId, children }: PlanBlockReadProps<Record<string, n
 export const glossaryBlock: PlanBlock<Record<string, never>> = {
   schema: glossarySchema,
   Read: GlossaryRead,
-  mdx: { tag: "Glossary", passChildren: true, toAttrs: () => ({}), fromAttrs: () => ({}) },
+  mdx: { tag: "Glossary", passChildren: true },
 };

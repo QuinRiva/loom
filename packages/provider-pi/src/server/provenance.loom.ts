@@ -97,7 +97,7 @@ export const authorLabel = (message: AuthoredMessage): string | null => {
  * a path (`/home/x/y.ts is wrong`): a slash, a name with no further slash, then
  * the end or whitespace.
  */
-export const isSlashCommand = (text: string): boolean => /^\/[^\s/]+(?:\s|$)/.test(text);
+const isSlashCommand = (text: string): boolean => /^\/[^\s/]+(?:\s|$)/.test(text);
 
 /**
  * The label, a blank line, then the message. A slash command goes bare so pi's expansion sees it

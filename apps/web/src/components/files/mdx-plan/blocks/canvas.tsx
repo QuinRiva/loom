@@ -19,33 +19,21 @@ import { ScreenRead, type ScreenData, type ScreenFidelity, type WireframeSurface
 
 /**
  * The spatial canvas: `<DesignBoard>` sets a board-unit space at {@link CANVAS_BOARD_SCALE},
- * provided as context and published as `data-board-scale` so the annotation layer can
- * rebuild the same transform. Artboards render in the live DOM; node-pinned notes resolve
- * via the `wireframe` anchor branch, free-floating ones via `canvas`.
+ * provided as context. Artboards render in the live DOM; node-pinned notes resolve via the
+ * `wireframe` anchor branch.
  */
 
 /** ~2 board-units per pixel (BuilderIO's canvas scale). */
-export const CANVAS_BOARD_SCALE = 0.5;
+const CANVAS_BOARD_SCALE = 0.5;
 
-/** The board\u2192pixel transform the canvas provides for `anchorKind:"canvas"`
- * resolution. Pixels are relative to the board surface's top-left (the same
- * space the authored overlays live in), so no page offset is needed. */
-export function createCanvasTransform(scale: number = CANVAS_BOARD_SCALE): CanvasTransform {
-  return {
-    boardScale: scale,
-    boardToPixel: ({ x, y }) => ({ x: x * scale, y: y * scale }),
-  };
-}
+/** Pixels are relative to the board surface's top-left (the same space the authored
+ * overlays live in), so no page offset is needed. */
+const CANVAS_TRANSFORM: CanvasTransform = {
+  boardScale: CANVAS_BOARD_SCALE,
+  boardToPixel: ({ x, y }) => ({ x: x * CANVAS_BOARD_SCALE, y: y * CANVAS_BOARD_SCALE }),
+};
 
-/** Rebuild the transform from a rendered `<DesignBoard>` element (reads
- * `data-board-scale`). This is how the annotation overlay obtains the transform
- * for a board without React context. */
-export function canvasTransformForElement(board: Element): CanvasTransform {
-  const scale = Number(board.getAttribute("data-board-scale"));
-  return createCanvasTransform(Number.isFinite(scale) && scale > 0 ? scale : CANVAS_BOARD_SCALE);
-}
-
-const CanvasTransformContext = createContext<CanvasTransform>(createCanvasTransform());
+const CanvasTransformContext = createContext<CanvasTransform>(CANVAS_TRANSFORM);
 const SURFACE_CLASS = "plan-canvas-surface";
 
 /** Escape an id for a quoted attribute selector (connector/annotation targets). */
@@ -85,8 +73,8 @@ const designBoardSchema = z.object({
   height: z.number().min(0).max(20_000).optional(),
 }) as unknown as z.ZodType<DesignBoardData>;
 
-export function DesignBoardRead({ data, blockId, children }: PlanBlockReadProps<DesignBoardData>) {
-  const transform = createCanvasTransform();
+function DesignBoardRead({ data, blockId, children }: PlanBlockReadProps<DesignBoardData>) {
+  const transform = CANVAS_TRANSFORM;
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ width: number; height: number }>({
     width: (data.width ?? 0) * transform.boardScale,
@@ -120,7 +108,6 @@ export function DesignBoardRead({ data, blockId, children }: PlanBlockReadProps<
       <figure
         data-plan-block-id={blockId}
         data-plan-block-type="canvas"
-        data-board-scale={transform.boardScale}
         className="plan-canvas my-6"
       >
         {data.title ? <figcaption className="plan-canvas-title">{data.title}</figcaption> : null}
@@ -144,13 +131,6 @@ export const designBoardBlock: PlanBlock<DesignBoardData> = {
   mdx: {
     tag: "DesignBoard",
     passChildren: true,
-    toAttrs: (data) => ({ title: data.title, width: data.width, height: data.height }),
-    fromAttrs: (attrs) =>
-      ({
-        title: attrs.string("title"),
-        width: attrs.number("width"),
-        height: attrs.number("height"),
-      }) as DesignBoardData,
   },
 };
 
@@ -204,21 +184,6 @@ export const sectionBlock: PlanBlock<SectionData> = {
   mdx: {
     tag: "Section",
     passChildren: true,
-    toAttrs: (data) => ({
-      title: data.title,
-      x: data.x,
-      y: data.y,
-      width: data.width,
-      height: data.height,
-    }),
-    fromAttrs: (attrs) =>
-      ({
-        title: attrs.string("title"),
-        x: attrs.number("x") ?? 0,
-        y: attrs.number("y") ?? 0,
-        width: attrs.number("width") ?? 0,
-        height: attrs.number("height") ?? 0,
-      }) as SectionData,
   },
 };
 
@@ -242,7 +207,7 @@ const artboardSchema = z.object({
   fidelity: z.enum(["wireframe", "design"]).optional(),
 }) as unknown as z.ZodType<ArtboardData>;
 
-export function ArtboardRead({ data, blockId }: PlanBlockReadProps<ArtboardData>) {
+function ArtboardRead({ data, blockId }: PlanBlockReadProps<ArtboardData>) {
   const { boardToPixel } = useContext(CanvasTransformContext);
   const origin = boardToPixel({ x: data.x, y: data.y });
   const screen: ScreenData = {
@@ -270,23 +235,6 @@ export const artboardBlock: PlanBlock<ArtboardData> = {
   Read: ArtboardRead,
   mdx: {
     tag: "Artboard",
-    toAttrs: (data) => ({
-      x: data.x,
-      y: data.y,
-      surface: data.surface,
-      html: data.html,
-      caption: data.caption,
-      fidelity: data.fidelity,
-    }),
-    fromAttrs: (attrs) =>
-      ({
-        x: attrs.number("x") ?? 0,
-        y: attrs.number("y") ?? 0,
-        surface: (attrs.string("surface") as WireframeSurface | undefined) ?? "browser",
-        html: attrs.string("html") ?? "",
-        caption: attrs.string("caption"),
-        fidelity: attrs.string("fidelity") as ScreenFidelity | undefined,
-      }) as ArtboardData,
   },
 };
 
@@ -375,20 +323,6 @@ export const annotationBlock: PlanBlock<AnnotationData> = {
   mdx: {
     tag: "Annotation",
     childrenField: "text",
-    toAttrs: (data) => ({
-      targetId: data.targetId,
-      placement: data.placement,
-      x: data.x,
-      y: data.y,
-    }),
-    fromAttrs: (attrs, children) =>
-      ({
-        targetId: attrs.string("targetId"),
-        placement: attrs.string("placement") as AnnotationPlacement | undefined,
-        x: attrs.number("x"),
-        y: attrs.number("y"),
-        text: children,
-      }) as AnnotationData,
   },
 };
 
@@ -497,12 +431,5 @@ export const connectorBlock: PlanBlock<ConnectorData> = {
   Read: ConnectorRead,
   mdx: {
     tag: "Connector",
-    toAttrs: (data) => ({ from: data.from, to: data.to, label: data.label }),
-    fromAttrs: (attrs) =>
-      ({
-        from: attrs.string("from") ?? "",
-        to: attrs.string("to") ?? "",
-        label: attrs.string("label"),
-      }) as ConnectorData,
   },
 };

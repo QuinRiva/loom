@@ -34,7 +34,7 @@ const NO_PINS: ReadonlyArray<DocumentQueryPin> = Object.freeze([]);
  * first. Archived, deleted or settled (done/cancelled) query threads draw no
  * pins: a superseded revision's thread is archived with outcome done.
  */
-export function documentQueryPinsOf(
+function documentQueryPinsOf(
   threads: ReadonlyArray<OrchestrationV2ThreadShell>,
   authorId: ThreadId,
   filePath: string,

@@ -958,11 +958,7 @@ function formatDay(at: number, now: number, timeZone?: string): string {
  * null while it is not yet due. An account someone else logs in (a lead of
  * more than a weekday) is asked of its owner.
  */
-export function reloginText(
-  login: UsageLimitSourceLogin,
-  name: string,
-  now: number,
-): string | null {
+function reloginText(login: UsageLimitSourceLogin, name: string, now: number): string | null {
   const relogin = login.relogin;
   if (!relogin || relogin.phase === "later") return null;
   if (!relogin.mayExpireAt) return `${name}: no login date on record. Log in to start its clock.`;

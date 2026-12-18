@@ -107,7 +107,7 @@ function hostTokens(): string {
  * and the host theme (author `<style>` comes later, so it can override). The
  * CSP uses single-quoted keywords, safe to embed in the double-quoted `content`
  * attribute; the fragment itself is confined by the sandbox, not escaped here. */
-export function buildSrcDoc(html: string, csp: string, dark: boolean): string {
+function buildSrcDoc(html: string, csp: string, dark: boolean): string {
   // loom: Chromium answers `prefers-color-scheme` inside a frame from the OS, not
   // the app, so an author's `@media (prefers-color-scheme: dark)` is pinned to
   // the app theme: the matching scheme becomes an always-true feature, the other
@@ -245,13 +245,6 @@ const prototypeSchema = z.object({
 
 const prototypeMdx: BlockMdxConfig<PrototypeData> = {
   tag: "Prototype",
-  toAttrs: (data) => ({ html: data.html, caption: data.caption, height: data.height }),
-  fromAttrs: (attrs) =>
-    ({
-      html: attrs.string("html") ?? "",
-      caption: attrs.string("caption"),
-      height: attrs.number("height"),
-    }) as PrototypeData,
 };
 
 export function PrototypeRead({ data, blockId }: PlanBlockReadProps<PrototypeData>) {
@@ -295,13 +288,6 @@ const htmlBlockMdx: BlockMdxConfig<HtmlBlockData> = {
   // BuilderIO's block is internally `custom-html`; our MDX component tag is
   // `HtmlBlock` (PascalCase, matching every other plan tag).
   tag: "HtmlBlock",
-  toAttrs: (data) => ({ html: data.html, caption: data.caption, height: data.height }),
-  fromAttrs: (attrs) =>
-    ({
-      html: attrs.string("html") ?? "",
-      caption: attrs.string("caption"),
-      height: attrs.number("height"),
-    }) as HtmlBlockData,
 };
 
 export function HtmlBlockRead({ data, blockId }: PlanBlockReadProps<HtmlBlockData>) {

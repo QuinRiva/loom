@@ -42,25 +42,6 @@ const codeSchema = z.object({
 
 const codeMdx: BlockMdxConfig<CodeData> = {
   tag: "Code",
-  toAttrs: (data) => ({
-    filename: data.filename,
-    language: data.language,
-    caption: data.caption,
-    maxLines: data.maxLines,
-    wrap: data.wrap,
-    view: data.view,
-    code: data.code,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      code: attrs.string("code") ?? "",
-      language: attrs.string("language"),
-      filename: attrs.string("filename"),
-      caption: attrs.string("caption"),
-      maxLines: attrs.number("maxLines"),
-      wrap: attrs.bool("wrap"),
-      view: attrs.string("view") as MarkdownView | undefined,
-    }) as CodeData,
 };
 
 const DEFAULT_CODE_MAX_LINES = 30;

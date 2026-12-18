@@ -272,10 +272,7 @@ type PersistedDiffPanelState = Pick<
   "byThreadKey" | "defaultScope" | "branchBaseRefByThreadKey" | "gitRepositoryPathByThreadKey" // loom: + upstream's defaultScope
 >;
 
-export function migrateDiffPanelState(
-  persisted: unknown,
-  version: number,
-): PersistedDiffPanelState {
+function migrateDiffPanelState(persisted: unknown, version: number): PersistedDiffPanelState {
   if (version < 3) {
     return {
       byThreadKey: {},

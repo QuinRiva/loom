@@ -16,7 +16,6 @@ export interface DrainableWorker<A> {
  * A finalizer shuts down the queue and drops queued items, so `drain` resolves after the scope
  * closes instead of waiting on them. An item that fails or dies is logged and skipped; the worker
  * keeps processing later items and `drain` still resolves.
- * @param options.capacity - loom: bound the queue; `enqueue` suspends while it is full.
  */
 export const makeDrainableWorker = Effect.fn("DrainableWorker.makeDrainableWorker")(function* <
   A,
@@ -24,20 +23,16 @@ export const makeDrainableWorker = Effect.fn("DrainableWorker.makeDrainableWorke
   R,
 >(
   process: (item: A) => Effect.Effect<void, E, R>,
-  options?: { readonly capacity?: number }, // loom: optional bound
 ): Effect.fn.Return<DrainableWorker<A>, never, Scope.Scope | R> {
   const outstanding = yield* TxRef.make(0);
-  const queue = yield* Effect.acquireRelease(
-    // loom: optional bound; `TxQueue.offer` retries while a bounded queue is full.
-    options?.capacity === undefined ? TxQueue.unbounded<A>() : TxQueue.bounded<A>(options.capacity),
-    (queue) =>
-      // Uncount only the dropped items: an item still running uncounts itself,
-      // even when a parallel scope closes it after this finalizer.
-      TxQueue.clear(queue).pipe(
-        Effect.flatMap((dropped) => TxRef.update(outstanding, (n) => n - dropped.length)),
-        Effect.andThen(TxQueue.shutdown(queue)),
-        Effect.tx,
-      ),
+  const queue = yield* Effect.acquireRelease(TxQueue.unbounded<A>(), (queue) =>
+    // Uncount only the dropped items: an item still running uncounts itself,
+    // even when a parallel scope closes it after this finalizer.
+    TxQueue.clear(queue).pipe(
+      Effect.flatMap((dropped) => TxRef.update(outstanding, (n) => n - dropped.length)),
+      Effect.andThen(TxQueue.shutdown(queue)),
+      Effect.tx,
+    ),
   );
 
   yield* TxQueue.take(queue).pipe(

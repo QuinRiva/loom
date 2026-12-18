@@ -37,7 +37,7 @@ export const curatedTitle = (prefix: string, text: string) => {
 };
 
 /** The drafter's title, `Handoff: <explanation>`; it may retitle itself once the goal is known. */
-export const buildDrafterTitle = (explanation: string) => curatedTitle("Handoff", explanation);
+const buildDrafterTitle = (explanation: string) => curatedTitle("Handoff", explanation);
 
 /**
  * The drafter kickoff: draft focused brief(s), one `mcp__t3-code__goal_handoff` per independent

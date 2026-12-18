@@ -52,12 +52,7 @@ import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerConfig from "./config.ts";
 import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts";
 
-import {
-  assetCacheControl, // loom: artefact-viewer cache control
-  assetResponseHeaders,
-  assetFileResponse,
-  downloadContentDisposition,
-} from "./http.ts";
+import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
 import * as ServerHttp from "./http.ts";
 
 describe("MCP app asset responses", () => {
@@ -1472,19 +1467,6 @@ describe("asset conditional requests", () => {
         }),
       ).pipe(Effect.provide(layerFileResponse)),
   );
-});
-
-// loom: artefact-viewer reload revalidates mutable workspace assets (assetCacheControl)
-describe("asset cache control", () => {
-  it("forces revalidation for mutable workspace-backed assets", () => {
-    // Guarantees an artefact-viewer reload refetches changed subresources
-    // instead of serving a stale cached copy.
-    expect(assetCacheControl(true)).toBe("private, no-cache");
-  });
-
-  it("keeps a long cache for immutable content-addressed assets", () => {
-    expect(assetCacheControl(false)).toBe("private, max-age=3600");
-  });
 });
 
 describe("assetResponseHeaders", () => {

@@ -186,8 +186,8 @@ const recordStartupHeartbeat = Effect.gen(function* () {
   yield* analytics.recordOwners(yield* getServerOwners, "server");
 });
 
-// loom: Pi-first auto-bootstrap (upstream: codex/DEFAULT_MODEL), PR-1/DL-85; exported for its test.
-export const getAutoBootstrapThreadModelSelection = (): ModelSelection => ({
+// loom: Pi-first auto-bootstrap (upstream: codex/DEFAULT_MODEL), PR-1/DL-85.
+const getAutoBootstrapThreadModelSelection = (): ModelSelection => ({
   instanceId: ProviderInstanceId.make("pi"),
   model: PI_DEFAULT_MODEL,
 });

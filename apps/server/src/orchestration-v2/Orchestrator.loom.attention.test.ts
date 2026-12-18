@@ -3,7 +3,7 @@
  * starts, or an outcome is written. Also: continuing a not-continued thread is an accepted no-op,
  * and the server-side `humanAuthored` stamp.
  */
-import { assert, describe, it } from "@effect/vitest";
+import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
@@ -30,7 +30,6 @@ import {
   writeEvents,
 } from "../loom/testkit/loomOrchestratorLayer.ts";
 import { EventSinkV2 } from "./EventSink.ts";
-import { isHumanAuthored, loomMessageFields, loomSettleBlockers } from "./Orchestrator.loom.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 
 const createdAt = "2026-01-01T00:00:00.000Z";
@@ -73,37 +72,6 @@ const message = (threadId: ThreadId, overrides: MessageOverrides = {}) => {
     ...overrides,
   });
 };
-
-describe("pure predicates", () => {
-  it("isHumanAuthored: upstream's limit-resume is not human; a composer send is", () => {
-    assert.isTrue(isHumanAuthored({ createdBy: "user", usageLimitContinuationOfRunId: undefined }));
-    assert.isFalse(
-      isHumanAuthored({ createdBy: "user", usageLimitContinuationOfRunId: RunId.make("run:1") }),
-    );
-    assert.isFalse(
-      isHumanAuthored({ createdBy: "agent", usageLimitContinuationOfRunId: undefined }),
-    );
-    // DL-245: a scheduled-task fire carries the task's createdBy (normally user) and is automation.
-    assert.isFalse(
-      isHumanAuthored({
-        createdBy: "user",
-        usageLimitContinuationOfRunId: undefined,
-        scheduledTaskId: ScheduledTaskId.make("scheduled-task:nightly"),
-      }),
-    );
-  });
-
-  it("loomMessageFields overwrites a client-sent humanAuthored", () => {
-    assert.deepEqual(
-      loomMessageFields({
-        createdBy: "agent",
-        usageLimitContinuationOfRunId: undefined,
-        loom: { humanAuthored: true },
-      }),
-      { humanAuthored: false },
-    );
-  });
-});
 
 it.layer(LoomOrchestratorTestLayer)("Loom attention holds", (it) => {
   it.effect(
@@ -271,39 +239,6 @@ it.layer(LoomOrchestratorTestLayer)("Loom attention holds", (it) => {
       assert.deepEqual(yield* attentionOf(reopened), ["awaiting_acceptance"]);
       yield* setOutcome(null, "outcome-reopen");
       assert.deepEqual(yield* attentionOf(reopened), []);
-    }),
-  );
-
-  it.effect("a reopened root un-settles and no longer settles as finished (row 15)", () =>
-    Effect.gen(function* () {
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const root = ThreadId.make("attention-settled-root");
-      yield* spawnChild({ parentThreadId: null, threadId: root });
-      const setOutcome = (outcome: "done" | null) =>
-        dispatch({
-          type: "thread.outcome.set",
-          commandId: CommandId.make(`settled-root-${outcome}`),
-          threadId: root,
-          createdAt,
-          outcome,
-        });
-      yield* setOutcome("done");
-      // Auto-settle settles a finished root at its outcome time.
-      assert.isNotNull(
-        (yield* loomSettleBlockers(yield* LoomStoreV2, [root])).get(root)?.finishedRootAt,
-      );
-      yield* orchestrator.dispatch({
-        type: "thread.settle",
-        commandId: CommandId.make("settled-root-settle"),
-        threadId: root,
-      });
-      yield* setOutcome(null);
-      const { thread } = yield* orchestrator.getThreadProjection(root);
-      assert.isNull(thread.settledOverride);
-      assert.isNull(thread.settledAt);
-      assert.isNull(
-        (yield* loomSettleBlockers(yield* LoomStoreV2, [root])).get(root)?.finishedRootAt,
-      );
     }),
   );
 

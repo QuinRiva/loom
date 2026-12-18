@@ -22,14 +22,12 @@ const state = vi.hoisted(() => ({
   connected: [] as Array<string>,
 }));
 vi.mock(import("../../state/entities"), () => ({
-  useThreadShell: ((ref: { environmentId: string; threadId: string } | null) =>
+  useThreadShell: ((ref: { environmentId: string } | null) =>
     ref?.environmentId === "remote"
       ? state.remote
       : ref?.environmentId === "saved-vm"
         ? state.cached
-        : ref?.threadId === "held-thread" // loom: a local shell only under its decoded id
-          ? { ...(state.remote as object), environmentId: ref.environmentId, id: ref.threadId }
-          : null) as never,
+        : null) as never,
   // oxlint-disable-next-line typescript/no-useless-default-assignment -- mirrors the real useThreadRefs(enabled = true), which callers may call with no argument
   useThreadRefs: (enabled = true) =>
     enabled
@@ -172,28 +170,6 @@ it.each([{ legacy: false, encoded: false }])(
     }
   },
 );
-
-// loom: DL-1818 — a percent-encoded link to a thread the client holds is Loom's mention, not a chip.
-it("reads the decoded shell of a percent-encoded link", async () => {
-  const { registry } = setup();
-  using _registry = { [Symbol.dispose]: () => registry.dispose() };
-  const environmentId = EnvironmentId.make("environment");
-  await using screen = await render(
-    <RegistryContext value={registry}>
-      <MarkdownThreadLink
-        environmentId={environmentId}
-        link={{ environmentId, threadId: ThreadId.make("held%2Dthread") }}
-        label={null}
-      />
-    </RegistryContext>,
-  );
-  const mention = screen.getByRole("link", { name: "Remote thread", exact: true });
-  await expect.element(mention).toBeVisible();
-  await mention.click();
-  await vi.waitFor(() =>
-    expect(screen.router?.state.location.pathname).toBe("/environment/held-thread"),
-  );
-});
 
 it.for([{ name: "a machine only this environment links to", linkedId: "linked-vm" }])(
   "opens a thread on $name as a read through the link",

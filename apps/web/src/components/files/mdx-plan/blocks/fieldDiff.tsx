@@ -45,19 +45,6 @@ const fieldDiffSchema = z.object({
 
 const fieldDiffMdx: BlockMdxConfig<FieldDiffData> = {
   tag: "FieldDiff",
-  toAttrs: (data) => ({
-    title: data.title,
-    beforeLabel: data.beforeLabel,
-    afterLabel: data.afterLabel,
-    fields: data.fields,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      title: attrs.string("title"),
-      beforeLabel: attrs.string("beforeLabel"),
-      afterLabel: attrs.string("afterLabel"),
-      fields: attrs.array<FieldDiffField>("fields") ?? [],
-    }) as FieldDiffData,
 };
 
 /** Render one side's value: absent → dash, present-null → italic null,
@@ -95,7 +82,7 @@ function FieldCell({
   );
 }
 
-export function FieldDiffRead({ data, blockId }: PlanBlockReadProps<FieldDiffData>) {
+function FieldDiffRead({ data, blockId }: PlanBlockReadProps<FieldDiffData>) {
   const fields = data.fields ?? [];
   const changed = fields.filter((field) => !field.kept).length;
   const beforeLabel = data.beforeLabel ?? "Before";

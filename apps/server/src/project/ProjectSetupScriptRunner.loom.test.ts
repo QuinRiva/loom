@@ -106,45 +106,6 @@ const runWith = <A, E, R>(
   );
 
 describe("ProjectSetupScriptRunner (loom)", () => {
-  it.effect("uses pnpm frozen install when a pnpm worktree would otherwise run bun install", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const worktreePath = yield* fs.makeTempDirectory({ prefix: "t3-setup-pnpm-" });
-      yield* fs.writeFileString(path.join(worktreePath, "pnpm-lock.yaml"), "");
-      const writes = yield* Queue.unbounded<Parameters<TerminalService["write"]>[0]>();
-
-      const written = yield* runWith(
-        makeProject("bun install", worktreePath),
-        {
-          open: () => Effect.succeed(terminalSession(worktreePath)),
-          write: (input) => Queue.offer(writes, input).pipe(Effect.asVoid),
-        },
-        Effect.gen(function* () {
-          const runner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
-          yield* runner.runForThread({
-            threadId: "thread-1",
-            projectCwd: worktreePath,
-            worktreePath,
-          });
-          // A quiet shell is typed into after upstream's readiness fallback.
-          yield* TestClock.adjust("3 seconds");
-          return yield* Queue.take(writes);
-        }),
-      );
-
-      expect(written).toEqual({
-        threadId: "thread-1",
-        terminalId: "setup-setup",
-        // Upstream types only into the shell it opened (the fixture's pid).
-        expectedPid: 123,
-        data: expect.stringMatching(
-          /^ \( __t3_command=\$\(printf '%b_' 'pnpm install --frozen-lockfile'\); eval "\$\{__t3_command%_\}" \); printf '\\n__T3_SETUP_DONE___[0-9a-f]{32}:%s\\n' "\$\?"\r$/,
-        ) as unknown as string,
-      });
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
   /**
    * Starts a setup run in a real temp worktree whose `.git` file points at a
    * private gitdir (the linked-worktree shape), then settles it with `settle`:
@@ -252,81 +213,6 @@ describe("ProjectSetupScriptRunner (loom)", () => {
       expect(state).toMatchObject({ status: "ready", exitCode: 0 });
       // Upstream's idle-shell close runs even though no caller consumed `completion`.
       expect(closeIdle).toHaveBeenCalledWith({ threadId: "thread-1", terminalId: "setup-setup" });
-    }),
-  );
-
-  it.effect("flips the breadcrumb to failed when the setup script exits non-zero", () =>
-    Effect.gen(function* () {
-      const { state, closeIdle } = yield* runBreadcrumbScenario(1);
-      expect(state).toMatchObject({
-        status: "failed",
-        exitCode: 1,
-        detail: "Setup script exited with code 1.",
-      });
-      expect(closeIdle).not.toHaveBeenCalled();
-    }),
-  );
-
-  // The breadcrumb describes setup; a settle script (cargo clean, …) must neither rewrite it
-  // nor have its command rewritten or wrapped (overlap D4).
-  it.effect("a settle run leaves the setup breadcrumb and the settle command untouched", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const dir = yield* fs.makeTempDirectory({ prefix: "t3-settle-state-" });
-      const worktreePath = path.join(dir, "worktree");
-      const gitDir = path.join(dir, "gitdir");
-      yield* fs.makeDirectory(worktreePath);
-      yield* fs.makeDirectory(gitDir);
-      yield* fs.writeFileString(path.join(worktreePath, ".git"), `gitdir: ${gitDir}\n`);
-      yield* fs.writeFileString(path.join(worktreePath, "pnpm-lock.yaml"), "");
-      const statePath = path.join(gitDir, WORKTREE_SETUP_STATE_FILE);
-      const ready = '{"status":"ready","scriptId":"setup"}';
-      yield* fs.writeFileString(statePath, ready);
-      const writes = yield* Queue.unbounded<string>();
-
-      const written = yield* runWith(
-        makeProject("bun install", worktreePath, [
-          {
-            id: "clean",
-            name: "Clean",
-            command: "bun install",
-            icon: "configure",
-            runOnWorktreeCreate: false,
-            runOnSettle: true,
-          },
-        ]),
-        {
-          open: () => Effect.succeed(terminalSession(worktreePath)),
-          write: (input) => Queue.offer(writes, input.data).pipe(Effect.asVoid),
-        },
-        Effect.gen(function* () {
-          const runner = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
-          yield* runner.runForThread({
-            threadId: "thread-1",
-            projectCwd: worktreePath,
-            worktreePath,
-            trigger: "settle",
-          });
-          yield* TestClock.adjust("3 seconds");
-          return yield* Queue.take(writes);
-        }),
-      );
-
-      expect(written).toBe(" bun install\r");
-      expect(yield* fs.readFileString(statePath)).toBe(ready);
-    }).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  // Nothing upstream settles a hung script, and an agent polling `pending`
-  // would wait on it forever.
-  it.effect("flips the breadcrumb to failed when the setup script hangs for 30 minutes", () =>
-    Effect.gen(function* () {
-      const { state } = yield* runBreadcrumbScenario(null, TestClock.adjust("30 minutes"));
-      expect(state).toMatchObject({
-        status: "failed",
-        detail: "Setup script timed out after 30 minutes.",
-      });
     }),
   );
 

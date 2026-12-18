@@ -89,15 +89,6 @@ const dataModelSchema = z.object({
 
 const dataModelMdx: BlockMdxConfig<DataModelData> = {
   tag: "DataModel",
-  toAttrs: (data) => ({
-    entities: data.entities,
-    relations: data.relations,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      entities: attrs.array<DataModelEntity>("entities") ?? [],
-      relations: attrs.array<DataModelRelation>("relations"),
-    }) as DataModelData,
 };
 
 /* ── Change-chip tokens (kept from BuilderIO; theme-aware light+dark) ──────── */

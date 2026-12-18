@@ -18,7 +18,6 @@ import {
   AuthSourceControlWriteScope,
   ThreadId,
   EnvironmentId,
-  LOOM_WS_METHODS, // loom
   ScheduledTaskId,
   WS_METHODS,
   type AuthSessionState,
@@ -121,56 +120,6 @@ describe("command permissions", () => {
       registry.set(sessions(other), AsyncResult.success(grant(false)));
       expect(registry.get(command.permissionAtom(other))).toBe(false);
     }),
-  );
-
-  // loom: the hub login dialog signs an account in on the destination's hub.
-  it.effect.each([
-    LOOM_WS_METHODS.usageLimitSourceLoginStart,
-    LOOM_WS_METHODS.usageLimitSourceLoginFinish,
-  ])("requires the destination providers grant for %s", (method) =>
-    Effect.gen(function* () {
-      const registry = yield* setup;
-      const login = createCommandPermissions(runtime, method);
-      registry.set(sessions(env), AsyncResult.success(grant(true)));
-      expect(registry.get(login.permissionAtom(env))).toBe(false);
-      expect((yield* login.authorize(registry, env).pipe(Effect.flip))._tag).toBe(
-        "EnvironmentAuthorizationError",
-      );
-      registry.set(
-        sessions(env),
-        AsyncResult.success({
-          ...grant(false),
-          scopes: [AuthProvidersManageScope],
-          permissions: [AuthProvidersManageScope],
-        }),
-      );
-      expect(registry.get(login.permissionAtom(env))).toBe(true);
-      yield* login.authorize(registry, env);
-    }),
-  );
-  // loom: Deploy and Cancel in Settings need the maintain grant upstream's server update uses.
-  it.effect.each([LOOM_WS_METHODS.startDeploy, LOOM_WS_METHODS.cancelDeploy])(
-    "requires the destination maintain grant for %s",
-    (method) =>
-      Effect.gen(function* () {
-        const registry = yield* setup;
-        const deploy = createCommandPermissions(runtime, method);
-        registry.set(sessions(env), AsyncResult.success(grant(true)));
-        expect(registry.get(deploy.permissionAtom(env))).toBe(false);
-        expect((yield* deploy.authorize(registry, env).pipe(Effect.flip))._tag).toBe(
-          "EnvironmentAuthorizationError",
-        );
-        registry.set(
-          sessions(env),
-          AsyncResult.success({
-            ...grant(false),
-            scopes: [AuthEnvironmentMaintainScope],
-            permissions: [AuthEnvironmentMaintainScope],
-          }),
-        );
-        expect(registry.get(deploy.permissionAtom(env))).toBe(true);
-        yield* deploy.authorize(registry, env);
-      }),
   );
 
   it.effect.each([

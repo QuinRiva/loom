@@ -21,12 +21,6 @@ export type WorkstreamBoardColumn =
 /** Every sidecar by thread id, as start nodes that keep the sidecar's other fields. */
 export type WorkstreamIndex = ReadonlyMap<ThreadId, StartNode & LoomThreadShellFields>;
 
-/** Direct children by V2 lineage (authoritative; equals `workstream.parentThreadId`). */
-export const childrenOf = <T extends Pick<OrchestrationV2ThreadShell, "lineage">>(
-  parentThreadId: ThreadId,
-  threads: ReadonlyArray<T>,
-): ReadonlyArray<T> => threads.filter((thread) => thread.lineage.parentThreadId === parentThreadId);
-
 /** A workstream root: one of `threads` is its Loom child, so its workspace cannot move alone. */
 export const hasLoomChildren = (
   threadId: ThreadId,

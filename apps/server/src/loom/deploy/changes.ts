@@ -12,7 +12,7 @@ const RS = "\x1e";
 const US = "\x1f";
 
 /** The thread named on the most commits, ties to the newest; `perCommit` is newest first. */
-export function pickThread(perCommit: ReadonlyArray<ReadonlyArray<string>>): string | null {
+function pickThread(perCommit: ReadonlyArray<ReadonlyArray<string>>): string | null {
   const counts = new Map<string, number>();
   for (const ids of perCommit)
     for (const id of new Set(ids)) counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -23,7 +23,7 @@ export function pickThread(perCommit: ReadonlyArray<ReadonlyArray<string>>): str
 }
 
 /** The first noticeable PR's own summary alone, or with a count of the rest. */
-export function composeHeadline(changes: ReadonlyArray<LoomDeployChange>): string | null {
+function composeHeadline(changes: ReadonlyArray<LoomDeployChange>): string | null {
   const [first, ...rest] = changes.filter((c) => c.kind === "noticeable" && c.summary !== null);
   if (first?.summary == null) return null;
   return rest.length === 0

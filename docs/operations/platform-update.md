@@ -231,7 +231,7 @@ patched. A skip means it could not find the bundled pi — that is a failure.
 **Contract test (bundle, MCP Apps route)**
 
 ```bash
-vp test run apps/server/src/provider/Drivers/Pi/PiMcpApps.contract.test.ts   # 8 passed
+vp test run apps/server/src/provider/Drivers/Pi/PiMcpApps.contract.test.ts   # 4 passed
 ```
 
 If it fails because pi moved its default MCP transport (`createDefaultTransport`

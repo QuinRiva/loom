@@ -134,39 +134,8 @@ export const subtreeOf = <T extends GraphLineageNode>(
   return out;
 };
 
-/**
- * A lineage node that also carries its own cumulative dollar cost — the input to
- * the context cost meter's subtree rollup. `cumulativeCostUsd` is each thread's
- * OWN spend; null/absent counts as 0 (e.g. providers that report no cost).
- */
-export interface CostGraphNode extends GraphLineageNode {
-  readonly cumulativeCostUsd?: number | null | undefined;
-}
-
-/**
- * Total cost of the whole subtree rooted at `id` (the node plus all transitive
- * descendants), summing each node's own `cumulativeCostUsd`. Pure; reuses the
- * same lineage walk as `subtreeOf`, so a thread sitting at the orchestrator root
- * sees its entire workstream's spend.
- */
-export const subtreeCostOf = <T extends CostGraphNode>(
-  id: ThreadId,
-  threads: ReadonlyArray<T>,
-): number => subtreeOf(id, threads).reduce((sum, node) => sum + (node.cumulativeCostUsd ?? 0), 0);
-
 /** An outcome is set — `done` or `cancelled`: the thread's work is settled. */
 export const isTerminal = (outcome: LoomOutcome | null): boolean => outcome !== null;
-
-/**
- * A child is terminal for parent noticing ONLY when it has an outcome. A flagged, non-executing
- * child is PAUSED: the parent hears via the per-child notice rail, not the terminal-child delta
- * rail. Only `done` releases dependents (see `workstreamDependencies`).
- */
-export interface TerminalForJoinNode {
-  readonly outcome: LoomOutcome | null;
-}
-
-export const isTerminalForJoin = (node: TerminalForJoinNode): boolean => isTerminal(node.outcome);
 
 // Review gates (docs/design/workstream-review-gates.md §4–§6) — the pure gate
 // predicates + the submit routing decision, shared by the decider (authoritative
@@ -317,17 +286,6 @@ export const unresolvedGateSourcesOf = <T extends Pick<GateNode, "id" | "outcome
       !isTerminal(other.outcome) &&
       other.routes.some((route) => route.kind === "loop" && route.to === threadId),
   );
-
-/**
- * Bypass guard (design §5.3): a gate party may not SELF-set `done` around the
- * routing — an open rework round or an unresolved gate as source must complete
- * through `mcp__t3-code__workstream_submit`. Applies only to self-sets of the outcome;
- * parent/human overrides deliberately bypass it (decision 9).
- */
-export const requiresSubmitToComplete = (
-  thread: Pick<GateNode, "outcome" | "routes" | "pendingRework">,
-): boolean =>
-  !isTerminal(thread.outcome) && (thread.pendingRework || gateLoopTargetsOf(thread).length > 0);
 
 /** The routing verdict for one `thread.work.submit`, decided purely (§4.3). */
 export interface WorkSubmitRouting {

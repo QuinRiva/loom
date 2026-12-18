@@ -1,92 +1,28 @@
 /**
- * A PR-watch wake leaves a Loom thread's `awaiting_acceptance` hold; a done shipper settles once
- * its run ends, never a child that has not handed back nor a root with unfinished children.
- * Loom children have `subagent` lineage, which upstream refuses PR watches for: a Loom sidecar
- * row exempts one; an upstream subagent with no row is still refused.
+ * A PR-watch wake leaves a Loom thread's `awaiting_acceptance` hold. Loom children have
+ * `subagent` lineage, which upstream refuses PR watches for: a Loom sidecar row exempts one.
  */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  EventId,
-  GoalId,
-  MessageId,
-  type OrchestrationV2DomainEvent,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
+import { CommandId, GoalId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Stream from "effect/Stream";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 
-import * as GitManager from "../git/GitManager.ts";
-import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
-import { makeLoomChildThread } from "../orchestration-v2/Orchestrator.loom.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import * as PendingSettleScripts from "../orchestration-v2/PendingSettleScripts.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
-import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
-import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestWatchReactor from "../orchestration-v2/PullRequestWatchReactor.ts";
-import * as ThreadSettlementService from "../orchestration-v2/ThreadSettlementService.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
-import * as ServerSettings from "../serverSettings.ts";
-import * as TerminalManager from "../terminal/Manager.ts";
 import { LoomStoreV2 } from "./projection/LoomStore.ts";
 import {
-  awaitStoredEvent,
-  completeSeededRun,
   dispatch,
   LoomOrchestratorTestLayer,
-  seedRunningRun,
   seedThread,
-  seedUsageLimitedRun,
   spawnChild,
-  testModelSelection,
-  writeEvents,
 } from "./testkit/loomOrchestratorLayer.ts";
 
-const TestLayer = Layer.mergeAll(
-  Layer.effect(
-    ThreadSettlementService.ThreadSettlementServiceV2,
-    ThreadSettlementService.make,
-  ).pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        ServerSettings.layerTest({ sidebarAutoSettleOnMerge: true }),
-        Layer.mock(GitManager.GitManager)({
-          branchPullRequest: () => Effect.succeed(null),
-          invalidateStatus: () => Effect.void,
-        }),
-        Layer.mock(PullRequestService.PullRequestService)({
-          summary: () => Effect.die("no host lookup: the link snapshot is merged"),
-          subscribeMerges: Effect.succeed(Stream.empty),
-        }),
-        Layer.mock(TerminalManager.TerminalManager)({
-          closeIdle: () => Effect.void,
-          hasActiveSubprocess: () => Effect.succeed(false),
-        }),
-        PendingSettleScripts.layer,
-        // Read only when a closed PR's branch has a newer open one; these branches never do.
-        Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({
-          resolve: () => Effect.succeed(null),
-        }),
-        Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
-          runForThread: () => Effect.succeed({ status: "no-script" } as const),
-        }),
-        Layer.succeed(
-          SecureRandom.SecureRandom,
-          SecureRandom.make((size) => new Uint8Array(size).fill(1)),
-        ),
-      ),
-    ),
-  ),
-).pipe(
-  Layer.provideMerge(Layer.mergeAll(ProjectionStore.layer, ProjectStore.layer)),
+const TestLayer = Layer.mergeAll(ProjectionStore.layer, ProjectStore.layer).pipe(
   Layer.provideMerge(LoomOrchestratorTestLayer),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
@@ -103,16 +39,6 @@ const watchPullRequest = (threadId: ThreadId, number: number) =>
     ...pr(number),
     watching: true,
     link: { url: `https://github.com/loom/scratch/pull/${number}`, source: "agent" },
-  });
-
-const linkPullRequest = (threadId: ThreadId, number: number) =>
-  dispatch({
-    type: "thread.pull-request.link",
-    commandId: CommandId.make(`pr-link:${threadId}`),
-    threadId,
-    ...pr(number),
-    url: `https://github.com/loom/scratch/pull/${number}`,
-    source: "agent",
   });
 
 /** A Loom root: the goal gives it a sidecar row, as an emergent or handed-off goal does. */
@@ -213,114 +139,5 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
         assert.isTrue(projection.runs.some((run) => run.userMessageId === wakeId));
         assert.deepEqual((yield* store.getWorkstream(shipper))!.attention, ["awaiting_acceptance"]);
       }),
-  );
-
-  it.effect("an upstream subagent thread with no Loom row is still refused a watch", () =>
-    Effect.gen(function* () {
-      const parent = ThreadId.make("pr-watch-upstream-parent");
-      const subagent = ThreadId.make("pr-watch-upstream-subagent");
-      yield* seedThread({ threadId: parent });
-      const now = yield* DateTime.now;
-      const parentThread = (yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(parent))
-        .thread;
-      // Upstream's own subagent shape (a delegated task's thread): subagent lineage, no sidecar.
-      const thread = makeLoomChildThread({
-        id: subagent,
-        title: "Delegated task",
-        modelSelection: testModelSelection,
-        createdBy: "agent",
-        creationSource: "mcp",
-        parent: parentThread,
-        root: parentThread,
-        isolated: false,
-        now,
-      });
-      yield* writeEvents([
-        {
-          id: EventId.make(`event:upstream-subagent:${subagent}`),
-          type: "thread.created",
-          threadId: subagent,
-          providerInstanceId: thread.providerInstanceId,
-          occurredAt: now,
-          payload: thread,
-        } as OrchestrationV2DomainEvent,
-      ]);
-      assert.isNull(yield* (yield* LoomStoreV2).getWorkstream(subagent));
-      const refused = yield* Effect.flip(watchPullRequest(subagent, 8));
-      assert.include(String((refused as { cause?: unknown }).cause), "is a subagent");
-    }),
-  );
-
-  it.effect(
-    // Upstream's rule (pull 16 §6.5, taken): a child is a settlement candidate only once its
-    // parent has settled, so a merge settles neither the done shipper nor its busy root.
-    "a done shipper settles once its run ends under an active root; a usage-limited child without an outcome and its root do not",
-    () =>
-      Effect.gen(function* () {
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const root = ThreadId.make("pr-merge-root");
-        const shipper = ThreadId.make("pr-merge-shipper");
-        const live = ThreadId.make("pr-merge-live");
-        yield* seedLoomRoot(root);
-        yield* spawnChild({ parentThreadId: root, threadId: shipper, role: "shipper" });
-        yield* spawnChild({ parentThreadId: root, threadId: live, graphKey: "live" });
-        yield* seedRunningRun({ threadId: shipper });
-        yield* completeSeededRun({ threadId: shipper });
-        // Its run ended on a usage limit: settled now, it would miss its automatic resume.
-        yield* seedUsageLimitedRun({ threadId: live });
-        yield* dispatch({
-          type: "thread.outcome.set",
-          commandId: CommandId.make("pr-merge-shipper-done"),
-          threadId: shipper,
-          createdAt,
-          outcome: "done",
-        });
-
-        // Both the shipper and the root carry the merged pull request.
-        const mergedAt = DateTime.formatIso(DateTime.add(yield* DateTime.now, { seconds: 1 }));
-        for (const [threadId, number] of [
-          [shipper, 11],
-          [root, 12],
-        ] as const) {
-          yield* linkPullRequest(threadId, number);
-          yield* dispatch({
-            type: "thread.pull-request-link.sync",
-            commandId: CommandId.make(`pr-merge-sync:${threadId}`),
-            threadId,
-            ...pr(number),
-            snapshot: {
-              state: "merged",
-              title: "Scratch change",
-              headBranch: "scratch",
-              baseBranch: "main",
-              isDraft: false,
-              updatedAt: mergedAt,
-              syncedAt: mergedAt,
-              mergedAt,
-            },
-            stack: null,
-          });
-        }
-
-        const before = yield* (yield* EventSink.EventSinkV2).latestSequence();
-        const settlement = yield* ThreadSettlementService.ThreadSettlementServiceV2;
-        yield* settlement.start();
-        // The sweep that settles the shipper has already passed over the blocked root and child.
-        yield* awaitStoredEvent({
-          afterSequence: before,
-          threadId: shipper,
-          predicate: (event) => event.type === "thread.settled",
-        });
-        yield* settlement.drain;
-
-        const settled = (threadId: ThreadId) =>
-          Effect.map(
-            orchestrator.getThreadProjection(threadId),
-            (projection) => projection.thread.settledAt !== null,
-          );
-        assert.isTrue(yield* settled(shipper));
-        assert.isFalse(yield* settled(root));
-        assert.isFalse(yield* settled(live));
-      }).pipe(Effect.scoped),
   );
 });

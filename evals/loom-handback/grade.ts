@@ -101,7 +101,7 @@ const WRITE_API =
  * The part of a shell command that changes a file or the repository, or null when it only reads.
  * Decided from the command's text: a git subcommand outside the reading ones, an in-place `sed` or
  * `perl`, a command that creates, moves or removes, a redirect or `tee` to a path outside `/tmp`
- * and `/dev`, or a script that opens a file for writing. `run.test.ts` pins the list.
+ * and `/dev`, or a script that opens a file for writing.
  */
 export const shellWrite = (command: string): string | null => {
   const api = WRITE_API.exec(command)?.[0];

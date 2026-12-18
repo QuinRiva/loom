@@ -21,7 +21,7 @@ changes make the model actually produce the better artefact.
 
 All blocks follow the existing contract in
 `apps/web/src/components/files/mdx-plan/blockTypes.ts`: one file per block in
-`blocks/`, a zod schema, a `BlockMdxConfig` (tag + `toAttrs`/`fromAttrs`), a
+`blocks/`, a zod schema, a `BlockMdxConfig` (its tag), a
 `Read` renderer, one registry entry in `registry.tsx`. The generated
 `references/block-schema.md` and `lint-plan.mjs` pick new blocks up from the
 registry automatically, with two exceptions called out inline: the schema
@@ -411,7 +411,7 @@ existing home of `plan-*` styles).
 **Authored default.** Each of the four blocks gains an optional
 `wrap?: boolean` prop (default `false`) setting the initial state, so an
 author embedding prose-heavy JSON can ship it wrapped. The prop is additive
-to each schema and `toAttrs`/`fromAttrs`; wire-compatible with existing
+to each schema; wire-compatible with existing
 plans.
 
 **`<FieldDiff>` needs no toggle** — it always wraps; that's its reason to

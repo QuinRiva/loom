@@ -83,7 +83,7 @@ const PiAuthSchema = Schema.Struct({
  * windows by id and several accounts (global + pooled) feed one pi instance,
  * so the id carries the account — see `@t3tools/shared/usageWindowId`.
  */
-export const toLimitsWindows = (
+const toLimitsWindows = (
   account: { readonly accountKey: string; readonly accountLabel?: string },
   accountName: string,
   windows: ReadonlyArray<AccountUsageWindow>,
@@ -110,9 +110,7 @@ export const toLimitsWindows = (
  * every Anthropic arm here stands down: the `auth.json` token is likely the same subscription with
  * no email to match, so polling both draws duplicate Claude rows. Pooled sources use the hub's.
  */
-export const hubReportsClaudeQuota = (
-  settings: Pick<ServerSettings, "usageLimitSources">,
-): boolean =>
+const hubReportsClaudeQuota = (settings: Pick<ServerSettings, "usageLimitSources">): boolean =>
   Object.values(settings.usageLimitSources).some(
     (source) => source.kind === "cliproxy" && source.enabled,
   );
@@ -122,7 +120,7 @@ export const hubReportsClaudeQuota = (
  * `retractUsageLimits`: `claudeAgent` on every pi instance, and each instance's own usage sources.
  * Codex is deliberately absent: standing down for the hub must not take its windows off the card.
  */
-export const anthropicAccountPrefixes = (
+const anthropicAccountPrefixes = (
   settings: Pick<ServerSettings, "providerInstances">,
   piInstanceIds: ReadonlyArray<ProviderInstanceId>,
   sourceLabelOf: (source: ProviderUsageSource) => string,

@@ -28,7 +28,7 @@ import { selectSeededPromotionIds, useWorkstreamUiStore } from "./workstreamUiSt
  * Every promotion on `authorId`'s query threads as the chip it seeds, oldest first. Archived or
  * settled query threads still count: a promotion outlives the review.
  */
-export function promotedQueryComments(
+function promotedQueryComments(
   threads: ReadonlyArray<OrchestrationV2ThreadShell>,
   authorId: ThreadId,
 ): ReadonlyArray<ReviewCommentContext> {
@@ -91,7 +91,7 @@ const NO_CHIPS: ReadonlyArray<ReviewCommentContext> = Object.freeze([]);
  * Adds each promoted chip this client has not seeded yet to the author's composer (appended,
  * never at the caret: the human may be mid-sentence) and records it as seeded.
  */
-export function seedPromotedQueryComments(
+function seedPromotedQueryComments(
   authorRef: ScopedThreadRef,
   promoted: ReadonlyArray<ReviewCommentContext>,
 ) {

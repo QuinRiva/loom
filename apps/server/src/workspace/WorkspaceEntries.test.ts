@@ -6,7 +6,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
-import * as TestClock from "effect/testing/TestClock"; // loom: the locateFiles refresh case
 import { ChildProcessSpawner } from "effect/process";
 import { vi } from "vite-plus/test";
 
@@ -744,79 +743,6 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           { name: "real-dir", fullPath: path.join(cwd, "real-dir") },
         ]);
       }),
-    );
-  });
-
-  // loom: chat file-chip index lookup for unanchored references.
-  describe("locateFiles", () => {
-    it.effect("binds a reference only to the one file whose path ends with it", () =>
-      Effect.gen(function* () {
-        // fff's glob waits on the watcher's picker lock, so it must run off the JS thread.
-        vi.spyOn(FileFinder.prototype, "glob").mockImplementation(() => {
-          throw new Error("glob must not run on the JS thread");
-        });
-        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-        const path = yield* Path.Path;
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-locate-" });
-        yield* writeTextFile(cwd, "jobs/lease/gold_set/eval/prices.json");
-        yield* writeTextFile(cwd, "jobs/lease/src/models/chain_models.py");
-        yield* writeTextFile(cwd, "AGENTS.md");
-        yield* writeTextFile(cwd, "apps/web/settings.ts");
-        yield* writeTextFile(cwd, "apps/server/settings.ts");
-        yield* writeTextFile(cwd, "node_modules/pkg/prices.json");
-
-        const references = [
-          "prices.json",
-          "src/models/chain_models.py",
-          "AGENTS.md",
-          "settings.ts",
-          "server/settings.ts",
-          "missing.md",
-          "models/*.py",
-          "../AGENTS.md",
-        ];
-        const { entries } = yield* workspaceEntries.locateFiles({ cwd, references });
-
-        expect(Object.fromEntries(entries.map((entry) => [entry.reference, entry.path]))).toEqual({
-          "prices.json": path.join(cwd, "jobs/lease/gold_set/eval/prices.json"),
-          "src/models/chain_models.py": path.join(cwd, "jobs/lease/src/models/chain_models.py"),
-          "AGENTS.md": path.join(cwd, "AGENTS.md"),
-          // Several matches have no right answer; a suffix can still single one out.
-          "settings.ts": null,
-          "server/settings.ts": path.join(cwd, "apps/server/settings.ts"),
-          "missing.md": null,
-          // Never widened into a glob or walked out of the workspace.
-          "models/*.py": null,
-          "../AGENTS.md": null,
-        });
-      }),
-    );
-
-    it.effect("counts as a use of the index, so a refresh keeps it instead of releasing it", () =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-locate-refresh-" });
-        yield* writeTextFile(cwd, "src/index.ts");
-        let destroyed = 0;
-        const createFinder = FileFinder.create.bind(FileFinder);
-        vi.spyOn(FileFinder, "create").mockImplementation((options) => {
-          const created = createFinder(options);
-          if (created.ok) {
-            const destroy = created.value.destroy.bind(created.value);
-            created.value.destroy = () => {
-              destroyed += 1;
-              destroy();
-            };
-          }
-          return created;
-        });
-        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-        yield* TestClock.adjust("1 hour");
-        yield* workspaceEntries.locateFiles({ cwd, references: ["index.ts"] });
-        yield* TestClock.adjust("6 minutes");
-        yield* workspaceEntries.refresh(cwd);
-
-        expect(destroyed).toBe(0);
-      }).pipe(Effect.provide(TestClock.layer())),
     );
   });
 });

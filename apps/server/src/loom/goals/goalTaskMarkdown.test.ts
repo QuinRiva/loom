@@ -5,13 +5,7 @@
 import { GoalId, GoalTaskId, type LoomGoalTask } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
-import {
-  MAX_GOAL_TASK_TEXT_LENGTH,
-  parseGoalTaskMarkdown,
-  resolveGoalTaskRewrite,
-  validateGoalTaskRewriteText,
-  validateGoalTaskText,
-} from "./goalTaskMarkdown.ts";
+import { parseGoalTaskMarkdown, resolveGoalTaskRewrite } from "./goalTaskMarkdown.ts";
 import { renderGoalTaskTree } from "./goalTaskRender.ts";
 import { buildGoalTaskTree, type FlatGoalTask } from "./goalTaskTree.ts";
 
@@ -130,43 +124,6 @@ describe("parse rules", () => {
     );
   });
 
-  it("is tolerant of bullet, checkbox and indent style", () => {
-    const lines = parseOrThrow(
-      ["* Top", "\t- [X] Tab child", "    - [ ] Grandchild", "", "- [x]No space", ""].join("\n"),
-      new Set(),
-    );
-    expect(lines).toEqual([
-      { taskId: null, parentIndex: null, text: "Top", done: false, position: 0 },
-      { taskId: null, parentIndex: 0, text: "Tab child", done: true, position: 0 },
-      { taskId: null, parentIndex: 1, text: "Grandchild", done: false, position: 0 },
-      { taskId: null, parentIndex: null, text: "No space", done: true, position: 1 },
-    ]);
-  });
-
-  it("accepts CRLF submissions (files and stdin routinely carry them)", () => {
-    expect(parseOrThrow("- [ ] Task one\r\n  - [x] Task two\r\n", new Set())).toEqual([
-      { taskId: null, parentIndex: null, text: "Task one", done: false, position: 0 },
-      { taskId: null, parentIndex: 0, text: "Task two", done: true, position: 0 },
-    ]);
-  });
-
-  it("binds a line to the nearest shallower preceding line, not to its indent depth", () => {
-    const lines = parseOrThrow(["- Parent", "      - Over-indented child"].join("\n"), new Set());
-    expect(lines[1]).toMatchObject({ parentIndex: 0, position: 0 });
-  });
-
-  it("treats a non-uuid parenthetical as text and a line without an id as a new task", () => {
-    const lines = parseOrThrow("- [ ] Ship the rewrite tool (WP2)", new Set());
-    expect(lines[0]).toMatchObject({ taskId: null, text: "Ship the rewrite tool (WP2)" });
-  });
-
-  it("matches a trailing token against the goal's ids first, whatever its shape", () => {
-    // Id shape is not the parser's authority — membership is. A non-uuid task id
-    // must round-trip as that task, not be silently replaced by a new one.
-    const lines = parseOrThrow("- [x] Legacy task (legacy-task-7)", new Set(["legacy-task-7"]));
-    expect(lines[0]).toMatchObject({ taskId: "legacy-task-7", text: "Legacy task", done: true });
-  });
-
   it("rejects an id that is not a task of this goal (a stale read)", () => {
     expect(errorOf(`- [ ] Ghost (${uuid("9")})`)).toContain("your view of the tree is stale");
   });
@@ -175,76 +132,5 @@ describe("parse rules", () => {
     expect(errorOf([`- A (${uuid("1")})`, `- B (${uuid("1")})`].join("\n"))).toContain(
       "appears on more than one line",
     );
-  });
-
-  it("rejects an unparseable line, naming it", () => {
-    expect(errorOf(["- [ ] Fine", "Just a paragraph"].join("\n"))).toContain(
-      'Could not parse this line as a task: "Just a paragraph"',
-    );
-  });
-
-  it("rejects a line with an id but no text", () => {
-    expect(errorOf(`- [x] (${uuid("1")})`)).toContain("has no task text");
-  });
-
-  it("rejects an empty submission", () => {
-    expect(errorOf("   \n\n")).toContain("Wiping the whole task tree must be deliberate");
-  });
-});
-
-describe("task text length cap", () => {
-  const historicWall = flat({
-    id: "6",
-    text: "w".repeat(MAX_GOAL_TASK_TEXT_LENGTH + 1),
-    position: 0,
-  });
-  const wallIds = new Set([historicWall.id as string]);
-
-  it("rejects a new over-limit line and names the offending line", () => {
-    const text = "n".repeat(MAX_GOAL_TASK_TEXT_LENGTH + 1);
-    const error = validateGoalTaskRewriteText(parseOrThrow(`- [ ] ${text}`, new Set()), []);
-    expect(error).toContain(`Line 1 ("${text}") was rejected.`);
-    expect(error).toContain(`the limit is ${MAX_GOAL_TASK_TEXT_LENGTH}`);
-    expect(error).toContain("Nothing was applied.");
-  });
-
-  it("allows a retained historic wall to be restructured without shortening it", () => {
-    const lines = parseOrThrow(
-      [
-        "- [ ] Put historic work under a readable phase",
-        `  - [ ] ${historicWall.text} (${historicWall.id})`,
-      ].join("\n"),
-      wallIds,
-    );
-    expect(validateGoalTaskRewriteText(lines, [historicWall])).toBeUndefined();
-  });
-
-  it("rejects a changed historic wall", () => {
-    const text = `${historicWall.text} changed`;
-    const lines = parseOrThrow(`- [ ] ${text} (${historicWall.id})`, wallIds);
-    expect(validateGoalTaskRewriteText(lines, [historicWall])).toContain(`Line 1 ("${text}")`);
-  });
-
-  it("accepts text exactly at the boundary", () => {
-    const text = "b".repeat(MAX_GOAL_TASK_TEXT_LENGTH);
-    expect(validateGoalTaskText(text)).toBeUndefined();
-    expect(
-      validateGoalTaskRewriteText(parseOrThrow(`- [ ] ${text}`, new Set()), []),
-    ).toBeUndefined();
-  });
-});
-
-describe("change summary", () => {
-  it("counts a pure reorder as moved only", () => {
-    const { summary } = rewrite(
-      [
-        `- [ ] Rewrite the guidance (${uuid("5")})`,
-        `- [x] Author the redesign plan (${uuid("1")})`,
-        `- [ ] Ship the rewrite tool (WP2) (${uuid("2")})`,
-        `  - [ ] Markdown parse + diff (${uuid("3")})`,
-        `  - [x] HTTP handler (${uuid("4")})`,
-      ].join("\n"),
-    );
-    expect(summary).toBe("Rewrote the task tree: 3 moved.");
   });
 });

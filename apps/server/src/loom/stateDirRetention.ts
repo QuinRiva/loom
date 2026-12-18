@@ -18,9 +18,9 @@ import { loomPaths } from "./loomPaths.ts";
 
 // Outlives every reader: the Prompt menu opens a recent thread's capture, and the consult card
 // offers its transcript only while the consult is live.
-export const RETENTION = Duration.days(30);
+const RETENTION = Duration.days(30);
 // An unlink is cheap; the bound keeps one pass from monopolising the disk on a first catch-up.
-export const BATCH_LIMIT = 2_000;
+const BATCH_LIMIT = 2_000;
 const INTERVAL = Duration.hours(6);
 
 export interface RetentionEntry {
@@ -33,7 +33,7 @@ export interface RetentionEntry {
  * older than `cutoffMs`. Grouping keeps a live thread's write-once `.first.md` while its `.md` is
  * still being rewritten.
  */
-export const expiredNames = (
+const expiredNames = (
   entries: ReadonlyArray<RetentionEntry>,
   cutoffMs: number,
   limit: number,
@@ -60,7 +60,7 @@ const isInside = (path: Path.Path, root: string, candidate: string) => {
  * directory's real path is inside `root`'s, so a dev home whose directory is a symlink into the
  * live install never prunes it.
  */
-export const pruneExpired = Effect.fn("loom.stateDirRetention.prune")(function* (input: {
+const pruneExpired = Effect.fn("loom.stateDirRetention.prune")(function* (input: {
   readonly root: string;
   readonly directory: string;
   readonly nowMs: number;

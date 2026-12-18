@@ -40,14 +40,6 @@ const calloutSchema = z.object({
 const calloutMdx: BlockMdxConfig<CalloutData> = {
   tag: "Callout",
   childrenField: "body",
-  toAttrs: (data) => ({ tone: data.tone, title: data.title, focus: data.focus }),
-  fromAttrs: (attrs, children) =>
-    ({
-      tone: attrs.string("tone") as CalloutTone | undefined,
-      title: attrs.string("title"),
-      focus: attrs.bool("focus"),
-      body: children,
-    }) as CalloutData,
 };
 
 const TONE: Record<CalloutTone, { icon: ComponentType<{ className?: string }>; label: string }> = {

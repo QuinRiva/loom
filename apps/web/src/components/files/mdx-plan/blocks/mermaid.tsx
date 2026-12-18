@@ -29,13 +29,6 @@ const mermaidSchema = z.object({
 
 const mermaidMdx: BlockMdxConfig<MermaidData> = {
   tag: "Mermaid",
-  toAttrs: (data) => ({ source: data.source, caption: data.caption, legend: data.legend }),
-  fromAttrs: (attrs) =>
-    ({
-      source: attrs.string("source") ?? "",
-      caption: attrs.string("caption"),
-      legend: attrs.array("legend"),
-    }) as MermaidData,
 };
 
 /**
@@ -55,7 +48,7 @@ const TONE_COLOUR_VALUE = new RegExp(
  * `class` statement; unknown ids are ignored) and only they take the
  * name-over-status styling.
  */
-export function markStatusNodes(source: string): string {
+function markStatusNodes(source: string): string {
   if (!/^\s*(?:flowchart|graph)\b/m.test(source)) return source;
   const ids = new Set(
     [...source.matchAll(/(\w+)\s*[[({][^\])}\n]*?<br\s*\/?>/gi)].map((match) => match[1]),
@@ -67,7 +60,7 @@ let purifier: ReturnType<typeof DOMPurify> | null = null;
 
 // Same policy as the chat's MermaidDiagram: pele escapes labels and links and
 // images are off, so this is defence in depth.
-export function sanitizeDiagramSvg(svg: string): Node {
+function sanitizeDiagramSvg(svg: string): Node {
   purifier ??= DOMPurify(window);
   return purifier.sanitize(svg.replace(TONE_COLOUR_VALUE, "$1var(--plan-tone-$2)"), {
     FORBID_ATTR: ["href", "xlink:href", "src", "srcset"],

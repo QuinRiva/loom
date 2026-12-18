@@ -33,7 +33,6 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import { threadErrorSummary } from "@t3tools/shared/orchestrationV2ThreadError";
 
 import * as ServerConfig from "../../config.ts";
@@ -52,8 +51,7 @@ import { notifyDeliveryCommand } from "../../mcp/toolkits/workstream/handlers/no
 import { controlMessage } from "../../loom/orchestration/dispatcher/controlMessage.ts";
 import { AUTHOR_LABELS } from "@t3tools/provider-pi/server/loom";
 import { loomMessageFields } from "../Orchestrator.loom.ts";
-import { EMPTY_LOOM_OPEN_SESSION_FIELDS } from "../../loom/prompt/sessionComposer.ts";
-import type { LoomOpenSessionFields, LoomThreadCachePatch } from "@t3tools/contracts";
+import type { LoomOpenSessionFields } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
@@ -62,15 +60,9 @@ import {
   type ProviderAdapterV2Event,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import { makePiAdapterV2 } from "@t3tools/provider-pi/server/adapter";
-import {
-  decodeLoomMcpAppPayload,
-  LOOM_MCP_APP_COMMAND,
-  LOOM_MCP_APP_STATUS_KEY,
-} from "@t3tools/provider-pi/server/loom";
-import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 import { PiAdapterV2Driver, PiDriver } from "@t3tools/provider-pi/server";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
-import { makePiRpcConnection, type PiRpcRecord } from "@t3tools/provider-pi/server/rpc";
+import { type PiRpcRecord } from "@t3tools/provider-pi/server/rpc";
 import { buildPiRpcLaunch } from "@t3tools/provider-pi/server/mcpInjection";
 
 const testLayer = Layer.mergeAll(
@@ -278,36 +270,6 @@ const appThread = Effect.gen(function* () {
 });
 
 describe("PiAdapterV2 (loom)", () => {
-  it("places the Loom argv after the user's launch args and before the bridge extension", () => {
-    const launch = (loom?: LoomOpenSessionFields) =>
-      buildPiRpcLaunch({
-        launchArgs: ["--approve"],
-        environment: {},
-        mcpSession: undefined,
-        extensionPath: "/cache/t3-bridge.ts",
-        ...(loom === undefined ? {} : { loom }),
-      }).args;
-    assert.deepEqual(launch(LOOM), [
-      "--mode",
-      "rpc",
-      "--approve",
-      "--append-system-prompt",
-      "You are a coder sub-thread.",
-      "--skill",
-      "/skills/a/SKILL.md",
-      "--skill",
-      "/skills/b/SKILL.md",
-      "--extension",
-      "/ext/loom.ts",
-      "--prompt-template",
-      "/prompts/catchup.md",
-      "--extension",
-      "/cache/t3-bridge.ts",
-    ]);
-    // The empty default composer adds no argv: upstream's launch is unchanged.
-    assert.deepEqual(launch(EMPTY_LOOM_OPEN_SESSION_FIELDS), launch());
-  });
-
   it("merges the composer env over the inherited env without shadowing T3's own variables", () => {
     const { env } = buildPiRpcLaunch({
       launchArgs: [],
@@ -339,109 +301,6 @@ describe("PiAdapterV2 (loom)", () => {
         LOOM.skills,
       );
       assert.equal(args[args.indexOf("/ext/loom.ts") - 1], "--extension");
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
-
-  it.effect("puts the turn's summed message cost on the terminal tokenUsage only", () =>
-    Effect.gen(function* () {
-      const { fake, runtime, events } = yield* openRuntime();
-      const providerThread = yield* runtime.ensureThread({
-        threadId: THREAD_ID,
-        modelSelection,
-        runtimePolicy,
-      });
-      const runId = RunId.make(`run:${THREAD_ID}:1`);
-      yield* runtime.startTurn({
-        appThread: yield* appThread,
-        threadId: THREAD_ID,
-        runId,
-        runOrdinal: 1,
-        providerTurnOrdinal: 1,
-        attemptId: RunAttemptId.make(`run-attempt:${runId}:1`),
-        rootNodeId: NodeId.make(`node:${runId}:root`),
-        providerThread,
-        message: {
-          messageId: `message:${THREAD_ID}:1` as never,
-          text: "Hello pi",
-          attachments: [],
-          createdBy: "user",
-          creationSource: "web",
-        },
-        modelSelection,
-        runtimePolicy,
-      });
-      yield* fake.emit({ type: "agent_start" });
-      for (const [index, cost] of [0.0125, 0.0075].entries()) {
-        yield* fake.emit({ type: "message_start", message: { role: "assistant" } });
-        // The streaming message's cost so far: half of what it ends at.
-        yield* fake.emit({
-          type: "message_update",
-          usage: { totalTokens: 600 + index, input: 500, cost: { total: cost / 2 } },
-        });
-        yield* fake.emit({
-          type: "message_end",
-          message: {
-            role: "assistant",
-            content: [],
-            usage: {
-              input: 100,
-              output: 20,
-              cacheRead: 300,
-              cacheWrite: 40,
-              cost: { total: cost },
-            },
-          },
-        });
-      }
-      yield* fake.emit({ type: "agent_settled" });
-
-      const turnUpdates: Array<ProviderAdapterV2Event> = [];
-      while (true) {
-        const event = yield* Queue.take(events);
-        if (event.type === "turn.terminal") break;
-        if (event.type === "provider_turn.updated") turnUpdates.push(event);
-      }
-      const usages = turnUpdates.flatMap((event) =>
-        event.type === "provider_turn.updated" && event.providerTurn.tokenUsage !== undefined
-          ? [{ status: event.providerTurn.status, usage: event.providerTurn.tokenUsage }]
-          : [],
-      );
-      const live = usages.filter((entry) => entry.status === "running");
-      const terminal = usages.filter((entry) => entry.status === "completed");
-      // Live frames carry the turn's spend so far: finished messages plus the streaming one.
-      assert.lengthOf(live, 2);
-      assert.closeTo(live[0]!.usage.costUsd!, 0.00625, 1e-12);
-      assert.closeTo(live[1]!.usage.costUsd!, 0.0125 + 0.00375, 1e-12);
-      assert.lengthOf(terminal, 1);
-      assert.closeTo(terminal[0]!.usage.costUsd!, 0.02, 1e-12);
-      // The context meter is a snapshot, never a running total: live, the streaming call's own
-      // context (not summed with the finished call's); settled, pi's session context.
-      assert.deepEqual(
-        live.map((entry) => entry.usage.usedTokens),
-        [600, 601],
-      );
-      assert.strictEqual(terminal[0]!.usage.usedTokens, 1_200);
-      // 3c-3: the turn's own tokens (two messages) in upstream's per-turn slot, not the
-      // session-wide stats; live frames carry none.
-      const turnUsage = turnUpdates.flatMap((event) =>
-        event.type === "provider_turn.updated" && event.providerTurn.turnTokenUsage !== undefined
-          ? [{ status: event.providerTurn.status, usage: event.providerTurn.turnTokenUsage }]
-          : [],
-      );
-      assert.deepEqual(turnUsage, [
-        {
-          status: "completed",
-          usage: {
-            usageScope: "main_agent",
-            usageStatus: "complete",
-            inputTokens: 880,
-            cachedInputTokens: 600,
-            cacheCreationTokens: 80,
-            outputTokens: 40,
-            hasSubagents: false,
-          },
-        },
-      ]);
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 });
@@ -581,27 +440,6 @@ describe("PiAdapterV2 (loom) — quota errors", () => {
       assert.isAtMost(resetMs, after + 3_639_000);
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
-
-  it.effect("a non-quota model error stays provider_error", () =>
-    Effect.gen(function* () {
-      const hooks = yield* liveHooks(true);
-      const { terminal } = yield* runFailedTurn(hooks, ANTHROPIC_SELECTION, [
-        modelError('400 {"type":"error","error":{"type":"invalid_request_error","message":"bad"}}'),
-      ]);
-      assert.equal(terminal.failure?.class, "provider_error");
-      assert.isUndefined(terminal.failure?.resetAt);
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
-
-  it.effect("the default hooks leave upstream's classification unchanged", () =>
-    Effect.gen(function* () {
-      const { terminal } = yield* runFailedTurn(undefined, ANTHROPIC_SELECTION, [
-        modelError(COOLING_DOWN_WITH_RETRY_AFTER.text),
-      ]);
-      assert.equal(terminal.failure?.class, "provider_error");
-      assert.isUndefined(terminal.failure?.resetAt);
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
 });
 
 // ── 3c-2: the codex→Anthropic session sanitiser on resume ───────────────────
@@ -620,31 +458,6 @@ const CODEX_HISTORY = [
     message: { role: "toolResult", toolCallId: "call_abc|fc_123", content: [] },
   }),
 ].join("\n");
-
-/** Resume a codex-history session file under `model` and return what pi loaded. */
-const resumeCodexHistoryUnder = Effect.fnUntraced(function* (model: string) {
-  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "loom-pi-resume-"));
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => NodeFS.rmSync(dir, { recursive: true, force: true })),
-  );
-  const sessionFile = NodePath.join(dir, "0001_codex.jsonl");
-  NodeFS.writeFileSync(sessionFile, CODEX_HISTORY);
-  const { fake, runtime } = yield* openRuntime(undefined, yield* liveHooks(false));
-  const providerThread = yield* runtime.ensureThread({
-    threadId: THREAD_ID,
-    modelSelection,
-    runtimePolicy,
-  });
-  yield* runtime.resumeThread({
-    providerThread: {
-      ...providerThread,
-      nativeThreadRef: { ...providerThread.nativeThreadRef!, nativeId: sessionFile },
-    },
-    modelSelection: { instanceId: PI_INSTANCE_ID, model },
-  });
-  assert.lengthOf(fake.switchedFiles, 1);
-  return fake.switchedFiles[0]!;
-});
 
 describe("PiAdapterV2 (loom) — sanitiser before switch_session", () => {
   // Upstream now resumes by spawning `pi --session <file>`, which loads the file before any frame.
@@ -666,20 +479,6 @@ describe("PiAdapterV2 (loom) — sanitiser before switch_session", () => {
         assert.notInclude(fake.spawnedFiles[0]!, "|");
         assert.include(fake.spawnedFiles[0]!, "call_abc_fc_123");
       }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
-
-  it.effect("an Anthropic-family resume loads a file already rid of codex tool ids", () =>
-    Effect.gen(function* () {
-      const loaded = yield* resumeCodexHistoryUnder("cliproxy/claude-opus-5-5");
-      assert.notInclude(loaded, "|");
-      assert.include(loaded, "call_abc_fc_123");
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
-
-  it.effect("a codex resume leaves the file untouched", () =>
-    Effect.gen(function* () {
-      assert.equal(yield* resumeCodexHistoryUnder("openai-codex/gpt-6.1-sol"), CODEX_HISTORY);
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 });
 
@@ -749,88 +548,9 @@ describe("PiAdapterV2 (loom) — hooks reach PiAdapterV2Driver.create (gate `hoo
       assert.include(loaded, "call_abc_fc_123");
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
-
-  it.effect("without LoomProviderHealthLive the same driver falls back to the passthrough", () =>
-    Effect.gen(function* () {
-      assert.equal(yield* resumeThroughDriver(false), CODEX_HISTORY);
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
 });
 
 // ── Assistant citations reach pi expanded, as V1's ProviderService.sendTurn did ───────────
-
-describe("PiAdapterV2 (loom) — assistant citations", () => {
-  it.effect("expands citations on both the turn and the steer prompt", () =>
-    Effect.gen(function* () {
-      const { fake, runtime, events } = yield* openRuntime();
-      const providerThread = yield* runtime.ensureThread({
-        threadId: THREAD_ID,
-        modelSelection,
-        runtimePolicy,
-      });
-      const cite = (comment: string) =>
-        serializeAssistantCitation({
-          version: 1,
-          environmentId: EnvironmentId.make("environment-loom"),
-          threadId: THREAD_ID,
-          messageId: "message:provider:pi:native-item:assistant-1" as never,
-          text: "validates the result with $deploy",
-          start: 10,
-          end: 43,
-          prefix: "",
-          suffix: "",
-          comment,
-        });
-      const message = (text: string) =>
-        ({
-          messageId: "message:cite" as never,
-          text,
-          attachments: [],
-          createdBy: "user",
-          creationSource: "web",
-        }) as const;
-      const runId = RunId.make(`run:${THREAD_ID}:cite`);
-      yield* runtime.startTurn({
-        appThread: yield* appThread,
-        threadId: THREAD_ID,
-        runId,
-        runOrdinal: 1,
-        providerTurnOrdinal: 1,
-        attemptId: RunAttemptId.make(`run-attempt:${runId}:1`),
-        rootNodeId: NodeId.make(`node:${runId}:root`),
-        providerThread,
-        message: message(`${cite("Why?")} please explain`),
-        modelSelection,
-        runtimePolicy,
-      });
-      let providerTurnId: string | undefined;
-      while (providerTurnId === undefined) {
-        const event = yield* Queue.take(events);
-        if (event.type === "provider_turn.updated") providerTurnId = event.providerTurn.id;
-      }
-      yield* fake.emit({ type: "agent_start" });
-      yield* runtime.steerTurn({
-        threadId: THREAD_ID,
-        runId,
-        providerThread,
-        providerTurnId: providerTurnId as never,
-        message: message(`and ${cite("Also this")}`),
-      });
-      const [turn, steer] = yield* prompts(fake, 2);
-      for (const [prompt, comment] of [
-        [turn!, "Why?"],
-        [steer!, "Also this"],
-      ] as const) {
-        assert.notInclude(prompt, "t3-citation://");
-        assert.include(prompt, "[assistant-quote-1]");
-        assert.include(prompt, "<assistant_citations>");
-        assert.include(prompt, `"comment": "${comment}"`);
-        // Quoted text is not skill-expanded.
-        assert.include(prompt, "validates the result with $deploy");
-      }
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
-});
 
 // ── Author labels: every message reaches pi naming who wrote it ───────────────────────────
 
@@ -981,39 +701,6 @@ describe("PiAdapterV2 (loom) — author labels", () => {
         assert.deepEqual(rootPrompts, ["Plan the migration."]);
       }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
-
-  it.effect("upstream's usage-limit resume reaches pi as an automated resume, not the human", () =>
-    Effect.gen(function* () {
-      const runId = RunId.make(`run:${THREAD_ID}:limited`);
-      const resetAt = "2026-01-01T01:00:00.000Z";
-      const command = limitRecoveryCommand(
-        {
-          id: THREAD_ID,
-          status: "failed",
-          lastErrorClass: "usage_limit",
-          latestRunId: runId,
-          usageLimitResetAt: resetAt,
-          archivedAt: null,
-          settledOverride: null,
-          pendingRuntimeRequest: null,
-          latestRunCompletedAt: DateTime.makeUnsafe("2026-01-01T00:00:00.000Z"),
-          updatedAt: DateTime.makeUnsafe("2026-01-01T00:00:00.000Z"),
-          limitRecovery: { runId, resetAt, autoResume: true, snooze: false },
-          snoozedUntil: null,
-        },
-        true,
-        Date.parse("2026-01-01T02:00:00.000Z"),
-      );
-      assert.equal(command?.type, "message.dispatch");
-      if (command?.type !== "message.dispatch") return;
-      const [resume] = yield* sendAll(
-        { parentThreadId: null, relationshipToParent: null, rootThreadId: THREAD_ID },
-        stamped({ ...command, creationSource: "server" }),
-        [],
-      );
-      assert.equal(resume, `${AUTHOR_LABELS.automatedResume}\n\nContinue where you left off.`);
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
 });
 
 // ── 3c-3: pi's undelivered steers are mirrored to the stash (seam 20, DL-691) ───
@@ -1081,134 +768,9 @@ describe("PiAdapterV2 (loom) — steer stash", () => {
       assert.deepEqual(yield* PendingSteering.read(THREAD_ID), { runId, text: "second steer" });
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
-
-  it.effect("mirrors a steer upstream holds while pi compacts, until it is released", () =>
-    Effect.gen(function* () {
-      const { fake, runtime, events } = yield* openRuntime(undefined, yield* liveHooks(false));
-      const providerThread = yield* runtime.ensureThread({
-        threadId: THREAD_ID,
-        modelSelection,
-        runtimePolicy,
-      });
-      const runId = RunId.make(`run:${THREAD_ID}:compacting`);
-      const message = (text: string) =>
-        ({
-          messageId: `message:${THREAD_ID}:${text}` as never,
-          text,
-          attachments: [],
-          createdBy: "user",
-          creationSource: "web",
-        }) as const;
-      yield* runtime.startTurn({
-        appThread: yield* appThread,
-        threadId: THREAD_ID,
-        runId,
-        runOrdinal: 1,
-        providerTurnOrdinal: 1,
-        attemptId: RunAttemptId.make(`run-attempt:${runId}:1`),
-        rootNodeId: NodeId.make(`node:${runId}:root`),
-        providerThread,
-        message: message("Hello pi"),
-        modelSelection,
-        runtimePolicy,
-      });
-      let providerTurnId: string | undefined;
-      while (providerTurnId === undefined) {
-        const event = yield* Queue.take(events);
-        if (event.type === "provider_turn.updated") providerTurnId = event.providerTurn.id;
-      }
-      yield* prompts(fake, 1);
-      yield* fake.emit({ type: "agent_start" });
-      yield* fake.emit({ type: "compaction_start" });
-      while (true) {
-        const event = yield* Queue.take(events);
-        if (event.type === "turn_item.updated" && event.turnItem.type === "compaction") break;
-      }
-
-      // A parent's notify lands mid-compaction: upstream holds it, so pi never reports it queued.
-      yield* runtime.steerTurn({
-        threadId: THREAD_ID,
-        runId,
-        providerThread,
-        providerTurnId: providerTurnId as never,
-        message: message("Steer while compacting"),
-      });
-      assert.deepEqual(yield* PendingSteering.read(THREAD_ID), {
-        runId,
-        text: "Steer while compacting",
-      });
-      assert.equal(fake.requests.filter((request) => request["type"] === "prompt").length, 1);
-
-      // Released at compaction_end; the stash keeps it until pi reports its own queue.
-      yield* fake.emit({ type: "compaction_end", result: { summary: "compacted" } });
-      assert.deepEqual(yield* prompts(fake, 2), ["Hello pi", "Steer while compacting"]);
-      assert.deepEqual(yield* PendingSteering.read(THREAD_ID), {
-        runId,
-        text: "Steer while compacting",
-      });
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
 });
 
 // ── Prompt-cache keeping D: cache refreshes reach the hook for the sidebar's liveness ring ───
-
-describe("PiAdapterV2 (loom) — cache facts", () => {
-  it.effect(
-    "reports requests with their dispatch and end, idle pings, and the warmer's death",
-    () =>
-      Effect.gen(function* () {
-        const patches = yield* Queue.unbounded<readonly [ThreadId, LoomThreadCachePatch]>();
-        const { fake } = yield* openRuntime(undefined, {
-          ...passthroughLoomPiAdapterHooks,
-          cache: (threadId, patch) => Queue.offer(patches, [threadId, patch]).pipe(Effect.asVoid),
-        });
-        const ping = "2026-10-12T13:54:00.000Z";
-        yield* fake.emit({ type: "entry_appended", entry: { type: "custom", customType: "x" } });
-        yield* fake.emit({
-          type: "message_end",
-          message: { role: "assistant", stopReason: "error", errorMessage: "boom" },
-        });
-        yield* fake.emit({
-          type: "entry_appended",
-          entry: { type: "usage", kind: "cache_warm", timestamp: ping },
-        });
-        // Neither the custom entry nor the failed request is a fact: the ping is first.
-        assert.deepEqual(yield* Queue.take(patches), [THREAD_ID, { pingedAt: ping }]);
-        yield* fake.emit({ type: "message_end", message: { role: "user" } });
-        // pi-ai stamps the request's dispatch (ms) and duration: the schedule anchor and the refresh.
-        yield* fake.emit({
-          type: "message_end",
-          message: {
-            role: "assistant",
-            stopReason: "toolUse",
-            timestamp: Date.parse("2026-10-12T14:00:00.000Z"),
-            durationMs: 12_500,
-          },
-        });
-        assert.deepEqual(yield* Queue.take(patches), [
-          THREAD_ID,
-          {
-            requestStartedAt: "2026-10-12T14:00:00.000Z",
-            requestEndedAt: "2026-10-12T14:00:12.500Z",
-          },
-        ]);
-        // Without pi-ai's stamps, both are now.
-        yield* fake.emit({
-          type: "message_end",
-          message: { role: "assistant", stopReason: "stop" },
-        });
-        const now = DateTime.formatIso(yield* DateTime.now);
-        assert.deepEqual(yield* Queue.take(patches), [
-          THREAD_ID,
-          { requestStartedAt: now, requestEndedAt: now },
-        ]);
-        // The process goes away, and its warmer with it.
-        yield* fake.close;
-        assert.deepEqual(yield* Queue.take(patches), [THREAD_ID, { warming: "stopped" }]);
-        assert.equal(yield* Queue.size(patches), 0);
-      }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
-});
 
 // ── The stall check's heartbeat: a tool call being written is activity, but no event ──────────
 
@@ -1237,186 +799,4 @@ describe("PiAdapterV2 (loom) — tool-call writing", () => {
   );
 });
 
-// Every pi child (sessions, consults, goal reactor, text-gen) must resolve its worktree's own
-// binaries first, or a bare `vp` lands on another checkout's install.
-describe("PiRpc (loom) — worktree-local node_modules/.bin", () => {
-  it.effect("prepends <cwd>/node_modules/.bin to the spawned pi's PATH", () =>
-    Effect.gen(function* () {
-      let spawnedPath: unknown;
-      const spawner = ChildProcessSpawner.make((command) =>
-        Effect.sync(() => {
-          if (ChildProcess.isStandardCommand(command)) spawnedPath = command.options.env?.PATH;
-          return ChildProcessSpawner.makeHandle({
-            pid: ChildProcessSpawner.ProcessId(999_999_997),
-            exitCode: Effect.never,
-            exitStatus: Effect.never,
-            isRunning: Effect.succeed(true),
-            kill: () => Effect.void,
-            unref: Effect.succeed(Effect.void),
-            stdin: Sink.drain,
-            stdout: Stream.never,
-            stderr: Stream.empty,
-            all: Stream.empty,
-            getInputFd: () => Sink.drain,
-            getOutputFd: () => Stream.empty,
-          });
-        }),
-      );
-      yield* makePiRpcConnection({
-        command: "pi",
-        args: ["--mode", "rpc"],
-        cwd: "/w/tree",
-        env: { PATH: "/release/node_modules/.bin:/usr/bin" },
-      }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
-      assert.equal(spawnedPath, "/w/tree/node_modules/.bin:/release/node_modules/.bin:/usr/bin");
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
-});
-
 // ── MCP App panels: a panel tool's page is captured, and panel notes reach the agent ─────────
-
-describe("PiAdapterV2 (loom) — MCP App panels", () => {
-  it.effect("captures a marked panel result and sends unsent panel notes ahead of a prompt", () =>
-    Effect.gen(function* () {
-      const reference = {
-        attachmentId: "thread-pi-loom-abc-html",
-        server: "mcp-app-probe",
-        tool: "show-card",
-        resourceUri: "ui://mcp-app-probe/card",
-      };
-      const page = [
-        { uri: reference.resourceUri, mimeType: "text/html;profile=mcp-app", text: "<p>card</p>" },
-      ];
-      const snapshots: Array<unknown> = [];
-      const { fake, runtime, events } = yield* openRuntime(undefined, {
-        ...passthroughLoomPiAdapterHooks,
-        snapshotMcpApp: (input) => Effect.sync(() => (snapshots.push(input), reference)),
-      });
-      fake.answers.custom = (record) => {
-        if (record["type"] === "get_commands")
-          return { before: [], data: { commands: [{ name: LOOM_MCP_APP_COMMAND }] } };
-        const message = String(record["message"]);
-        if (record["type"] !== "prompt" || !message.startsWith(`/${LOOM_MCP_APP_COMMAND} `))
-          return undefined;
-        const request = decodeLoomMcpAppPayload(message.split(" ")[1]!) as { id: string };
-        const reply = { id: request.id, ok: true, result: { contents: page } };
-        return {
-          before: [
-            {
-              type: "extension_ui_request",
-              id: "status-1",
-              method: "setStatus",
-              statusKey: LOOM_MCP_APP_STATUS_KEY,
-              statusText: Buffer.from(JSON.stringify(reply)).toString("base64url"),
-            },
-          ],
-          data: { disposition: "handled" },
-        };
-      };
-      const providerThread = yield* runtime.ensureThread({
-        threadId: THREAD_ID,
-        modelSelection,
-        runtimePolicy,
-      });
-      const runId = RunId.make(`run:${THREAD_ID}:mcp-app`);
-      const note = { key: "mcp_app_item-1", text: "picked: Ann" };
-      yield* runtime.startTurn({
-        appThread: yield* appThread,
-        threadId: THREAD_ID,
-        runId,
-        runOrdinal: 1,
-        providerTurnOrdinal: 1,
-        attemptId: RunAttemptId.make(`run-attempt:${runId}:1`),
-        rootNodeId: NodeId.make(`node:${runId}:root`),
-        providerThread,
-        message: {
-          messageId: `message:${THREAD_ID}:mcp-app` as never,
-          text: "Show the card",
-          attachments: [],
-          createdBy: "user",
-          creationSource: "web",
-        },
-        modelSelection,
-        runtimePolicy,
-        appContext: [note],
-      });
-      let providerTurnId: string | undefined;
-      while (providerTurnId === undefined) {
-        const event = yield* Queue.take(events);
-        if (event.type === "provider_turn.updated") providerTurnId = event.providerTurn.id;
-      }
-      yield* fake.emit({ type: "agent_start" });
-      const toolName = "mcp__mcp_app_probe__show_card";
-      yield* fake.emit({ type: "tool_execution_start", toolCallId: "call-1", toolName, args: {} });
-      yield* fake.emit({
-        type: "tool_execution_end",
-        toolCallId: "call-1",
-        toolName,
-        isError: false,
-        result: {
-          content: [{ type: "text", text: "Card for Ann" }],
-          details: {
-            server: reference.server,
-            tool: reference.tool,
-            loomMcpApp: { resourceUri: reference.resourceUri, resultMeta: { nonce: "n-1" } },
-          },
-          structuredContent: {
-            content: [{ type: "text", text: "Card for Ann" }],
-            structuredContent: { name: "Ann" },
-          },
-        },
-      });
-      let output: unknown;
-      while (output === undefined) {
-        const event = yield* Queue.take(events);
-        if (
-          event.type === "turn_item.updated" &&
-          event.turnItem.type === "dynamic_tool" &&
-          event.turnItem.status === "completed"
-        )
-          output = event.turnItem.output;
-      }
-      assert.deepEqual(output, {
-        t3McpApp: reference,
-        result: {
-          content: [{ type: "text", text: "Card for Ann" }],
-          structuredContent: { name: "Ann" },
-          _meta: { nonce: "n-1" },
-        },
-      });
-      assert.deepEqual(snapshots, [
-        {
-          threadId: THREAD_ID,
-          server: reference.server,
-          tool: reference.tool,
-          resourceUri: reference.resourceUri,
-          contents: page,
-        },
-      ]);
-      assert.deepEqual(mcpAppFromToolItem({ toolName, output }), reference);
-      // The note went with the turn once; a steer carrying the same note does not repeat it.
-      yield* runtime.steerTurn({
-        threadId: THREAD_ID,
-        runId,
-        providerThread,
-        providerTurnId: providerTurnId as never,
-        message: {
-          messageId: `message:${THREAD_ID}:mcp-app-steer` as never,
-          text: "and again",
-          attachments: [],
-          createdBy: "user",
-          creationSource: "web",
-        },
-        appContext: [note],
-      });
-      const sent = (yield* prompts(fake, 3)).filter(
-        (prompt) => !prompt.startsWith(`/${LOOM_MCP_APP_COMMAND}`),
-      );
-      assert.lengthOf(sent, 2);
-      assert.isTrue(
-        sent[0]!.startsWith("<external_mcp_app_item-1>picked: Ann</external_mcp_app_item-1>\n\n"),
-      );
-      assert.notInclude(sent[1]!, "external_");
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
-});

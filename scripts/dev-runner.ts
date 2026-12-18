@@ -755,7 +755,7 @@ interface ResolveRequestedPortInput<R = NetService.NetService> {
 
 // loom: discard a busy explicit `--port` instead of binding it; the caller falls back to offset
 // scanning. An ambient `T3CODE_PORT` never reaches here: upstream ignores it.
-export const resolveRequestedPort = Effect.fn("dev-runner.resolveRequestedPort")(function* <
+const resolveRequestedPort = Effect.fn("dev-runner.resolveRequestedPort")(function* <
   R = NetService.NetService,
 >({
   port,

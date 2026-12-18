@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { act, render } from "../../../test/render"; // loom: act (DL-1214's case)
+import { render } from "../../../test/render";
 
 import type { PreviewableServer } from "./useDiscoveredLocalServers";
 
@@ -223,22 +223,6 @@ function view(onSendAnnotation?: ComponentProps<typeof PreviewView>["onSendAnnot
   );
 }
 
-// loom: DL-1214's case builds an annotation; upstream deleted this helper with its own cases
-function annotation(id: string, screenshot: unknown = null) {
-  return {
-    id,
-    pageUrl: "https://example.com/dashboard",
-    pageTitle: "Dashboard",
-    comment: "Tighten this spacing",
-    elements: [],
-    regions: [],
-    strokes: [],
-    styleChanges: [],
-    screenshot,
-    createdAt: "2026-07-27T00:00:00.000Z",
-  };
-}
-
 // The mocked modules and stores are shared by the whole file, so every test starts by
 // resetting them.
 function setup() {
@@ -318,52 +302,5 @@ describe("PreviewView", () => {
       .element(page.getByText("Open the chat this capture came from and try again."))
       .toBeVisible();
     expect(mocks.readArtifact).toHaveBeenCalledOnce();
-  });
-
-  // loom: the pop-up and its note live in the page, which outlives the view
-  it("keeps an in-progress annotation when the view unmounts and remounts", async () => {
-    setup();
-    const annotateButton = () => page.getByRole("button", { name: "Annotate preview" });
-    const cancelButton = () => page.getByRole("button", { name: "Cancel annotation" });
-    // An automatic Diff open or a thread switch unmounts the view mid-note.
-    await using stack = new AsyncDisposableStack();
-    let screen = stack.use(await render(view()));
-    const remount = async () => {
-      await screen.unmount();
-      screen = stack.use(await render(view()));
-    };
-    const picked = annotation("annotation-remount");
-    let submitPick: (() => void) | undefined;
-    mocks.pickElement.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          submitPick = () => resolve({ annotation: picked, submission: "attach" });
-        }),
-    );
-    await userEvent.click(annotateButton());
-    await vi.waitFor(() => expect(submitPick).toBeDefined());
-
-    await remount();
-    expect(mocks.cancelPickElement).not.toHaveBeenCalled();
-    await expect.element(cancelButton()).toBeVisible();
-
-    await act(async () => submitPick!());
-    await vi.waitFor(() =>
-      expect(mocks.addPreviewAnnotation).toHaveBeenCalledWith(TEST_THREAD_REF, picked),
-    );
-    await expect.element(annotateButton()).toBeVisible();
-
-    // An explicit cancel still ends a pick that a previous view started.
-    let settleCancelled: ((result: null) => void) | undefined;
-    mocks.pickElement.mockImplementationOnce(
-      () => new Promise((resolve) => (settleCancelled = resolve)),
-    );
-    await userEvent.click(annotateButton());
-    await vi.waitFor(() => expect(settleCancelled).toBeDefined());
-    await remount();
-    await userEvent.click(cancelButton());
-    expect(mocks.cancelPickElement).toHaveBeenCalledWith(TEST_RUNTIME_TAB_ID);
-    await act(async () => settleCancelled!(null));
-    await expect.element(annotateButton()).toBeVisible();
   });
 });

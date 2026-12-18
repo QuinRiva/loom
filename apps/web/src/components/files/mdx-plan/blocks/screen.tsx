@@ -53,13 +53,6 @@ const screenSchema = z.object({
 
 const screenMdx: BlockMdxConfig<ScreenData> = {
   tag: "Screen",
-  toAttrs: (data) => ({ surface: data.surface, html: data.html, caption: data.caption }),
-  fromAttrs: (attrs) =>
-    ({
-      surface: (attrs.string("surface") as WireframeSurface | undefined) ?? "browser",
-      html: attrs.string("html") ?? "",
-      caption: attrs.string("caption"),
-    }) as ScreenData,
 };
 
 /**
@@ -67,7 +60,7 @@ const screenMdx: BlockMdxConfig<ScreenData> = {
  * in document order, deterministically, so node-pin anchors survive re-render. Without a
  * DOM parser (SSR) it no-ops and anchors fall back to the structural path.
  */
-export function stampWireframeNodes(html: string): string {
+function stampWireframeNodes(html: string): string {
   if (!html || typeof DOMParser === "undefined") return html;
   const doc = new DOMParser().parseFromString(html, "text/html");
   let counter = 0;

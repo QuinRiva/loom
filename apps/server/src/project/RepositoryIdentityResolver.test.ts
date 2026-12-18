@@ -4,7 +4,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer"; // loom: memoised top-level cases
 import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
@@ -22,19 +21,6 @@ const git = (cwd: string, args: ReadonlyArray<string>) =>
       args: ["-C", cwd, ...args],
     });
   }).pipe(Effect.provide(ProcessRunner.layer));
-
-// loom: the git top-level lookup is memoised; these cases pin that.
-const makeCountingProcessRunnerLayer = (calls: ProcessRunner.ProcessRunInput[]) =>
-  Layer.effect(
-    ProcessRunner.ProcessRunner,
-    Effect.gen(function* () {
-      const delegate = yield* ProcessRunner.ProcessRunner;
-      return ProcessRunner.ProcessRunner.of({
-        run: (input) =>
-          Effect.sync(() => calls.push(input)).pipe(Effect.andThen(delegate.run(input))),
-      });
-    }),
-  ).pipe(Layer.provide(ProcessRunner.layer));
 
 it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
   it.effect("normalizes equivalent GitHub remotes into a stable repository identity", () =>
@@ -111,30 +97,6 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       expect(aliasIdentity?.locator.remoteUrl).toBe("git@github.com-personal:owner/repo.git");
     }).pipe(Effect.provide(ProcessRunner.layer)),
   );
-
-  it.effect("memoises the git top-level lookup for repeated resolves", () => {
-    const calls: ProcessRunner.ProcessRunInput[] = [];
-    const layer = Layer.effect(
-      RepositoryIdentityResolver.RepositoryIdentityResolver,
-      RepositoryIdentityResolver.make({ cacheCapacity: 16 }),
-    ).pipe(Layer.provide(makeCountingProcessRunnerLayer(calls)));
-
-    return Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const cwd = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-repository-identity-cache-key-test-",
-      });
-      yield* git(cwd, ["init"]);
-      yield* git(cwd, ["remote", "add", "origin", "git@github.com:T3Tools/t3code.git"]);
-
-      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-      yield* resolver.resolve(cwd);
-      yield* resolver.resolve(cwd);
-      yield* resolver.resolve(cwd);
-
-      expect(calls.filter((input) => input.args.at(-1) === "--show-toplevel")).toHaveLength(1);
-    }).pipe(Effect.provide(layer));
-  });
 
   it.effect("keeps a login embedded in a remote URL out of the identity", () =>
     Effect.gen(function* () {

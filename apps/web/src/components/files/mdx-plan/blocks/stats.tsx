@@ -64,7 +64,5 @@ export const statsBlock: PlanBlock<StatsData> = {
   Read: StatsRead,
   mdx: {
     tag: "Stats",
-    toAttrs: (data) => ({ items: data.items }),
-    fromAttrs: (attrs) => ({ items: attrs.array<StatItem>("items") ?? [] }) as StatsData,
   },
 };

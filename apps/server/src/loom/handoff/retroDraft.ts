@@ -39,7 +39,7 @@ import { RETRO_REVIEWER_ROLE } from "./retroRole.ts";
 export const RETRO_RUNS_DIR = NodePath.join(NodeOS.homedir(), "loom-retro", "runs");
 
 /** The retro skill in the running server's own checkout (a dev worktree, or the release). */
-export const RETRO_SKILL_PATH = NodePath.join(LOOM_REPO_ROOT, "skills", "retro", "SKILL.md");
+const RETRO_SKILL_PATH = NodePath.join(LOOM_REPO_ROOT, "skills", "retro", "SKILL.md");
 
 /**
  * The retro reviewer's role overlay, SERVER-OWNED: the server mints the reviewer, never from the
@@ -75,7 +75,7 @@ export const RETRO_REVIEWER_TOOLS = [
 ];
 
 /** The reviewer's title, `Retro: <source title>`. */
-export const buildRetroTitle = (sourceTitle: string) => curatedTitle("Retro", sourceTitle);
+const buildRetroTitle = (sourceTitle: string) => curatedTitle("Retro", sourceTitle);
 
 export interface RetroManifestThread {
   readonly id: ThreadId;
@@ -157,7 +157,7 @@ const retroManifestThread = (
  * the tree as one line per thread. Data lines only; the procedure lives in the
  * skill (model-read text: edit under `llm-instruction-change`).
  */
-export const buildRetroKickoffPrompt = (manifest: RetroManifest, skillPath: string) => {
+const buildRetroKickoffPrompt = (manifest: RetroManifest, skillPath: string) => {
   const { source } = manifest;
   const root = manifest.threads.find((thread) => thread.id === source.rootThreadId);
   return [

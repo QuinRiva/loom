@@ -29,8 +29,7 @@ automatically at install time via pnpm's `patchedDependencies`:
   whatever `pi` is on `PATH`. The path is spawned directly through its
   `#!/usr/bin/env node` shebang (POSIX only); an explicit `binaryPath` setting
   overrides it. Upstream's maintenance resolver treats the `node_modules` path
-  as manual-only, so `pi update --self` is never offered for the bundled copy
-  (`packages/provider-pi/src/server/maintenance.loom.test.ts`).
+  as manual-only, so `pi update --self` is never offered for the bundled copy.
 
 ## ⚠️ Since pi 0.84, `bin.pi` is a pre-bundled file
 

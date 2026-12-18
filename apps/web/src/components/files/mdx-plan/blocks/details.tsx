@@ -25,12 +25,9 @@ const detailsSchema = z.object({
 const detailsMdx: BlockMdxConfig<DetailsData> = {
   tag: "Details",
   passChildren: true,
-  toAttrs: (data) => ({ summary: data.summary, open: data.open }),
-  fromAttrs: (attrs) =>
-    ({ summary: attrs.string("summary") ?? "", open: attrs.bool("open") }) as DetailsData,
 };
 
-export function DetailsRead({ data, blockId, children }: PlanBlockReadProps<DetailsData>) {
+function DetailsRead({ data, blockId, children }: PlanBlockReadProps<DetailsData>) {
   const eager = useContext(PlanEagerMountContext);
   const initialOpen = data.open ?? false;
   const [open, setOpen] = useState(initialOpen);

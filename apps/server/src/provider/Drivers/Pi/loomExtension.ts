@@ -31,7 +31,7 @@ export interface LoomExtensionPart {
   readonly source: string;
 }
 
-export const LOOM_EXTENSION_FILENAME = "pi-loom-extension.ts";
+const LOOM_EXTENSION_FILENAME = "pi-loom-extension.ts";
 
 /** The session profile `GET /loom/agent/session-profile` returns (seam 5). */
 export interface LoomSessionProfile {
