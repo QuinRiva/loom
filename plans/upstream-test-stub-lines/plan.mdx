@@ -73,7 +73,7 @@ Sorted by what would have to change for the line to go away. Every one of the 18
   align={["left", "right", "right", "left", "left"]}
   columns={["Kind", "Lines", "Files", "One example", "What would remove it"]}
   rows={[
-    { tone: "success", cells: ["**A do-nothing service** the test must supply because Loom's server needs it", "170", "16", "`Layer.succeed(LoomGoalBroadcast, {} as never)` in `ws.test.ts`", "Supplying it once, outside upstream's case"] },
+    { tone: "success", cells: ["**A Loom service** the test must supply because Loom's server needs it, nearly always an empty one", "170", "16", "`Layer.succeed(LoomGoalBroadcast, {} as never)` in `ws.test.ts`", "Supplying it once, outside upstream's case"] },
     { tone: "success", cells: ["**Loom's methods taken off** upstream's list of server methods", "41", "1", "`WsRpcGroup.omit(...Object.values(LOOM_WS_METHODS))`, four places in `ws.test.ts`", "The same"] },
     ["**A Loom data field** written into upstream's test data", "104", "30", "`blocking: true, // loom: open questions` in a pending-question fixture", "Only making Loom's field optional in the shared types"],
     ["**Loom behaves differently**, so the setup or the expected result differs", "104", "25", "`ids.slice(0, 1), // loom: one project per root`", "Nothing. The difference is deliberate"],
@@ -110,8 +110,8 @@ The hand-written edits per pull split the same way. Over five pulls: do-nothing 
 />
 
 <Columns columns={2}>
-  <Card heading="The helper reaches 126 of the 148 lines any wiring change could save" tone="success" badge="why narrow is enough">
-    Over five pulls, do-nothing services, the method list and the re-wrap residue in `ws.test.ts` cost 148 hand-written lines in all 78 files. 126 of them were in the two files the helper covers. Extending to 14 more files buys the last 22 lines, about 4 a pull, for a helper per service.
+  <Card heading="The helper saves 126 of the 148 lines any wiring change could save" tone="success" badge="why narrow is enough">
+    Over five pulls, do-nothing services, the method list and the re-wrap residue in `ws.test.ts` cost 148 hand-written lines in all 78 files. 129 of them were in the two files the helper covers, and it saves 126 (the benchmark keeps a few lines). The other 14 files hold the last 19, about 4 a pull, and would need a helper per service.
   </Card>
   <Card heading="There is no single place to put a default Loom layer" tone="neutral" badge="the audit's idea">
     The audit pictured one spot where upstream assembles its test server. There is none. The 16 files each build their own list of services. `ws.test.ts` alone subscribes to the shell stream in 10 places and builds the method layer in 18. The only place a default can live is on each service in production code, which is the red row. Section 5 says why not.
@@ -165,7 +165,7 @@ The whole change was applied to this checkout, checked and reverted. Typecheck a
 
 The audit's sketch was to make Loom's services optional, or give them a do-nothing default, where upstream's tests build the server. That removes the test lines by changing production code so that a missing Loom service is not an error.
 
-Loom already has one service built this way. `LoomSessionComposer`, which adds a thread's role and skills to its pi session, is "empty by default" so that hand-assembled test layers need not supply it. <Sidenote>`loom/prompt/` `sessionComposer.ts`, lines 37 to 42.</Sidenote> In pull 19 a merge edit put the line that supplies the real composer one position too early in the production assembly. Nothing failed to compile. The pull's own record of what was found:
+Loom already has one service built this way. `LoomSessionComposer`, which adds a thread's role and skills to its pi session, is "empty by default" so that hand-assembled test layers need not supply it. <Sidenote>`loom/prompt/` `sessionComposer.ts`, lines 35 to 43.</Sidenote> In pull 19 a merge edit put the line that supplies the real composer one position too early in the production assembly. Nothing failed to compile. The pull's own record of what was found:
 
 > On the built server every pi thread would have launched with no role overlay, no skills and no Loom idle times, with no error. Found by the reviewer of the integration tracks' production edits
 
