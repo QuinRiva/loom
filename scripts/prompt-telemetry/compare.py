@@ -13,8 +13,8 @@ CUT_AT = datetime.datetime(2026, 10, 23, tzinfo=datetime.timezone.utc)
 DELEGATION_FOLLOW_UP_BELOW = 3.0  # percent: no better than double the 1.5% baseline
 DELEGATION_MIN_CHILDREN = 200  # below this, 0 to 3 delegations cannot tell 1.5% from 3%
 TESTING_MIN_WRITERS = 20  # test-writing sessions; about a week of them
-TESTING_READ_FIRST_BELOW = 50.0  # percent of test writers that read docs/internals/testing.md before their first test edit
-TESTING_LINT_HIT_ABOVE = 5.0  # percent with a test-lint hit on their own test; the baseline is too thin for z alone
+TESTING_READ_FIRST_BELOW = 50.0  # percent of test writers that read docs/internals/15_testing.md before their first test edit
+TESTING_LINT_HIT_ABOVE = 5.0  # percent with a test-lint hit on their own test; a 0 baseline is too thin for z alone
 
 
 def census(text):
@@ -85,7 +85,7 @@ def testing(text):
     rows = {c[0]: list(map(int, c[1:])) for c in ([x.strip() for x in l.strip().strip("|").split("|")]
             for l in text.splitlines() if l.startswith("| ")) if len(c) == 4 and c[1].isdigit()}
     get = lambda prefix: next(v for k, v in rows.items() if k.startswith(prefix))
-    cols = zip(get("wrote a loom test"), get("of those, read `docs/internals/testing.md` before"),
+    cols = zip(get("wrote a loom test"), get("of those, read `docs/internals/15_testing.md` before"),
                get("of those, a later test-lint diagnostic on a test file"))
     return dict(zip(["inline", "pointer", "neither"], cols))
 
@@ -160,11 +160,11 @@ print(f"| MDX lints from `~/loom` (sessions outside a loom checkout) | {b_cap[4]
       f"| {n_cap[4]} ({n_cap[4] / n_cap[1]:.1f}/day) | 0 | {'**yes**' if n_cap[4] else 'no'} |")
 print(f"| needed a browser and used a browser tool (context) | {cell(b_cap[5:7])} | {cell(n_cap[5:7])} | more | – |")
 
-print("\n### Testing conventions behind a pointer (PR #460): sessions that wrote a loom test\n")
+print("\n### Testing conventions behind a pointer (PR #726): sessions that wrote a loom test\n")
 print("Each session is classed by the AGENTS.md in its own prompt: the conventions inline (baseline) or the pointer to "
-      "`docs/internals/testing.md` (PR #460, from checkouts made after it merges). Sessions with neither predate the test "
-      "lints and are left out.\n")
-print("| measure | baseline: inline, to 27 Oct | now: inline | now: pointer | follow up when (pointer) | follow up? |")
+      "`docs/internals/15_testing.md` (PR #726, from checkouts made after it merged on 18 Dec). Sessions with neither predate "
+      "the test lints and are left out.\n")
+print("| measure | baseline: inline, 26 Oct to 18 Dec | now: inline | now: pointer | follow up when (pointer) | follow up? |")
 print("|---|--:|--:|--:|---|---|")
 b_t, n_in, n_t = base_test["inline"], test["inline"], test["pointer"]
 few = n_t[0] < TESTING_MIN_WRITERS

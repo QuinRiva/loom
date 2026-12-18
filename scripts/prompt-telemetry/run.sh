@@ -52,7 +52,7 @@ mkdir -p "$(dirname "$out")"
   python3 "$here/compare.py" "$here/baselines/skill-usage-30d.md" "$here/baselines/delegation-2026-10-22.txt" \
     "$work/table.md" "$work/triggers.txt" "$work/delegation-cumulative.txt" "$work/delegation-since-deploy.txt" "$days" \
     "$here/baselines/capabilities-2026-10-26.md" "$work/capabilities.md" \
-    "$here/baselines/testing-doc-2026-10-27.md" "$work/testing-doc.md"
+    "$here/baselines/testing-doc-2026-12-18.md" "$work/testing-doc.md"
   echo
   echo "## Delegation since $since_tools"
   echo

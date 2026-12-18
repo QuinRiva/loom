@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Testing-doc census: do sessions that write a loom test read docs/internals/testing.md first, and trip the test lints?
+"""Testing-doc census: do sessions that write a loom test read docs/internals/15_testing.md first, and trip the test lints?
 
 Usage: python3 testing-doc.py [--days 14] [--sessions-root ~/.pi/agent/sessions] > section.md
-PR #460 moved the test-writing conventions out of AGENTS.md into that doc, behind one pointer. AGENTS.md is read from the
-session's checkout, so each session is classed by the AGENTS.md in its own prompt: the pointer, the conventions inline
-(landed with the test lints in #445, 2026-10-26), or neither (an older checkout: no conventions, no test lints).
+PR #726 (2026-12-18) moved the test-writing conventions out of AGENTS.md into that doc, behind one pointer. AGENTS.md is
+read from the session's checkout, so each session is classed by the AGENTS.md in its own prompt: the pointer, the
+conventions inline (landed with the test lints in #445, 2026-10-26), or neither (an older checkout: no conventions).
 A test writer `edit`s or `write`s a `*.test.ts(x)` under `apps/` or `packages/` of a loom checkout. Read first: a
 `read`/`read_full` of the doc, or a bash `cat|sed|head|...` naming it, before the first such edit. Lint hit: a bash or
 bg_wait result after that edit with an oxlint diagnostic `t3code(<rule>)` for a test rule on a test file the session
@@ -22,14 +22,16 @@ cutoff = time.time() - args.days * 86400
 home = re.escape(os.path.expanduser("~"))
 
 LOOM_CWD = re.compile(rf"/worktrees/(loom/|t3code-|ws-[^/]*t3code)|^{home}/loom(/|$)|/loom-releases/")
-DOC = "docs/internals/testing.md"
+DOC = "docs/internals/15_testing.md"
 TEST_FILE = re.compile(r"(?:^|/)((?:apps|packages)/\S+\.test\.tsx?)$")
-LINT_CMD = re.compile(r"\bvp (check|lint)\b|\boxlint\b|check:changed|\bvp run lint\b|pnpm ship\b")
+LINT_CMD = re.compile(r"\bvp (run )?(check|lint)\b|\boxlint\b|check:changed|pnpm ship\b")
 READ_CMD = re.compile(r"\b(cat|sed|head|tail|less|more|bat|nl|awk)\b[^\n;|&]*" + re.escape(DOC))
 INLINE = "Lint enforces this: `t3code/no-test-timeout-or-unreasoned-skip`"
 REGIMES = ["inline", "pointer", "neither"]
+# The test rules the moved text taught: the doc's six, and no-mock-soup-in-tests (2026-12-11), which rejects the vi.mock
+# usage the inline text described.
 RULES = "no-test-timeout-or-unreasoned-skip|no-frame-waits-in-browser-tests|no-wall-clock-in-tests" \
-        "|no-real-time-wait-in-tests|no-polling-loop-in-tests|require-disposable-render"
+        "|no-real-time-wait-in-tests|no-polling-loop-in-tests|require-disposable-render|no-mock-soup-in-tests"
 # oxlint's unix reporter puts the path first; its default reporter puts it on the next line, `,-[path:line:col]`.
 DIAG = re.compile(rf"(\S+?):\d+:\d+: (?:error|warning) t3code\(({RULES})\)"
                   rf"|t3code\(({RULES})\)[^\n]*\n\s*,-\[([^\]:]+)")
@@ -111,14 +113,14 @@ ROWS = {
     "wrote a loom test (`edit`/`write` on `apps/` or `packages/` `*.test.ts(x)`)": lambda r: True,
     f"of those, read `{DOC}` before the first test edit": read_first,
     "of those, read it only after": lambda r: r["read_at"] is not None and not read_first(r),
-    "of those, ran lint after the first test edit (`vp check`, `oxlint`, `check:changed`, `pnpm ship`, ...)": lambda r: r["linted"],
+    "of those, ran lint after the first test edit (`vp run check`, `oxlint`, `check:changed`, `pnpm ship`, ...)": lambda r: r["linted"],
     "of those, a later test-lint diagnostic on a test file they edited": lambda r: r["own_hit"],
     "of those, a later test-lint diagnostic on any file (pre-existing code included)": lambda r: r["any_hit"],
 }
 
 print(f"{len(recs)} sessions modified in the last {args.days:g} days; {dropped} forks, /tmp dev instances "
       f"and sessions editing `{DOC}` or `oxlint-plugin-t3code/` dropped. Columns: the session's AGENTS.md "
-      "carries the test conventions inline, the pointer to the doc (PR #460), or neither (before the test lints).\n")
+      "carries the test conventions inline, the pointer to the doc (PR #726), or neither (before the test lints).\n")
 print("| Sessions | inline | pointer | neither |\n|---|--:|--:|--:|")
 for label, pred in ROWS.items():
     print(f"| {label} | " + " | ".join(str(sum(1 for r in writers if r["regime"] == g and pred(r))) for g in REGIMES) + " |")
