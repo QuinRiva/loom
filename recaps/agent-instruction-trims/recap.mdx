@@ -89,7 +89,7 @@ The table lists every trim the two PRs proposed, grouped where several share a v
 
 ## 2. The cuts
 
-<Card heading="1 · Should the test-writing mechanics leave AGENTS.md for a pointer to the testing doc?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="AGENTS.md · Verifying" meta={["commit 79d9d0aed85", "+54 / −304 words", "every Loom thread", "eval, 76 attempts"]}>
+<Card heading="1 · Should the test-writing mechanics leave AGENTS.md for a pointer to the testing doc?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="AGENTS.md · Verifying" meta={["commit 007ce2a12a5", "+54 / −304 words", "every Loom thread", "eval, 76 attempts"]}>
 
 **Yes.** With the pointer, agents wrote tests to the same conventions as today in every attempt, and opened the doc in 29 of 30. Even with no pointer at all, the only thing lost was a one-line comment.
 
@@ -136,7 +136,7 @@ The table lists every trim the two PRs proposed, grouped where several share a v
 
 </Card>
 
-<Card heading="2 · Should the native-client install paragraph leave AGENTS.md?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="AGENTS.md · Verifying" meta={["commit cfb21b8704a", "+0 / −103 words", "every Loom thread", "real sessions"]}>
+<Card heading="2 · Should the native-client install paragraph leave AGENTS.md?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="AGENTS.md · Verifying" meta={["commit beddb029983", "+0 / −103 words", "every Loom thread", "real sessions"]}>
 
 **Yes.** The paragraph restates the opening of the `test-t3-mobile` skill, which the bullet just above it already names, and the command it teaches ran in one session in seven weeks.
 
@@ -163,7 +163,7 @@ The table lists every trim the two PRs proposed, grouped where several share a v
 
 </Card>
 
-<Card heading="3 · Should the Pi-first bullet go, given the file says it twice more?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="AGENTS.md · Fork-specific notes" meta={["commit 0e9e69ed078", "+0 / −27 words", "citation only"]}>
+<Card heading="3 · Should the Pi-first bullet go, given the file says it twice more?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="AGENTS.md · Fork-specific notes" meta={["commit 4c12397cf14", "+0 / −27 words", "citation only"]}>
 
 **Yes, though this one is argued, not measured.** The opening paragraph says "pi is the default and the only provider loom maintains", and the Providers bullet under "Hit every surface" says "the other adapters stay as upstream ships them and are not maintained or verified here". The bullet's only other content is the constant name `PI_DEFAULT_MODEL`.
 
@@ -177,7 +177,7 @@ Section 3 shows that a second copy of an instruction can matter. Those were proc
 
 </Card>
 
-<Card heading="4 · Does a coder still depart openly from a wrong brief without the role's first bullet?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="roles/coder.md" meta={["commit 7cfb0f9bccc", "+0 / −106 words", "every coder, every project", "hand-back eval, 30 attempts"]}>
+<Card heading="4 · Does a coder still depart openly from a wrong brief without the role's first bullet?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="roles/coder.md" meta={["commit ce9f76d8edd", "+0 / −106 words", "every coder, every project", "hand-back eval, 30 attempts"]}>
 
 **Yes: 10 of 10 without the bullet, 20 of 20 with it.** Every child thread is already told the same thing by a clause in its prompt:
 
@@ -238,7 +238,7 @@ Section 3 shows that a second copy of an instruction can matter. Those were proc
 
 </Card>
 
-<Card heading="6 · Should the dev-instance skill be deleted?" tone="success" badge="RECOMMENDED · keep the deletion" eyebrow="skills/t3code-dev-instance" meta={["commit b3f1b55b5dc", "1,044 words on disk", "0 per turn", "you approved this in October"]}>
+<Card heading="6 · Should the dev-instance skill be deleted?" tone="success" badge="RECOMMENDED · keep the deletion" eyebrow="skills/t3code-dev-instance" meta={["commit 82bd21c541d", "1,044 words on disk", "0 per turn", "you approved this in October"]}>
 
 **Yes.** It tells an agent to start a dev server with `VITE_HTTP_URL` and `VITE_WS_URL` set, which the third rule of "The three ways to hurt yourself" in `AGENTS.md` forbids, and it names the frozen `state.sqlite` as the database.
 
@@ -260,7 +260,7 @@ Section 3 shows that a second copy of an instruction can matter. Those were proc
 
 </Card>
 
-<Card heading="7 · Should the size limits come down with the text?" tone="neutral" badge="RECOMMENDED · keep" eyebrow="agentContextLimits.json" meta={["commit 1b30ca35be3", "no agent-read text", "a ratchet"]}>
+<Card heading="7 · Should the size limits come down with the text?" tone="neutral" badge="RECOMMENDED · keep" eyebrow="agentContextLimits.json" meta={["commit 4249caa724b", "no agent-read text", "a ratchet"]}>
 
 **Yes.** A test already fails the ship gate when `AGENTS.md` or a coder's fixed context grows past a byte limit. This commit lowers the two limits by exactly what was cut and keeps the headroom each had, about 1,050 bytes. The words cannot then drift back without someone raising a limit on purpose. Rejecting card 5 put its 625 bytes back on the coder limit, so the limits go 29,762 to 27,082 for `AGENTS.md` and 28,930 to 28,295 for a coder.
 
