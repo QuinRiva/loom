@@ -56,7 +56,6 @@ export const DELEGATION = prefixed([
   "workstream_prompt",
   "workstream_set_dependencies",
   "notify_thread",
-  "thread_fork",
   "goal_handoff",
   "goal_continue",
   "goal_update",

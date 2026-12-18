@@ -62,7 +62,6 @@ import {
   touchLoomPiCache, // loom: cache liveness
   type LoomPiAdapterHooksShape,
 } from "./loomAdapterHooks.loom.ts"; // loom: 3c adapter hooks
-import { piThreadForkPath } from "./piThreadForkCut.loom.ts"; // loom: thread_fork cut (O3)
 import { labelledForModel } from "./provenance.loom.ts"; // loom: author labels
 import { LOOM_JOBS_STATUS_KEY, NO_LOOM_JOBS, parseLoomJobsStatus } from "./backgroundJobs.loom.ts"; // loom: background jobs pin the session and label their wake
 import { makePiMcpAppBridge, makePiMcpAppNotes } from "./mcpApps.loom.ts"; // loom: MCP App panels
@@ -5163,14 +5162,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
               return yield* protocolError("Pi fork target turn is missing");
             }
             const targetFile = target?.nativeThreadRef?.nativeId ?? undefined;
-            // loom: a thread_fork fork ends at the call that made it, not at a run boundary (O3);
-            // an unreadable source is left to fail pi's own --fork below
-            const forkCallPath = piThreadForkPath(
-              yield* fileSystem.readFileString(currentFile).pipe(Effect.orElseSucceed(() => "")),
-              forkInput.targetThreadId,
-            );
             const boundary: PiForkBoundary =
-              target === undefined || forkCallPath !== undefined // loom: (O3)
+              target === undefined
                 ? { type: "nothing" }
                 : piForkBoundary({
                     target: { type: "provider_turn", providerTurn: target },
@@ -5179,10 +5172,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                   });
             const boundaryFile =
               boundary.type === "nothing" ? undefined : boundary.turn.nativeThreadRef?.nativeId;
-            const sourceFile =
-              forkCallPath !== undefined
-                ? currentFile
-                : (targetFile ?? boundaryFile ?? currentFile); // loom: (O3) the cut is read from the caller's file
+            const sourceFile = targetFile ?? boundaryFile ?? currentFile;
             const nativeId = yield* forkSessionIntoCwd(sourceFile, boundary, source.createdAt).pipe(
               Effect.catchTags({
                 PiRpcError: (error) => {
@@ -5204,14 +5194,6 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 },
               }),
             );
-            // loom: keep the fork's own header, end its entries at the thread_fork call (O3)
-            if (forkCallPath !== undefined) {
-              const [header] = (yield* fileSystem.readFileString(nativeId)).split("\n", 1);
-              yield* fileSystem.writeFileString(
-                nativeId,
-                `${[header, ...forkCallPath].join("\n")}\n`,
-              );
-            }
             const now = yield* DateTime.now;
             return yield* registerThread(
               {

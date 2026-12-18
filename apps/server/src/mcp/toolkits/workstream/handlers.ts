@@ -10,7 +10,6 @@ import type { LoomMcpToolName, LoomToolError, LoomToolHandlers, LoomToolInput } 
 import { workstreamBrief } from "./handlers/brief.ts";
 import { consultThread } from "./handlers/consult.ts";
 import { documentQueryPromote } from "./handlers/documentQuery.ts";
-import { threadFork } from "./handlers/fork.ts";
 import { goalContinue } from "./handlers/goalContinue.ts";
 import { goalHandoff } from "./handlers/goalHandoff.ts";
 import {
@@ -58,7 +57,6 @@ const loomHandlers = {
   notify_thread: notifyThread,
   set_thread_title: setThreadTitle,
   snooze_thread: snoozeThread,
-  thread_fork: threadFork,
   goal_task_list: goalTaskList,
   goal_task_add: goalTaskAdd,
   goal_task_update: goalTaskUpdate,

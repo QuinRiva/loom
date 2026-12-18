@@ -100,7 +100,7 @@ const readership = Effect.fn("loom.sessionReadership")(function* (threadId: Thre
       (message) =>
         message.loom?.humanAuthored === true || isContinueLaunch(message, message.loom, workstream),
     ),
-    // A V2 `fork` (thread_fork) is a root the human drives, not a child.
+    // A V2 `fork` (a UI fork or side chat) is a root the human drives, not a child.
     hasParent: thread.lineage.relationshipToParent === "subagent",
     // A message or a handed-off brief from a linked machine: the thread may owe it a reply there.
     crossed: messages.some((message) => message.linkedSender !== undefined),

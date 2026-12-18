@@ -867,11 +867,6 @@ export const LoomClientCommandMembers = [
     anchorTaskId: Schema.optional(Schema.NullOr(GoalTaskId)),
   }),
   Schema.Struct({
-    type: Schema.Literal("thread.held.set"),
-    ...LoomCommandFields,
-    held: Schema.Boolean,
-  }),
-  Schema.Struct({
     type: Schema.Literal("thread.outcome.set"),
     ...LoomCommandFields,
     outcome: Schema.NullOr(LoomOutcome),
@@ -1356,7 +1351,6 @@ type AssertNever<T extends never> = T;
 
 export const LOOM_COMMAND_TYPES = [
   "thread.goal.set",
-  "thread.held.set",
   "thread.outcome.set",
   "thread.attention.raise",
   "thread.attention.clear",

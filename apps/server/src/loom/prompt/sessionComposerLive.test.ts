@@ -444,7 +444,7 @@ it.layer(LoomOrchestratorTestLayer)("LoomSessionComposer", (it) => {
   );
 
   it.effect(
-    "replays a V2 fork (thread_fork) from its source as a root on its first launch only, or composes it fresh as a root when the source has no record",
+    "replays a V2 fork from its source as a root on its first launch only, or composes it fresh as a root when the source has no record",
     () =>
       withComposer(1, (composer) =>
         Effect.gen(function* () {

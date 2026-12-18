@@ -22,7 +22,7 @@ interface StagedKickoffCardProps {
 }
 
 /**
- * loom: the kickoff offer on a staged (held) root, from `goal_continue` or `thread_fork`.
+ * loom: the kickoff offer on a staged (held) root, from `goal_continue`.
  * Launch sends the brief through the composer's ordinary send; there is no release control,
  * because the first human message is what clears `held`.
  */

@@ -296,8 +296,8 @@ const applyEdgeTables = (sql: SqlClient.SqlClient, event: LoomDomainEvent) => {
 /**
  * A goal-less root's first `thread.goal-set`, or a hand-off it records before it has a goal (the
  * only trace on this machine of one to another machine), creates its row from the V2 thread. Only
- * `subagent` lineage is a workstream edge: a `mcp__t3-code__thread_fork` result (upstream `fork`
- * lineage) is a staged ROOT, kept out of its source's tree and every delegation rail (DL-344).
+ * `subagent` lineage is a workstream edge: a thread forked from it (upstream `fork` lineage) is a
+ * ROOT, kept out of its source's tree and every delegation rail (DL-344).
  */
 const rowFromThread = (sql: SqlClient.SqlClient, threadId: ThreadId, at: IsoDateTime) =>
   sql<{
