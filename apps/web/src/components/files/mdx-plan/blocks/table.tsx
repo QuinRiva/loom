@@ -45,21 +45,6 @@ export type TableData = z.infer<typeof tableSchema>;
 
 const tableMdx: BlockMdxConfig<TableData> = {
   tag: "Table",
-  toAttrs: (data) => ({
-    columns: data.columns,
-    rows: data.rows,
-    align: data.align,
-    density: data.density && data.density !== "normal" ? data.density : undefined,
-    filterable: data.filterable ? true : undefined,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      columns: attrs.array<string>("columns") ?? [],
-      rows: attrs.array<TableRow>("rows") ?? [],
-      align: attrs.array<(typeof TABLE_ALIGNS)[number]>("align"),
-      density: parseDensity(attrs.string("density")),
-      filterable: attrs.bool("filterable"),
-    }) as TableData,
 };
 
 /** A row's cells and tint, whichever shape it was authored in. */
@@ -84,12 +69,6 @@ function CellContent({ cell }: { cell: TableCell }) {
       {cell.md && <InlineMarkdown text={cell.md} />}
     </>
   );
-}
-
-function parseDensity(value: string | undefined): TableDensity | undefined {
-  return value && TABLE_DENSITIES.includes(value as TableDensity)
-    ? (value as TableDensity)
-    : undefined;
 }
 
 /** Stable, collision-free React keys from content (rows/cells carry no id): the

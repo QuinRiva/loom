@@ -45,19 +45,6 @@ const fieldDiffSchema = z.object({
 
 const fieldDiffMdx: BlockMdxConfig<FieldDiffData> = {
   tag: "FieldDiff",
-  toAttrs: (data) => ({
-    title: data.title,
-    beforeLabel: data.beforeLabel,
-    afterLabel: data.afterLabel,
-    fields: data.fields,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      title: attrs.string("title"),
-      beforeLabel: attrs.string("beforeLabel"),
-      afterLabel: attrs.string("afterLabel"),
-      fields: attrs.array<FieldDiffField>("fields") ?? [],
-    }) as FieldDiffData,
 };
 
 /** Render one side's value: absent → dash, present-null → italic null,

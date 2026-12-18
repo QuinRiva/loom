@@ -48,21 +48,6 @@ const annotatedCodeSchema = z.object({
 
 const annotatedCodeMdx: BlockMdxConfig<AnnotatedCodeData> = {
   tag: "AnnotatedCode",
-  toAttrs: (data) => ({
-    filename: data.filename,
-    language: data.language,
-    code: data.code,
-    annotations: data.annotations,
-    wrap: data.wrap,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      code: attrs.string("code") ?? "",
-      language: attrs.string("language"),
-      filename: attrs.string("filename"),
-      annotations: attrs.array<CodeAnnotation>("annotations") ?? [],
-      wrap: attrs.bool("wrap"),
-    }) as AnnotatedCodeData,
 };
 
 /** "12" → [12,12]; "12-18" → [12,18]. */

@@ -12,7 +12,6 @@ import type { BlockMdxConfig, PlanBlock, PlanBlockReadProps } from "../blockType
  */
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
-const METHODS = new Set<HttpMethod>(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
 export type ParamLocation = "path" | "query" | "header" | "body";
 export type EndpointChange = "added" | "modified" | "removed" | "renamed";
 
@@ -86,33 +85,6 @@ const endpointSchema = z.object({
 const endpointMdx: BlockMdxConfig<EndpointData> = {
   tag: "Endpoint",
   childrenField: "description",
-  toAttrs: (data) => ({
-    method: data.method,
-    path: data.path,
-    summary: data.summary,
-    auth: data.auth,
-    deprecated: data.deprecated,
-    change: data.change,
-    params: data.params,
-    request: data.request,
-    responses: data.responses,
-  }),
-  fromAttrs: (attrs, children) => {
-    const method = attrs.string("method") as HttpMethod | undefined;
-    const description = children.trim();
-    return {
-      method: method && METHODS.has(method) ? method : "GET",
-      path: attrs.string("path") ?? "",
-      summary: attrs.string("summary"),
-      description: description.length > 0 ? description : undefined,
-      auth: attrs.string("auth"),
-      deprecated: attrs.bool("deprecated"),
-      change: attrs.string("change") as EndpointChange | undefined,
-      params: attrs.array<EndpointParam>("params"),
-      request: attrs.object<{ contentType?: string; example?: string }>("request"),
-      responses: attrs.array<EndpointResponse>("responses"),
-    } as EndpointData;
-  },
 };
 
 const METHOD_PILL: Record<HttpMethod, string> = {

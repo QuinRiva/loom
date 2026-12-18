@@ -46,15 +46,6 @@ const fileTreeSchema = z.object({
 
 const fileTreeMdx: BlockMdxConfig<FileTreeData> = {
   tag: "FileTree",
-  toAttrs: (data) => ({
-    title: data.title,
-    entries: data.entries,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      title: attrs.string("title"),
-      entries: attrs.array<FileTreeEntry>("entries") ?? [],
-    }) as FileTreeData,
 };
 
 const CHANGE_BADGE: Record<FileChange, string> = {

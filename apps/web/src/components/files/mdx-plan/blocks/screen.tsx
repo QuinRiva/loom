@@ -53,13 +53,6 @@ const screenSchema = z.object({
 
 const screenMdx: BlockMdxConfig<ScreenData> = {
   tag: "Screen",
-  toAttrs: (data) => ({ surface: data.surface, html: data.html, caption: data.caption }),
-  fromAttrs: (attrs) =>
-    ({
-      surface: (attrs.string("surface") as WireframeSurface | undefined) ?? "browser",
-      html: attrs.string("html") ?? "",
-      caption: attrs.string("caption"),
-    }) as ScreenData,
 };
 
 /**

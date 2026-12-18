@@ -59,25 +59,6 @@ const diffSchema = z.object({
 
 const diffMdx: BlockMdxConfig<DiffData> = {
   tag: "Diff",
-  toAttrs: (data) => ({
-    filename: data.filename,
-    language: data.language,
-    mode: data.mode,
-    before: data.before,
-    after: data.after,
-    annotations: data.annotations,
-    wrap: data.wrap,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      filename: attrs.string("filename"),
-      language: attrs.string("language"),
-      mode: attrs.string("mode") as DiffMode | undefined,
-      before: attrs.string("before") ?? "",
-      after: attrs.string("after") ?? "",
-      annotations: attrs.array<DiffAnnotation>("annotations"),
-      wrap: attrs.bool("wrap"),
-    }) as DiffData,
 };
 
 /* ── Inline token differ (LCS) — replaces jsdiff `diffLines` ────────────────── */

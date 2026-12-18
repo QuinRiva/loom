@@ -35,23 +35,6 @@ const cardSchema = z.object({
 const cardMdx: BlockMdxConfig<CardData> = {
   tag: "Card",
   passChildren: true,
-  toAttrs: (data) => ({
-    heading: data.heading,
-    tone: data.tone,
-    badge: data.badge,
-    meta: data.meta,
-    eyebrow: data.eyebrow,
-    badges: data.badges,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      heading: attrs.string("heading") ?? "",
-      tone: attrs.string("tone") as Tone | undefined,
-      badge: attrs.string("badge"),
-      meta: attrs.array<string>("meta"),
-      eyebrow: attrs.string("eyebrow"),
-      badges: attrs.array<BadgeSpec>("badges"),
-    }) as CardData,
 };
 
 function CardRead({ data, blockId, children }: PlanBlockReadProps<CardData>) {

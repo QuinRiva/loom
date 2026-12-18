@@ -125,10 +125,6 @@ export function formatResetHint(resetsAt: string | null, nowMs: number): string 
 export const PI_QUOTA_ERROR_RE =
   /usage limit|weekly limit|monthly limit|quota|limit reached|reached your .*limit|out of.*(credits|quota)|resets? at|5.?hour limit/i;
 
-/** True when an error message is quota-shaped on wording alone. */
-/** @public */
-export const classifiesAsQuota = (message: string): boolean => PI_QUOTA_ERROR_RE.test(message);
-
 const normaliseModelScopeName = (value: string): string =>
   value.toLowerCase().replace(/[^a-z0-9]+/g, "");
 

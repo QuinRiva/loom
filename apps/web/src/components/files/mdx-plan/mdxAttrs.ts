@@ -1,71 +1,8 @@
-import remarkMdx from "remark-mdx";
-import remarkParse from "remark-parse";
-import { unified } from "unified";
-
-import type { BlockAttrReader, MdxAttrValue } from "./blockTypes";
-
-/**
- * Byte-stable MDX attribute serialise/parse contract for plan blocks, ported
- * behaviour-identical from BuilderIO's `client/blocks/mdx.ts` so authored plans
- * round-trip the same. React-free.
- */
-
-/* Serialize                                                                  */
-
-function jsonExpression(value: unknown): string {
-  return JSON.stringify(value, null, 2);
-}
-
-function escapeAttr(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-/**
- * Encode one attribute. Returns "" (dropped) for undefined/null; a bare/`={false}`
- * flag for booleans; `={n}` for numbers; a quoted string when short + safe, else
- * a JSON expression. Objects/arrays always serialize as a JSON expression.
- */
-function prop(name: string, value: unknown): string {
-  if (value === undefined || value === null) return "";
-  if (typeof value === "boolean") return value ? ` ${name}` : ` ${name}={false}`;
-  if (typeof value === "number") return ` ${name}={${value}}`;
-  if (typeof value === "string") {
-    if (/^[\w .:/@#,+()[\]-]+$/.test(value) && value.length < 140) {
-      return ` ${name}="${escapeAttr(value)}"`;
-    }
-    return ` ${name}={${jsonExpression(value)}}`;
-  }
-  return ` ${name}={${jsonExpression(value)}}`;
-}
-
-/** Serialize a self-closing plan-block element from its tag + attribute bag. */
-export function serializeBlockElement(
-  tag: string,
-  attrs: Record<string, MdxAttrValue | undefined>,
-): string {
-  const attrStr = Object.entries(attrs)
-    .map(([key, value]) => prop(key, value))
-    .join("");
-  return `<${tag}${attrStr} />`;
-}
-
-/* Parse                                                                      */
-
 export type MdxAttrExpression = { type: string; value: string; data?: unknown };
 export type MdxAttrNode = {
   type: string;
   name?: string;
   value?: string | null | MdxAttrExpression;
-};
-export type MdxJsxNode = {
-  type: string;
-  name?: string;
-  attributes?: MdxAttrNode[];
-  children?: unknown[];
 };
 
 type EstreeTemplateElement = { type: string; value?: { cooked?: string | null; raw?: string } };
@@ -84,10 +21,6 @@ type EstreeNode = {
   quasis?: EstreeTemplateElement[];
   expressions?: EstreeNode[];
 };
-
-function findAttribute(node: MdxJsxNode, name: string): MdxAttrNode | undefined {
-  return node.attributes?.find((attr) => attr.type === "mdxJsxAttribute" && attr.name === name);
-}
 
 export function attributeValue(attr: MdxAttrNode | undefined): unknown {
   if (!attr) return undefined;
@@ -215,43 +148,4 @@ export function assertLiteralAttributeExpression(name: string, value: MdxAttrExp
     throw attrExprError(name);
   }
   assertLiteralNode(name, statement.expression);
-}
-
-/** Build a {@link BlockAttrReader} bound to one parsed JSX node. */
-export function createAttrReader(node: MdxJsxNode): BlockAttrReader {
-  const read = (name: string) => attributeValue(findAttribute(node, name));
-  return {
-    raw: read,
-    string(name) {
-      const value = read(name);
-      return typeof value === "string" ? value : undefined;
-    },
-    number(name) {
-      const value = read(name);
-      return typeof value === "number" ? value : undefined;
-    },
-    bool(name) {
-      const value = read(name);
-      return typeof value === "boolean" ? value : undefined;
-    },
-    array<T = unknown>(name: string) {
-      const value = read(name);
-      return Array.isArray(value) ? (value as T[]) : undefined;
-    },
-    object<T = unknown>(name: string) {
-      const value = read(name);
-      return value && typeof value === "object" ? (value as T) : undefined;
-    },
-  };
-}
-
-const mdxParser = unified().use(remarkParse).use(remarkMdx);
-
-/** Parse an MDX source string → the first JSX block element node (or null). */
-export function parseFirstJsxBlock(source: string): MdxJsxNode | null {
-  const tree = mdxParser.parse(source) as { children?: MdxJsxNode[] };
-  for (const child of tree.children ?? []) {
-    if (child.type === "mdxJsxFlowElement" && child.name) return child;
-  }
-  return null;
 }

@@ -27,7 +27,5 @@ export const sidenoteBlock: PlanBlock<Record<string, never>> = {
     tag: "Sidenote",
     passChildren: true,
     inline: true,
-    toAttrs: () => ({}),
-    fromAttrs: () => ({}),
   },
 };

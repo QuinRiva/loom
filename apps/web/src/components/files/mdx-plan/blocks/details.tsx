@@ -25,9 +25,6 @@ const detailsSchema = z.object({
 const detailsMdx: BlockMdxConfig<DetailsData> = {
   tag: "Details",
   passChildren: true,
-  toAttrs: (data) => ({ summary: data.summary, open: data.open }),
-  fromAttrs: (attrs) =>
-    ({ summary: attrs.string("summary") ?? "", open: attrs.bool("open") }) as DetailsData,
 };
 
 function DetailsRead({ data, blockId, children }: PlanBlockReadProps<DetailsData>) {

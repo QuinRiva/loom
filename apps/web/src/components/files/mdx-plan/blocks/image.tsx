@@ -35,19 +35,6 @@ const imageSchema = z.object({
 
 const imageMdx: BlockMdxConfig<ImageData> = {
   tag: "Image",
-  toAttrs: (data) => ({
-    src: data.src,
-    alt: data.alt,
-    caption: data.caption,
-    width: data.width,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      src: attrs.string("src") ?? "",
-      alt: attrs.string("alt"),
-      caption: attrs.string("caption"),
-      width: attrs.number("width"),
-    }) as ImageData,
 };
 
 /** `file:///abs/path%20with%20spaces.png` — the only form a locally-opened static

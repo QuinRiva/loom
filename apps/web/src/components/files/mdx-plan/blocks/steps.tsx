@@ -74,23 +74,6 @@ export const stepBlock: PlanBlock<StepData> = {
   mdx: {
     tag: "Step",
     passChildren: true,
-    toAttrs: (data) => ({
-      at: data.at,
-      title: data.title,
-      tone: data.tone,
-      dashed: data.dashed,
-      badge: data.badge,
-      aside: data.aside,
-    }),
-    fromAttrs: (attrs) =>
-      ({
-        at: attrs.string("at"),
-        title: attrs.string("title"),
-        tone: attrs.string("tone") as Tone | undefined,
-        dashed: attrs.bool("dashed"),
-        badge: attrs.raw("badge") as BadgeSpec | undefined,
-        aside: attrs.string("aside"),
-      }) as StepData,
   },
 };
 
@@ -107,5 +90,5 @@ function StepsRead({ blockId, children }: PlanBlockReadProps<Record<string, neve
 export const stepsBlock: PlanBlock<Record<string, never>> = {
   schema: stepsSchema,
   Read: StepsRead,
-  mdx: { tag: "Steps", passChildren: true, toAttrs: () => ({}), fromAttrs: () => ({}) },
+  mdx: { tag: "Steps", passChildren: true },
 };
