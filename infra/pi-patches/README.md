@@ -176,7 +176,7 @@ rather than `/tmp`, and install with `CI=true vp i --no-frozen-lockfile`; the
 ```bash
 # patchedDependencies entry removed (or commented out) until patch-commit:
 pnpm install                       # resolves the new version, unpatched — the moment to run the
-                                   # step-0 retirement proofs against stock (contract test, harness)
+                                   # step-0 retirement proofs against stock (the harnesses)
 rm -rf /tmp/pi-patch-<newVersion>  # never reuse a stale editable dir
 pnpm patch @earendil-works/pi-coding-agent@<newVersion> --edit-dir /tmp/pi-patch-<newVersion>
 diff -r --brief <pristine-tarball-dir> /tmp/pi-patch-<newVersion>   # must be empty
