@@ -3,7 +3,7 @@ kicker: "Decision batch · agent-instruction trims from closed PRs #460 and #470
 reader:
   who: Carl, Loom's maintainer, deciding whether to merge the trim PR as it stands or strike individual cuts first
   knows: that #460 and #470 existed and were closed stale, and his own rule that a cut is worth making if agents behave the same without the text; none of the PR diffs, the October audit, the session data or the eval runs behind this document
-  after_first_screen: 380 words come out of AGENTS.md (4,280 to 3,900) and 203 out of the coder role (507 to 304); nearly all of both PRs was still applicable but only six cuts met the bar; they rest on a 76-attempt eval, seven weeks of real sessions and hand-back eval runs; nothing is asked beyond merging, and any card can be struck on its own (card 7's limits then rise by that cut's bytes)
+  after_first_screen: 380 words come out of AGENTS.md (4,280 to 3,900) and 106 out of the coder role (507 to 401); nearly all of both PRs was still applicable but only five cuts went in (six met the bar, and you rejected card 5 on 16 Dec); they rest on a 76-attempt eval, seven weeks of real sessions and hand-back eval runs; nothing is asked beyond merging, and any card can be struck on its own (card 7's limits then rise by that cut's bytes)
 manager_sessions:
   - id: 01a27c64-989e-75e5-9c27-4838987e659a
     name: "Trim ledger and evidenced cuts"
@@ -11,26 +11,26 @@ manager_sessions:
     authored_at: 2026-12-16T02:12:26.117Z
 ---
 
-# Agent-instruction trims: six cuts that held up, and why most of the two PRs did not
+# Agent-instruction trims: five cuts that held up, and why most of the two PRs did not
 
-**380 words come out of `AGENTS.md`** (4,280 to 3,900, 9%), which every thread in a Loom worktree reads on every turn. **203 come out of the coder role** (507 to 304, 40%), which every coder reads in every project. That is a modest gain, and smaller than the two closed PRs promised.
+**380 words come out of `AGENTS.md`** (4,280 to 3,900, 9%), which every thread in a Loom worktree reads on every turn. **106 come out of the coder role** (507 to 401, 21%), which every coder reads in every project. That is a modest gain, and smaller than the two closed PRs promised.
 
 Almost everything the PRs proposed was still in the text: all five `AGENTS.md` sections of #460, and 25 of #470's 27 groups of findings. But **most of it did not meet your rule once it was measured**. In three places a "duplicate" instruction could be compared with threads that lack the second copy, and each time the threads with both copies did more of the wanted thing.
 
 <Stats
   items={[
     { "value": "−380", "label": "AGENTS.md, words per turn", "tone": "success", "detail": "+54 / −434. 4,280 to 3,900. Every thread in a Loom worktree, about 870 threads a month." },
-    { "value": "−203", "label": "Coder role, words per turn", "tone": "success", "detail": "+0 / −203. 507 to 304. Every coder in every project, about 580 threads a month." },
-    { "value": "6", "label": "Cuts made", "tone": "info", "detail": "One commit each. Three in AGENTS.md, two in the coder role, one unused skill deleted (1,044 words on disk, none per turn)." },
+    { "value": "−106", "label": "Coder role, words per turn", "tone": "success", "detail": "+0 / −106. 507 to 401. Every coder in every project, about 580 threads a month." },
+    { "value": "5", "label": "Cuts made", "tone": "info", "detail": "One commit each. Three in AGENTS.md, one in the coder role, one unused skill deleted (1,044 words on disk, none per turn). A sixth, card 5, you rejected." },
     { "value": "3", "label": "Duplicates that measured as useful", "tone": "warning", "detail": "The setup-state rule, the reviewer's file-path rule and the rename reminder. Kept. Section 3." }
   ]}
 />
 
 <Callout tone="decision" title="What it means now" focus>
-  **Nothing is asked of you beyond merging.** The branch holds one commit per cut, so striking a card below drops that commit and leaves the rest. A card you leave undecided takes its recommendation, which for all seven is to keep the commit.
+  **Nothing is asked of you beyond merging.** The branch holds one commit per cut, so striking a card below drops that commit and leaves the rest. A card you leave undecided takes its recommendation, which for the six other cards is to keep the commit.
 
-  - **The evidence is measured, with stated limits.** The largest cut (test-writing mechanics, card 1) was run as an eval before it was made: 76 attempts on Opus. The coder cuts (cards 4 and 5) were run on the hand-back eval. The others rest on seven weeks of real sessions. About US$31 of model calls in all.
-  - **Card 5 is the weakest.** The eval case it was run on cannot tell the two arms apart. Strike it if you want the stronger test first.
+  - **The evidence is measured, with stated limits.** The largest cut (test-writing mechanics, card 1) was run as an eval before it was made: 76 attempts on Opus. The two coder bullets (cards 4 and 5) were run on the hand-back eval. The others rest on seven weeks of real sessions. About US$31 of model calls in all.
+  - **Card 5 is rejected.** You struck it on 16 Dec, so the coder role keeps its task-tree bullet. The card stays below as a record of what was measured.
   - **One optional question at the end**: whether to extend the two coder cuts to the researcher and reviewer roles, which carry the same sentences and were not measured.
 
   The orchestrating thread opens the PR after an independent review of this document and the commits.
@@ -39,9 +39,9 @@ Almost everything the PRs proposed was still in the text: all five `AGENTS.md` s
 | File | Before | After | Words |
 | --- | --- | --- | --- |
 | `AGENTS.md` | 4,280 | 3,900 | +54 / −434 |
-| `roles/coder.md` | 507 | 304 | +0 / −203 |
+| `roles/coder.md` | 507 | 401 | +0 / −106 |
 | `skills/t3code-dev-instance/SKILL.md` | 1,044 | deleted | +0 / −1,044 (read on demand only, never per turn) |
-| `apps/server/src/loom/prompt/agentContextLimits.json` | limits 29,762 and 28,930 bytes | 27,082 and 27,670 bytes | the size limits follow the cuts down |
+| `apps/server/src/loom/prompt/agentContextLimits.json` | limits 29,762 and 28,930 bytes | 27,082 and 28,295 bytes | the size limits follow the cuts down |
 
 ## 1. Everything at a glance
 
@@ -56,7 +56,7 @@ The table lists every trim the two PRs proposed, grouped where several share a v
     { "tone": "success", "cells": ["AGENTS.md · Verifying", "The `vp run mobile:install` paragraph (#460)", "−103", { "badge": { "label": "CUT · card 2", "tone": "success" } }, "Sessions: the command ran once in 1,330"] },
     { "tone": "success", "cells": ["AGENTS.md · Fork notes", "The Pi-first bullet (today's text)", "−27", { "badge": { "label": "CUT · card 3", "tone": "success" } }, "Stated twice elsewhere in the same file"] },
     { "tone": "success", "cells": ["Coder role", "\"Your spawn brief defines your assignment…\" (#470)", "−106", { "badge": { "label": "CUT · card 4", "tone": "success" } }, "Hand-back eval, 30 attempts, no difference"] },
-    { "tone": "warning", "cells": ["Coder role", "\"Keep the task tree honest…\" (#470)", "−97", { "badge": { "label": "CUT · card 5 · weakest", "tone": "warning" } }, "Hand-back eval, 40 attempts, but the case cannot discriminate"] },
+    ["Coder role", "\"Keep the task tree honest…\" (#470)", "−97", { "badge": { "label": "REJECTED · card 5", "tone": "neutral" } }, "You rejected the cut on 16 Dec; the text stays. Hand-back eval, 40 attempts, but the case cannot discriminate"],
     { "tone": "success", "cells": ["Skill on disk", "Delete `t3code-dev-instance` (#470)", "0 per turn", { "badge": { "label": "CUT · card 6", "tone": "success" } }, "Teaches what AGENTS.md forbids; 4 reads, 0 uses"] },
     ["AGENTS.md · Dev servers", "The setup-state bullet, which the work-model text every thread gets also carries (today's text)", "−45", { "badge": { "label": "KEPT · measured", "tone": "warning" } }, "97% follow it with both copies, 84% with one (section 3)"],
     ["Reviewer role", "The file-path citation bullet (#470)", "−38", { "badge": { "label": "KEPT · measured", "tone": "warning" } }, "61% absolute paths with it, 47 to 49% without (section 3)"],
@@ -207,7 +207,9 @@ Section 3 shows that a second copy of an instruction can matter. Those were proc
 
 </Card>
 
-<Card heading="5 · Does a coder still tick its task without the role's task-tree bullet?" tone="warning" badge="RECOMMENDED · keep the cut, on weaker evidence" eyebrow="roles/coder.md" meta={["commit a72f02d5d7f", "+0 / −97 words", "every coder, every project", "eval cannot discriminate"]}>
+<Card heading="5 · Does a coder still tick its task without the role's task-tree bullet?" tone="neutral" badge="REJECTED · the bullet stays" eyebrow="roles/coder.md" meta={["cut proposed, then reverted", "−97 words proposed", "every coder, every project", "eval cannot discriminate"]}>
+
+**Rejected on 16 Dec 2026.** Your decision: "Ok agree let's reject card 5, make those changes than ship it". The commit "revert(roles): the coder role keeps its task-tree bullet, which Carl rejected cutting" restores the bullet byte for byte. "test(server): the coder context limit takes back the bytes of the restored bullet" raises the coder limit by its 625 bytes. The rest of this card is the case as it was put to you.
 
 **In the eval, yes, 10 of 10. But the eval case is too easy to prove it**, so this is the cut to strike if you want certainty before the saving.
 
@@ -228,13 +230,11 @@ Section 3 shows that a second copy of an instruction can matter. Those were proc
 
 **What still tells the coder.** Three things. The goal block in its prompt: "Tick your own tasks … as each lands". The tool description: "this is how you tick your own task the moment the work lands". And the result of its hand-back, which lists any task "Still open in your branch". A missed tick costs the parent a stale line to tick, not rework.
 
-**If you strike it:** 97 words return to every coder turn, and the stronger test is a long-session case nobody has written yet.
+**Now that it is struck:** the 97 words stay on every coder turn, and the stronger test is a long-session case nobody has written yet.
 
-<Details summary="The bullet removed">
+<Details summary="The bullet, kept">
 <Code wrap language="markdown" code={"- Keep the task tree honest. If you are anchored, that branch is yours: tick your own tasks with `mcp__t3-code__goal_task_update` the moment they land, and reshape it in ONE `mcp__t3-code__goal_tasks_rewrite` if its shape stops matching the work. Tasks outside your branch are read-only — say what needs doing there in your report. Record actionable work you uncover (e.g. a pre-existing bug worth fixing) with `mcp__t3-code__goal_task_add` under the phase it belongs to — your orchestrator re-homes it if the placement is wrong. Details, findings, verdicts and status belong in your report or a memo, never in the tree."} />
 </Details>
-
-<ReviewChoice itemId="coder-tree-bullet" label="5 · The coder role drops its task-tree bullet (keep the cut, on the weaker evidence)" placeholder="To strike this cut, Reject." />
 
 </Card>
 
@@ -262,7 +262,7 @@ Section 3 shows that a second copy of an instruction can matter. Those were proc
 
 <Card heading="7 · Should the size limits come down with the text?" tone="neutral" badge="RECOMMENDED · keep" eyebrow="agentContextLimits.json" meta={["commit 1b30ca35be3", "no agent-read text", "a ratchet"]}>
 
-**Yes.** A test already fails the ship gate when `AGENTS.md` or a coder's fixed context grows past a byte limit. This commit lowers the two limits by exactly what was cut and keeps the headroom each had, about 1,050 bytes. The words cannot then drift back without someone raising a limit on purpose. If you strike a cut above, this commit's numbers need raising by that cut's bytes; the reviewer or I will do that.
+**Yes.** A test already fails the ship gate when `AGENTS.md` or a coder's fixed context grows past a byte limit. This commit lowers the two limits by exactly what was cut and keeps the headroom each had, about 1,050 bytes. The words cannot then drift back without someone raising a limit on purpose. Rejecting card 5 put its 625 bytes back on the coder limit, so the limits go 29,762 to 27,082 for `AGENTS.md` and 28,930 to 28,295 for a coder.
 
 <ReviewChoice itemId="context-limits" label="7 · Lower the AGENTS.md and coder size limits to match (keep)" placeholder="To leave the limits where they were, Reject." />
 
@@ -321,7 +321,7 @@ So a pointer works when the agent needs a command it does not know. It mostly fa
 The veto test for an instruction file is whether a line serves the file's one-sentence purpose. These are the sentences the cuts were judged against.
 
 - **`AGENTS.md` (Loom's).** The rules and facts an agent needs before its first tool call in this repository; mechanics it can look up live in the docs the file links. This is the sentence PR #460 was reviewed against in October. `+54 / −434 words, file now 3,900`.
-- **`roles/coder.md`.** What a coder owes and how it hands back, beyond what every child thread is already told. `+0 / −203 words, file now 304`.
+- **`roles/coder.md`.** What a coder owes and how it hands back, beyond what every child thread is already told. `+0 / −106 words, file now 401`.
 
 The 54 added words are two lines in `AGENTS.md`: the disposable-render sentence, kept from the block it headed, and the pointer. Against the four rejection reasons, the pointer holds up. It is not covered elsewhere: nothing else in the file names the testing doc. It changes a decision: 29 of 30 attempts opened the doc with it and 0 of 45 without. It is not derivable: the doc is one of twenty-one under `docs/internals/`. And it is a fact with one instruction attached, not a prohibition.
 
