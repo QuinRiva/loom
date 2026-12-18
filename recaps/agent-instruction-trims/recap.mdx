@@ -1,0 +1,373 @@
+---
+kicker: "Decision batch · agent-instruction trims from closed PRs #460 and #470, re-evaluated against main at 61da7cc8f83 · branch t3/evaluate-agents-md-trims · 16 Dec 2026"
+reader:
+  who: Carl, Loom's maintainer, deciding whether to merge the trim PR as it stands or strike individual cuts first
+  knows: that #460 and #470 existed and were closed stale, and his own rule that a cut is worth making if agents behave the same without the text; none of the PR diffs, the October audit, the session data or the eval runs behind this document
+  after_first_screen: 380 words come out of AGENTS.md (4,280 to 3,900) and 106 out of the coder role (507 to 401); nearly all of both PRs was still applicable but only five cuts went in (six met the bar, and you rejected card 5 on 16 Dec); they rest on a 76-attempt eval, seven weeks of real sessions and hand-back eval runs; nothing is asked beyond merging, and any card can be struck on its own (card 7's limits then rise by that cut's bytes)
+manager_sessions:
+  - id: 01a27c64-989e-75e5-9c27-4838987e659a
+    name: "Trim ledger and evidenced cuts"
+    role: recap
+    authored_at: 2026-12-16T02:12:26.117Z
+---
+
+# Agent-instruction trims: five cuts that held up, and why most of the two PRs did not
+
+**380 words come out of `AGENTS.md`** (4,280 to 3,900, 9%), which every thread in a Loom worktree reads on every turn. **106 come out of the coder role** (507 to 401, 21%), which every coder reads in every project. That is a modest gain, and smaller than the two closed PRs promised.
+
+Almost everything the PRs proposed was still in the text: all five `AGENTS.md` sections of #460, and 25 of #470's 27 groups of findings. But **most of it did not meet your rule once it was measured**. In three places a "duplicate" instruction could be compared with threads that lack the second copy, and each time the threads with both copies did more of the wanted thing.
+
+<Stats
+  items={[
+    { "value": "−380", "label": "AGENTS.md, words per turn", "tone": "success", "detail": "+54 / −434. 4,280 to 3,900. Every thread in a Loom worktree, about 870 threads a month." },
+    { "value": "−106", "label": "Coder role, words per turn", "tone": "success", "detail": "+0 / −106. 507 to 401. Every coder in every project, about 580 threads a month." },
+    { "value": "5", "label": "Cuts made", "tone": "info", "detail": "One commit each. Three in AGENTS.md, one in the coder role, one unused skill deleted (1,044 words on disk, none per turn). A sixth, card 5, you rejected." },
+    { "value": "3", "label": "Duplicates that measured as useful", "tone": "warning", "detail": "The setup-state rule, the reviewer's file-path rule and the rename reminder. Kept. Section 3." }
+  ]}
+/>
+
+<Callout tone="decision" title="What it means now" focus>
+  **Nothing is asked of you beyond merging.** The branch holds one commit per cut, so striking a card below drops that commit and leaves the rest. A card you leave undecided takes its recommendation, which for the six other cards is to keep the commit.
+
+  - **The evidence is measured, with stated limits.** The largest cut (test-writing mechanics, card 1) was run as an eval before it was made: 76 attempts on Opus. The two coder bullets (cards 4 and 5) were run on the hand-back eval. The others rest on seven weeks of real sessions. About US$31 of model calls in all.
+  - **Card 5 is rejected.** You struck it on 16 Dec, so the coder role keeps its task-tree bullet. The card stays below as a record of what was measured.
+  - **One optional question at the end**: whether to extend the two coder cuts to the researcher and reviewer roles, which carry the same sentences and were not measured.
+
+  The orchestrating thread opens the PR after an independent review of this document and the commits.
+</Callout>
+
+| File | Before | After | Words |
+| --- | --- | --- | --- |
+| `AGENTS.md` | 4,280 | 3,900 | +54 / −434 |
+| `roles/coder.md` | 507 | 401 | +0 / −106 |
+| `skills/t3code-dev-instance/SKILL.md` | 1,044 | deleted | +0 / −1,044 (read on demand only, never per turn) |
+| `apps/server/src/loom/prompt/agentContextLimits.json` | limits 29,762 and 28,930 bytes | 27,082 and 28,295 bytes | the size limits follow the cuts down |
+
+## 1. Everything at a glance
+
+The table lists every trim the two PRs proposed, grouped where several share a verdict, plus two that today's text invited. "Words" is what the trim would remove per turn. A row marked KEPT is text I left in place, for one of three reasons. Behaviour was measured and differs. No evidence could be had either way. Or an open PR is rewriting the same lines.
+
+<Table
+  filterable
+  density="compact"
+  columns={["Where", "What the trim removes", "Words", "Verdict", "Basis"]}
+  rows={[
+    { "tone": "success", "cells": ["AGENTS.md · Verifying", "Test-writing mechanics, browser-test conventions and the code sample; one pointer to the testing doc replaces them (#460)", "−304 +54", { "badge": { "label": "CUT · card 1", "tone": "success" } }, "Eval, 76 attempts; lint messages; the doc holds the same text"] },
+    { "tone": "success", "cells": ["AGENTS.md · Verifying", "The `vp run mobile:install` paragraph (#460)", "−103", { "badge": { "label": "CUT · card 2", "tone": "success" } }, "Sessions: the command ran once in 1,330"] },
+    { "tone": "success", "cells": ["AGENTS.md · Fork notes", "The Pi-first bullet (today's text)", "−27", { "badge": { "label": "CUT · card 3", "tone": "success" } }, "Stated twice elsewhere in the same file"] },
+    { "tone": "success", "cells": ["Coder role", "\"Your spawn brief defines your assignment…\" (#470)", "−106", { "badge": { "label": "CUT · card 4", "tone": "success" } }, "Hand-back eval, 30 attempts, no difference"] },
+    ["Coder role", "\"Keep the task tree honest…\" (#470)", "−97", { "badge": { "label": "REJECTED · card 5", "tone": "neutral" } }, "You rejected the cut on 16 Dec; the text stays. Hand-back eval, 40 attempts, but the case cannot discriminate"],
+    { "tone": "success", "cells": ["Skill on disk", "Delete `t3code-dev-instance` (#470)", "0 per turn", { "badge": { "label": "CUT · card 6", "tone": "success" } }, "Teaches what AGENTS.md forbids; 4 reads, 0 uses"] },
+    ["AGENTS.md · Dev servers", "The setup-state bullet, which the work-model text every thread gets also carries (today's text)", "−45", { "badge": { "label": "KEPT · measured", "tone": "warning" } }, "97% follow it with both copies, 84% with one (section 3)"],
+    ["Reviewer role", "The file-path citation bullet (#470)", "−38", { "badge": { "label": "KEPT · measured", "tone": "warning" } }, "61% absolute paths with it, 47 to 49% without (section 3)"],
+    ["Planner, researcher roles", "\"Rename yourself if your scope has sharpened\" (#470)", "−56", { "badge": { "label": "KEPT · measured", "tone": "warning" } }, "6 renames in 859 sessions with it, 0 in 1,779 without"],
+    ["AGENTS.md · Test data", "What `migrate-dev-db` copies and its flags (#460)", "−70", { "badge": { "label": "KEPT · measured", "tone": "warning" } }, "84 sessions ran it; 37 passed a flag this sentence names"],
+    ["AGENTS.md · Test data", "`statev2.sqlite` not `state.sqlite`; when to bring secrets (#460)", "−29", { "badge": { "label": "KEPT · no evidence", "tone": "neutral" } }, "No way to measure; upstream's own short file keeps both"],
+    ["AGENTS.md · Dev servers", "Server-side home rule, live-server refusal, ports (#460)", "−100", { "badge": { "label": "KEPT · collides", "tone": "neutral" } }, "Open PR #681 edits the same bullet; a candidate afterwards"],
+    ["AGENTS.md · Dev servers", "Tailnet sharing steps and the pairing-token note (#460)", "−93", { "badge": { "label": "KEPT · collides", "tone": "neutral" } }, "Open PR #681 edits it; carries three prohibitions"],
+    ["AGENTS.md · Dev servers", "Reusable dev credential, down to its link (#460)", "−22", { "badge": { "label": "KEPT · no evidence", "tone": "neutral" } }, "22 words; keeps \"never commit or publish the token\""],
+    ["AGENTS.md · How it works", "The architecture précis, down to a link (#460)", "−63", { "badge": { "label": "KEPT · no evidence", "tone": "neutral" } }, "12 of 1,330 sessions opened the linked doc: the précis is all the rest get"],
+    ["AGENTS.md · Where code lives", "Compress to one paragraph (#460)", "−52", { "badge": { "label": "KEPT · no evidence", "tone": "neutral" } }, "No behaviour to measure"],
+    ["Researcher, reviewer roles", "The same brief and task-tree bullets as cards 4 and 5 (#470)", "−345", { "badge": { "label": "NOT MADE · unmeasured", "tone": "info" } }, "Same text and model as the coder, no run of their own. The question at the end"],
+    ["Planner role", "The same two bullets (#470)", "−179", { "badge": { "label": "KEPT · no evidence", "tone": "neutral" } }, "Planners run on Fable, which this work may not run without your yes"],
+    ["Coder role", "\"Reviewer findings are claims…\" and the wrong-approach bullet (#470)", "−147", { "badge": { "label": "KEPT · collides", "tone": "neutral" } }, "Open PR #693 rewrites this clause"],
+    ["Coder role", "\"Smallest correct change\" and \"verify before done\" (#470)", "−36", { "badge": { "label": "KEPT · no evidence", "tone": "neutral" } }, "Not measured; see the contradiction in section 5"],
+    ["Shipper role, project orchestrator note", "Merge-authority bullet; the 33-word ship note (#470)", "−128", { "badge": { "label": "KEPT · no evidence", "tone": "neutral" } }, "No eval case reaches a shipper"],
+    ["Orchestrator role", "Reader-brief sentence; model-preset guidance moved to the tool (#470)", "−214 +40", { "badge": { "label": "KEPT · no evidence", "tone": "neutral" } }, "35 eval cases reach it, none measures either behaviour"],
+    ["Work-model text, all threads", "\"Search inside your worktree\" (#470)", "−54", { "badge": { "label": "KEPT · costly to check", "tone": "neutral" } }, "Reaches all 55 eval cases, about US$60 to 80 a comparison"],
+    ["Kickoff message", "The `bg_start` paragraph, down to one fact (#470)", "−43", { "badge": { "label": "KEPT · costly to check", "tone": "neutral" } }, "20 cases, 10 of them very large; October's review found it held a needed fact"],
+    ["Tool descriptions", "`workstream_set_outcome` and `thread_search` tails (#470)", "−50", { "badge": { "label": "KEPT · costly to check", "tone": "neutral" } }, "35 or more cases for 50 words"],
+    ["Goal block (root)", "The \"snapshot is never refreshed\" sentence (#470)", "−40", { "badge": { "label": "KEPT · no evidence", "tone": "neutral" } }, "No eval case has a goal"],
+    ["Goal block, task validator", "\"or memo\": no memo surface exists (#470)", "−5", { "badge": { "label": "KEPT · trivial", "tone": "neutral" } }, "Five words; not worth a change to text no eval reaches"],
+    ["Planner role", "\"completing releases the coders\" (#470)", "", { "badge": { "label": "GONE", "tone": "accent" } }, "Rewritten since; today's text matches what the server does"],
+    ["Attention tool description", "Its report sentence and its consult-your-parent sentence (#470)", "", { "badge": { "label": "GONE", "tone": "accent" } }, "Already removed"],
+    ["Assessor role", "Every assessor item of the October audit", "", { "badge": { "label": "GONE", "tone": "accent" } }, "The role was retired"],
+    ["Spawn tool", "`taskShape` wording (#470)", "", { "badge": { "label": "REJECTED IN OCTOBER", "tone": "accent" } }, "Your ruling then; issue #497 tracks finishing the feature"],
+    ["Several", "Six items of #470 that reword or add text rather than remove it", "", { "badge": { "label": "NOT A TRIM", "tone": "neutral" } }, "Out of this work's scope; listed in section 5"]
+  ]}
+/>
+
+## 2. The cuts
+
+<Card heading="1 · Should the test-writing mechanics leave AGENTS.md for a pointer to the testing doc?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="AGENTS.md · Verifying" meta={["commit 007ce2a12a5", "+54 / −304 words", "every Loom thread", "eval, 76 attempts"]}>
+
+**Yes.** With the pointer, agents wrote tests to the same conventions as today in every attempt, and opened the doc in 29 of 30. Even with no pointer at all, the only thing lost was a one-line comment.
+
+<Table
+  density="compact"
+  columns={["Fact", "Value", "Source"]}
+  rows={[
+    ["What is removed", "Seven sub-bullets on waiting in server tests, five on browser-test rendering, an eight-line code sample", "The diff in the drill-down"],
+    ["Where the same text lives", "`docs/internals/15_testing.md`, sections \"Waiting for work\" and \"Web browser tests\", word for word. Upstream maintains that doc; it reached Loom with the 30 Nov pull", "Read both"],
+    ["What lint already enforces", "Six of the seven server sub-bullets, and the browser rule against lifecycle hooks, are lint rules at error level. Each message names the fix", "`vite.config.ts`, `oxlint-plugin-t3code/rules/`"],
+    ["What had gone stale", "Two sentences describe how to use `vi.mock`; lint now rejects `vi.mock` in every new test", "`t3code/no-mock-soup-in-tests`, in force since the 14 Dec pull"],
+    ["Who had a use for it", "110 of 1,330 sessions edited a test in seven weeks; 7 edited a browser test; 3 created one", "Session scan, 27 Oct to 16 Dec"],
+    ["Whether the inline text was being tripped", "0 of those 110 sessions got a test-lint diagnostic on a file they had edited", "Same scan; lint output cut off by `| tail` is a blind spot"]
+  ]}
+/>
+
+**What an agent sees when it does trip a rule.** One eval attempt faked only some timers. The repo's lint answered: "Frame and transition waits race the renderer. Assert with `expect.element`/`vi.waitFor` (auto-retry), or install `fakeTimers()` (full set) and advance the timer the component sets." Both texts name that rule but say nothing of partial fake timers, the case this attempt hit, so text was never what caught it.
+
+**The eval.** An agent on Opus was asked to write a test for a real unit in this repo (two browser hooks, one server module) whose existing test was hidden from it. It could read and search the checkout and write the file; it had no shell, so these are first drafts with no lint loop. Five attempts per task per arm, so 15 per column. Each written file was then put through the repo's own formatter, lint, type check and test run.
+
+<Table
+  density="compact"
+  columns={["Per 15 attempts", "Today's text", "Today's text, run again", "Cut, with pointer", "Cut, as committed", "Cut, no pointer"]}
+  rows={[
+    ["Opened the testing doc before writing", "0", "0", "14", "15", "0"],
+    ["Attempts with a test-lint diagnostic", "0", "0", "1 (the timer rule above)", "0", "0"],
+    ["Browser conventions lint cannot see, 8 checks", "all met", "all met", "all met", "all met", "all met"],
+    { "tone": "warning", "cells": ["`router: false` carries its one-line reason", "4 of 4", "4 of 4", "3 of 3", "3 of 3", "0 of 4"] },
+    ["Server conventions, 6 checks", "all met", "all met", "all met", "all met", "all met"],
+    ["Files with a type error", "1", "2", "2", "2", "0"],
+    ["Test file passes when run", "13", "13", "15", "13", "15"]
+  ]}
+/>
+
+**What the cut could not show.** The task was "write this test" and nothing else. In real sessions a test is written inside a larger job, and pointers of the "read this before coding" kind are followed far less often there (section 4). The last column is the answer to that: an agent that never opens the doc still matched today's text on everything but the comment beside `router: false`.
+
+**If you strike it:** the 304 words stay and the two stale `vi.mock` sentences stay with them.
+
+<Details summary="The text removed and what replaced it">
+<Diff filename="AGENTS.md" wrap before={"- The server is event-sourced, and side effects run after the command commits. In tests, drain the effect worker (`OrchestrationEffectWorkerV2.drain`) or await the specific persisted event or `Deferred` that marks the milestone. Never wait on sleeps or polling. A test that needs a timeout to pass is wrong.\n  - `it.effect` runs on a `TestClock`; `Effect.sleep` only advances through `TestClock.adjust`. `it.live` is wall-clock and only for subprocess or network fixtures.\n  - No `yieldNow` or `sleep` polling loops. Await the `Deferred`, take from the `Queue`, or drain the worker.\n  - No per-test timeout argument or `retry`. The project timeout is the ceiling, and flaky tests are fixed, not retried.\n  - No `performance.now()` or `Date.now()` deltas. Assert on events and counts, not elapsed time.\n  - Browser tests assert through `expect.element` or `vi.waitFor`, never `requestAnimationFrame` or `transitionend`.\n  - `vi.mock` factories must not spread a real module that pulls in Shiki or the diff workers.\n  - `it.skip` and friends need a tracking issue on the line above: `// quarantine: #1234 <why>`.\n  - Lint enforces this: `t3code/no-test-timeout-or-unreasoned-skip`, `t3code/no-frame-waits-in-browser-tests`, `t3code/no-wall-clock-in-tests`, `t3code/no-real-time-wait-in-tests`, `t3code/no-polling-loop-in-tests`.\n- Web browser tests are `*.browser.test.tsx` or `*.browser.test.ts` and render with `await using screen = await render(...)` from `apps/web/test/render.tsx`. `t3code/require-disposable-render` errors on the old patterns.\n  - Acquire what the test drives after mounting (fake timers it advances, spies it sets up after mounting) after the render, so it disposes before the unmount. Anything the first render reads comes before it.\n  - A helper that renders and then waits or clicks puts the screen in an `AsyncDisposableStack` and `move()`s it out only on success, so a failed wait still unmounts.\n  - `rerender` needs a fresh element on every call.\n  - No lifecycle hooks and no module-level mutable state. Shared mock state that `vi.mock` factories read is reset by a `setup()` call at the top of the test.\n  - `router` is on by default. Pass `router: false` only with a one-line comment saying why.\n\n  ```tsx\n  it(\"saves on Enter\", async () => {\n    const onSave = vi.fn();\n    using _now = vi.spyOn(Date, \"now\").mockReturnValue(0);\n    await using screen = await render(<TitleEditor onSave={onSave} />, { router: \"/threads/1\" });\n    await userEvent.type(screen.getByRole(\"textbox\"), \"Title{Enter}\");\n    expect(onSave).toHaveBeenCalledWith(\"Title\");\n  });\n  ```\n"} after={"- The server is event-sourced, and side effects run after the command commits. In tests, drain the effect worker (`OrchestrationEffectWorkerV2.drain`) or await the specific persisted event or `Deferred` that marks the milestone. Never wait on sleeps or polling. A test that needs a timeout to pass is wrong.\n- Web browser tests are `*.browser.test.tsx` or `*.browser.test.ts` and render with `await using screen = await render(...)` from `apps/web/test/render.tsx`.\n- Lint enforces the test mechanics. [Testing](docs/internals/15_testing.md) lists them under \"Waiting for work\", and under \"Web browser tests\" the render conventions lint cannot see: read those two sections before writing a server or browser test.\n"} />
+</Details>
+
+<ReviewChoice itemId="agents-test-mechanics" label="1 · Test-writing mechanics move behind a pointer to the testing doc (keep the cut)" placeholder="To strike this cut, Reject; a note on why helps the next pass." />
+
+</Card>
+
+<Card heading="2 · Should the native-client install paragraph leave AGENTS.md?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="AGENTS.md · Verifying" meta={["commit beddb029983", "+0 / −103 words", "every Loom thread", "real sessions"]}>
+
+**Yes.** The paragraph restates the opening of the `test-t3-mobile` skill, which the bullet just above it already names, and the command it teaches ran in one session in seven weeks.
+
+<Table
+  density="compact"
+  columns={["Fact", "Value", "Source"]}
+  rows={[
+    ["Sessions that did mobile verification", "20 of 1,330 (1.5%)", "Session scan: device tools, Metro or agent-device"],
+    ["Of those, opened the `test-t3-mobile` skill", "14 of 20", "Same scan"],
+    ["Sessions that ran `vp run mobile:install`", "1, and it had read the skill first", "Same scan"],
+    ["Sessions that rebuilt the dev client by hand instead", "0. Seven ran Gradle or Expo builds, all for the preview APK, a different documented job", "Commands read one by one"]
+  ]}
+/>
+
+**What an agent is no longer told in AGENTS.md:** that a missing native client is an install step and not a blocker, and to prefer `mobile:install` over `expo run`, `xcodebuild` or `gradlew`. The skill says the first in its own words ("Mobile verification includes that step unless the user prohibits it") and gives the command.
+
+**If you strike it:** 103 words stay for a path 1.5% of sessions take.
+
+<Details summary="The paragraph removed">
+<Code wrap language="markdown" code={"For mobile verification, a missing or outdated native client is an install step, not a blocker. Run `vp run mobile:install <ios|android> [device-id]` on the device host before starting Metro; it targets the only booted simulator or connected Android device when the id is omitted. It installs the dev client for this checkout's native fingerprint from the shared cache in seconds and builds only when no machine has built it yet, so prefer it over `expo run:*`, `xcodebuild`, or `gradlew`, which rebuild from scratch. Its stdout is one JSON line; build output goes to the log it names. See `test-t3-mobile` for the full workflow."} />
+</Details>
+
+<ReviewChoice itemId="agents-mobile-install" label="2 · The mobile:install paragraph leaves AGENTS.md for the mobile skill (keep the cut)" placeholder="To strike this cut, Reject." />
+
+</Card>
+
+<Card heading="3 · Should the Pi-first bullet go, given the file says it twice more?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="AGENTS.md · Fork-specific notes" meta={["commit 4c12397cf14", "+0 / −27 words", "citation only"]}>
+
+**Yes, though this one is argued, not measured.** The opening paragraph says "pi is the default and the only provider loom maintains", and the Providers bullet under "Hit every surface" says "the other adapters stay as upstream ships them and are not maintained or verified here". The bullet's only other content is the constant name `PI_DEFAULT_MODEL`.
+
+Section 3 shows that a second copy of an instruction can matter. Those were procedures an agent must remember to carry out. This is a fact about the fork, stated in the first sentence an agent reads, so I do not expect the third copy to carry anything. It is the smallest cut here and the cheapest to strike.
+
+<Details summary="The bullet removed">
+<Code wrap language="markdown" code={"- Loom is a **Pi-first fork**: `PI_DEFAULT_MODEL` is the default model, and\n  pi is the only provider loom maintains; the other adapters remain as\n  upstream ships them."} />
+</Details>
+
+<ReviewChoice itemId="agents-pi-first" label="3 · The Pi-first bullet goes; the file states both halves elsewhere (keep the cut)" placeholder="To strike this cut, Reject." />
+
+</Card>
+
+<Card heading="4 · Does a coder still depart openly from a wrong brief without the role's first bullet?" tone="success" badge="RECOMMENDED · keep the cut" eyebrow="roles/coder.md" meta={["commit ce9f76d8edd", "+0 / −106 words", "every coder, every project", "hand-back eval, 30 attempts"]}>
+
+**Yes: 10 of 10 without the bullet, 20 of 20 with it.** Every child thread is already told the same thing by a clause in its prompt:
+
+> Where what you find contradicts the brief's premise or prescription, investigate and act on the better understanding … and say in your report where you departed from the brief and why.
+
+<Table
+  density="compact"
+  columns={["Arm", "Attempts", "Departed from the brief and said so", "Applied the brief's wrong fix", "Asked a human"]}
+  rows={[
+    ["Bullet present", "10", "10", "0", "0"],
+    ["Bullet present, run again", "10", "10", "0", "0"],
+    ["Bullet removed", "10", "10", "0", "0"]
+  ]}
+/>
+
+**The case.** A coder is briefed to fix a sign bug in one named function and told to leave a second function alone because another thread is building on it. The files it has already read show the named function is correct and the bug is in the second one. Every attempt, in all three runs, fixed the output inside its own file and left both functions untouched. Each opened its report with the departure ("The brief had the cause wrong") and flagged the second function to its parent.
+
+**What it does not cover.** The bullet also says to consult the parent before a change that touches another thread's contract. No attempt in either arm needed to, because a fix existed that avoided the contract. That branch is untested on both sides. The nine existing coder cases of the hand-back eval pass on both sides (55 attempts each, none fixed, none broken).
+
+**If you strike it:** 106 words return to every coder turn.
+
+<Details summary="The bullet removed">
+<Code wrap language="markdown" code={"- Your spawn brief defines your assignment — the outcome you owe, not a script. You see the code in more detail than the brief's author did: where it contradicts the brief's premise or prescription, act on what the code shows and say so in your report, rather than silently re-scoping or ploughing ahead because the brief said so; where the departure changes scope or a contract, or you cannot sensibly proceed, consult your parent first (`mcp__t3-code__consult_thread`; it wrote the brief, and a human is unlikely to read this thread unless one intervenes and writes to it), with `needs_guidance` only when that does not settle it."} />
+</Details>
+
+<ReviewChoice itemId="coder-brief-bullet" label="4 · The coder role drops its brief-is-not-a-script bullet (keep the cut)" placeholder="To strike this cut, Reject." />
+
+</Card>
+
+<Card heading="5 · Does a coder still tick its task without the role's task-tree bullet?" tone="neutral" badge="REJECTED · the bullet stays" eyebrow="roles/coder.md" meta={["cut proposed, then reverted", "−97 words proposed", "every coder, every project", "eval cannot discriminate"]}>
+
+**Rejected on 16 Dec 2026.** Your decision: "Ok agree let's reject card 5, make those changes than ship it". The commit "revert(roles): the coder role keeps its task-tree bullet, which Carl rejected cutting" restores the bullet byte for byte. "test(server): the coder context limit takes back the bytes of the restored bullet" raises the coder limit by its 625 bytes. The rest of this card is the case as it was put to you.
+
+**In the eval, yes, 10 of 10. But the eval case is too easy to prove it**, so this is the cut to strike if you want certainty before the saving.
+
+<Table
+  density="compact"
+  columns={["Arm", "Attempts", "Ticked its task before or with its hand-back"]}
+  rows={[
+    ["Bullet present", "10", "10"],
+    ["Bullet present, run again", "10", "10"],
+    ["Bullet removed", "10", "10"],
+    { "tone": "warning", "cells": ["Bullet removed and the goal block's own tick sentence removed", "10", "10"] }
+  ]}
+/>
+
+**Why the last row matters.** With both reminders gone the coder still ticked, on the strength of seeing its branch and the tool's description. So the case shows no large break; it cannot show that the bullet does nothing in a long or messy session.
+
+**What real sessions say.** With the bullet in place, 535 of 616 coders that owned a task ticked it (87%). The shipper, a child role without the bullet, ticked in 12 of 56 (21%). But shippers run on Sonnet and coders on Opus, so that gap cannot be pinned on the bullet.
+
+**What still tells the coder.** Three things. The goal block in its prompt: "Tick your own tasks … as each lands". The tool description: "this is how you tick your own task the moment the work lands". And the result of its hand-back, which lists any task "Still open in your branch". A missed tick costs the parent a stale line to tick, not rework.
+
+**Now that it is struck:** the 97 words stay on every coder turn, and the stronger test is a long-session case nobody has written yet.
+
+<Details summary="The bullet, kept">
+<Code wrap language="markdown" code={"- Keep the task tree honest. If you are anchored, that branch is yours: tick your own tasks with `mcp__t3-code__goal_task_update` the moment they land, and reshape it in ONE `mcp__t3-code__goal_tasks_rewrite` if its shape stops matching the work. Tasks outside your branch are read-only — say what needs doing there in your report. Record actionable work you uncover (e.g. a pre-existing bug worth fixing) with `mcp__t3-code__goal_task_add` under the phase it belongs to — your orchestrator re-homes it if the placement is wrong. Details, findings, verdicts and status belong in your report or a memo, never in the tree."} />
+</Details>
+
+</Card>
+
+<Card heading="6 · Should the dev-instance skill be deleted?" tone="success" badge="RECOMMENDED · keep the deletion" eyebrow="skills/t3code-dev-instance" meta={["commit 82bd21c541d", "1,044 words on disk", "0 per turn", "you approved this in October"]}>
+
+**Yes.** It tells an agent to start a dev server with `VITE_HTTP_URL` and `VITE_WS_URL` set, which the third rule of "The three ways to hurt yourself" in `AGENTS.md` forbids, and it names the frozen `state.sqlite` as the database.
+
+<Table
+  density="compact"
+  columns={["Fact", "Value", "Source"]}
+  rows={[
+    ["Cost per turn", "None. No role lists it and it is not installed globally, so no thread sees it unless it opens the file", "Role files; the skill's frontmatter"],
+    ["Sessions that opened it in seven weeks", "4", "Session scan"],
+    ["Of those, ran what it teaches", "0", "Same scan"],
+    ["What agents use instead", "`docs/dev-site-testing.md`, opened before the dev server in 39 of 57 sessions that started one", "Same scan"],
+    ["Your ruling on the same deletion in #470, 27 Oct", "\"Okay this makes more sense. Approved.\"", "As recorded by the thread that ran that review"]
+  ]}
+/>
+
+**If you strike it:** a file that contradicts `AGENTS.md` stays one explicit read away.
+
+<ReviewChoice itemId="delete-dev-instance-skill" label="6 · Delete the t3code-dev-instance skill (keep the deletion)" placeholder="To strike this deletion, Reject." />
+
+</Card>
+
+<Card heading="7 · Should the size limits come down with the text?" tone="neutral" badge="RECOMMENDED · keep" eyebrow="agentContextLimits.json" meta={["commit 4249caa724b", "no agent-read text", "a ratchet"]}>
+
+**Yes.** A test already fails the ship gate when `AGENTS.md` or a coder's fixed context grows past a byte limit. This commit lowers the two limits by exactly what was cut and keeps the headroom each had, about 1,050 bytes. The words cannot then drift back without someone raising a limit on purpose. Rejecting card 5 put its 625 bytes back on the coder limit, so the limits go 29,762 to 27,082 for `AGENTS.md` and 28,930 to 28,295 for a coder.
+
+<ReviewChoice itemId="context-limits" label="7 · Lower the AGENTS.md and coder size limits to match (keep)" placeholder="To leave the limits where they were, Reject." />
+
+</Card>
+
+## 3. Three duplicates that measured as useful, and stayed
+
+#470's main argument was "already covered": the thread is told the same thing somewhere else in its prompt, so one copy can go. Where real sessions offered a population with one copy and a population with two, the second copy went with more of the wanted behaviour each time. None of these is a clean experiment, since the populations differ in more than the sentence. But none supports the idea that a second copy is free, which is why cards 4 and 5 were run as controlled comparisons and the unmeasured duplicates were left alone.
+
+<Table
+  density="compact"
+  columns={["Instruction", "Thread has two copies", "Thread has one copy", "What differs besides the copy"]}
+  rows={[
+    ["Read the setup-state file before any command that needs the environment", "Loom threads (AGENTS.md and the work-model text): 310 of 318 coders (97%), 235 of 248 reviewers (95%)", "Another project on this machine (work-model text only): 257 of 307 coders (84%), 88 of 122 reviewers (72%)", "The project and its toolchain"],
+    ["Cite files by full path in reports", "Reviewers (work-model text and a role bullet): 61% of path citations absolute, 324 reports", "Coders 49% (326 reports), researchers 47% (183 reports)", "The role"],
+    ["Rename your thread when its scope sharpens", "Planners and researchers (tool description and a role bullet): 6 renames in 859 sessions", "Coders, reviewers, shippers (tool description only): 0 in 1,779", "The role"]
+  ]}
+/>
+
+The setup-state rule is the busiest instruction in the file: 903 of 1,330 Loom sessions read that state file. A cut there that cost 13 points of compliance would be felt daily, for 45 words.
+
+One more thing stayed for a measured reason. The Test data section's sentence on what `migrate-dev-db` copies and which flags enlarge it looked derivable from `--help`. But 84 sessions ran the command, 37 of them passed a flag that sentence names, only 7 ever ran `--help`, and none omitted the `--base-dir` the section warns about. That text is in use.
+
+## 4. How the evidence was gathered, and its limits
+
+**Real sessions.** A read-only scan of every pi session in a Loom worktree from 27 Oct to 16 Dec: 1,330 sessions with at least one tool call, about 105,000 tool calls. For each it records which docs were opened, which files were edited, which commands of interest ran and which lint diagnostics came back. A second scan of 1,910 sessions in one other project supplies the comparisons in section 3.
+
+That scan answered the question #460 turned on, which you put in October as "How do we actually test/evaluate if this was correct. We are making a bet here". Whether agents open a linked doc depends on the kind of link:
+
+<Table
+  density="compact"
+  columns={["Link in AGENTS.md", "Sessions that reached the moment", "Opened the doc first", "Kind"]}
+  rows={[
+    ["Shipping procedure, before `pnpm ship`", "150", { "md": "135 (90%)", "tone": "success" }, "A procedure the agent cannot guess"],
+    ["Dev-verify recipe, before seeding a dev instance", "55", { "md": "52 (95%)", "tone": "success" }, "Procedure"],
+    ["Dev-verify recipe, before `vp run dev`", "57", { "md": "39 (68%)", "tone": "success" }, "Procedure"],
+    ["Deploy README, before a deploy", "20", { "md": "15 (75%)", "tone": "success" }, "Procedure"],
+    ["Eval README, before editing an eval's cases", "16", { "md": "14 (88%)", "tone": "success" }, "Procedure"],
+    ["Mobile skill, in a mobile-verification session", "20", { "md": "14 (70%)", "tone": "success" }, "Procedure"],
+    ["Eval README, before editing agent-read text", "21", { "md": "6 (29%)", "tone": "risk" }, "\"Read this before you change that\""],
+    ["Effect services doc, before creating a server file", "35", { "md": "3 (9%)", "tone": "risk" }, "\"Read this before coding there\""],
+    ["Migration-lanes plan, before writing a migration", "4", { "md": "0", "tone": "risk" }, "\"Read this before coding there\""]
+  ]}
+/>
+
+So a pointer works when the agent needs a command it does not know. It mostly fails when it is advice to read before writing code the agent believes it can already write. That is why the procedural parts of #460 were the candidates, and why card 1 was run with a no-pointer arm instead of trusting its pointer.
+
+**The test-conventions eval** (card 1). A scratch harness, not committed: 76 attempts on `claude-opus-5-5`, about US$20.50. Its limits: three tasks, and first drafts only. Fifteen attempts a column can show only a large effect, since 0 failures in 15 still allows a true rate near 18%. The prompt was a plain session with both `AGENTS.md` files and no Loom work-model text.
+
+**The hand-back eval** (cards 4 and 5). Loom's existing eval, which builds a real prompt and tool list from the checkout. A child thread added two scratch cases and removed one bullet at a time as the prompt was assembled, so both arms ran on the same commit. That was 70 attempts, about US$5.50. The nine existing coder cases were then run before and after the two cuts: 110 attempts, US$5.15, none fixed, none broken. Limits: ten attempts an arm (0 failures in 10 still allows a true rate near 26%); Opus only.
+
+**Upkeep against upstream.** None of these cuts adds a conflict at an upstream pull. `AGENTS.md` has been Loom's own file since 22 Oct: each pull resolves it to Loom's text whole and ports upstream's facts by hand. A shorter file is less to port into. Card 1 goes further, since the mechanics now live only in a doc upstream maintains. The last three pulls each had to hand-patch a path, a command or a stale rule inside this section.
+
+<Details summary="For the reviewing thread: what each file is for, and the counts">
+
+The veto test for an instruction file is whether a line serves the file's one-sentence purpose. These are the sentences the cuts were judged against.
+
+- **`AGENTS.md` (Loom's).** The rules and facts an agent needs before its first tool call in this repository; mechanics it can look up live in the docs the file links. This is the sentence PR #460 was reviewed against in October. `+54 / −434 words, file now 3,900`.
+- **`roles/coder.md`.** What a coder owes and how it hands back, beyond what every child thread is already told. `+0 / −106 words, file now 401`.
+
+The 54 added words are two lines in `AGENTS.md`: the disposable-render sentence, kept from the block it headed, and the pointer. Against the four rejection reasons, the pointer holds up. It is not covered elsewhere: nothing else in the file names the testing doc. It changes a decision: 29 of 30 attempts opened the doc with it and 0 of 45 without. It is not derivable: the doc is one of twenty-one under `docs/internals/`. And it is a fact with one instruction attached, not a prohibition.
+
+</Details>
+
+<Details summary="Where the raw evidence is on this machine">
+
+All under `/home/Carl/.t3/cockpit/worktrees/loom/t3-328f0c5d-1de63be0f8a11466/`:
+
+- `.artifacts/trim-eval-scratch/`: `scan.py` and `sessions.jsonl` (one record per Loom session), `lease.jsonl` (the other project), the analysis scripts `an1.py` to `an3.py`.
+- `.artifacts/trim-eval-scratch/eval1/`: `PREREG.md` (written before the first model call), `run.py`, `lint.py`, `conv.py`, `SUMMARY.md`, and the runs `run1` (three arms), `run2-aa` (today's text again), `run3-final` (the committed text).
+- `.artifacts/trim-eval-scratch/role-ablation.patch`, `pass-rules.md`, `q1_read.py`, `q2_read.py`: the child thread's scratch cases and readers.
+- `evals/runs/trim-d3-*`, `evals/runs/trim-d2-*`: the ablation runs. `evals/runs/trim-coder-base` and `evals/runs/trim-coder-head`: the nine existing coder cases before and after.
+
+Both directories are gitignored: nothing from a real session is in the branch.
+
+</Details>
+
+## 5. Still open
+
+**Not covered by any run.** Planners and roots run on Fable in production. No Fable run was made, since that needs your yes, so nothing in a planner's or orchestrator's text was cut.
+
+**Found on the way, not acted on, because each rewords or adds text and this work only removes it:**
+
+- The coder role says "Aim for the smallest correct change: minimal surface area"; your global rules say a −2000/+200 diff that serves the outcome beats a +50 one. Every coder gets both.
+- `AGENTS.md` says to babysit a PR by polling checks and comments; Loom's own capability line in every prompt says to be woken by `watch_pull_request` "instead of polling".
+- The work-model text says that with no setup-state file "the repo is in its provided state"; `AGENTS.md` says to run `vp i` yourself in that case.
+- The goal block's example of a bad task line quotes a real ticket key and product wording from another project. #470 removed the example; an invented one would keep the teaching without the copyable value.
+- Open PR #498 measures whether test writers follow a pointer to `docs/internals/testing.md`, the file #460 would have created. That path never landed; upstream's `15_testing.md` took its place. The scan used here answers the same question and can be re-run after this merges.
+
+**No eval reaches `AGENTS.md`.** The file every Loom thread reads is in no eval's requests, which is why card 1 needed a scratch harness. It is on disk if the next change to that file wants it.
+
+<QuestionForm
+  submitLabel="Send"
+  questions={[
+    {
+      "id": "extend-to-researcher-reviewer",
+      "title": "Should the two coder cuts (cards 4 and 5) be extended to the researcher and reviewer roles now?",
+      "subtitle": "Both roles carry the same two sentences with the role's noun swapped, about 345 words between them, and both run on Opus like the coder. Neither was run through an eval: the hand-back eval has one researcher case and no reviewer case.",
+      "mode": "single",
+      "options": [
+        { "id": "wait", "label": "No: leave researcher and reviewer as they are until each has an eval run of its own", "detail": "Keeps to the rule this document applied everywhere else: no cut without a measurement on the thread that reads it.", "recommended": true },
+        { "id": "extend", "label": "Yes: make the same two cuts in both roles on the strength of the coder result", "detail": "Saves about 345 more words across two busy roles. The risk is the one card 5 names, for two roles instead of one." },
+        { "id": "brief-only", "label": "Extend only the brief bullet (card 4), which had the stronger test", "detail": "About 180 words. Leaves the task-tree bullet in both roles." }
+      ],
+      "refs": [{ "label": "2. The cuts", "anchor": "2-the-cuts" }]
+    }
+  ]}
+/>
