@@ -245,13 +245,6 @@ const prototypeSchema = z.object({
 
 const prototypeMdx: BlockMdxConfig<PrototypeData> = {
   tag: "Prototype",
-  toAttrs: (data) => ({ html: data.html, caption: data.caption, height: data.height }),
-  fromAttrs: (attrs) =>
-    ({
-      html: attrs.string("html") ?? "",
-      caption: attrs.string("caption"),
-      height: attrs.number("height"),
-    }) as PrototypeData,
 };
 
 export function PrototypeRead({ data, blockId }: PlanBlockReadProps<PrototypeData>) {
@@ -295,13 +288,6 @@ const htmlBlockMdx: BlockMdxConfig<HtmlBlockData> = {
   // BuilderIO's block is internally `custom-html`; our MDX component tag is
   // `HtmlBlock` (PascalCase, matching every other plan tag).
   tag: "HtmlBlock",
-  toAttrs: (data) => ({ html: data.html, caption: data.caption, height: data.height }),
-  fromAttrs: (attrs) =>
-    ({
-      html: attrs.string("html") ?? "",
-      caption: attrs.string("caption"),
-      height: attrs.number("height"),
-    }) as HtmlBlockData,
 };
 
 export function HtmlBlockRead({ data, blockId }: PlanBlockReadProps<HtmlBlockData>) {

@@ -36,8 +36,6 @@ export const columnBlock: PlanBlock<ColumnData> = {
   mdx: {
     tag: "Column",
     passChildren: true,
-    toAttrs: (data) => ({ label: data.label }),
-    fromAttrs: (attrs) => ({ label: attrs.string("label") }) as ColumnData,
   },
 };
 
@@ -79,7 +77,5 @@ export const columnsBlock: PlanBlock<ColumnsData> = {
   mdx: {
     tag: "Columns",
     passChildren: true,
-    toAttrs: (data) => ({ columns: data.columns }),
-    fromAttrs: (attrs) => ({ columns: attrs.number("columns") }) as ColumnsData,
   },
 };

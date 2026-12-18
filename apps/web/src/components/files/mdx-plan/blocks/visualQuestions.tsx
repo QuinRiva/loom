@@ -1,12 +1,7 @@
 import { z } from "zod";
 
 import type { BlockMdxConfig, PlanBlock, PlanBlockReadProps } from "../blockTypes";
-import {
-  type PlanQuestion,
-  type QuestionFormData,
-  QuestionListRead,
-  questionFormSchema,
-} from "./questionForm";
+import { type QuestionFormData, QuestionListRead, questionFormSchema } from "./questionForm";
 
 /**
  * `<VisualQuestions>` (deprecated upstream in favour of `question-form`): the same shape
@@ -18,15 +13,6 @@ const visualQuestionsSchema = questionFormSchema as unknown as z.ZodType<Questio
 
 const visualQuestionsMdx: BlockMdxConfig<QuestionFormData> = {
   tag: "VisualQuestions",
-  toAttrs: (data) => ({
-    questions: data.questions,
-    submitLabel: data.submitLabel,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      questions: attrs.array<PlanQuestion>("questions") ?? [],
-      submitLabel: attrs.string("submitLabel"),
-    }) as QuestionFormData,
 };
 
 function VisualQuestionsRead(props: PlanBlockReadProps<QuestionFormData>) {

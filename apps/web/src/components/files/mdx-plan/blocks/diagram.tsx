@@ -68,19 +68,6 @@ const diagramSchema = z.object({
 
 const diagramMdx: BlockMdxConfig<DiagramData> = {
   tag: "Diagram",
-  toAttrs: (data) => ({
-    caption: data.caption,
-    nodes: data.nodes?.length ? data.nodes : undefined,
-    edges: data.edges?.length ? data.edges : undefined,
-    notes: data.notes?.length ? data.notes : undefined,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      caption: attrs.string("caption"),
-      nodes: attrs.array<DiagramNode>("nodes"),
-      edges: attrs.array<DiagramEdge>("edges"),
-      notes: attrs.array<DiagramNote>("notes"),
-    }) as DiagramData,
 };
 
 /** Fill in coordinates for nodes missing them: lay auto-placed nodes out on an

@@ -30,17 +30,6 @@ const reviewChoiceSchema = z.object({
 
 const reviewChoiceMdx: BlockMdxConfig<ReviewChoiceData> = {
   tag: "ReviewChoice",
-  toAttrs: (data) => ({
-    itemId: data.itemId,
-    label: data.label,
-    placeholder: data.placeholder,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      itemId: attrs.string("itemId") ?? "",
-      label: attrs.string("label"),
-      placeholder: attrs.string("placeholder"),
-    }) as ReviewChoiceData,
 };
 
 const VERDICTS: { id: ReviewVerdict; label: string; active: string }[] = [

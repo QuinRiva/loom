@@ -91,8 +91,6 @@ export const tabBlock: PlanBlock<TabData> = {
   mdx: {
     tag: "Tab",
     passChildren: true,
-    toAttrs: (data) => ({ label: data.label }),
-    fromAttrs: (attrs) => ({ label: attrs.string("label") }) as TabData,
   },
 };
 
@@ -183,8 +181,5 @@ export const tabsBlock: PlanBlock<TabsData> = {
   mdx: {
     tag: "TabsBlock",
     passChildren: true,
-    toAttrs: (data) => ({ orientation: data.orientation }),
-    fromAttrs: (attrs) =>
-      ({ orientation: attrs.string("orientation") as TabsOrientation | undefined }) as TabsData,
   },
 };

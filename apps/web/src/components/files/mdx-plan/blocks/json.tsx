@@ -31,19 +31,6 @@ const jsonSchema = z.object({
 
 const jsonMdx: BlockMdxConfig<JsonData> = {
   tag: "Json",
-  toAttrs: (data) => ({
-    title: data.title,
-    json: data.json,
-    collapsedDepth: data.collapsedDepth,
-    wrap: data.wrap,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      json: attrs.string("json") ?? "",
-      title: attrs.string("title"),
-      collapsedDepth: attrs.number("collapsedDepth"),
-      wrap: attrs.bool("wrap"),
-    }) as JsonData,
 };
 
 const DEFAULT_COLLAPSED_DEPTH = 2;

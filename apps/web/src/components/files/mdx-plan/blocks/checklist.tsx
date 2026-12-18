@@ -36,10 +36,6 @@ const checklistSchema = z.object({
 
 const checklistMdx: BlockMdxConfig<ChecklistData> = {
   tag: "Checklist",
-  toAttrs: (data) => ({ items: data.items }),
-  fromAttrs: (attrs) => ({
-    items: (attrs.array<ChecklistItem>("items") ?? []) as ChecklistItem[],
-  }),
 };
 
 function ChecklistRead({ data, blockId }: PlanBlockReadProps<ChecklistData>) {

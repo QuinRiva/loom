@@ -32,7 +32,5 @@ export const badgeBlock: PlanBlock<BadgeData> = {
     tag: "Badge",
     passChildren: true,
     inline: true,
-    toAttrs: (data) => ({ tone: data.tone }),
-    fromAttrs: (attrs) => ({ tone: attrs.string("tone") as Tone | undefined }) as BadgeData,
   },
 };

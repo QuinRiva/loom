@@ -45,7 +45,7 @@ The control plane is an event-sourced command pipeline:
   children whose deps cleared, with an atomic `setInProgress` turn-start),
   `wakeEligibleParents` (the terminal-child DELTA rail: wake each parent about
   its `done`/`cancelled` children that it has not already been told about —
-  `isTerminalForJoin` in `packages/shared/src/workstreamGraph.ts` decides
+  `isTerminal` in `packages/shared/src/workstreamGraph.ts` decides
   terminality — batching all newly-reportable children into ONE wake per pass,
   keyed durably per child by a `child-reported` marker receipt), and
   `wakeIdleAndErroredChildren` (per-child rails: `error`, paused-`attention`,
@@ -357,7 +357,7 @@ pure read-model comparison.
 
 | property             | value                                                                                                                                                                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| terminal?            | no — the terminal-child delta rail (`isTerminalForJoin`) does **not** count it                                                                                                                                                                                                                     |
+| terminal?            | no — the terminal-child delta rail (`isTerminal`) does **not** count it                                                                                                                                                                                                                            |
 | releases dependents? | no — `areDependenciesSatisfied` still requires `done`                                                                                                                                                                                                                                              |
 | who sets it          | control-plane only (decider, from a submit's routing decision — same `server:` guard as `in_progress`); never settable via `workstream_set_lane` (the tool enum and the HTTP `SETTABLE_LANES` don't grow)                                                                                          |
 | how it clears        | any turn-start on a `yielded` thread emits `plan-lane-set in_progress` in the same transaction (a new decider rule alongside the attention-clear-on-turn-start rule — `yielded` is _not_ sticky-terminal). Parent `workstream_prompt`, human send, or a gate-pass resume all clear it identically. |
@@ -490,7 +490,7 @@ Both reduce to one predicate on shell state:
 `isWaitingInGate(thread, threadsById)` — thread participates in an unresolved
 gate AND the most recent `route-taken` on that gate names the _other_ party as
 recipient. Lives in `packages/shared/src/workstreamGraph.ts` beside
-`isTerminalForJoin`, since the web board wants the same predicate for the
+`isTerminal`, since the web board wants the same predicate for the
 "waiting on rework/re-review" card badge. `yielded` needs no idle-rail change
 (the kind already keys on `ready`/`in_progress` lanes only), and the liveness
 sweep is untouched — a gate party that crashes _mid-turn_ still raises `error`
@@ -541,7 +541,7 @@ be its own generation), and a `done` isolated child whose fan-in is still in
 flight (`none`) waits until it settles (`conflicted` IS settled-for-wake). The
 wake-before-markers order means a crash between the wake and its markers risks a
 rare duplicate mention on the next pass — strictly better than losing the
-notice. `isMemberOfUnresolvedGate`/`isTerminalForJoin` live in
+notice. `isMemberOfUnresolvedGate`/`isTerminal` live in
 `packages/shared/src/workstreamGraph.ts`; `selectJoinedGenerations` is removed.
 
 ---
@@ -841,7 +841,7 @@ submit-protocol parts; the gate-pattern parts require Phase 3.
 - `apps/server/src/orchestration/Layers/WorkstreamDispatcher.ts` — promote /
   terminal-child delta / per-child rails; the receipt-dedup + `requireIdle` wake
   pattern every new rail copies.
-- `packages/shared/src/workstreamGraph.ts` — `isTerminalForJoin` (terminality),
+- `packages/shared/src/workstreamGraph.ts` — `isTerminal` (terminality),
   home for `isWaitingInGate`.
 - `packages/shared/src/workstreamDependencies.ts` — release-on-done predicate
   (unchanged; re-gates un-started dependents on reopen for free).

@@ -29,13 +29,6 @@ const mermaidSchema = z.object({
 
 const mermaidMdx: BlockMdxConfig<MermaidData> = {
   tag: "Mermaid",
-  toAttrs: (data) => ({ source: data.source, caption: data.caption, legend: data.legend }),
-  fromAttrs: (attrs) =>
-    ({
-      source: attrs.string("source") ?? "",
-      caption: attrs.string("caption"),
-      legend: attrs.array("legend"),
-    }) as MermaidData,
 };
 
 /**
