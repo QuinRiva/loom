@@ -1,0 +1,189 @@
+file	hunk	kind	added	removed	first_added_line
+apps/desktop/src/settings/DesktopClientSettings.test.ts	1	field	3	0	// loom: Loom client settings (settings.loom.ts) — no reader in Phase 1 (DL-169)
+apps/mobile/src/features/files/ZipArchiveView.test.tsx	1	mock	1	0	vi.mock("./MdxDocumentView.loom", () => ({ MdxDocumentView: () => null })); // loom: Loom'
+apps/mobile/src/lib/filePreview.test.ts	1	mock	1	0	vi.mock("../components/ui/Toast", () => ({ Toast: () => null })); // loom: lookup notice
+apps/mobile/src/lib/filePreview.test.ts	2	mock	1	0	locateFiles: (input: unknown) => input,
+apps/mobile/src/lib/filePreview.test.ts	3	mock	9	1	vi.mock("../state/threads", async () => {
+apps/mobile/src/lib/filePreview.test.ts	4	mock	2	0	// loom: ThreadFeed's control cards reach Chip and navigation, which this suite does not l
+apps/mobile/src/state/queries.debounce.test.tsx	1	field	6	0	// loom: the fields that draw a row without a shell
+apps/mobile/src/state/thread-task-permissions.test.ts	1	field	1	0	blocking: true, // loom: open questions
+apps/mobile/src/state/thread-task-permissions.test.ts	2	field	1	0	blocking: true, // loom: open questions
+apps/mobile/src/state/thread-task-permissions.test.ts	3	field	1	0	blocking: true, // loom: open questions
+apps/server/integration/transferBudgetV2.integration.test.ts	1	service	4	0	import * as LoomCacheBroadcast from "../src/loom/projection/LoomCacheBroadcast.ts"; // loo
+apps/server/integration/transferBudgetV2.integration.test.ts	2	behaviour	1	0	loom: true, // loom: the client opts in to goal items and snapshot goals
+apps/server/integration/transferBudgetV2.integration.test.ts	3	service	8	0	Layer.provideMerge(
+apps/server/integration/wireTransferBenchmark.integration.test.ts	1	service	9	0	import { LoomCacheBroadcast } from "../src/loom/projection/LoomCacheBroadcast.ts"; // loom
+apps/server/integration/wireTransferBenchmark.integration.test.ts	2	field	1	0	loom: false, // loom: measures upstream's shell wire; Loom's goal items need its stores
+apps/server/integration/wireTransferBenchmark.integration.test.ts	3	service	1	0	resolveRemoteStatusRepository: () => Effect.succeed(null), // loom: no repository batch
+apps/server/integration/wireTransferBenchmark.integration.test.ts	4	service	16	0	// loom: Ws.layer serves Loom's methods too; the HTTP shell snapshot reads the live goals
+apps/server/src/checkpointing/CheckpointDiffQuery.test.ts	1	service	1	0	hasCheckpointRef: () => Effect.succeed(false), // loom: no Loom start-of-run baseline
+apps/server/src/mcp/OrchestratorMcpService.test.ts	1	behaviour	2	1	// loom: the index entry's `workstream` is the sidecar summary, not the shell's row
+apps/server/src/mcpApps/McpAppRequests.test.ts	1	service	1	0	import * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts"; // loom: quiet wake
+apps/server/src/mcpApps/McpAppRequests.test.ts	2	service	1	0	Layer.mock(RuntimePolicy.RuntimePolicyV2)({}), // loom: quiet wake dependency
+apps/server/src/orchestration-v2/Adapters/AcpAdapterV2.test.ts	1	behaviour	4	1	// loom: Loom's request ids carry no native id (IdAllocator), so match the native ref (DL-
+apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts	1	service	1	0	import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom:
+apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts	2	service	3	0	Layer.mock(LoomStore.LoomStoreV2)({
+apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts	3	service	3	0	Layer.mock(LoomStore.LoomStoreV2)({
+apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts	4	service	3	0	Layer.mock(LoomStore.LoomStoreV2)({
+apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts	5	service	3	0	Layer.mock(LoomStore.LoomStoreV2)({
+apps/server/src/orchestration-v2/CheckpointRollbackService.taskFolder.test.ts	1	service	1	0	import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom:
+apps/server/src/orchestration-v2/CheckpointRollbackService.taskFolder.test.ts	2	service	1	0	Layer.mock(LoomStore.LoomStoreV2)({ getWorkstream: () => Effect.succeed(null) } as never),
+apps/server/src/orchestration-v2/CheckpointService.test.ts	1	service	1	0	import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom:
+apps/server/src/orchestration-v2/CheckpointService.test.ts	2	service	6	1	// loom: CheckpointService reads a thread's workstream; these threads have none.
+apps/server/src/orchestration-v2/CheckpointService.test.ts	3	service	1	0	layerNoLoomWorkstream, // loom:
+apps/server/src/orchestration-v2/CheckpointService.test.ts	4	service	3	0	Layer.mock(LoomStore.LoomStoreV2)({
+apps/server/src/orchestration-v2/CheckpointService.test.ts	5	service	1	0	layerNoLoomWorkstream, // loom:
+apps/server/src/orchestration-v2/CheckpointService.test.ts	6	service	1	0	layerNoLoomWorkstream, // loom:
+apps/server/src/orchestration-v2/ContextHandoffService.test.ts	1	behaviour	1	1	`For the main thread's live state, ask it with mcp__t3-code__consult_thread (threadId ${pa
+apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts	1	behaviour	5	3	// loom: Loom skips an undecodable message row (ProjectionStore decodeMessageRows), so the
+apps/server/src/orchestration-v2/ProjectSettingsUpgrade.integration.test.ts	1	ledger	1	0	import { loomMigrationsTable } from "../persistence/LoomMigrations.ts"; // loom: DL-177
+apps/server/src/orchestration-v2/ProjectSettingsUpgrade.integration.test.ts	2	ledger	7	0	// loom: Loom's lane split refuses a ledger it cannot place (DL-177); an upstream-shaped
+apps/server/src/orchestration-v2/ProjectionControlReads.test.ts	1	service	1	0	import { layerEnvironmentIdentity } from "./ProviderTurnStartService.testkit.ts"; // loom:
+apps/server/src/orchestration-v2/ProjectionControlReads.test.ts	2	behaviour	5	4	// loom: Loom skips an undecodable message row (ProjectionStore decodeMessageRows), so the
+apps/server/src/orchestration-v2/ProjectionControlReads.test.ts	3	service	6	1	Layer.mergeAll(
+apps/server/src/orchestration-v2/ProjectionMaintenance.test.ts	1	behaviour	1	0	// loom: Loom's thread-search index replaces upstream's message index (migration 1065, DL-
+apps/server/src/orchestration-v2/ProjectionMaintenance.test.ts	2	behaviour	2	2	SELECT COUNT(*) AS count FROM loom_thread_search
+apps/server/src/orchestration-v2/ProjectionStore.test.ts	1	behaviour	1	0	{ toolName: "mcp__t3-code__consult_thread" }, // loom: consult cards stay out of the fold
+apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts	1	other	1	0	// loom: the tool-image ingest case lives in ProviderEventIngestor.loom.test.ts
+apps/server/src/orchestration-v2/PullRequestWatchReactor.test.ts	1	behaviour	1	1	workspaceRoot: `/workspace/watch-owed-${initialStatus}`, // loom: one active project per r
+apps/server/src/orchestration-v2/PullRequestWatchReactor.test.ts	2	behaviour	1	1	workspaceRoot: `/workspace/watch-${mode}`, // loom: one active project per root (1018)
+apps/server/src/orchestration-v2/RunCompletionReads.test.ts	1	behaviour	5	3	// loom: Loom skips an undecodable message row (ProjectionStore decodeMessageRows), so the
+apps/server/src/orchestration-v2/ShellChangeLog.test.ts	1	behaviour	1	0	import * as DateTime from "effect/DateTime"; // loom:
+apps/server/src/orchestration-v2/ShellChangeLog.test.ts	2	behaviour	10	1	// loom: a mid-run tool update carries its times; Loom's card step boundary reads them.
+apps/server/src/orchestration-v2/ThreadDeletion.test.ts	1	behaviour	1	1	[], // loom: DL-74 — the deleted thread unbinds stopped and errored sessions too
+apps/server/src/orchestration-v2/boundedSnapshotTransport.test.ts	1	service	1	0	import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom: the snapshot carrie
+apps/server/src/orchestration-v2/boundedSnapshotTransport.test.ts	2	service	1	0	LoomStore.layer, // loom: seam 15
+apps/server/src/orchestration-v2/boundedSnapshotTransport.test.ts	3	service	1	0	HttpRouter.provideRequest(Layer.succeedContext(context)), // loom: the shell snapshot read
+apps/server/src/orchestration-v2/http.test.ts	1	service	1	0	import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom:
+apps/server/src/orchestration-v2/http.test.ts	2	service	1	0	Layer.provideMerge(LoomStore.layer), // loom: the snapshot route reads Loom goals per requ
+apps/server/src/orchestration-v2/legacy/LegacyV1Cutover.integration.test.ts	1	ledger	1	0	import { loomMigrationsTable } from "../../persistence/LoomMigrations.ts"; // loom: DL-177
+apps/server/src/orchestration-v2/legacy/LegacyV1Cutover.integration.test.ts	2	ledger	7	0	// loom: Loom's lane split refuses a ledger it cannot place (DL-177); an upstream-shaped
+apps/server/src/persistence/DatabaseMaintenance.test.ts	1	behaviour	1	5	// loom: no drifted 069 index to seed or check after; 1065 drops it.
+apps/server/src/persistence/DatabaseMaintenance.test.ts	2	behaviour	0	10	(upstream lines removed only)
+apps/server/src/persistence/Migrations.test.ts	1	ledger	2	1	// loom: the fork lane's 1001+ files share this directory; LoomMigrations.ts registers the
+apps/server/src/persistence/Migrations/066_RepairClientSettlementTimestamps.test.ts	1	ledger	1	0	import { runLoomMigrations } from "../LoomMigrations.ts"; // loom: the rebuild writes Loom
+apps/server/src/persistence/Migrations/066_RepairClientSettlementTimestamps.test.ts	2	ledger	1	0	yield* runLoomMigrations(); // loom: the rebuild writes Loom's sidecar tables
+apps/server/src/persistence/initializeV2Database.test.ts	1	ledger	1	0	import { loomMigrationsTable } from "./LoomMigrations.ts"; // loom: DL-177
+apps/server/src/persistence/initializeV2Database.test.ts	2	ledger	7	0	// loom: Loom's lane split refuses a ledger it cannot place (DL-177); an upstream-shaped
+apps/server/src/project/ProjectService.deletion.test.ts	1	service	1	0	import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom:
+apps/server/src/project/ProjectService.deletion.test.ts	2	service	2	0	LoomStore.layer, // loom: ProjectService soft-deletes the project's goals
+apps/server/src/project/ProjectSetupScriptRunner.test.ts	1	service	1	0	NodeServices.layer, // loom: the runner's breadcrumb (DL-73) acquires FileSystem/Path
+apps/server/src/provider/AgentContextBudget.test.ts	1	behaviour+service	3	0	import { LINK_TOOL_NAMES } from "../loom/link/linkTools.ts"; // loom: hidden link tools
+apps/server/src/provider/AgentContextBudget.test.ts	2	service	1	0	import { PeerMcpClient } from "../peer/PeerMcpClient.ts"; // loom: Loom's thread_search cr
+apps/server/src/provider/AgentContextBudget.test.ts	3	service	1	0	import { RepositoryIdentityResolver } from "../project/RepositoryIdentityResolver.ts"; // 
+apps/server/src/provider/AgentContextBudget.test.ts	4	service	2	0	Layer.mock(PeerMcpClient)({}), // loom: Loom's thread_search crosses links through it
+apps/server/src/provider/AgentContextBudget.test.ts	5	service	4	0	// loom: Loom's workstream toolkit registers beside upstream's
+apps/server/src/provider/AgentContextBudget.test.ts	6	behaviour	6	0	// loom: upstream's figure; Loom's tools are measured by agentContextLimit.test.ts, and it
+apps/server/src/provider/ProviderOrchestrationAdapterInfrastructure.test.ts	1	other	0	1	(upstream lines removed only)
+apps/server/src/provider/ProviderOrchestrationAdapterInfrastructure.test.ts	2	other	0	2	(upstream lines removed only)
+apps/server/src/provider/ProviderOrchestrationAdapterInfrastructure.test.ts	3	other	0	1	(upstream lines removed only)
+apps/server/src/provider/ProviderOrchestrationAdapterInfrastructure.test.ts	4	other	0	41	(upstream lines removed only)
+apps/server/src/provider/ProviderOrchestrationAdapterInfrastructure.test.ts	5	other	2	0	// loom: upstream's "subagent threads stored under a legacy id keep it when re-derived" is
+apps/server/src/secrets/SecretCheck.test.ts	1	service	1	0	retractUsageLimits: () => Effect.void, // loom: usage-limit retraction
+apps/server/src/serverRuntimeStartup.autoPull.test.ts	1	service	1	0	import * as NodeFileSystem from "@effect/platform-node/NodeFileSystem"; // loom:
+apps/server/src/serverRuntimeStartup.autoPull.test.ts	2	service	2	0	import { WorkstreamDispatcher } from "./loom/orchestration/dispatcher/WorkstreamDispatcher
+apps/server/src/serverRuntimeStartup.autoPull.test.ts	3	service	1	0	import * as SqlitePersistence from "./persistence/Sqlite.ts"; // loom:
+apps/server/src/serverRuntimeStartup.autoPull.test.ts	4	service	4	0	// loom: the home-provenance check (DL-81) and loomStartupRecovery (DL-199) read these.
+apps/server/src/serverSettings.test.ts	1	behaviour	1	0	DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER, // loom:
+apps/server/src/serverSettings.test.ts	2	field	3	0	// loom: Loom's model-picker allow-list fields on every provider preference entry (DL-913)
+apps/server/src/serverSettings.test.ts	3	field	2	1	// loom: the allow-list fields ride upstream's preferences (DL-913)
+apps/server/src/serverSettings.test.ts	4	field	1	0	...loomAllowList, // loom:
+apps/server/src/serverSettings.test.ts	5	field	1	0	...loomAllowList, // loom:
+apps/server/src/serverSettings.test.ts	6	behaviour	2	1	// loom: the fork's default selection is pi's model; the codex fallback takes codex's.
+apps/server/src/serverSettings.test.ts	7	behaviour	2	2	// loom: Pi-first (DL-84) — the default pi selection stays enabled, so nothing falls back.
+apps/server/src/terminal/Manager.startup.test.ts	1	behaviour	3	1	// loom: the terminal's own node_modules/.bin is prepended (withLocalNodeModulesBin, DL-17
+apps/server/src/usage/UsageService.test.ts	1	behaviour	9	0	// loom: Pi's default instance is enabled in Loom, so cases that expect no Pi access reque
+apps/server/src/usage/UsageService.test.ts	2	behaviour	2	1	// loom: Pi off, as below
+apps/server/src/usage/UsageService.test.ts	3	behaviour	1	1	}),
+apps/server/src/usage/UsageService.test.ts	4	behaviour	1	1	settings: withLoomPiOff(settings), // loom
+apps/server/src/ws.test.ts	1	rpc	1	0	LOOM_WS_METHODS, // loom: the server serves Loom's methods beside layerWsRpc
+apps/server/src/ws.test.ts	2	service	9	0	import { LoomCacheBroadcast } from "./loom/projection/LoomCacheBroadcast.ts"; // loom:
+apps/server/src/ws.test.ts	3	service	9	0	// loom: the shell stream reads Loom's goal and cache services; these tests never opt in (
+apps/server/src/ws.test.ts	4	service	5	0	// loom: the shell's goal items are opt-in (`loom: true`), so these stay unread.
+apps/server/src/ws.test.ts	5	service	1	0	provideLoomShellServices, // loom
+apps/server/src/ws.test.ts	6	service	1	1	}).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)), // loom
+apps/server/src/ws.test.ts	7	service	1	1	}).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)), // loom
+apps/server/src/ws.test.ts	8	behaviour	2	1	// loom: one active project per root (1018), so only the first sits at the refreshed root
+apps/server/src/ws.test.ts	9	behaviour	1	1	ids.slice(0, 1), // loom: one project per root
+apps/server/src/ws.test.ts	10	behaviour+service	3	2	assert.deepEqual(rowsRead, [64, 1], "startup and refresh project rows read"); // loom:
+apps/server/src/ws.test.ts	11	service	5	0	// loom: the shell's goal items are opt-in (`loom: true`), so these stay unread.
+apps/server/src/ws.test.ts	12	service	6	0	// loom: Loom's ws services; the config RPCs read only the exhaustion marks.
+apps/server/src/ws.test.ts	13	service	5	0	// loom: Ws.layer serves Loom's methods too; the handshake reads none of these.
+apps/server/src/ws.test.ts	14	service	4	1	Layer.mock(UsageLimitSources.UsageLimitSources)({
+apps/server/src/ws.test.ts	15	service	4	1	Layer.mock(UsageLimitSources.UsageLimitSources)({
+apps/server/src/ws.test.ts	16	service	4	1	Layer.mock(UsageLimitSources.UsageLimitSources)({
+apps/server/src/ws.test.ts	17	rpc	16	13	const server = yield* RpcServer.makeNoSerialization(
+apps/server/src/ws.test.ts	18	rpc	8	5	const server = yield* RpcServer.makeNoSerialization(
+apps/server/src/ws.test.ts	19	rpc	8	5	const server = yield* RpcServer.makeNoSerialization(
+apps/server/src/ws.test.ts	20	rpc	8	5	const server = yield* RpcServer.makeNoSerialization(
+apps/server/src/ws.test.ts	21	service	1	0	provideLoomShellServices, // loom
+apps/server/src/ws.test.ts	22	service	1	0	provideLoomShellServices, // loom
+apps/server/src/ws.test.ts	23	service	1	1	}).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)), // loom
+apps/server/src/ws.test.ts	24	service	4	1	Layer.mock(UsageLimitSources.UsageLimitSources)({
+apps/server/src/ws.test.ts	25	service	4	1	Layer.mock(UsageLimitSources.UsageLimitSources)({
+apps/web/src/components/ChatMarkdown.permissions.browser.test.tsx	1	mock	1	0	import { __setMetadataFetcherForTests } from "./chat/usePathExistence"; // loom: click-tim
+apps/web/src/components/ChatMarkdown.permissions.browser.test.tsx	2	mock	3	0	// loom: a chip click stats its target before opening; an unanswered stat opens.
+apps/web/src/components/ChatMarkdown.permissions.browser.test.tsx	3	behaviour	4	1	// loom: the open follows the click-time stat (verifyChipTargetBeforeOpen), so it lands a 
+apps/web/src/components/ChatView.browser.test.tsx	1	behaviour	4	1	expect(
+apps/web/src/components/ChatView.logic.test.ts	1	field	1	0	kind: "line", // loom: review comments are a union on kind
+apps/web/src/components/CommandPalette.composition.browser.test.tsx	1	mock	1	0	key: query, // loom: the hook returns the key its results were fetched under
+apps/web/src/components/ReopenClosedViewShortcut.browser.test.tsx	1	field	5	3	useClosedViewStore.getState().remember({
+apps/web/src/components/RightPanelTabs.browser.test.tsx	1	field	1	0	absolutePath: null, // loom: a file outside the workspace carries its absolute path
+apps/web/src/components/RightPanelTabs.browser.test.tsx	2	field	1	0	absolutePath: null, // loom: a file outside the workspace carries its absolute path
+apps/web/src/components/chat/ChatHeader.browser.test.tsx	1	mock	2	0	// loom: the header's subscription meter chip needs a SidebarProvider this test does not m
+apps/web/src/components/chat/ChatHeader.browser.test.tsx	2	field	1	0	readRouteThread={() => null} // loom
+apps/web/src/components/chat/ComposerPendingUserInputPanel.browser.test.tsx	1	field	1	0	blocking: true, // loom: an open question the agent waits on
+apps/web/src/components/chat/ComposerPendingUserInputPanel.navigation.browser.test.tsx	1	mock	5	0	// loom: the question age (a minute timer) needs a real `window`, which these tests stub.
+apps/web/src/components/chat/ComposerPendingUserInputPanel.navigation.browser.test.tsx	2	field	1	0	blocking: true, // loom: open questions
+apps/web/src/components/chat/ThreadRelationshipsControl.browser.test.tsx	1	mock	1	0	readThreadShell: (() => null) as never, // loom: openSideThread's workstream guard reads i
+apps/web/src/components/chat/useComposerContextImport.browser.test.tsx	1	field	1	0	blocking: true, // loom: a `loom-ask:` request's blocking fact
+apps/web/src/components/chat/useComposerSelection.browser.test.tsx	1	field	8	1	providerModelPreferences: {
+apps/web/src/components/pullRequest/pullRequestDetail.logic.test.ts	1	field	1	0	kind: "line" as const, // loom: review contexts are a kind union
+apps/web/src/components/pullRequest/pullRequestDetail.logic.test.ts	2	field	1	0	kind: "line", // loom
+apps/web/src/components/settings/AddProviderInstanceDialog.environment.browser.test.tsx	1	behaviour	9	0	// loom: pi leads the driver list, so the Codex-only manual setup needs Codex picked first
+apps/web/src/components/settings/AddProviderInstanceDialog.environment.browser.test.tsx	2	behaviour	1	1	await configureCodexManually();
+apps/web/src/components/settings/ProviderModelsSection.browser.test.tsx	1	field	2	0	selectedModels={[]} // loom: allow-list mode (DL-913)
+apps/web/src/components/settings/ProviderModelsSection.browser.test.tsx	2	field	2	0	onSelectedModelsChange={() => {}}
+apps/web/src/editorPreferences.test.ts	1	mock	3	0	// loom: the zed-ssh host read (react is mocked here, so the atom hook is too).
+apps/web/src/hooks/useCopyToClipboard.test.ts	1	field	1	0	absolutePath: null, // loom: out-of-workspace file surfaces
+apps/web/src/hooks/useCopyToClipboard.test.ts	2	field	1	1	activeSurface: { id: "files", kind: "files", revealPath: null, revealRequestId: 0 }, // lo
+apps/web/src/hooks/useSettings.test.ts	1	field	6	1	[provider]: {
+apps/web/src/hooks/useSettings.test.ts	2	field	2	0	selectedModels: [], // loom: allow-list fields
+apps/web/src/hooks/useThreadActionMenu.test.ts	1	mock	1	0	source: {}, // loom: the goal submenu reads source.workstream
+apps/web/src/hooks/useThreadActionMenu.test.ts	2	mock	7	0	vi.mock("../loom/loomGoalState", () => ({ readLoomGoal: () => null })); // loom: goal subm
+apps/web/src/pendingUserInput.test.ts	1	field	1	0	kind: "line" as const, // loom: review comments are a union on kind
+apps/web/src/reopenClosedView.test.ts	1	field	1	1	? { kind: "files", id: "files", revealPath: null, revealRequestId: 0, folderTrail } // loo
+apps/web/src/reopenClosedView.test.ts	2	field	1	0	absolutePath: null, // loom:
+apps/web/src/reopenClosedView.test.ts	3	field	11	1	{
+apps/web/src/reviewCommentContext.test.ts	1	field	1	0	kind: "line" as const, // loom: the review-comment union
+apps/web/src/reviewCommentContext.test.ts	2	field	4	1	// loom: only the mdx-anchor variant lacks a diff, and none here is one
+apps/web/src/reviewCommentContext.test.ts	3	field	2	1	// loom: only the mdx-anchor variant lacks a diff, and none here is one
+apps/web/src/state/npmRelease.test.ts	1	field	1	0	remoteEditorSshHost: null, // loom: client-launched editor SSH host
+packages/client-runtime/src/rpc/session.test.ts	1	field	1	0	remoteEditorSshHost: null, // loom: remote editor SSH host on ServerConfig
+packages/client-runtime/src/sideThread.test.ts	1	behaviour	6	0	// loom: a workstream child navigates, unlike the side chat and subagents above (DL-2413).
+packages/client-runtime/src/state/server.test.ts	1	field	1	0	remoteEditorSshHost: null, // loom: remote-editor SSH host config field
+packages/client-runtime/src/state/threadRequests.test.ts	1	field	1	0	blocking: true, // loom: open questions
+packages/client-runtime/src/state/threadSearch.test.ts	1	field	6	0	// loom: the widened match describes the root
+packages/client-runtime/src/state/threadSearch.test.ts	2	behaviour	2	2	// Titles only: only the environment with older rows is asked.
+packages/client-runtime/src/state/wireEfficiency.test.ts	1	field	1	0	remoteEditorSshHost: null, // loom: client-launched editor SSH host
+packages/contracts/src/orchestrationV2ShellWire.test.ts	1	field	1	0	openQuestions: [], // loom: the wire omits an empty list and the decoder restores it
+packages/contracts/src/server.test.ts	1	field	1	0	remoteEditorSshHost: null, // loom: client-launched editor SSH host
+packages/contracts/src/server.test.ts	2	field	1	0	remoteEditorSshHost: null, // loom: client-launched editor SSH host
+packages/contracts/src/server.test.ts	3	field	1	0	remoteEditorSshHost: null, // loom: client-launched editor SSH host
+packages/provider-acp-registry/src/server/driver.test.ts	1	field	8	1	providerModelPreferences: {
+packages/provider-core/src/server/IdAllocator.test.ts	1	behaviour	1	6	// loom: deriveId digests every derived id, so upstream's two exact-form asserts are dropp
+packages/provider-core/src/server/IdAllocator.test.ts	2	behaviour	1	1	for (const id of ids) assert.isAtMost(id.length, 44); // loom: deriveId's 32-hex digest
+packages/provider-pi/src/server/adapter.test.ts	1	behaviour	1	1	error: "No model selected", // loom: pi's refusals complete the turn (adapter.loom.test.ts
+packages/shared/src/usageLimits.test.ts	1	field	1	0	login: null, // loom: hub login
+packages/shared/src/usageLimits.test.ts	2	field	1	0	login: null, // loom: hub login
+packages/shared/src/usageLimits.test.ts	3	field	1	0	login: null, // loom: hub login
+packages/shared/src/usageLimits.test.ts	4	field	1	0	login: null, // loom: the hub's login record; a native reading has none
+scripts/lib/cli-external-packages.test.ts	1	other	2	0	// loom: the runtime-closure test below roots at the server's selected externals.
+scripts/lib/cli-external-packages.test.ts	2	other	2	0	// loom: names come from the store's directory names and a manifest is read only when a cl
+scripts/lib/cli-external-packages.test.ts	3	other	9	24	// `@scope+name@1.0.0_peer@2.0.0`: the name runs to the first `@` past the start, `/` spel
+scripts/lib/cli-external-packages.test.ts	4	other	13	1	
+scripts/lib/cli-external-packages.test.ts	5	other	17	1	const queue = installed.names.filter(isRuntimeExternal);
+scripts/lib/cli-external-packages.test.ts	6	other	1	1	const manifest = yield* installed.get(name);
+scripts/lib/cli-external-packages.test.ts	7	other	1	1	if (!isRuntimeExternal(dependency) && !installedWithRoots.has(dependency)) {
+scripts/lib/cli-external-packages.test.ts	8	other	1	1	const manifest = yield* installed.get(name);
+scripts/lib/cli-external-packages.test.ts	9	other	9	6	const missing: string[] = [];

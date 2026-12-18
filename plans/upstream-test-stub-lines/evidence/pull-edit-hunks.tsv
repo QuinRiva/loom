@@ -1,0 +1,114 @@
+pull	commit	kind	lines	file	first_line
+15	51c07d6cbfc	field	4	apps/web/src/components/pullRequest/pullRequestDetail.logic.test.ts	const contexts = next.reviewComments
+15	51c07d6cbfc	field	1	apps/web/src/components/pullRequest/pullRequestDetail.logic.test.ts	kind: "line" as const, // loom: review contexts are a kind union
+15	51c07d6cbfc	field	11	apps/web/src/components/pullRequest/pullRequestDetail.logic.test.ts	expect(
+15	4ad49416880	service	3	apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts	Layer.mock(LoomStore.LoomStoreV2)({
+15	4ad49416880	rpc	1	apps/server/src/ws.test.ts	LOOM_WS_METHODS, // loom: the server serves Loom's methods beside layerWsRpc
+15	4ad49416880	service	9	apps/server/src/ws.test.ts	// loom: the shell stream reads Loom's goal and cache services; these tests never opt in (
+15	4ad49416880	service	1	apps/server/src/ws.test.ts	provideLoomShellServices, // loom
+15	4ad49416880	rpc	4	apps/server/src/ws.test.ts	const server = yield* RpcServer.makeNoSerialization(
+15	4ad49416880	service	1	apps/server/src/ws.test.ts	provideLoomShellServices, // loom
+15	4ad49416880	service	1	apps/server/src/ws.test.ts	provideLoomShellServices, // loom
+15	6d7102cead7	rpc	3	apps/server/src/ws.test.ts	},
+16	e53a246067d	field	1	apps/web/src/components/chat/ComposerPendingUserInputPanel.browser.test.tsx	blocking: true,
+16	e53a246067d	field	2	apps/web/src/components/settings/ProviderModelsSection.browser.test.tsx	selectedModels={[]}
+16	e53a246067d	field	2	apps/web/src/components/settings/ProviderModelsSection.browser.test.tsx	onSelectedModelsChange={() => {}}
+16	e53a246067d	field	1	apps/web/src/pendingUserInput.test.ts	kind: "line" as const, // loom: review comments are a union on kind
+16	5bd770709a7	field	1	apps/desktop/src/settings/DesktopClientSettings.test.ts	contextWindowMeterEnabled: false, // loom: the composer context meter (settings.loom.ts)
+16	a6f7006f457	field	1	apps/server/integration/transferBudgetV2.integration.test.ts	loom: true, // loom: the client opts in to goal items and snapshot goals
+16	a6f7006f457	behaviour	3	apps/server/src/mcp/OrchestratorMcpService.test.ts	// loom: the index entry's `workstream` is the sidecar summary, not the shell's row
+16	a6f7006f457	service	3	apps/server/src/orchestration-v2/CheckpointCaptureService.test.ts	Layer.mock(LoomStore.LoomStoreV2)({
+16	a6f7006f457	service	1	apps/server/src/orchestration-v2/CheckpointRollbackService.taskFolder.test.ts	import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom:
+16	a6f7006f457	service	1	apps/server/src/orchestration-v2/CheckpointRollbackService.taskFolder.test.ts	Layer.mock(LoomStore.LoomStoreV2)({ getWorkstream: () => Effect.succeed(null) } as never),
+16	a6f7006f457	service	7	apps/server/src/orchestration-v2/CheckpointService.test.ts	// loom: CheckpointService reads a thread's workstream; these threads have none.
+16	a6f7006f457	service	1	apps/server/src/orchestration-v2/CheckpointService.test.ts	layerNoLoomWorkstream, // loom:
+16	a6f7006f457	service	1	apps/server/src/orchestration-v2/CheckpointService.test.ts	layerNoLoomWorkstream, // loom:
+16	a6f7006f457	service	1	apps/server/src/secrets/SecretCheck.test.ts	retractUsageLimits: () => Effect.void, // loom: usage-limit retraction
+16	a6f7006f457	service	4	apps/server/src/ws.test.ts	import { LoomDeploy } from "./loom/deploy/LoomDeploy.ts"; // loom:
+16	a6f7006f457	service	5	apps/server/src/ws.test.ts	// loom: Ws.layer serves Loom's methods too; the handshake reads none of these.
+16	a6f7006f457	rpc	4	apps/server/src/ws.test.ts	const server = yield* RpcServer.makeNoSerialization(
+16	a6f7006f457	rpc	3	apps/server/src/ws.test.ts	},
+16	a6f7006f457	service	1	apps/server/src/ws.test.ts	Layer.succeed(LoomStoreV2, {} as never), // loom: read only on project delete
+16	a6f7006f457	rpc	4	apps/server/src/ws.test.ts	const server = yield* RpcServer.makeNoSerialization(
+16	a6f7006f457	rpc	3	apps/server/src/ws.test.ts	},
+16	a6f7006f457	service	2	apps/server/src/ws.test.ts	}).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)), // loom
+16	6fa1e7ef557	behaviour	1	packages/provider-pi/src/server/adapter.test.ts	// Upstream streams a shell's partial output as deltas, not as item updates.
+16	6fa1e7ef557	behaviour	5	packages/provider-pi/src/server/adapter.test.ts	(event) => event.type === "command_output.delta" && event.chunk === "partial",
+16	6fa1e7ef557	behaviour	1	packages/provider-pi/src/server/adapter.test.ts	// The streamed deltas are live only, so the ending update carries the last partial.
+16	ba3352e5ec5	field	2	apps/web/src/components/chat/ComposerPendingUserInputPanel.browser.test.tsx	blocking: true, // loom: an open question the agent waits on
+16	ba3352e5ec5	field	2	apps/web/src/components/settings/ProviderModelsSection.browser.test.tsx	selectedModels={[]} // loom: allow-list mode (DL-913)
+16	e66198b5eb8	behaviour	6	packages/client-runtime/src/sideThread.test.ts	// loom: a workstream child navigates, unlike the side chat and subagents above (DL-2413).
+17	de505633f7e	field	7	apps/web/src/components/RightPanelTabs.browser.test.tsx	const files: RightPanelSurface = {
+17	de505633f7e	field	1	apps/web/src/components/chat/useComposerContextImport.browser.test.tsx	blocking: true, // loom: a `loom-ask:` request's blocking fact
+17	83f04b17b77	rewrap	4	apps/server/src/ws.test.ts	it.effect(
+17	83f04b17b77	service	2	apps/server/src/ws.test.ts	}).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)), // loom
+17	83f04b17b77	rpc	4	apps/server/src/ws.test.ts	const server = yield* RpcServer.makeNoSerialization(
+17	83f04b17b77	rpc	3	apps/server/src/ws.test.ts	},
+17	83f04b17b77	rpc	4	apps/server/src/ws.test.ts	const server = yield* RpcServer.makeNoSerialization(
+17	83f04b17b77	rpc	3	apps/server/src/ws.test.ts	},
+17	83f04b17b77	field	9	packages/provider-acp-registry/src/server/driver.test.ts	providerModelPreferences: {
+17	83f04b17b77	field	7	packages/provider-acp-registry/src/server/driver.test.ts	[instanceId]: {
+17	83f04b17b77	field	1	packages/shared/src/usageLimits.test.ts	login: null, // loom: hub login
+17	33fc038a517	other	2	apps/server/src/provider/ProviderOrchestrationAdapterInfrastructure.test.ts	import { ProviderDriverKind } from "@t3tools/contracts";
+17	33fc038a517	other	1	apps/server/src/provider/ProviderOrchestrationAdapterInfrastructure.test.ts	import * as Layer from "effect/Layer";
+17	33fc038a517	other	37	apps/server/src/provider/ProviderOrchestrationAdapterInfrastructure.test.ts	import * as SqlClient from "effect/sql/SqlClient";
+17	33fc038a517	other	2	apps/server/src/provider/ProviderOrchestrationAdapterInfrastructure.test.ts	// loom: upstream's "subagent threads stored under a legacy id keep it when re-derived" is
+17	68418c26c6a	mock	2	apps/mobile/src/lib/filePreview.test.ts	// loom: ThreadFeed's control cards reach Chip and navigation, which this suite does not l
+17	68418c26c6a	behaviour	2	apps/web/src/components/settings/AddProviderInstanceDialog.environment.browser.test.tsx	await configureCodexManually(); // loom: pi leads the driver list
+17	790d3564842	behaviour	9	apps/server/src/usage/UsageService.test.ts	// loom: Pi's default instance is enabled in Loom, so cases that expect no Pi access reque
+17	790d3564842	behaviour	3	apps/server/src/usage/UsageService.test.ts	// loom: Pi off, as below
+17	790d3564842	behaviour	2	apps/server/src/usage/UsageService.test.ts	}),
+17	790d3564842	behaviour	2	apps/server/src/usage/UsageService.test.ts	settings: withLoomPiOff(settings), // loom
+17	790d3564842	behaviour	2	apps/server/src/usage/UsageService.test.ts	settings: withLoomPiOff(settings), // loom
+17	790d3564842	loom-case	41	packages/provider-pi/src/server/adapter.test.ts	// loom: a Loom background job dies with Pi, so that exit is a failure, not an idle stop
+17	5062b3fa265	behaviour	1	apps/server/src/orchestration-v2/ProjectionMaintenance.test.ts	// loom: Loom's thread-search index replaces upstream's message index (migration 1065, DL-
+17	5062b3fa265	behaviour	4	apps/server/src/orchestration-v2/ProjectionMaintenance.test.ts	SELECT COUNT(*) AS count FROM loom_thread_search
+17	5062b3fa265	behaviour	4	apps/server/src/terminal/Manager.startup.test.ts	// loom: the terminal's own node_modules/.bin is prepended (withLocalNodeModulesBin, DL-17
+17	929014891b3	rewrap	3	apps/mobile/src/lib/filePreview.test.ts	.mockImplementation(async (_registry: unknown, atom: { input: { references?: unknown } }) 
+18	681bf4b3ede	field	6	apps/mobile/src/state/queries.debounce.test.tsx	// loom: the fields that draw a row without a shell
+18	681bf4b3ede	field	1	apps/mobile/src/state/thread-task-permissions.test.ts	blocking: true, // loom: open questions
+18	681bf4b3ede	field	1	apps/mobile/src/state/thread-task-permissions.test.ts	blocking: true, // loom: open questions
+18	681bf4b3ede	field	1	apps/web/src/components/RightPanelTabs.browser.test.tsx	absolutePath: null, // loom: a file outside the workspace carries its absolute path
+18	681bf4b3ede	field	1	apps/web/src/components/RightPanelTabs.browser.test.tsx	absolutePath: null, // loom: a file outside the workspace carries its absolute path
+18	681bf4b3ede	behaviour	4	apps/web/src/components/settings/AddProviderInstanceDialog.environment.browser.test.tsx	const radio = (label: string) =>
+18	681bf4b3ede	field	1	apps/web/src/reviewCommentContext.test.ts	kind: "line" as const, // loom: the review-comment union
+18	681bf4b3ede	field	5	apps/web/src/reviewCommentContext.test.ts	// loom: only the mdx-anchor variant lacks a diff, and none here is one
+18	681bf4b3ede	field	3	apps/web/src/reviewCommentContext.test.ts	// loom: only the mdx-anchor variant lacks a diff, and none here is one
+18	681bf4b3ede	field	1	packages/client-runtime/src/state/wireEfficiency.test.ts	remoteEditorSshHost: null, // loom: client-launched editor SSH host
+18	f88aca2ec90	service	9	apps/server/integration/wireTransferBenchmark.integration.test.ts	import { LoomCacheBroadcast } from "../src/loom/projection/LoomCacheBroadcast.ts"; // loom
+18	f88aca2ec90	field	1	apps/server/integration/wireTransferBenchmark.integration.test.ts	loom: false, // loom: measures upstream's shell wire; Loom's goal items need its stores
+18	f88aca2ec90	service	13	apps/server/integration/wireTransferBenchmark.integration.test.ts	// loom: Ws.layer serves Loom's methods too; the config read overlays provider health only
+18	f88aca2ec90	rewrap	4	apps/server/src/ws.test.ts	it.effect(
+18	f88aca2ec90	service	2	apps/server/src/ws.test.ts	}).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)), // loom
+18	f88aca2ec90	field	1	packages/contracts/src/server.test.ts	remoteEditorSshHost: null, // loom: client-launched editor SSH host
+18	f88aca2ec90	field	1	packages/contracts/src/server.test.ts	remoteEditorSshHost: null, // loom: client-launched editor SSH host
+18	f88aca2ec90	field	1	packages/shared/src/usageLimits.test.ts	login: null, // loom: the hub's login record; a native reading has none
+18	60d9ecfa4d0	rewrap	4	apps/server/src/ws.test.ts	it.effect("shell enrichment loads only projects at refreshed workspace roots", () =>
+18	60d9ecfa4d0	service	3	apps/server/src/ws.test.ts	// loom: the shell stream's requirements include Loom's services
+18	14bc7996a43	behaviour	1	apps/server/src/orchestration-v2/ShellChangeLog.test.ts	import * as DateTime from "effect/DateTime"; // loom:
+18	14bc7996a43	behaviour	11	apps/server/src/orchestration-v2/ShellChangeLog.test.ts	// loom: a mid-run tool update carries its times; Loom's card step boundary reads them.
+18	c8c02619f0d	service	1	apps/server/integration/wireTransferBenchmark.integration.test.ts	resolveRemoteStatusRepository: () => Effect.succeed(null), // loom: no repository batch
+18	c8c02619f0d	service	7	apps/server/integration/wireTransferBenchmark.integration.test.ts	// loom: Ws.layer serves Loom's methods too; the HTTP shell snapshot reads the live goals
+18	c8c02619f0d	behaviour	3	apps/server/src/ws.test.ts	// loom: one active project per root (1018), so only the first sits at the refreshed root
+18	c8c02619f0d	behaviour	2	apps/server/src/ws.test.ts	ids.slice(0, 1), // loom: one project per root
+18	c8c02619f0d	behaviour	2	apps/server/src/ws.test.ts	assert.deepEqual(rowsRead, [64, 1], "startup and refresh project rows read"); // loom:
+18	c8c02619f0d	service	5	apps/server/src/ws.test.ts	Layer.mock(UsageLimitSources.UsageLimitSources)({
+18	c8c02619f0d	service	5	apps/server/src/ws.test.ts	Layer.mock(UsageLimitSources.UsageLimitSources)({
+18	c8c02619f0d	service	5	apps/server/src/ws.test.ts	Layer.mock(UsageLimitSources.UsageLimitSources)({
+18	a03a82d68ea	field	1	packages/contracts/src/orchestrationV2ShellWire.test.ts	openQuestions: [], // loom: the wire omits an empty list and the decoder restores it
+18	a03a82d68ea	field	1	packages/contracts/src/server.test.ts	remoteEditorSshHost: null, // loom: client-launched editor SSH host
+19	8e948ebbe8f	field	1	apps/web/src/components/ChatView.logic.test.ts	kind: "line", // loom: review comments are a union on kind
+19	8e948ebbe8f	field	9	apps/web/src/components/chat/useComposerSelection.browser.test.tsx	providerModelPreferences: {
+19	8e948ebbe8f	field	1	apps/web/src/hooks/useCopyToClipboard.test.ts	absolutePath: null, // loom: out-of-workspace file surfaces
+19	8e948ebbe8f	field	2	apps/web/src/hooks/useCopyToClipboard.test.ts	activeSurface: { id: "files", kind: "files", revealPath: null, revealRequestId: 0 }, // lo
+19	4109efdd109	service	1	apps/server/src/orchestration-v2/CheckpointService.test.ts	layerNoLoomWorkstream, // loom:
+19	4109efdd109	behaviour	2	packages/provider-pi/src/server/adapter.test.ts	error: "No model selected", // loom: pi's refusals complete the turn (adapter.loom.test.ts
+19	fef60221e40	behaviour	5	apps/web/src/components/ChatView.browser.test.tsx	expect(
+19	fef60221e40	mock	1	apps/web/src/components/chat/ThreadRelationshipsControl.browser.test.tsx	readThreadShell: (() => null) as never, // loom: openSideThread's workstream guard reads i
+19	0f584cfac40	other	2	apps/server/src/orchestration-v2/ProviderEventIngestor.test.ts	// loom: the tool-image ingest case lives in ProviderEventIngestor.loom.test.ts
+19	0f584cfac40	behaviour	2	apps/server/src/orchestration-v2/PullRequestWatchReactor.test.ts	workspaceRoot: `/workspace/watch-owed-${initialStatus}`, // loom: one active project per r
+19	0f584cfac40	behaviour	2	apps/server/src/orchestration-v2/PullRequestWatchReactor.test.ts	workspaceRoot: `/workspace/watch-${mode}`, // loom: one active project per root (1018)
+19	0f584cfac40	behaviour	7	packages/provider-core/src/server/IdAllocator.test.ts	// loom: deriveId digests every derived id, so upstream's two exact-form asserts are dropp
+19	0f584cfac40	behaviour	2	packages/provider-core/src/server/IdAllocator.test.ts	for (const id of ids) assert.isAtMost(id.length, 44); // loom: deriveId's 32-hex digest
+19	7bddf61d904	behaviour	5	apps/server/src/orchestration-v2/Adapters/AcpAdapterV2.test.ts	// loom: Loom's request ids carry no native id (IdAllocator), so match the native ref (DL-
+19	7bddf61d904	service	5	apps/server/src/ws.test.ts	Layer.mock(UsageLimitSources.UsageLimitSources)({

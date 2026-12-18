@@ -1,0 +1,448 @@
+diff --git a/apps/server/integration/wireTransferBenchmark.integration.test.ts b/apps/server/integration/wireTransferBenchmark.integration.test.ts
+index 3d8f60ed3d0..5aa865f453e 100644
+--- a/apps/server/integration/wireTransferBenchmark.integration.test.ts
++++ b/apps/server/integration/wireTransferBenchmark.integration.test.ts
+@@ -217,15 +217,7 @@ import * as WorkspaceFileSystem from "../src/workspace/WorkspaceFileSystem.ts";
+ import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
+ import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
+ import * as Ws from "../src/ws.ts";
+-import { LoomCacheBroadcast } from "../src/loom/projection/LoomCacheBroadcast.ts"; // loom:
+-import { LoomGoalBroadcast } from "../src/loom/projection/LoomGoalBroadcast.ts"; // loom:
+-import { LoomStoreV2 } from "../src/loom/projection/LoomStore.ts"; // loom:
+-import { LoomDeploy } from "../src/loom/deploy/LoomDeploy.ts"; // loom:
+-import { LoomUsageLedger } from "../src/loom/economics/LoomUsageLedger.ts"; // loom:
+-import { ReviewAuthorship } from "../src/loom/review/ReviewAuthorship.ts"; // loom:
+-import { ReviewSnapshotService } from "../src/loom/review/ReviewSnapshotService.ts"; // loom:
+-import { LoomThreadConsult } from "../src/loom/workstream/consult.ts"; // loom:
+-import { ProviderHealthRegistry } from "../src/provider/ProviderHealthRegistry.ts"; // loom:
++import { layerLoomWsStandIns } from "../src/ws.loom.testkit.ts"; // loom:
+ import {
+   diffWebSocketTransferTotals,
+   measureHttpGet,
+@@ -1438,22 +1430,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
+         ProviderInstallationGate.layer,
+         FetchHttpClient.layer,
+         FeatureFlags.layerTest(),
+-        // loom: Ws.layer serves Loom's methods too; the HTTP shell snapshot reads the live goals
+-        // of its threads (none here) and the config read overlays provider health.
+-        Layer.succeed(LoomStoreV2, {
+-          goals: { listLive: () => Effect.succeed([]) },
+-        } as never),
+-        Layer.succeed(LoomGoalBroadcast, {} as never),
+-        Layer.succeed(LoomThreadConsult, {} as never),
+-        Layer.succeed(LoomCacheBroadcast, {} as never),
+-        Layer.mock(ProviderHealthRegistry)({
+-          snapshot: Effect.succeed([]),
+-          streamChanges: Stream.empty,
+-        }),
+-        Layer.mock(LoomDeploy)({}),
+-        Layer.mock(LoomUsageLedger)({}),
+-        Layer.mock(ReviewAuthorship)({}),
+-        Layer.mock(ReviewSnapshotService)({}),
++        layerLoomWsStandIns, // loom: Ws.layer serves Loom's methods too
+       );
+ 
+       const layerAllServices = Layer.mergeAll(
+diff --git a/apps/server/src/ws.loom.testkit.ts b/apps/server/src/ws.loom.testkit.ts
+new file mode 100644
+index 00000000000..7d6fc634cb9
+--- /dev/null
++++ b/apps/server/src/ws.loom.testkit.ts
+@@ -0,0 +1,80 @@
++/**
++ * Loom stand-ins for upstream's `ws.test.ts` and the wire benchmark. Upstream's cases build the ws
++ * server and the shell stream with their own services; Loom's server also requires Loom's. The
++ * names exported here shadow the ones upstream's test imports, with Loom's services pre-provided,
++ * so upstream's cases stay as upstream wrote them.
++ */
++import { LOOM_WS_METHODS, LoomWsRpcs } from "@t3tools/contracts";
++import * as Effect from "effect/Effect";
++import * as Layer from "effect/Layer";
++import * as Stream from "effect/Stream";
++import { RpcGroup } from "effect/rpc";
++
++import { LoomDeploy } from "./loom/deploy/LoomDeploy.ts";
++import { LoomUsageLedger } from "./loom/economics/LoomUsageLedger.ts";
++import { LoomCacheBroadcast } from "./loom/projection/LoomCacheBroadcast.ts";
++import { LoomGoalBroadcast } from "./loom/projection/LoomGoalBroadcast.ts";
++import { LoomStoreV2 } from "./loom/projection/LoomStore.ts";
++import { ReviewAuthorship } from "./loom/review/ReviewAuthorship.ts";
++import { ReviewSnapshotService } from "./loom/review/ReviewSnapshotService.ts";
++import { LoomThreadConsult } from "./loom/workstream/consult.ts";
++import { ProviderHealthRegistry } from "./provider/ProviderHealthRegistry.ts";
++import { UsageLimitSources } from "./usage/UsageLimitSources.ts";
++import * as Ws from "./ws.ts";
++
++/** The shell stream's Loom services: unread unless a subscriber opts in with `loom: true`. */
++const layerShellStandIns = Layer.mergeAll(
++  Layer.succeed(LoomStoreV2, { goals: { listLive: () => Effect.succeed([]) } } as never),
++  Layer.succeed(LoomGoalBroadcast, {} as never),
++  Layer.succeed(LoomThreadConsult, {} as never),
++  Layer.succeed(LoomCacheBroadcast, {} as never),
++);
++
++const layerRpcStandIns = Layer.mergeAll(
++  layerShellStandIns,
++  Layer.mock(ProviderHealthRegistry)({ snapshot: Effect.succeed([]), streamChanges: Stream.empty }),
++);
++
++/** Everything `Ws.layer` needs from Loom, for a test that serves the whole route. */
++export const layerLoomWsStandIns = Layer.mergeAll(
++  layerRpcStandIns,
++  Layer.mock(LoomDeploy)({}),
++  Layer.mock(LoomUsageLedger)({}),
++  Layer.mock(ReviewAuthorship)({}),
++  Layer.mock(ReviewSnapshotService)({}),
++);
++
++/** `layerWsRpc` serves upstream's methods; `Ws.layer` merges Loom's. Upstream's cases call none of Loom's. */
++const layerLoomMethodsUnserved = RpcGroup.make(...LoomWsRpcs).toLayer(
++  Object.fromEntries(
++    Object.values(LOOM_WS_METHODS).map((method) => [
++      method,
++      () => Effect.die(`${method} is not served by ws.loom.testkit.ts`),
++    ]),
++  ) as never,
++);
++
++export const subscribeOrchestrationV2Shell = (
++  input: Parameters<typeof Ws.subscribeOrchestrationV2Shell>[0],
++) => Ws.subscribeOrchestrationV2Shell(input).pipe(Effect.provide(layerShellStandIns));
++
++/** Loom's provider-status fold seeds from `current`, which upstream's cases leave off their mock. */
++const layerUsageSourcesSeeded = Layer.effect(
++  UsageLimitSources,
++  Effect.gen(function* () {
++    const sources = yield* UsageLimitSources;
++    return new Proxy(sources, {
++      get: (target, property, receiver) =>
++        property === "current"
++          ? Effect.catchDefect(target.current, () => Effect.succeed([]))
++          : Reflect.get(target, property, receiver),
++    });
++  }),
++);
++
++export const layerWsRpc = (...args: Parameters<typeof Ws.layerWsRpc>) =>
++  Ws.layerWsRpc(...args).pipe(
++    Layer.provide(layerRpcStandIns),
++    Layer.provide(layerUsageSourcesSeeded),
++    Layer.merge(layerLoomMethodsUnserved),
++  );
+diff --git a/apps/server/src/ws.test.ts b/apps/server/src/ws.test.ts
+index c6bfe2cdab1..95387b108b0 100644
+--- a/apps/server/src/ws.test.ts
++++ b/apps/server/src/ws.test.ts
+@@ -43,7 +43,6 @@ import {
+   ProviderThreadId,
+   RunId,
+   WS_METHODS,
+-  LOOM_WS_METHODS, // loom: the server serves Loom's methods beside layerWsRpc
+   WsRpcGroup,
+   WsServerRefreshProvidersRpc,
+   WsSubscribeServerConfigRpc,
+@@ -237,31 +236,17 @@ import * as SqlitePersistence from "./persistence/Sqlite.ts";
+ import * as ExternalLauncher from "./process/externalLauncher.ts";
+ import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
+ import * as ProjectService from "./project/ProjectService.ts";
+-import { LoomCacheBroadcast } from "./loom/projection/LoomCacheBroadcast.ts"; // loom:
+-import { LoomGoalBroadcast } from "./loom/projection/LoomGoalBroadcast.ts"; // loom:
+-import { LoomStoreV2 } from "./loom/projection/LoomStore.ts"; // loom:
+-import { LoomDeploy } from "./loom/deploy/LoomDeploy.ts"; // loom:
+-import { LoomUsageLedger } from "./loom/economics/LoomUsageLedger.ts"; // loom:
+-import { ReviewAuthorship } from "./loom/review/ReviewAuthorship.ts"; // loom:
+-import { ReviewSnapshotService } from "./loom/review/ReviewSnapshotService.ts"; // loom:
+-import { LoomThreadConsult } from "./loom/workstream/consult.ts"; // loom:
+-import { ProviderHealthRegistry } from "./provider/ProviderHealthRegistry.ts"; // loom:
+ import {
+-  layerWsRpc,
+   sameProvidersIgnoringCheckedAt,
+-  subscribeOrchestrationV2Shell,
+   subscribeOrchestrationV2Thread,
+   WS_RPC_SERVER_OPTIONS,
+ } from "./ws.ts";
+-
+-// loom: the shell stream reads Loom's goal and cache services; these tests never opt in (`loom: true`).
+-const provideLoomShellServices = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+-  effect.pipe(
+-    Effect.provideService(LoomStoreV2, {} as never),
+-    Effect.provideService(LoomGoalBroadcast, {} as never),
+-    Effect.provideService(LoomThreadConsult, {} as never),
+-    Effect.provideService(LoomCacheBroadcast, {} as never),
+-  );
++// loom: the same names with Loom's services pre-provided, so upstream's cases build unchanged
++import {
++  layerLoomWsStandIns,
++  layerWsRpc,
++  subscribeOrchestrationV2Shell,
++} from "./ws.loom.testkit.ts";
+ 
+ it("sameProvidersIgnoringCheckedAt ignores volatile check stamps but catches real and legacy snapshot changes", () => {
+   const base: ServerProvider = {
+@@ -449,11 +434,6 @@ const resumeSkipsUnknownTypes = (scope: "thread" | "shell") =>
+       Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
+         subscribeChanges: PubSub.subscribe(updates),
+       } as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+-      // loom: the shell's goal items are opt-in (`loom: true`), so these stay unread.
+-      Effect.provideService(LoomStoreV2, {} as never),
+-      Effect.provideService(LoomGoalBroadcast, {} as never),
+-      Effect.provideService(LoomThreadConsult, {} as never),
+-      Effect.provideService(LoomCacheBroadcast, {} as never),
+     );
+     assert.deepEqual(
+       items.map((item) => item.kind),
+@@ -629,7 +609,6 @@ it.effect("shell groups read distinct threads once and keep each event's own seq
+             ),
+           ),
+         ),
+-        provideLoomShellServices, // loom
+       );
+ 
+     const collectSummary = (afterSequence: number) =>
+@@ -1072,7 +1051,7 @@ it.effect(
+         ),
+       );
+       assert.deepEqual(oversizeEvicted, [{ kind: "snapshot-required" }]);
+-    }).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)), // loom
++    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+ );
+ 
+ // Shell updates batch through `Stream.groupedWithin`, whose window needs real time to close.
+@@ -1309,7 +1288,7 @@ it.live.each(["events", "changes", "live", "live-compact-deltas"] as const)(
+           patch: { title: "Still working" },
+         });
+       }
+-    }).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)), // loom
++    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+ );
+ 
+ it.effect("shares each live event item across subscribers and dedupes bodies per subscriber", () =>
+@@ -1494,8 +1473,7 @@ it.effect("shell enrichment loads only projects at refreshed workspace roots", (
+     );
+     assert.deepEqual(refresh.resolvedRepositoryIdentityRoots, [workspaceRoot]);
+     assert.deepEqual(rowsRead, [64, 1], "startup and refresh project rows read"); // loom:
+-    // loom: the shell stream's requirements include Loom's services
+-  }).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)),
++  }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+ );
+ 
+ it.effect("shell snapshots omit idle children and older settled threads only on request", () =>
+@@ -1587,11 +1565,6 @@ it.effect("shell snapshots omit idle children and older settled threads only on
+             ),
+           ),
+         ),
+-        // loom: the shell's goal items are opt-in (`loom: true`), so these stay unread.
+-        Effect.provideService(LoomStoreV2, {} as never),
+-        Effect.provideService(LoomGoalBroadcast, {} as never),
+-        Effect.provideService(LoomThreadConsult, {} as never),
+-        Effect.provideService(LoomCacheBroadcast, {} as never),
+       );
+ 
+     const recent = threads.slice(3, 28).map((thread) => thread.id);
+@@ -1739,12 +1712,6 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
+   Layer.mock(LayoutCommandApprovalWrites.LayoutCommandApprovalWrites)({}),
+   Layer.mock(WorkspaceFileSystem.WorkspaceFileSystem)({}),
+   Layer.mock(WorktreeSetupTracker.WorktreeSetupTracker)({}),
+-  // loom: Loom's ws services; the config RPCs read only the exhaustion marks.
+-  Layer.succeed(LoomStoreV2, {} as never),
+-  Layer.succeed(LoomGoalBroadcast, {} as never),
+-  Layer.succeed(LoomThreadConsult, {} as never),
+-  Layer.succeed(LoomCacheBroadcast, {} as never),
+-  Layer.mock(ProviderHealthRegistry)({ snapshot: Effect.succeed([]), streamChanges: Stream.empty }),
+   FeatureFlags.layerTest(),
+ );
+ 
+@@ -1817,11 +1784,7 @@ it.live.each([
+         }),
+         ProviderInstallationGate.layer,
+         FetchHttpClient.layer,
+-        // loom: Ws.layer serves Loom's methods too; the handshake reads none of these.
+-        Layer.mock(LoomDeploy)({}),
+-        Layer.mock(LoomUsageLedger)({}),
+-        Layer.mock(ReviewAuthorship)({}),
+-        Layer.mock(ReviewSnapshotService)({}),
++        layerLoomWsStandIns, // loom: Ws.layer serves Loom's methods too
+       );
+       const context = yield* Layer.build(
+         HttpRouter.serve(Ws.layer, { disableListenLog: true }).pipe(
+@@ -1930,10 +1893,7 @@ it.effect.each([
+           getProviders: Effect.succeed([]),
+           streamChanges: Stream.never,
+         }),
+-        Layer.mock(UsageLimitSources.UsageLimitSources)({
+-          current: Effect.succeed([]), // loom: the provider-status fold seeds from it
+-          streamChanges: Stream.make([]),
+-        }),
++        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
+         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
+           resolveTargets: () =>
+             Deferred.succeed(remoteDiscoveryStarted, undefined).pipe(
+@@ -2212,10 +2172,7 @@ it.effect(
+           getProviders: Effect.succeed([]),
+           streamChanges: Stream.never,
+         }),
+-        Layer.mock(UsageLimitSources.UsageLimitSources)({
+-          current: Effect.succeed([]), // loom: the provider-status fold seeds from it
+-          streamChanges: Stream.make([]),
+-        }),
++        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
+         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
+           resolveTargets: () => Deferred.await(finishRemote).pipe(Effect.as(targets)),
+           resolveSettledTargets: () => Deferred.await(finishRemote).pipe(Effect.as(targets)),
+@@ -2352,10 +2309,7 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches
+         getProviders: Effect.succeed([]),
+         streamChanges: Stream.never,
+       }),
+-      Layer.mock(UsageLimitSources.UsageLimitSources)({
+-        current: Effect.succeed([]), // loom: the provider-status fold seeds from it
+-        streamChanges: Stream.make([]),
+-      }),
++      Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
+       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
+         resolveTargets: () => Effect.succeed([]),
+         resolveSettledTargets: () => Effect.succeed([]),
+@@ -2458,22 +2412,19 @@ it.effect("access changes made while the snapshot loads reach the client after i
+       );
+     const revokedElsewhere = AuthSessionId.make("revoked-elsewhere");
+     const responses = yield* Queue.unbounded<AuthAccessStreamEvent>();
+-    const server = yield* RpcServer.makeNoSerialization(
+-      WsRpcGroup.omit(...Object.values(LOOM_WS_METHODS)), // loom: layerWsRpc serves upstream's methods
+-      {
+-        ...WS_RPC_SERVER_OPTIONS,
+-        onFromServer: (response) =>
+-          response._tag === "Chunk"
+-            ? Effect.forEach(
+-                response.values,
+-                (event) => Queue.offer(responses, event as AuthAccessStreamEvent),
+-                {
+-                  discard: true,
+-                },
+-              )
+-            : Effect.void,
+-      },
+-    ).pipe(
++    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
++      ...WS_RPC_SERVER_OPTIONS,
++      onFromServer: (response) =>
++        response._tag === "Chunk"
++          ? Effect.forEach(
++              response.values,
++              (event) => Queue.offer(responses, event as AuthAccessStreamEvent),
++              {
++                discard: true,
++              },
++            )
++          : Effect.void,
++    }).pipe(
+       Effect.provide(
+         layerWsRpc(
+           {
+@@ -3355,14 +3306,11 @@ it.effect(
+           Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+           Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+         );
+-        const server = yield* RpcServer.makeNoSerialization(
+-          WsRpcGroup.omit(...Object.values(LOOM_WS_METHODS)), // loom: layerWsRpc serves upstream's methods
+-          {
+-            ...WS_RPC_SERVER_OPTIONS,
+-            onFromServer: (response) =>
+-              response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
+-          },
+-        ).pipe(
++        const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
++          ...WS_RPC_SERVER_OPTIONS,
++          onFromServer: (response) =>
++            response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
++        }).pipe(
+           Effect.provide(
+             layerWsRpc(
+               {
+@@ -3449,14 +3397,11 @@ it.effect(
+           Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+           Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+         );
+-        const server = yield* RpcServer.makeNoSerialization(
+-          WsRpcGroup.omit(...Object.values(LOOM_WS_METHODS)), // loom: layerWsRpc serves upstream's methods
+-          {
+-            ...WS_RPC_SERVER_OPTIONS,
+-            onFromServer: (response) =>
+-              response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
+-          },
+-        ).pipe(
++        const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
++          ...WS_RPC_SERVER_OPTIONS,
++          onFromServer: (response) =>
++            response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
++        }).pipe(
+           Effect.provide(
+             layerWsRpc(
+               {
+@@ -3537,14 +3482,11 @@ it.effect("a git action that fails partway still refreshes the repository status
+       Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+     );
+-    const server = yield* RpcServer.makeNoSerialization(
+-      WsRpcGroup.omit(...Object.values(LOOM_WS_METHODS)), // loom: layerWsRpc serves upstream's methods
+-      {
+-        ...WS_RPC_SERVER_OPTIONS,
+-        onFromServer: (response) =>
+-          response._tag === "Exit" ? Queue.offer(exits, response.exit) : Effect.void,
+-      },
+-    ).pipe(
++    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
++      ...WS_RPC_SERVER_OPTIONS,
++      onFromServer: (response) =>
++        response._tag === "Exit" ? Queue.offer(exits, response.exit) : Effect.void,
++    }).pipe(
+       Effect.provide(
+         layerWsRpc(
+           {
+@@ -3647,7 +3589,6 @@ it.effect.each([
+         Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
+           subscribeChanges: PubSub.subscribe(yield* PubSub.unbounded()),
+         } as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+-        provideLoomShellServices, // loom
+         Effect.exit,
+       );
+       assert.deepEqual(
+@@ -4405,7 +4346,6 @@ it.effect.each(["thread", "shell"] as const)(
+         Effect.provideService(ProjectEnrichment.ProjectEnrichmentService, {
+           subscribeChanges: PubSub.subscribe(yield* PubSub.unbounded()),
+         } as ProjectEnrichment.ProjectEnrichmentService["Service"]),
+-        provideLoomShellServices, // loom
+         Effect.exit,
+         Effect.forkChild,
+       );
+@@ -4546,7 +4486,7 @@ it.effect.each([
+         Exit.isFailure(exit) ? Cause.squash(exit.cause) : Array.from(exit.value),
+         kinds,
+       );
+-    }).pipe(Effect.scoped, provideLoomShellServices, Effect.provide(ReplayTestLayer)), // loom
++    }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
+ );
+ 
+ const acpDriver = ProviderDriverKind.make("acpRegistry");
+@@ -5695,10 +5635,7 @@ it.effect(
+             ),
+           ),
+         }),
+-        Layer.mock(UsageLimitSources.UsageLimitSources)({
+-          current: Effect.succeed([]), // loom: the provider-status fold seeds from it
+-          streamChanges: Stream.make([]),
+-        }),
++        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
+         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
+           resolveTargets: () => Effect.succeed([]),
+           resolveSettledTargets: () => Effect.succeed([]),
+@@ -6069,10 +6006,7 @@ it.effect(
+           getProviders: Effect.succeed(providers),
+           streamChanges: Stream.never,
+         }),
+-        Layer.mock(UsageLimitSources.UsageLimitSources)({
+-          current: Effect.succeed([]), // loom: the provider-status fold seeds from it
+-          streamChanges: Stream.make([]),
+-        }),
++        Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
+         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
+           resolveTargets: () => Effect.succeed([]),
+           resolveSettledTargets: () => Effect.succeed([]),
