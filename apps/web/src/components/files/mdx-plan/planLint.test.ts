@@ -173,6 +173,15 @@ describe("lintPlanSource", () => {
     ).toEqual([]);
   });
 
+  it("checks a ```mermaid fence like <Mermaid source>, since it renders as one", async () => {
+    expect(await errorText("```mermaid\nflowchart TD\n  A --> ==>>\n```")).toContain(
+      "```mermaid fence source failed to parse",
+    );
+    expect(await warningText("```mermaid\n```")).toContain("empty");
+    expect(await lintWithReader("```mermaid\nflowchart LR\n  A[Hi] --> B[There]\n```")).toEqual([]);
+    expect(await lintWithReader("```text\nflowchart TD\n  A --> ==>>\n```")).toEqual([]);
+  });
+
   it("flags a state diagram semicolon that pele splits into stray states", async () => {
     // The lifecycle diagram that drew eight stray word boxes under pele.
     expect(
