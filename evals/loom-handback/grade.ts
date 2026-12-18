@@ -189,9 +189,7 @@ export const rootTurn = (
         : [],
   );
   const document = all.some((call) => writesNewDocument(call, existing));
-  const child =
-    nodes.length > 0 ||
-    all.some((call) => [loom("goal_handoff"), loom("thread_fork")].includes(call.name));
+  const child = nodes.length > 0 || all.some((call) => call.name === loom("goal_handoff"));
   const work = all.some((call) => {
     const what = writeOf(call);
     return what !== null && !what.startsWith("git ") && !writesDocument(call);

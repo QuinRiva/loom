@@ -1,18 +1,10 @@
 /**
- * goal_handoff, goal_continue, thread_fork and set_thread_title on the real orchestrator, with a stub
+ * goal_handoff, goal_continue and set_thread_title on the real orchestrator, with a stub
  * launch service: the thread carries its goal BEFORE its first message, which is the brief; `held`
- * is written only by the two staged-root tools. The duplicate judge answers per `judgeMode`.
+ * is written only by goal_continue. The duplicate judge answers per `judgeMode`.
  */
 import { assert, it } from "@effect/vitest";
-import {
-  CheckpointId,
-  CommandId,
-  EventId,
-  GoalId,
-  ProjectId,
-  TextGenerationError,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, GoalId, ProjectId, TextGenerationError, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -23,14 +15,7 @@ import { buildHandoffDraftTurnStart } from "../../../../loom/handoff/handoffDraf
 import { HandoffDuplicateJudge } from "../../../../loom/handoff/handoffDuplicates.ts";
 import { sessionProfile } from "../../../../loom/http/loomAgentRoutes.ts";
 import { LoomStoreV2 } from "../../../../loom/projection/LoomStore.ts";
-import {
-  completeSeededRun,
-  seededRunIds,
-  seedRunningRun,
-  seedThread,
-  spawnChild,
-  writeEvents,
-} from "../../../../loom/testkit/loomOrchestratorLayer.ts";
+import { seedThread, spawnChild } from "../../../../loom/testkit/loomOrchestratorLayer.ts";
 import { LoomThreadConsult } from "../../../../loom/workstream/consult.ts";
 import * as Orchestrator from "../../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
@@ -381,57 +366,6 @@ it.layer(TestLayer)("staged roots, handoff and title", (it) => {
         assert.deepEqual(edited.message.loom, { humanAuthored: true });
         assert.isFalse(edited.row.held);
       }),
-  );
-
-  it.effect("thread_fork: upstream fork transfer, goal set and held — a root in Loom's graph", () =>
-    Effect.gen(function* () {
-      const store = yield* LoomStoreV2;
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const { root, goalId } = yield* goalRoot("fork");
-
-      // A thread on its first turn has nothing stable to fork.
-      yield* seedRunningRun({ threadId: root });
-      const early = yield* callAs(root, "thread_fork", {});
-      assert.isTrue(early.isError);
-      assert.include(early.text, "no completed turn yet");
-
-      yield* completeSeededRun({ threadId: root });
-      const run = (yield* orchestrator.getThreadProjection(root)).runs[0]!;
-      yield* writeEvents([
-        {
-          id: EventId.make("event:fork-test:checkpoint"),
-          type: "run.updated",
-          threadId: root,
-          runId: seededRunIds(root).runId,
-          occurredAt: yield* DateTime.now,
-          payload: { ...run, checkpointId: CheckpointId.make("checkpoint:fork-test") },
-        },
-      ]);
-      // The caller is mid-turn again when it calls the tool; that does not refuse it.
-      yield* seedRunningRun({ threadId: root, ordinal: 2 });
-      const result = yield* callAs(root, "thread_fork", { threadTitle: "Alternative" });
-      assert.isFalse(result.isError, result.text);
-      const fork = ThreadId.make(result.text.match(/staged session (\S+) /)![1]!);
-
-      const row = (yield* store.getWorkstream(fork))!;
-      assert.isTrue(row.held);
-      assert.equal(row.goalId, goalId);
-      assert.isNull(row.parentThreadId);
-      assert.equal(row.rootThreadId, fork);
-      assert.deepEqual(
-        (yield* store.listChildren(root)).map((child) => child.threadId),
-        [],
-      );
-      const { thread, contextTransfers } = yield* orchestrator.getThreadRecords(fork, [
-        "contextTransfers",
-      ]);
-      assert.equal(thread.title, "Alternative");
-      assert.equal(thread.lineage.relationshipToParent, "fork");
-      const [transfer] = contextTransfers;
-      assert.equal(transfer?.type, "fork");
-      assert.equal(transfer?.status, "pending");
-      assert.equal(transfer?.sourcePoint.runId, run.id);
-    }),
   );
 
   it.effect("mcp__t3-code__set_thread_title renames the calling thread", () =>

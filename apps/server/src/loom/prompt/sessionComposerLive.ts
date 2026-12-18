@@ -192,7 +192,7 @@ export const makeLoomSessionComposer = Effect.gen(function* () {
     projectRoot: string,
     longShare: number,
   ) {
-    // A V2 `fork` (thread_fork, a UI fork) is a root the human drives; only `subagent` is a child.
+    // A V2 `fork` (a UI fork or side chat) is a root the human drives; only `subagent` is a child.
     const isChild = thread.lineage.relationshipToParent === "subagent";
     const readAt = DateTime.formatIso(yield* DateTime.now);
     const goal = workstream?.goalId == null ? null : yield* loomStore.goals.get(workstream.goalId);

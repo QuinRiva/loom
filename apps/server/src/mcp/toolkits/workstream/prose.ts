@@ -123,13 +123,6 @@ export const LOOM_TOOL_PROSE = {
       "hide this thread from the human's inbox once your turn ends, until a datetime you pass; any inbound message (a PR watch wake, a reply) un-snoozes it.",
     promptGuidelines: "",
   },
-  thread_fork: {
-    description:
-      "Fork this thread into a new held thread that starts with a full copy of its context and then diverges on its own; it inherits this thread's goal, model and worktree, and a human's first message launches it, so tell the user it is waiting. It never merges back: delegated sub-work is mcp__t3-code__workstream_spawn, a fresh-context next phase of this goal is mcp__t3-code__goal_continue.",
-    promptSnippet:
-      "fork this thread into a held copy of its full context that then diverges independently; a human's first send launches it.",
-    promptGuidelines: "",
-  },
   goal_task_list: {
     description:
       "Read this thread's goal task tree. The tree in your prompt is a snapshot from your spawn, so read this before a rewrite or when a child may have changed it. Anchored, you get your branch in full, the exact checklist a branch rewrite takes, under the read-only spine it hangs from; scope 'tree' is the whole goal, which an unanchored thread always gets.",

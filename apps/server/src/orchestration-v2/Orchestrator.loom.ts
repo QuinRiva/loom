@@ -1327,14 +1327,6 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
       return {};
     }
 
-    case "thread.held.set": {
-      const row = yield* requireWorkstream(command.threadId);
-      if (row.outcome !== null) return yield* fail(`Thread ${command.threadId} is ${row.outcome}.`);
-      if (row.held !== command.held)
-        yield* on("thread.held-set", command.threadId, { held: command.held });
-      return {};
-    }
-
     case "thread.outcome.set": {
       const row = yield* requireWorkstream(command.threadId);
       if (row.outcome === command.outcome) return {};

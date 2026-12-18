@@ -457,16 +457,6 @@ const LOOM_TOOL_SPECS = {
     "throw",
     { idempotent: true },
   ),
-  thread_fork: spec(
-    "Fork Thread",
-    Schema.Struct({
-      threadTitle: optionalText(
-        "Sidebar name for the fork; defaults to this thread's title + ' (fork)'.",
-      ),
-      clientRequestId,
-    }),
-    "throw",
-  ),
   goal_task_list: spec(
     "List Goal Tasks",
     Schema.Struct({

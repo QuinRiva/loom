@@ -18,7 +18,7 @@ import { CommandReceiptStoreV2 } from "./CommandReceiptStore.ts";
 import { EventSinkV2 } from "./EventSink.ts";
 
 it.layer(LoomOrchestratorTestLayer)("Loom zero-event receipts", (it) => {
-  it.effect("t-zero: a standing raise and an unchanged held.set are accepted no-ops", () =>
+  it.effect("t-zero: a standing raise and an unchanged goal.set are accepted no-ops", () =>
     Effect.gen(function* () {
       const receipts = yield* CommandReceiptStoreV2;
       const sink = yield* EventSinkV2;
@@ -39,13 +39,13 @@ it.layer(LoomOrchestratorTestLayer)("Loom zero-event receipts", (it) => {
       for (const result of [
         { id: "raise-2", outcome: yield* raise("raise-2") },
         {
-          id: "held-unchanged",
+          id: "goal-unchanged",
           outcome: yield* dispatch({
-            type: "thread.held.set",
-            commandId: CommandId.make("held-unchanged"),
+            type: "thread.goal.set",
+            commandId: CommandId.make("goal-unchanged"),
             threadId: child,
             createdAt: "2026-01-01T00:00:00.000Z",
-            held: false,
+            goalId: null,
           }),
         },
       ]) {
