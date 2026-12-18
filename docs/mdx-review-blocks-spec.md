@@ -411,7 +411,7 @@ existing home of `plan-*` styles).
 **Authored default.** Each of the four blocks gains an optional
 `wrap?: boolean` prop (default `false`) setting the initial state, so an
 author embedding prose-heavy JSON can ship it wrapped. The prop is additive
-to each schema and `toAttrs`/`fromAttrs`; wire-compatible with existing
+to each schema; wire-compatible with existing
 plans.
 
 **`<FieldDiff>` needs no toggle** — it always wraps; that's its reason to
