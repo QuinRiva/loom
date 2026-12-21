@@ -19,13 +19,15 @@ The PR deletes **1,411 of the 1,823 test cases Loom added** (77%) and keeps **41
 
 **Updated 22 December.** Follow-up A is done: pi patch 0001 and its contract test are gone on `main`, merged as PR #733. That deletes the nine cases this branch had held back for it. The branch has not been caught up with that merge, so it still holds 418 today. Once it is caught up it holds 409.
 
+Follow-up C is closed with nothing built, on your word (§7). The plan written for it found that this recap's figures for it overstated the cost: about half of the 876 lines were a formatter re-indenting one file. Each such figure now has its whitespace-insensitive count beside it. The headline saving was recounted the same way and holds: 1,278 lines in five pulls, still about 250 a week (§3).
+
 <Stats
   items={[
     { "value": "1,411", "label": "Loom test cases cut, of 1,823", "tone": "accent", "detail": "412 kept. 123 test files gone whole, 144 trimmed, 35,858 lines deleted and 335 added." },
     { "value": "109", "label": "kept in the workstream control plane", "tone": "success", "detail": "Plus 14 on the two migration ledgers, 18 on deploy and 8 on ship. Every cut in those four areas was read twice (§4)." },
     { "value": "27", "label": "upstream files back to upstream's exact text", "tone": "success", "detail": "They can no longer conflict at a merge. In the 71 upstream-owned files the cut touched, lines that differ from upstream fall from 6,047 to 2,526." },
-    { "value": "~250", "label": "lines of merge edits a week, gone", "tone": "info", "detail": "A third of what pulls 15 to 19 spent on Loom test code (1,282 of 3,876 lines) fell on files now deleted or free of Loom cases. Another 876 fell on files a test audit cannot touch (follow-up C)." },
-    { "value": "11 + 3", "label": "decisions that are yours", "tone": "accent", "detail": "Eleven are built into the PR and reversible. Three were follow-ups outside it; all three now have your yes (§7)." }
+    { "value": "~250", "label": "lines of merge edits a week, gone", "tone": "info", "detail": "1,282 of the 3,876 lines pulls 15 to 19 spent on Loom test code fell on files now deleted or free of Loom cases. Ignoring whitespace-only changes: 1,278 of 3,382, so the saving holds. Another 876 (424) fell on files a test audit cannot touch (follow-up C, closed)." },
+    { "value": "11 + 3", "label": "decisions that are yours", "tone": "accent", "detail": "Eleven are built into the PR and reversible. Three were follow-ups outside it. All three are settled: one built here, one merged, one closed (§7)." }
   ]}
 />
 
@@ -35,7 +37,7 @@ The PR deletes **1,411 of the 1,823 test cases Loom added** (77%) and keeps **41
   - **The method is the one in upstream's PR #49319**, step for step, with four additions and one step fewer: upstream ran two reviews for over-cutting, Loom ran one (§2).
   - **Rulings 1 to 9** are kinds of test the bar did not settle by itself. The PR is built on the recommendation for each, and each card says how many cases reversing it restores or removes. A reversal restores cases from the base commit; none needs new code.
   - **Rulings 10 and 11** are not test verdicts. They are a merge rule and two instruction edits that stop the cut tests growing back, and both replace rules that agents wrote, not rulings of yours.
-  - **Follow-ups A to C** were put to you as work outside the PR. Updated 18 December: you have said yes to all three. B was then built in this PR; A and C are separate work (§7). Updated 22 December: A is merged on `main` as PR #733.
+  - **Follow-ups A to C** were put to you as work outside the PR. Updated 18 December: you have said yes to all three. B was then built in this PR; A and C are separate work (§7). Updated 22 December: A is merged on `main` as PR #733, and C is closed with nothing built.
 
   On a card, **Accept** takes the recommendation and **Reject** reverses it; where a card can be reversed in two directions, say which in the note. An item left undecided takes its recommendation, except the three follow-ups: undecided, none of them starts.
 </Callout>
@@ -130,23 +132,23 @@ You asked: "Theo documented the approach he took to trimming the tests - are you
 
 ## 3. What it saves at a weekly merge
 
-Pulls 15 to 19 spent 3,876 lines of merge edits on Loom test code. <Sidenote>Measured from the five pull PRs, #537, #595, #634, #651 and #718: Loom's own commits in each, and files the merge commit changed against both parents.</Sidenote> This is where those lines fell, and what the PR does to each place. It is a count of past edits, so a guide to the saving and not a forecast.
+Pulls 15 to 19 spent 3,876 lines of merge edits on Loom test code. <Sidenote>Measured from the five pull PRs, #537, #595, #634, #651 and #718: Loom's own commits in each, and files the merge commit changed against both parents.</Sidenote> Each figure counts every line those commits added or deleted. The second column, added on 22 December, counts again ignoring changes that are only whitespace: 3,382 in all. Nearly all of the difference is the code formatter re-indenting upstream's cases in `ws.test.ts` in pulls 17 and 18, and an agent undoing it. This is where those lines fell, and what the PR does to each place. It is a count of past edits, so a guide to the saving and not a forecast.
 
 <Table
   density="compact"
-  columns={["Where the edits fell", "Lines, pulls 15 to 19", "After this PR"]}
-  align={["left", "right", "left"]}
+  columns={["Where the edits fell", "Lines, pulls 15 to 19", "Ignoring whitespace", "After this PR"]}
+  align={["left", "right", "right", "left"]}
   rows={[
-    { "tone": "success", "cells": ["Loom-only test files now **deleted** (123 of 229)", "608", "Gone"] },
-    { "tone": "success", "cells": ["Upstream test files that held Loom cases and now hold **none** (54 of 62)", "674", "No Loom case left to carry or reconcile; 26 of the 54 are byte-identical to upstream again"] },
-    ["Loom-only test files now **trimmed** (88)", "765", "Smaller, still carried"],
-    ["Upstream test files that still hold a Loom case (8)", "177", "10 cases left across the 8"],
-    ["Loom-only test files the cut did not touch (18)", "776", "Unchanged. 513 of these lines are two files pull 19 wrote: `runtimeLayer.loom.test.ts` and `ProviderEventIngestor.loom.test.ts`, each kept for one case"],
-    { "tone": "warning", "cells": ["Upstream test files with Loom lines but **no Loom test** (78)", "876", "Untouched. These lines are stubs so upstream's tests build against Loom's services (follow-up C)"] }
+    { "tone": "success", "cells": ["Loom-only test files now **deleted** (123 of 229)", "608", "604", "Gone"] },
+    { "tone": "success", "cells": ["Upstream test files that held Loom cases and now hold **none** (54 of 62)", "674", "674", "No Loom case left to carry or reconcile; 26 of the 54 are byte-identical to upstream again"] },
+    ["Loom-only test files now **trimmed** (88)", "765", "727", "Smaller, still carried"],
+    ["Upstream test files that still hold a Loom case (8)", "177", "177", "10 cases left across the 8"],
+    ["Loom-only test files the cut did not touch (18)", "776", "776", "Unchanged. 513 of these lines are two files pull 19 wrote: `runtimeLayer.loom.test.ts` and `ProviderEventIngestor.loom.test.ts`, each kept for one case"],
+    { "tone": "warning", "cells": ["Upstream test files with Loom lines but **no Loom test** (78)", "876", "424", "Untouched. About two fifths of these Loom lines stand in for a Loom service so upstream's tests build; the rest are deliberate differences in data and behaviour (follow-up C, closed)"] }
   ]}
 />
 
-The first two rows are the clear saving: **1,282 lines in five pulls, about 250 a week**. Four more effects do not show in that table:
+The first two rows are the clear saving: **1,282 lines in five pulls, about 250 a week**. Ignoring whitespace-only changes it is 1,278, so the saving holds. Four more effects do not show in that table:
 
 - **27 upstream-owned files return to upstream's exact text**: 26 test files and `apps/mobile/vite.config.ts`. A file identical to upstream cannot conflict.
 - **Eleven upstream-owned source files lose a Loom export, comment or option that existed only for a test.** Two were options no caller passed (`capacity` in `packages/shared/src/DrainableWorker.ts`, `enrichmentOwnedFields` in `managedProvider.ts`). Each was a marked Loom hunk that every pull had to carry.
@@ -214,7 +216,7 @@ The recommendations are the audit's, not yours. Where you are quoted, the card s
     ["11", "**Two instruction edits**: project `AGENTS.md` and the reviewer role's Loom overlay", { "badge": { "label": "text changed", "tone": "info" } }, "Accept both", "Agents are told again that backend changes ship with tests"],
     ["A", "**Retire pi patch 0001** with its contract test", { "badge": { "label": "merged, PR #733", "tone": "success" } }, "Yes", "**Decided yes, 18 Dec. Done, 22 Dec:** merged on `main` as its own PR. The patch and its 9 cases are gone there, and go from this branch when it is caught up"],
     ["B", "**Remove ten production functions** left with no caller", { "badge": { "label": "now in the PR", "tone": "success" } }, "Yes, as its own small PR", "**Decided yes, 18 Dec, and built in this PR**: all ten are gone"],
-    ["C", "**Stub lines in 78 of upstream's test files**", { "badge": "its own plan" }, "Yes, plan it before building", "**Decided yes, 18 Dec.** Handed off for a plan; nothing built, so about 175 lines of merge edits a week continue"]
+    ["C", "**Stub lines in 78 of upstream's test files**", { "badge": "closed, nothing built" }, "Yes, plan it before building", "**Decided yes, 18 Dec. Then closed by you** once the plan was written. The hand-written cost is about 85 lines a week, not 175"]
   ]}
 />
 
@@ -414,7 +416,7 @@ The recommendations are the audit's, not yours. Where you are quoted, the card s
 </Card>
 
 <Card id="ruling-9" eyebrow="RULING 9 · the 109" heading="109 cases stay in the workstream control plane's folder. Is that still too many, and if so, which kind of failure would you stop guarding?" tone="warning" badge="recommend: keep every kind" meta={["14 kinds", "351 lines of merge edits in five pulls", "15 of the 24 files never edited"]}>
-  **Recommended: keep every kind.** Each case names a failure and asserts it on the real orchestrator. Together they cost little at a merge: 351 lines across pulls 15 to 19, 206 of them in one file in pull 16.
+  **Recommended: keep every kind.** Each case names a failure and asserts it on the real orchestrator. Together they cost little at a merge: 351 lines across pulls 15 to 19, 206 of them in one file in pull 16. Ignoring whitespace-only changes that is 325 and 180.
 
   <Table
     density="compact"
@@ -1099,9 +1101,9 @@ The recommendations are the audit's, not yours. Where you are quoted, the card s
   <ReviewChoice itemId="ruling-11-instruction-edits" label="11 · AGENTS.md and the reviewer overlay point at the bar" placeholder="Accept one and not the other, or restore the first bullet…" />
 </Card>
 
-## 7. Three follow-ups: all decided, one built in this PR, one merged
+## 7. Three follow-ups: one built in this PR, one merged, one closed
 
-Each was put to you as a yes or no to starting separate work, with Accept meaning yes. You have said yes to all three. The foot of each card says where it stands, with the date.
+Each was put to you as a yes or no to starting separate work, with Accept meaning yes. You said yes to all three, and later closed the third. The foot of each card says where it stands, with the date.
 
 <Card id="followup-a" eyebrow="FOLLOW-UP A · pi patch 0001" heading="Retire pi patch 0001 (the `--cwd` flag and the `cwdOverride` field) together with its contract test?" tone="neutral" badge="recommend: yes" meta={["9 cases held for this", "unused by Loom since pull 16", "one fact only you know"]}>
   **Recommended: yes, as one small change:** the patch, its test and the two docs that name them.
@@ -1162,7 +1164,7 @@ Each was put to you as a yes or no to starting separate work, with Accept meanin
   <ReviewChoice itemId="followup-b-dead-code" label="B · remove the ten uncalled functions" placeholder="Keep any you still plan to use…" />
 </Card>
 
-<Card id="followup-c" eyebrow="FOLLOW-UP C · stub lines" heading="Plan a way to stop carrying Loom stub lines in 78 of upstream's test files?" tone="neutral" badge="recommend: yes, a plan first" meta={["876 of 1,727 lines of merge edits", "ws.test.ts alone 552", "changes how Loom's services plug in"]}>
+<Card id="followup-c" eyebrow="FOLLOW-UP C · stub lines" heading="Plan a way to stop carrying Loom stub lines in 78 of upstream's test files?" tone="neutral" badge="recommend: yes, a plan first" meta={["876 lines of merge edits, 424 ignoring whitespace", "ws.test.ts alone 552, or 106", "changes how Loom's services plug in"]}>
   **Recommended: yes, starting with a plan and not a build.** It is the largest test-merge cost left and a test audit cannot remove it. The fix changes how Loom's services plug into upstream's server, and nobody has sized it. That recommendation is mine, from the numbers; the reports name the fix without weighing it.
 
   <Table
@@ -1170,8 +1172,8 @@ Each was put to you as a yes or no to starting separate work, with Accept meanin
     columns={["Fact", "Detail"]}
     rows={[
       ["**What the lines are**", "Imports, stub layers and changed expectations, so that upstream's tests build and pass against a server that includes Loom's services. There is no Loom test among them."],
-      ["**How much**", "78 files. They took 876 of the 1,727 lines of merge edits on shared test files in pulls 15 to 19, about 175 a week."],
-      ["**The worst file**", "`apps/server/src/ws.test.ts`: 552 lines edited, in all five pulls. Its 112 Loom lines each stub a Loom service (the Loom store, the goal broadcast, deploy) or leave out a Loom RPC method."],
+      ["**How much**", "78 files. They took 876 of the 1,727 lines of merge edits on shared test files in pulls 15 to 19, about 175 a week. That counts every line added or deleted. Ignoring whitespace-only changes it is 424, about 85 a week (added 22 December)."],
+      ["**The worst file**", "`apps/server/src/ws.test.ts`: 552 lines edited, in all five pulls. Ignoring whitespace-only changes it is 106 (added 22 December). Its 112 Loom lines each stub a Loom service (the Loom store, the goal broadcast, deploy) or leave out a Loom RPC method."],
       ["**The fix an auditor sketched**", "Make Loom's services optional where upstream's tests build the server, or merge one default do-nothing Loom layer at the single place upstream assembles its test server. Not tried."],
       ["**If nothing is decided**", "The lines stay and keep costing about what they have."]
     ]}
@@ -1180,6 +1182,21 @@ Each was put to you as a yes or no to starting separate work, with Accept meanin
   **Decided, 18 December: yes.** You pressed Accept on this card.
 
   **Where it stands, 18 December.** Handed off as its own goal, a plan first: [the thread planning the stub-line removal](t3-thread://v1/thread:mcp:5ef85107-ea34-42e9-a2f1-f197e9b201a2:goal_handoff:638401fe-3c39-4c3a-b078-897a28651a7e). Nothing is built and none of it is in PR #727.
+
+  **Closed, 18 December, with nothing built.** The thread wrote a plan and had it reviewed. You asked there, "Is this even worth doing, is there much practical value here?" The answer was no, and you wrote:
+
+  > close it
+
+  **What the plan measured, against this card.**
+
+  - **About half the cost was the formatter.** Of the 876 edited lines, 452 were the code formatter re-indenting upstream's cases in `ws.test.ts` and an agent undoing it, in pulls 17 and 18. It did not recur in pull 19.
+  - **Hand-written edits were 424 lines**, about 85 a pull, not 175. In `ws.test.ts` they were 106, not 552.
+  - **Most of the lines are not stubs.** Only 211 of the 543 Loom lines stand in for a service. The rest are deliberate differences in data and behaviour, which no change to how Loom's services plug in removes.
+  - **The audit's counts were right as defined.** The planner reproduced 876 and 552 exactly. The difference is whether a change that is only whitespace counts.
+
+  This card's recommendation was mine and leaned on the larger figure.
+
+  **The record** is `plans/upstream-test-stub-lines/plan.mdx`, status dropped, on branch `t3/plan-loom-test-stub-removal` at commit `34d582a8056`. That branch is not merged.
 
   <ReviewChoice itemId="followup-c-stub-lines" label="C · plan the removal of the stub lines" placeholder="Why, if not now…" />
 </Card>
@@ -1797,7 +1814,7 @@ Each was put to you as a yes or no to starting separate work, with Accept meanin
   - **Line and file counts** come from `git diff 61da7cc dbfad87b03b`: 371 files, +335/−35,858. That is the audit's cut alone, measured before the branch was caught up with `main` and before follow-up B was added.
   - **123 or 125 files deleted.** Both are right. The diff deletes 125 files: 122 test files, one story spec that held a Loom case, and two JSONL fixtures that only deleted tests read. The test files and the story spec, `sender-note.loom.story.ts`, make the 123 gone whole.
   - **Comparison with upstream** is against the merge base `349fb6fb16e`: 71 changed files exist there, and 27 of them are now identical to it.
-  - **Merge-edit lines** were measured when the bar was written, from pull PRs #537, #595, #634, #651 and #718, and re-joined here against what the diff deleted.
+  - **Merge-edit lines** were measured when the bar was written, from pull PRs #537, #595, #634, #651 and #718, and re-joined here against what the diff deleted. They count every line Loom's commits in a pull added or deleted, whitespace-only changes included. Recounted on 22 December with git's `-w` option, the 3,876 becomes 3,382. Of the 494 lines of difference, 446 are in `ws.test.ts`.
   - **Executed-test counts** come from the test runner's own listing before and after the cut.
   - **Upstream's account** is the body of PR #49319 in `pingdotgg/t3code`, read on 16 December 2026.
 </Details>
