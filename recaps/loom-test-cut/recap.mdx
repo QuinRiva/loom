@@ -1,5 +1,5 @@
 ---
-kicker: "Recap and decision batch · Loom's own tests cut to upstream's bar · branch t3/audit-loom-test-value, c8eebc6 to 38aa6a21533 · 16 Dec 2026 · updated 18 Dec: follow-ups decided, counts since the audit"
+kicker: "Recap and decision batch · Loom's own tests cut to upstream's bar · branch t3/audit-loom-test-value, c8eebc6 to 38aa6a21533 · 16 Dec 2026 · updated 18 and 22 Dec: follow-ups decided, counts since the audit"
 reader:
   who: Carl, Loom's maintainer, reading once beside the PR to say "ship it" or to reverse a specific ruling
   knows: "his two comments on the pull 19 recap that started this, and from chat that the bar is upstream's, that verdicts were per test case and that roughly 1,400 of 1,800 Loom cases went; none of the audit's reports, labels or verdict files"
@@ -17,6 +17,8 @@ The PR deletes **1,411 of the 1,823 test cases Loom added** (77%) and keeps **41
 
 **Updated 18 December.** The branch now holds 418 Loom cases, not 412. PRs merged to `main` after the audit added nine cases it never judged. They also deleted three it had kept, along with the code those tested. The audit's figures below are left as the record of what it judged; the nine and the three are named in §8. All three follow-ups now have your yes, and one of them has since been built in this PR (§7).
 
+**Updated 22 December.** Follow-up A is done: pi patch 0001 and its contract test are gone on `main`, merged as PR #733. That deletes the nine cases this branch had held back for it. The branch has not been caught up with that merge, so it still holds 418 today. Once it is caught up it holds 409.
+
 <Stats
   items={[
     { "value": "1,411", "label": "Loom test cases cut, of 1,823", "tone": "accent", "detail": "412 kept. 123 test files gone whole, 144 trimmed, 35,858 lines deleted and 335 added." },
@@ -33,14 +35,14 @@ The PR deletes **1,411 of the 1,823 test cases Loom added** (77%) and keeps **41
   - **The method is the one in upstream's PR #49319**, step for step, with four additions and one step fewer: upstream ran two reviews for over-cutting, Loom ran one (§2).
   - **Rulings 1 to 9** are kinds of test the bar did not settle by itself. The PR is built on the recommendation for each, and each card says how many cases reversing it restores or removes. A reversal restores cases from the base commit; none needs new code.
   - **Rulings 10 and 11** are not test verdicts. They are a merge rule and two instruction edits that stop the cut tests growing back, and both replace rules that agents wrote, not rulings of yours.
-  - **Follow-ups A to C** were put to you as work outside the PR. Updated 18 December: you have said yes to all three. B was then built in this PR; A and C are separate work (§7).
+  - **Follow-ups A to C** were put to you as work outside the PR. Updated 18 December: you have said yes to all three. B was then built in this PR; A and C are separate work (§7). Updated 22 December: A is merged on `main` as PR #733.
 
   On a card, **Accept** takes the recommendation and **Reject** reverses it; where a card can be reversed in two directions, say which in the note. An item left undecided takes its recommendation, except the three follow-ups: undecided, none of them starts.
 </Callout>
 
 ## 1. What went and what stayed, by area
 
-A case here is one test as written in a file. A table-driven test counts once unless its rows got different verdicts. <Sidenote>Counted the way upstream counts, as tests the runner executes: Loom's own test files ran 1,772 before and run 404 now, and 139 more left upstream's files.</Sidenote> The third row's kept count includes nine cases held back for follow-up A and one cut that could not be applied (§8).
+A case here is one test as written in a file. A table-driven test counts once unless its rows got different verdicts. <Sidenote>Counted the way upstream counts, as tests the runner executes: Loom's own test files ran 1,772 before and run 404 now, and 139 more left upstream's files.</Sidenote> The third row's kept count includes nine cases held back for follow-up A and one cut that could not be applied (§8). `main` has since deleted those nine with the patch, in PR #733.
 
 <Table
   density="compact"
@@ -107,7 +109,7 @@ You asked: "Theo documented the approach he took to trimming the tests - are you
     ["The bar", "\"delete anything that doesn't name a realistic production bug we would actually fix soon\", with a list of what to keep", "The same text, read from `docs/internals/15_testing.md` (Loom's copy is byte-identical to upstream's), plus the four additions below"],
     ["What gets a verdict", "One test case, matched by its describe path, title and occurrence", "The same"],
     ["Who audited", "165 parallel batches against one rubric", "Five auditors, one per area, some splitting further, against one written bar with fourteen worked examples"],
-    { "tone": "warning", "cells": ["Review for over-cutting", "Two passes: 25 reviewers over 1,651 sensitive cuts, then 4 targeted auditors. They restored 87 cases.", "One pass by one reviewer across all five areas, then a second reviewer on the applied diff. One cut restored, five keeps cut, nine cuts held back (§4)."] },
+    { "tone": "warning", "cells": ["Review for over-cutting", "Two passes: 25 reviewers over 1,651 sensitive cuts, then 4 targeted auditors. They restored 87 cases.", "One pass by one reviewer across all five areas, then a second reviewer on the applied diff. One cut restored, five keeps cut, nine cuts held back (§4) and since made on `main`."] },
     ["How deletions were applied", "By syntax tree, then automated clean-up of unused imports and helpers and restoring file-header directives", "The same"],
     ["After the cut", "Unused-code check clean; about 248 exports that only deleted tests used are un-exported; documented guards kept", "Unused-code check clean; about 125 exports un-exported; documented guards kept"],
     ["Against regrowth", "A sentence in `AGENTS.md` pointing at the bar (upstream PR #49340)", "The same sentence, adopted (ruling 11)"],
@@ -168,6 +170,8 @@ Run time is not the saving: all 229 Loom-only test files together came to about 
   </Step>
   <Step at="3" title="Nine cuts were held back" badge={{ "label": "follow-up A", "tone": "warning" }}>
     The auditor and the reviewer would both delete the contract test for pi patch 0001. The orchestrating thread held it, because the test cannot go while the patch stays and retiring the patch is your decision.
+
+    Updated 22 December: you said yes, and the patch and the test are gone on `main`, in PR #733.
   </Step>
   <Step at="4" title="A second reviewer re-derived the cut as applied" tone="success" badge={{ "label": "no defect", "tone": "success" }}>
     Every case without a cut verdict has byte-identical text after the cut, with two small explained exceptions. Every cut is applied except one. No upstream case changed. All 144 trimmed files pass. The reviewer read all 1,910 lines of the diff outside test files and found no production code removed that still has a user.
@@ -190,7 +194,7 @@ Run time is not the saving: all 229 Loom-only test files together came to about 
 
 ## 5. All fourteen decisions at a glance
 
-The recommendations are the audit's, not yours. Where you are quoted, the card says so. Rows A to C were updated on 18 December with your decisions and where each stands.
+The recommendations are the audit's, not yours. Where you are quoted, the card says so. Rows A to C were updated on 18 and 22 December with your decisions and where each stands.
 
 <Table
   filterable
@@ -208,7 +212,7 @@ The recommendations are the audit's, not yours. Where you are quoted, the card s
     { "tone": "warning", "cells": ["9", "**The 109 control-plane cases**", { "badge": { "label": "kept", "tone": "success" }, "md": "14 kinds" }, "Keep every kind", "Removes whichever kind you name"] },
     ["10", "**The merge rule** for a Loom case whose upstream test is deleted", { "badge": { "label": "text changed", "tone": "info" } }, "Accept", "Pull 20 re-homes what this PR cut"],
     ["11", "**Two instruction edits**: project `AGENTS.md` and the reviewer role's Loom overlay", { "badge": { "label": "text changed", "tone": "info" } }, "Accept both", "Agents are told again that backend changes ship with tests"],
-    ["A", "**Retire pi patch 0001** with its contract test", { "badge": "its own PR" }, "Yes", "**Decided yes, 18 Dec.** Handed off as separate work; until its PR lands the patch and its 9 cases stay"],
+    ["A", "**Retire pi patch 0001** with its contract test", { "badge": { "label": "merged, PR #733", "tone": "success" } }, "Yes", "**Decided yes, 18 Dec. Done, 22 Dec:** merged on `main` as its own PR. The patch and its 9 cases are gone there, and go from this branch when it is caught up"],
     ["B", "**Remove ten production functions** left with no caller", { "badge": { "label": "now in the PR", "tone": "success" } }, "Yes, as its own small PR", "**Decided yes, 18 Dec, and built in this PR**: all ten are gone"],
     ["C", "**Stub lines in 78 of upstream's test files**", { "badge": "its own plan" }, "Yes, plan it before building", "**Decided yes, 18 Dec.** Handed off for a plan; nothing built, so about 175 lines of merge edits a week continue"]
   ]}
@@ -1095,9 +1099,9 @@ The recommendations are the audit's, not yours. Where you are quoted, the card s
   <ReviewChoice itemId="ruling-11-instruction-edits" label="11 · AGENTS.md and the reviewer overlay point at the bar" placeholder="Accept one and not the other, or restore the first bullet…" />
 </Card>
 
-## 7. Three follow-ups: all decided, one now built in the PR
+## 7. Three follow-ups: all decided, one built in this PR, one merged
 
-Each was put to you as a yes or no to starting separate work, with Accept meaning yes. You have said yes to all three. The foot of each card says where it stands on 18 December.
+Each was put to you as a yes or no to starting separate work, with Accept meaning yes. You have said yes to all three. The foot of each card says where it stands, with the date.
 
 <Card id="followup-a" eyebrow="FOLLOW-UP A · pi patch 0001" heading="Retire pi patch 0001 (the `--cwd` flag and the `cwdOverride` field) together with its contract test?" tone="neutral" badge="recommend: yes" meta={["9 cases held for this", "unused by Loom since pull 16", "one fact only you know"]}>
   **Recommended: yes, as one small change:** the patch, its test and the two docs that name them.
@@ -1122,6 +1126,12 @@ Each was put to you as a yes or no to starting separate work, with Accept meanin
   > if we no longer need it because we have a different approach that works around the issue - then I'm fine with deleting the patch and associated tests
 
   **Where it stands, 18 December.** Handed off as its own piece of work with its own PR: [the thread retiring pi patch 0001](t3-thread://v1/thread:mcp:5ef85107-ea34-42e9-a2f1-f197e9b201a2:goal_handoff:5c0e40b1-5fbe-4dc8-8ac1-6251cacf9ae4). It is not in PR #727, so the patch and its 9 cases are still on this branch.
+
+  **Done, 22 December.** Merged on `main` as [PR #733](https://github.com/QuinRiva/loom/pull/733). Patch 0001 and its edits to the patch bundle are gone, and so is `PiCwdOverride.contract.test.ts`. `infra/pi-patches/README.md` and `docs/operations/platform-update.md` now describe three patches, 0002 to 0004.
+
+  **Your case was run before it shipped**, on a dev server with the patch removed and a real pi. A thread in its own worktree was given a codeword, and the worktree was then deleted with `git worktree remove`. On the next message Loom recreated the worktree at the same path. Pi resumed the same session file, appended to it, and answered the codeword. A separate reviewer re-checked the run from its logs.
+
+  **This branch** is behind `main` by that merge. When it is caught up, the patch and the nine cases go from it too.
 
   <ReviewChoice itemId="followup-a-pi-patch-0001" label="A · retire pi patch 0001 with its test" placeholder="If you use --cwd in a terminal, say so…" />
 </Card>
@@ -1771,6 +1781,7 @@ Each was put to you as a yes or no to starting separate work, with Accept meanin
     - "a needs_guidance the rail did not raise does not heal on a beat"
   - **One kept case rewritten** in `Orchestrator.loom.submit.test.ts`. It now reads "a completing submit is refused by a standing needs_guidance, whoever raised it".
   - So the branch holds 412 + 9 − 3 = **418** Loom cases. In the control plane's folder that is six added and two gone: 113, where ruling 9 says 109.
+  - **Updated 22 December.** `main` has since deleted the nine cases of `PiCwdOverride.contract.test.ts` with pi patch 0001, in PR #733. The audit's 412 kept included those nine. Merging `main` into the branch in a scratch tree changes no other case title. So once the branch is caught up it holds 418 − 9 = **409**.
 
   **Found along the way, not in the PR, and not asked of you here.**
 
