@@ -36,13 +36,6 @@ packages/provider-pi/package.json
 # the next regeneration, and the loom routes are named in the file list itself.
 apps/web/src/routeTree.gen.ts
 
-# Recorded Pi replay transcripts: NDJSON has no comment syntax. The fork delta
-# is `"cwdOverride":"<any>"` on each recorded switch_session frame (driver plan
-# §2 / Risk 4, doc 30); a re-recorded upstream fixture without it fails loudly.
-apps/server/src/orchestration-v2/testkit/fixtures/provider_thread_resume/pi_transcript.ndjson
-apps/server/src/orchestration-v2/testkit/fixtures/thread_rollback/pi_transcript.ndjson
-apps/server/src/orchestration-v2/testkit/fixtures/thread_rollback_after_stop/pi_transcript.ndjson
-
 # pull 13 (DL-1415): the root manifest cannot carry a marker. Loom's scripts:
 # dev:seed, dev:seed:verify, dev:fake-hub, cockpit, cockpit:build, ship.
 package.json
