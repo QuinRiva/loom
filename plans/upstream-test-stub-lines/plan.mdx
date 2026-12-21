@@ -1,10 +1,10 @@
 ---
 reader:
-  who: Carl, Loom's maintainer, deciding whether to approve, narrow or reject work on the Loom lines carried in upstream's test files
+  who: Carl, Loom's maintainer, or anyone who later asks whether Loom's lines in upstream's test files are worth removing
   knows: that Loom pulls upstream weekly and that pulls cost effort, and the one-line card he accepted on the test-cut recap; none of the audit's working files, and not the vocabulary of Effect services or of this investigation
-  after_first_screen: the cost is about half what the card said and most of it cannot be removed by any change to how Loom's services plug in; one file is worth fixing, with a test-only helper that a trial shows cuts its Loom lines from 139 to 15; the alternatives and why they lose; and he can answer approve, widen or reject
-kicker: "Implementation plan · follow-up C of the Loom test cut (PR #727) · 18 Dec 2026 · measured on main at b25b6ad214c"
-status: draft
+  after_first_screen: Carl closed this with nothing built; the cost is about half what the card said, most of it cannot be removed by any change to how Loom's services plug in, and the one cheap fix saves too little to be worth a change
+kicker: "Plan, closed by Carl with nothing built · follow-up C of the Loom test cut (PR #727) · 18 Dec 2026 · measured on main at b25b6ad214c"
+status: dropped
 manager_sessions:
   - id: 01a28704-f43c-7075-9d9a-2d0f153bdb73
     name: "Loom stub lines: sizing and plan"
@@ -12,9 +12,9 @@ manager_sessions:
     authored_at: 2026-12-18T03:04:59.214Z
 ---
 
-# Loom's lines in upstream's tests: fix one file with a test-only helper, leave the other 76
+# Loom's lines in upstream's tests: not worth a change, closed with nothing built
 
-**Narrow it. Only `ws.test.ts` and the benchmark beside it are worth fixing. The fix is one test-only helper file, not a change to how Loom's services plug into the server.**
+**Closed: nothing is built. The lines cost little, most of them cannot be removed, and the one cheap fix would save about 2% of a pull's follow-up work.**
 
 The card overstated the problem in two ways. **452 of the 876 edited lines were the code formatter** re-indenting upstream's test cases and an agent undoing it. The hand-written cost in pulls 15 to 19 was 424 lines, about **85 a pull, not 175**. And only **211 of the 543 Loom lines (39%)** stand in for a service. The rest are there because Loom's data and behaviour differ from upstream's on purpose. No change to service wiring removes them.
 
@@ -22,21 +22,18 @@ The card overstated the problem in two ways. **452 of the 876 edited lines were 
   items={[
     { value: "85", label: "Hand-written lines a pull", detail: "In all 78 files, pulls 15 to 19. The card said 175; half was formatter churn", tone: "info" },
     { value: "39%", label: "Lines that stand in for a service", detail: "211 of 543. The other 61% no wiring change can touch", tone: "warning" },
-    { value: "139 → 15", label: "Loom lines in the two files", detail: "Measured in a trial; upstream's 58 and 1 test cases still pass", tone: "success" },
-    { value: "≈25", label: "Hand-written lines saved a pull", detail: "5 in pull 19, 55 in pull 18. Plus the formatter churn, nearly all of it in this one file", tone: "neutral" },
-    { value: "0", label: "Production files changed", detail: "The helper is imported by tests only", tone: "success" },
+    { value: "139 → 15", label: "Loom lines in the two files, if fixed", detail: "Measured in a trial; upstream's 58 and 1 test cases still pass", tone: "neutral" },
+    { value: "≈25", label: "Hand-written lines the fix would save a pull", detail: "Against about 1,200 lines a pull changed outside documents. 5 in pull 19, 55 in pull 18", tone: "neutral" },
   ]}
 />
 
-<Callout focus title="What you are approving, and what it costs">
+<Callout focus title="The decision, and why">
 
-**One small pull request, under an hour of agent time, test-only.** A new Loom-owned file of about 80 lines hands upstream's two test files the server pieces they ask for with Loom's do-nothing services already attached. Upstream's cases then stay as upstream wrote them, and a new upstream case needs no Loom edit. It should land before pull 20, due about 21 December.
+**Carl, 18 December 2026: "close it".** He had asked "Is this even worth doing, is there much practical value here?" and the answer was no.
 
-**Who pays today:** the agent that gets the server compiling after each weekly merge, and you when `ws.test.ts` shows up in every pull's diff. **The gain is small and so is the cost.** Pull 19 spent only 5 lines on this file, so rejecting is defensible too.
+**Why it is not worth a change.** The work removed is a one-line stand-in the typechecker points at, added by an agent after each weekly merge. The noisy part, the formatter re-indenting whole cases in pulls 17 and 18, did not recur in pull 19. `ws.test.ts` failed to merge cleanly in 2 of 5 pulls. Against that, a fix costs a pull request, a review, and a helper that swaps three imported names under upstream's test, which a later agent has to understand.
 
-**Not fixed:** the other 76 files keep about 400 Loom lines and about 57 edited lines a pull. **Rejected:** giving Loom's services do-nothing defaults in production code, the idea the audit sketched. That design already exists for one Loom service. In pull 19 it would have shipped every pi thread without its role and skills, with no error, had a reviewer not caught it.
-
-The decision is one question at the end.
+**What stays true for whoever asks again.** One cheap fix exists and was trialled: a test-only helper for `ws.test.ts` and the benchmark beside it (section 4). Giving Loom's services do-nothing defaults in production code, the idea the audit sketched, should not be built (section 5). Section 6 says when reopening would be justified.
 
 </Callout>
 
@@ -101,8 +98,8 @@ The hand-written edits per pull split the same way. Over five pulls: do-nothing 
   align={["left", "right", "right", "left", "left"]}
   columns={["Approach", "Lines cleared", "Saved a pull", "Touches", "Risk"]}
   rows={[
-    ["Do nothing", "0", "0", "nothing", "none"],
-    { tone: "success", cells: [{ badge: { label: "recommended", tone: "success" }, md: "A test-only helper for `ws.test.ts` and the wire benchmark" }, "124 (measured)", "about 25, and the formatter churn", "one new Loom file, two test files", "test-only"] },
+    { tone: "success", cells: ["**Do nothing** (chosen)", "0", "0", "nothing", "none"] },
+    { cells: ["A test-only helper for `ws.test.ts` and the wire benchmark (trialled, not built)", "124 (measured)", "about 25, and the formatter churn", "one new Loom file, two test files", "test-only"] },
     ["The same helper for the other 14 server test files", "up to 77 more", "about 4", "a helper per service, 14 test files", "test-only, more parts"],
     { tone: "risk", cells: ["Do-nothing defaults for Loom's services in production code", "up to 211", "about 30", "Loom hunks in upstream's production files", "a silent no-op in production; it has happened"] },
     ["Make Loom's added data fields optional", "up to 104", "about 18", "the shared types Loom's own code relies on", "weakens Loom's type checks"],
@@ -110,7 +107,7 @@ The hand-written edits per pull split the same way. Over five pulls: do-nothing 
 />
 
 <Columns columns={2}>
-  <Card heading="The helper saves 126 of the 148 lines any wiring change could save" tone="success" badge="why narrow is enough">
+  <Card heading="The helper saves 126 of the 148 lines any wiring change could save" tone="success" badge="the ceiling">
     Over five pulls, do-nothing services, the method list and the re-wrap residue in `ws.test.ts` cost 148 hand-written lines in all 78 files. 129 of them were in the two files the helper covers, and it saves 126 (the benchmark keeps a few lines). The other 14 files hold the last 19, about 4 a pull, and would need a helper per service.
   </Card>
   <Card heading="There is no single place to put a default Loom layer" tone="neutral" badge="the audit's idea">
@@ -118,7 +115,9 @@ The hand-written edits per pull split the same way. Over five pulls: do-nothing 
   </Card>
 </Columns>
 
-## 4. The recommended change
+## 4. The fix that was trialled and not built
+
+This is the cheapest fix found. It is recorded so that nobody has to find it again.
 
 Upstream's `ws.test.ts` imports three things from the server and builds them inside each case. Loom's server needs Loom's services as well, so today each case carries Loom lines to supply empty ones. The change moves those lines out of the cases and behind the import.
 
@@ -158,7 +157,7 @@ The whole change was applied to this checkout, checked and reverted. Typecheck a
 
 - Upstream's cases now run through Loom's wrappers. A wrong wrapper could make a case pass or fail for a Loom reason. The wrappers attach only what the cases attach today, and all 58 pass.
 - The `current` fallback hides any crash in that read inside these cases, not only "not implemented". Upstream's cases that leave it off never meant it to be called. If the reviewer of the build dislikes it, drop that piece and keep the five hand-set sites: the result is 35 lines in place of 15.
-- An agent meeting three names that come from a Loom helper may not expect it. The comment on the import and the doctrine paragraph in section 7 say what to do.
+- An agent meeting three names that come from a Loom helper may not expect it. A comment on the import, and a paragraph in the pull doctrine, would have to say what to do.
 - If upstream splits or renames `ws.test.ts`, the import has to be re-added where the cases went. If upstream renames one of the three functions, the helper stops compiling and names the line.
 
 ## 5. Why not do-nothing defaults in production
@@ -177,59 +176,23 @@ A narrower production variant exists: look the four shell-stream services up opt
 
 **Optional data fields** lose for a similar reason. The 104 field lines exist because Loom made fields such as `blocking` and `remoteEditorSshHost` required, so the typechecker points at every place that must set them. Each costs one line, found by the compiler. Making the fields optional would silence the compiler in Loom's own code too.
 
-## 6. Steps for the build
+## 6. If this is reopened
 
-One coder, one pull request. The base may have moved by then, so each step says how to re-derive, not only what to paste.
+Reopen it if `ws.test.ts` goes back to costing 25 or more hand-written lines a pull for several pulls running, or if a formatter re-wrap of a whole case recurs. `python3 plans/upstream-test-stub-lines/evidence/pull_edits.py`, with the new pulls added to its list, gives the figure.
 
-1. **Add `apps/server/src/ws.loom.testkit.ts`** with the contents described in section 4. The trial's version is in `evidence/probe.patch`; `git apply` takes it if `ws.test.ts` has not changed since `b25b6ad214c`.
-2. **Rebuild `apps/server/src/ws.test.ts` from upstream's text.** Take `git show $(cat docs/upstream-sync/UPSTREAM_BASE):apps/server/src/ws.test.ts` and re-apply only three things. The import swap: drop `layerWsRpc` and `subscribeOrchestrationV2Shell` from the `./ws.ts` import and add the helper import with its `// loom:` comment. The `layerLoomWsStandIns` line in the case that calls `HttpRouter.serve(Ws.layer`. The three one-project-per-folder edits. Every other Loom line in the file goes. No per-case stub stays beside the helper.
-3. **Do the same for `apps/server/integration/wireTransferBenchmark.integration.test.ts`**: nine Loom imports become one, the sixteen-line block of empty services becomes `layerLoomWsStandIns`. Its `loom: false` line and its `resolveRemoteStatusRepository` line stay.
-4. **Add the doctrine paragraph** of section 7 to `docs/upstream-sync/README.md`, under "A pull's runbook".
-5. **Run the checks in section 8** and ship with `pnpm ship`.
+The build would be one small pull request with no production code:
 
-<Details summary="Change map">
-  <FileTree
-    title="Three source files and one doctrine paragraph"
-    entries={[
-      { path: "apps/server/src/ws.loom.testkit.ts", change: "added", note: "about 80 lines, Loom-owned, imported by tests only" },
-      { path: "apps/server/src/ws.test.ts", change: "modified", note: "upstream's file; Loom lines 112 to 11" },
-      { path: "apps/server/integration/wireTransferBenchmark.integration.test.ts", change: "modified", note: "upstream's file; Loom lines 27 to 4" },
-      { path: "docs/upstream-sync/README.md", change: "modified", note: "one paragraph for every later pull" },
-    ]}
-  />
-</Details>
+1. Add `apps/server/src/ws.loom.testkit.ts` as section 4 describes. The trial's version is in `evidence/probe.patch`, which applies to main at `b25b6ad214c`.
+2. Rebuild `ws.test.ts` and the wire benchmark from upstream's text at that time, re-applying only the helper import, the one whole-route line, and the lines that are not service stand-ins. No per-case stand-in stays beside the helper.
+3. Tell later pulls, in `docs/upstream-sync/README.md`: a new upstream case that needs a Loom service gets it in the helper, not in the case.
 
-## 7. Timing, and what the next pull's planner must know
+The proof would be upstream's own cases passing at the same count, about 11 and 4 Loom lines left in the two files, and no production file in the diff.
 
-**Land it before pull 20 merges upstream.** Pull 19 merged on 15 December and no pull 20 branch exists yet. The change touches no production code, so it needs no deploy. If pull 20 has already merged upstream when this is built, do it on the pull's branch as the first step after the merge, from that pull's upstream text. It does not collide with the open test-cut pull request (#727), which leaves all 78 of these files as they are on main.
-
-The paragraph for `docs/upstream-sync/README.md`:
-
-> `apps/server/src/ws.test.ts` and `apps/server/integration/wireTransferBenchmark.integration.test.ts` take `layerWsRpc`, `subscribeOrchestrationV2Shell` and `layerLoomWsStandIns` from `apps/server/src/ws.loom.testkit.ts`, which attaches Loom's empty services. Resolve a conflict in either file by taking upstream's side and re-applying the helper import and the few `// loom:` lines listed in that file's diff against `UPSTREAM_BASE`. When a new upstream case does not compile, or fails, for want of a Loom service, add the service to the helper; do not edit the case. If an edit to an upstream test makes the formatter re-wrap a whole case, restructure the edit so it does not: the re-wrap turns every line of the case into a Loom difference.
-
-Three things the pull's planner should expect:
-
-- The pull's per-file check of Loom lines in `ws.test.ts` will find about 5 marked lines where pull 19 found 33. That is the change, not a loss.
-- A pull that changes the signature or name of `layerWsRpc` or `subscribeOrchestrationV2Shell` breaks the helper at typecheck. The helper takes its argument types from upstream's functions, so most signature changes follow without an edit.
-- The other 76 files are unchanged by this plan and behave as in pull 19.
-
-## 8. Verification
-
-No new test. The proof is upstream's own cases and the line counts.
-
-- `cd apps/server && vp test run src/ws.test.ts` passes with the same case count as before the change (58 on main today).
-- `cd apps/server && vp test run integration/wireTransferBenchmark.integration.test.ts` passes.
-- `git diff --numstat $(cat docs/upstream-sync/UPSTREAM_BASE) HEAD -- apps/server/src/ws.test.ts apps/server/integration/wireTransferBenchmark.integration.test.ts` shows about 11 and 4 added lines, and every remaining difference in `ws.test.ts` is the import, the whole-route line or the one-project-per-folder expectation.
-- `git diff --stat origin/main...HEAD -- apps/server/src packages ':!*.test.ts' ':!*.testkit.ts'` is empty: no production file changed.
-- `vp run check` passes, and so does `bash docs/upstream-sync/pull7-tools/unmarkedsweep.sh`.
-
-The real test is pull 20: `ws.test.ts` should need no Loom edit for upstream's new cases. Its record should say how many lines the file took.
-
-## 9. What this plan could not establish
+## 7. What this plan could not establish
 
 - **Effort in time.** Everything here is lines. Nobody timed how long an agent spends per stub, so "85 lines a pull" is a proxy for effort, not a measure of it.
 - **The future rate.** The saving depends on how many shell-stream and server-method cases upstream adds to `ws.test.ts`. In that file it ranged from 5 hand-written lines in pull 19, when upstream added 2 cases, to 28 in pull 18, when it added 8. Pull 18 spent another 27 on the benchmark's arrival.
-- **Files the test cut will add to this group.** When pull request #727 merges, upstream test files that lose their last Loom test case still hold Loom lines. A rough pattern count finds about 24 such files with about 306 lines. They were not classified here. Neither `ws.test.ts` nor the benchmark is among them, so the recommendation does not change.
+- **Files the test cut will add to this group.** When pull request #727 merges, upstream test files that lose their last Loom test case still hold Loom lines. A rough pattern count finds about 24 such files with about 306 lines. They were not classified here. Neither `ws.test.ts` nor the benchmark is among them, so the conclusion does not change.
 - **The full server suite** was not run with the trial applied, only the two test files and a typecheck of the three files changed. Nothing else imports them.
 - **Whether the same helper works for the 14 other server files.** It was not trialled, because the ceiling is 4 lines a pull.
 
@@ -244,45 +207,9 @@ All from the repository root, on main at `b25b6ad214c`. The 78 files are `plans/
 | 876, 424, 552, 106, the per-pull table, the split by kind, 6,107 | `python3 plans/upstream-test-stub-lines/evidence/pull_edits.py` (one row per edit in `pull-edit-hunks.tsv`) |
 | 680 conflicted paths, 38 among the 78 | `bash plans/upstream-test-stub-lines/evidence/conflicts.sh` |
 | Upstream's 2 new cases in pull 19 against 5 to 8 before | `bash plans/upstream-test-stub-lines/evidence/upstream_cases.sh` |
-| 139 to 15, 58 of 58, 1 of 1 | `git apply plans/upstream-test-stub-lines/evidence/probe.patch`, then the first three commands of section 8 and `vp run check` on the three files; undo with `git apply -R` |
+| 139 to 15, 58 of 58, 1 of 1 | `git apply plans/upstream-test-stub-lines/evidence/probe.patch`; `git diff --numstat $(cat docs/upstream-sync/UPSTREAM_BASE) -- apps/server/src/ws.test.ts apps/server/integration/wireTransferBenchmark.integration.test.ts`; in `apps/server`, `vp test run src/ws.test.ts` and `vp test run integration/wireTransferBenchmark.integration.test.ts`; `vp run check` on the three files; undo with `git apply -R` |
 | About 24 files and 306 lines after #727 | for each of the audit's 62 files with Loom cases, `git diff -U0 $(cat docs/upstream-sync/UPSTREAM_BASE) origin/t3/audit-loom-test-value -- <file>`, counting files whose added lines hold no `it(`, `test(` or `describe(` |
 
 A pull's Loom commits are the first-parent, non-merge commits of its pull request (#537, #595, #634, #651, #718), the audit's own definition. "Ignoring whitespace" is git's `-w`. "Saved a pull" for the helper is `ws.test.ts`'s service, method-list and re-wrap lines (51 + 36 + 12 = 99) plus the benchmark's 31 less the 4 it keeps, over five pulls.
 
 </Details>
-
-## Decision
-
-<QuestionForm
-  questions={[
-    {
-      id: "scope",
-      title: "What should happen with Loom's lines in upstream's test files?",
-      subtitle: "The cost is about 85 hand-written lines a pull across 78 files. A trial shows a test-only helper file cuts the worst two files from 139 Loom lines to 15 with no production change; most of the remaining lines cannot be removed by any wiring change.",
-      refs: [
-        { label: "3. The approaches compared", anchor: "3-the-approaches-compared" },
-        { label: "4. The recommended change", anchor: "4-the-recommended-change" },
-      ],
-      mode: "single",
-      allowOther: true,
-      options: [
-        {
-          id: "narrow",
-          label: "Build the test-only helper for ws.test.ts and the wire benchmark, before pull 20",
-          recommended: true,
-          detail: "One small pull request, no production code. Saves about 25 hand-written lines a pull on the five-pull record (5 in the last one) and ends the formatter churn in that file.",
-        },
-        {
-          id: "widen",
-          label: "Build it, then try the same helper on the 14 other server test files that supply do-nothing services",
-          detail: "Up to 77 more lines cleared, but those files cost about 4 lines a pull between them and each service needs its own helper. Not trialled.",
-        },
-        {
-          id: "reject",
-          label: "Change nothing and close the follow-up",
-          detail: "Defensible: pull 19 spent 5 lines on ws.test.ts. The formatter trap stays, and the file keeps 112 Loom lines that each new upstream case adds to.",
-        },
-      ],
-    },
-  ]}
-/>
