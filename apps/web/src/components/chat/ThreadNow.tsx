@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import type { ThreadSyncPhase } from "@t3tools/client-runtime/state/threads";
+import { threadErrorText } from "@t3tools/client-runtime/state/threads"; // loom: sync-error diagnostic
 
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useThreadError } from "../../state/entities"; // loom: sync-error diagnostic
@@ -130,7 +131,9 @@ export function ThreadSyncStatus({
       <span className="truncate">{threadSyncLabel(phase, m)}</span>
       {/* loom: the failed attempt's diagnostic, so the spinner is not the only signal. */}
       {syncError === null ? null : (
-        <span className="min-w-0 truncate text-muted-foreground/70">{syncError}</span>
+        <span className="min-w-0 truncate text-muted-foreground/70">
+          {threadErrorText(syncError, m)}
+        </span>
       )}
     </div>
   );
