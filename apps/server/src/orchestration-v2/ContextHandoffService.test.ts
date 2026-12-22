@@ -203,7 +203,8 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
         "Write a plan",
         replyText,
         reply.text +
-          '\n[Reply plan: t3_thread_read({"threadId":"thread:legacy-context","environmentId":"local","itemId":"turn-item:long-reply"})]',
+          // loom: no t3_thread_read recipe (DL-4043)
+          '\n[Reply plan: from {"threadId":"thread:legacy-context","environmentId":"local","itemId":"turn-item:long-reply"}]',
       ];
       assert.deepEqual(
         handoff.history?.messages.map((message) => message.text),
@@ -283,7 +284,8 @@ it.layer(layerTest)("ContextHandoffService token cap", (it) => {
         });
         const expected = [
           followUp.text +
-            `\n[Thread ${contextId}: t3_thread_read({"threadId":"${attachedThreadId}","environmentId":"env-remote"})]`,
+            // loom: no t3_thread_read recipe (DL-4043)
+            `\n[Thread ${contextId}: from {"threadId":"${attachedThreadId}","environmentId":"env-remote"}]`,
         ];
         assert.deepEqual(
           handoff.history?.messages.map((message) => message.text),

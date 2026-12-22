@@ -6088,7 +6088,8 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
       yield* seedProject({
         projectId,
         title: "Refused resume project",
-        workspaceRoot: process.cwd(),
+        // loom: one active project per root (migration 1018), as above
+        workspaceRoot: `${process.cwd()}/.refused-${scenario}`,
         defaultModelSelection: modelSelection,
         createdAt: DateTime.formatIso(yield* DateTime.now),
       });

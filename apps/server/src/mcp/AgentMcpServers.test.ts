@@ -158,7 +158,16 @@ it.effect("lists a server several agents share once, with each file", () =>
     Effect.scoped,
     Effect.provide(
       AgentMcpServers.layer.pipe(
-        Layer.provideMerge(ServerSettings.ServerSettingsService.layerTest()),
+        // loom: Loom registers only pi, so Claude's default instance is configured explicitly
+        Layer.provideMerge(
+          ServerSettings.ServerSettingsService.layerTest({
+            providerInstances: {
+              [ProviderInstanceId.make("claudeAgent")]: {
+                driver: ProviderDriverKind.make("claudeAgent"),
+              },
+            },
+          }),
+        ),
         Layer.provideMerge(NodeServices.layer),
       ),
     ),

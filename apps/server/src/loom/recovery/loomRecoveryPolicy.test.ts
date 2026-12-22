@@ -14,8 +14,8 @@ import {
   type OrchestrationV2DomainEvent,
   ProviderSessionId,
   ThreadId,
-  TurnItemId,
 } from "@t3tools/contracts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -397,7 +397,8 @@ it.layer(StashTestLayer)("Loom restart recovery: stashed steers (seam 20)", (it)
               id: EventId.make(`event:twice-steer-item:${key}`),
               type: "turn-item.updated",
               payload: {
-                id: TurnItemId.make(`turn-item:twice-steer:${key}`),
+                // As the orchestrator writes it: upstream's requeue finds a steer's message by this id.
+                id: IdAllocator.derive.userTurnItem({ messageId }),
                 threadId,
                 runId,
                 nodeId,

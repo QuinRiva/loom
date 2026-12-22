@@ -551,6 +551,8 @@ export const seedUsageLimitedRun = Effect.fn("loom.testkit.seedUsageLimitedRun")
   const turn = projection.providerTurns.find((entry) => entry.id === ids.providerTurnId)!;
   const now = yield* DateTime.now;
   const resetAt = DateTime.formatIso(DateTime.subtract(now, { minutes: 1 }));
+  // Upstream resumes only on a reset after the run ended, so the run ended before it.
+  const endedAt = DateTime.subtract(now, { minutes: 2 });
   const base = { threadId: input.threadId, runId: ids.runId, occurredAt: now };
   yield* sink.writeWithEffects({
     effects: [],
@@ -572,9 +574,9 @@ export const seedUsageLimitedRun = Effect.fn("loom.testkit.seedUsageLimitedRun")
           ordinal: 0,
           status: "failed",
           title: null,
-          startedAt: now,
-          completedAt: now,
-          updatedAt: now,
+          startedAt: endedAt,
+          completedAt: endedAt,
+          updatedAt: endedAt,
           type: "error",
           failure: {
             class: "usage_limit",
@@ -590,13 +592,13 @@ export const seedUsageLimitedRun = Effect.fn("loom.testkit.seedUsageLimitedRun")
         id: EventId.make(`event:seed-limit-turn:${input.threadId}`),
         type: "provider-turn.updated",
         nodeId: ids.nodeId,
-        payload: { ...turn, status: "failed", completedAt: now },
+        payload: { ...turn, status: "failed", completedAt: endedAt },
       },
       {
         ...base,
         id: EventId.make(`event:seed-limit-run:${input.threadId}`),
         type: "run.updated",
-        payload: { ...run, status: "failed", completedAt: now },
+        payload: { ...run, status: "failed", completedAt: endedAt },
       },
       {
         id: EventId.make(`event:seed-limit-recovery:${input.threadId}`),

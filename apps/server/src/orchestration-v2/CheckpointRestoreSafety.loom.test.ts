@@ -34,10 +34,14 @@ it.effect.each([
       lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: reviewerId },
     };
     const projections = {
-      getShellSnapshot: () =>
-        Effect.succeed({ threads: name === "alone" ? [] : [reviewer], archivedThreads: [] }),
+      getRestoreIsolationThreads: () =>
+        Effect.succeed({
+          threads: name === "alone" ? [] : [reviewer],
+          peers: name === "alone" ? [] : [reviewer],
+        }),
+      getCheckpointScopeCwds: () => Effect.succeed(new Map()),
+      getLiveSessionCwds: () => Effect.succeed(new Map()),
       getCheckpointContext: () => Effect.succeed({ checkpointScopes: [], runs: [] }),
-      getThreadProviderContext: () => Effect.succeed({ providerSessions: [] }),
       getThreadRecords: () =>
         Effect.succeed({
           providerThreads: [],

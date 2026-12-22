@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 
 import {
   DEFAULT_SERVER_SETTINGS,
+  LoomServerSettingsFields, // loom:
   ManagedPolicyLimits,
   ManagedProviderInstance,
   ManagedProviderLimits,
@@ -580,7 +581,10 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
             }),
           ),
         ].toSorted();
-        const missingSettings = manageableTopLevelKeys.filter((key) => !(key in settings));
+        // loom: upstream's baseline file covers upstream's settings; Loom's own are not in it
+        const missingSettings = manageableTopLevelKeys.filter(
+          (key) => !(key in settings) && !(key in LoomServerSettingsFields),
+        );
         assert.deepEqual(
           missingSettings,
           [],
