@@ -479,7 +479,8 @@ describe("wordsHast", () => {
       ]),
       extensions: {
         changeRequest: {
-          repositoryUrl: "https://forge.dev/o/r",
+          provider: "github",
+          url: "https://forge.dev/o/r",
           autolinks: (text) =>
             [...text.matchAll(/#12\b/g)].map((match) => ({
               index: match.index,

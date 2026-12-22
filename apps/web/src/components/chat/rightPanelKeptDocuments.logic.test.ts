@@ -7,6 +7,7 @@ const workspaceFile = (relativePath: string): RightPanelSurface => ({
   id: `file:${relativePath}`,
   kind: "file",
   relativePath,
+  absolutePath: null, // loom: out-of-workspace files
   revealLine: null,
   revealRequestId: 0,
 });
@@ -14,6 +15,7 @@ const attachment = (id: string, name: string, mimeType: string): RightPanelSurfa
   id: `attachment:${id}`,
   kind: "file",
   relativePath: name,
+  absolutePath: null, // loom: out-of-workspace files
   revealLine: null,
   revealRequestId: 0,
   attachment: { type: "file", id, name, mimeType, sizeBytes: 1 },

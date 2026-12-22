@@ -83,6 +83,7 @@ describe("review comment context parsing", () => {
   it("keeps a decoded tab in the filename of a chat diff excerpt", () => {
     const filePath = "review\tnotes.ts";
     const patch = buildReviewCommentRenderablePatch({
+      kind: "line", // loom: the review-comment union
       id: "comment-tab",
       sectionId: "turn:1",
       sectionTitle: "Turn 1",
