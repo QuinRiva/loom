@@ -408,7 +408,8 @@ export function buildSearchSnippet(text: string, matchStart: number): string {
 // Settled predicates repeat the active shell index expressions so SQLite filters on the index
 // before it reads and parses payload_json. One multi-path extract returns the scored fields as a
 // JSON array, in decodeOlderSettledFields order, so each row's payload is parsed once.
-export const olderSettledTitleCandidatesQuery = (
+// loom: not exported; its only reader was upstream's query-plan test, which Loom drops (B.3).
+const olderSettledTitleCandidatesQuery = (
   sql: SqlClient.SqlClient,
   { before, projectIds }: { readonly before: string; readonly projectIds: string | null },
 ) => sql`

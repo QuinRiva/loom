@@ -114,7 +114,7 @@ const LOGIN_CALLBACK_WINDOW_MINUTES = 5;
  * URL; `code#state`, which claude.ai displays; or a `code&state=…` snip of the
  * URL. A bare code takes the state the dialog started with.
  */
-export function oauthCallbackBody(pasted: string, state: string): Record<string, string> {
+function oauthCallbackBody(pasted: string, state: string): Record<string, string> {
   const text = pasted.trim().replace(/^['"]|['"]$/g, "");
   if (/^https?:\/\//i.test(text)) return { redirect_url: text };
   const query = text.replace("#", "&state=");
