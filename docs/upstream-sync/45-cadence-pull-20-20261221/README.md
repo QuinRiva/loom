@@ -8,7 +8,8 @@ manager_sessions:
 
 # 45: Cadence pull 20 (base `349fb6fb16` → upstream `main` `a2c6aa2394`, 2026-12-21)
 
-**Status: S1 closed (22 Dec): the merge commit `be24fd3e40b` (parents `5b37da71a83` and `a2c6aa2394`) holds the 139 resolved paths; Gate 1 reads it next. The first `vp run check` reports 589 errors (DL-4082) and the document linter exits 1 (DL-4080, S2b's first item). Later sessions replace this line with their state.**
+**Status: S2 (22 Dec): Gate 1 passed the merge commit `be24fd3e40b` clean. S2a is done: `vp run check` on the server track exits 0 and its suites pass except the two host-only `PeerLinks.test.ts` cases (DL-4200 to DL-4219). S2b's records are DL-4230 onwards. Later sessions replace this line with their state.**
+
 
 This is the runbook for pull 20, in pull 19's shape (doc 44): the merge is
 resolved by a lead and, this time, **four** lane coders (the orchestration
