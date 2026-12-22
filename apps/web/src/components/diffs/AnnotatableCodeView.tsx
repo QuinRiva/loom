@@ -258,7 +258,7 @@ export function AnnotatableCodeView({
     fileVersion: number;
     comment: LineReviewCommentContext; // loom: buildDiffReviewComment's type
   } | null>(null);
-  const [draftText, setDraftText] = useState(""); // loom: the author card's question; the draft box keeps its own text (#57049)
+  const [draftText, setDraftText] = useState(""); // loom: the author card's question; the draft box keeps its own text
   // loom: diff author query — the review's file and lines, selected again once on mount
   const [restored, setRestored] = useState<AuthorCardSlot["restore"]>(null);
   const [loomCommenting, setLoomCommenting] = useState(false);

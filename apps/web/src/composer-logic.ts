@@ -276,7 +276,7 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
   if (trigger !== null) return trigger;
   const cursor = clampCursor(text, cursorInput);
   const lineStart = text.lastIndexOf("\n", Math.max(0, cursor - 1)) + 1;
-  // No `!` on the line: skip the per-character scans (#57744 keeps long pasted words cheap).
+  // No `!` on the line: skip the per-character scans, which keeps long pasted words cheap.
   if (text.lastIndexOf("!", cursor - 1) < lineStart) return null;
   // An `@`, `/` or currency word shared declined (`@a.ts:12`, a path, `$5`) never reaches the scan-back.
   if (/^[@/\p{Sc}]/u.test(text.slice(tokenStartForCursor(text, cursor), cursor))) return null;

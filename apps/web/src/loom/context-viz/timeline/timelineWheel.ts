@@ -1,4 +1,4 @@
-// loom: the context-viz rail's wheel forwarder, kept when upstream deleted the minimap's wheel module (#59921).
+// loom: the context-viz rail's wheel forwarder, kept when upstream deleted the minimap's wheel module.
 import { isHorizontalWheel } from "~/components/chat/timelineScrollTarget";
 
 const MOUSE_WHEEL_SCROLL_MS = 150;
