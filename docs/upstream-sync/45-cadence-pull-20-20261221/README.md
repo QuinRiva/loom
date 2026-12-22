@@ -8,7 +8,7 @@ manager_sessions:
 
 # 45: Cadence pull 20 (base `349fb6fb16` → upstream `main` `a2c6aa2394`, 2026-12-21)
 
-**Status: S4's third pass done (22 Dec) on `932af396a3e`; `origin/main` unmoved. No code changed. Nothing run in any pass shows a Loom behaviour lost; pass 3 ran Query and promotion, restore in an isolated child, the server's move refusals and Quote in source views clean, and the three journeys pass 2 left to the harness were the harness (`s4-record.md`, DL-4316 to DL-4322). Not run before the ship: the phone list (follow-ups row 1), nine journeys and A2's gap case (row 61), I1 (row 62), all for the post-deploy session. Next: the final catch-up and `main` check, then the shipper on Carl's word. Later sessions replace this line with their state.**
+**Status: S4's fourth and last pass done (22 Dec) on `14eabebaf76`; `origin/main` unmoved. No code changed. Nothing run in any pass shows a Loom behaviour lost. Pass 4 ran the subagent banner and comments on a child's MDX, `/handoff`, the PR watch, the 45-file diff, inline edits with comments and pull 18's two regressions clean (`s4-record.md`, DL-4323 to DL-4328). Two existing limits are new rows for Carl, both identical on `origin/main`: a dispatch jump stops at the top of a long tool group (row 63), and a child's question alerts late and without its header (row 64). Not run before the ship: the phone list (row 1); C17, which needs the desktop app, and I4's first stage (row 61); I1 (row 62). Next: the final catch-up and `main` check, then the shipper on Carl's word. Later sessions replace this line with their state.**
 
 
 This is the runbook for pull 20, in pull 19's shape (doc 44): the merge is

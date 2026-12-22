@@ -163,6 +163,10 @@ Each line names the one session that ticks it and what "done" means. A session a
 
 - [x] **live-3** · S4 pass 3: follow-ups row 61's list run, the three harness-stopped journeys (B9, D14, C5) given a second route, row 61 rewritten to what is still unrun · Result: A3, B6's second half, B9, C5, C14, D13, D14, D15, I2's second half, K6 (fallback) and L2's cleared-default half pass; A2 in part (no gap reachable on a dev instance); B9, D14 and C5 were the harness (DL-4316, DL-4317); A4, C15, C16's comment half, C17, C18, H2, I4, K4's `/handoff` half, L3 and A2's gap case stay in row 61, I1 is row 62. Nothing run failed; no code changed (DL-4316 to DL-4322).
 
+### S4, pass 4
+
+- [x] **live-4** · S4 pass 4: follow-ups row 61's list run, the ones proving a Loom behaviour first; row 61 rewritten to what is still unrun · Result: A4, K4's `/handoff` half, H2, C15, C16's comment half and C18 pass; L3 passes for completions, and its child-question half shows two existing limits, identical on `origin/main` (DL-4325, row 64); A2's gap case is not reachable, and the jump's landing limit is recorded (DL-4324, row 63); I4 half; C17 cannot be run by an agent here (desktop only). Row 61 now holds C17 and I4's first stage. Nothing lost in the merge; no code changed (DL-4323 to DL-4328).
+
 ### Final catch-up
 
 - [ ] **final-catch-up** · final catch-up: `git fetch origin`; `origin/main` merged if it moved, with S3's first-step checks and the tests beside what it touched; `git log --first-parent 8124321d47a..origin/main -- apps/server/src/persistence/Migrations apps/server/src/persistence/LoomMigrations.ts` names only #701's merge (22 Dec: `166a500408f`), or `deploy.md` item 7 names the new migration and S3's boots ran it; a DL row (DL-4350 to DL-4359) ·

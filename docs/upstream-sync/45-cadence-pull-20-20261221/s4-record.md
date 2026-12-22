@@ -172,3 +172,35 @@ Thread `thread:mcp:538a6b2b-e192-43b6-82cd-ec4dd3560bff:workstream-spawn:cbc023f
 ### Left behind
 
 Nothing running: the dev server stopped by its process group, no process with a cwd in the home, ports 13970 and 8699 free, the preview tab closed, `.t3/s4/` deleted.
+
+## S4 record: fourth pass (2026-12-22, 19:52 to 21:10 AEDT)
+
+Thread `thread:mcp:538a6b2b-e192-43b6-82cd-ec4dd3560bff:workstream-spawn:f35f3b90-4968-4af5-9b90-54c92f4a979e`, on `14eabebaf76` (`origin/main` still `afeeac241a2`). Follow-ups row 61's list, on a fresh seeded home (`.t3/s4/`, same `run-dev.sh`, Haiku settings, an incognito tab); A2 on a second, guarded instance (the 14:29 dist build, newer than the last code commit) over a `migrate-dev-db --root` slice of this pull's own workstream. Decision rows DL-4323 to DL-4328. **No code changed.** Running notes: `.artifacts/pull20-s4/notes-pass4.md`. Money: 19 metered Haiku 5.5 rows in the dev ledger, $0.06 by its count; Replay for the rest.
+
+### Lead: what Carl should hear before he ships
+
+| # | What | Run or read | What it means for Carl |
+| --- | --- | --- | --- |
+| 1 | Nothing run in pass 4 shows a Loom behaviour lost in the merge | Run | The subagent banner, comments on a child's MDX, `/handoff`, the PR watch, the 45-file diff, inline edits with comments, the out-of-workspace line and the 1 MB table all behave as designed |
+| 2 | A child's question raises a system alert only once its parent has run since the question, and the alert does not name the question (DL-4325) | Run, then read | Existing behaviour, not a merge loss: the same code is on `origin/main`. In the run, the alert came about 8 minutes later, after Loom's slow-tool digest woke the root, and read "Input needed: <root title>". The root's banner and Loom's pill show the question at once. Follow-ups row 64 |
+| 3 | "Show where it was dispatched" into a long turn opens the right tool group but stops at its top (DL-4324) | Run on real data, then read | Existing behaviour: an open tool group is one timeline row, so a dispatch 180 items into it stays below the fold. The "gap" case the runbook worried about cannot happen below 500 items in a turn. Follow-ups row 63 |
+| 4 | A child's non-blocking question gives the root no banner (DL-4323) | Run | By design: only a blocking question, or a live run, flags the parent |
+
+### Journeys
+
+| Journey | Result | Evidence and notes |
+| --- | --- | --- |
+| A4 subagent banner and comments | **Pass** | DL-4323: a blocking question in the seed coder (written to from the web composer) put "Subagent needs input · Add config loader · Open question" on the root. The click opened the child in the main view, not beside the root. "Comment on this block" on the child's `recap.mdx` put the chip in the child's composer; the root's draft stayed empty |
+| K4 `/handoff` half | **Pass** | Source thread: "Handed off · Add loader comment to src/config.ts · launched". The new root's first message folds as "Agent ▸ Context: …", with `loom.humanAuthored: false` and the sender id stored, and its prompt reads "[Brief from another agent (thread …), not from the human]". `handedOffRoot.ts` matches `origin/main` |
+| A2 gap case | **Not reachable; landing limit recorded** | DL-4324: real data, guarded slice. No gap at 291 items, because a turn loads whole up to 500. The jump opened the fold and the tool group but scrolled to the group's top |
+| L3 "Only when a thread needs you" | **Pass for completions; child half with two limits** | DL-4325: with the switch off, root completions alert; with it on, three root completions and the child completions stay quiet. The child's question alerted with the switch on and off, but only after the parent ran, and without its header |
+| H2 PR watch | **Pass** | `watch_pull_request` on #738 (read only): "Waiting · Watching pull request #738 · Details · Stop". Details opens inline with the title and +1,768,192 −1,025,501. The tooltip shows "quinriva/loom #738 · Open", the branches and "@QuinRiva". No checks count shows because #738 has no checks (upstream shows it only when there are some). The watch was stopped after |
+| C15 large diff | **Pass** | 45 new files, "Expand all files", 37,800 px. Scrolling fast to the end took 420 ms and the last file's lines were in view on landing; every 1,800 px step had 58 to 62 lines in view within two frames. Folding a file worked. "Since your message" showed the same 45, folds kept |
+| C16 comment half | **Pass** | Comment on changed line 20 of a committed file, then a line inserted above it in the whole-file view: the edit was on disk at once, the comment card moved under the new line 21, and the composer chip came to read "file02.ts L21". Seen, not judged: on an all-new file the comment card stopped rendering after the same edit |
+| C17 annotation | **Cannot be run by an agent here** | DL-4326: Annotate is offered only in the desktop app's own browser tabs (`PreviewView.tsx`: `!isServerTab`, the same line as `origin/main`). The web client's Browser tabs are server tabs, and this VM has no desktop shell. Follow-ups row 61 |
+| C18 pull 18 regressions | **Pass (both)** | DL-2700: an out-of-workspace `:1085` link opened at lines 1073 to 1096 and came back there after a sidebar thread switch. DL-2701: in a 1.2 MB Markdown file at a 2,400 px window the prose is 848 px and the table 1,440 px; it renders to its last section |
+| I4 setup card | **Half** | DL-4326: setup state read `ready` (10:00:31.989Z) before the agent's first tool call, which read it, and "S4 setup … exited with 0" ran before "Start agent". "Check project and base branch" was never seen in a 50 ms poll from before the send, the same as pull 19. The server strips that stage and leaves it to a client placeholder. Follow-ups row 61 |
+
+### Left behind
+
+Nothing running. The dev server was stopped by the PID tree captured at spawn and the guarded instance by its captured PID; ports 13970, 8699 and 13980 are free and no process has a cwd in either home. Both preview tabs are closed, and `.t3/s4/` and `.t3/s4fh/` are deleted.
