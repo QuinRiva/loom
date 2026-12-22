@@ -8,7 +8,7 @@ manager_sessions:
 
 # 45: Cadence pull 20 (base `349fb6fb16` → upstream `main` `a2c6aa2394`, 2026-12-21)
 
-**Status: runbook gate-reviewed clean (22 Dec). The S1 lead opens the merge on `origin/main` `afeeac241a2` without PR #727, which Carl had not ruled on when the gate passed, so it waits until the pull has shipped (§8.1 row 1's default, DL-4007). Later sessions replace this line with their state.**
+**Status: S1 closed (22 Dec): the merge commit `be24fd3e40b` (parents `5b37da71a83` and `a2c6aa2394`) holds the 139 resolved paths; Gate 1 reads it next. The first `vp run check` reports 589 errors (DL-4082) and the document linter exits 1 (DL-4080, S2b's first item). Later sessions replace this line with their state.**
 
 This is the runbook for pull 20, in pull 19's shape (doc 44): the merge is
 resolved by a lead and, this time, **four** lane coders (the orchestration

@@ -337,7 +337,7 @@ it.effect("caps the side chat context block without summarizing discarded parent
     assert.isTrue(context.isWellFormed());
     assert.isTrue(
       context.endsWith(
-        // loom: Loom threads lack t3_thread_read; the footer names consult_thread (#599)
+        // loom: Loom threads lack t3_thread_read; the footer names consult_thread
         `For the main thread's live state, ask it with mcp__t3-code__consult_thread (threadId ${parentThreadId}).`,
       ),
     );
