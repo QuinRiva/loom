@@ -1,5 +1,5 @@
 ---
-kicker: "Decision batch · cadence pull 20 · upstream a2c6aa2394, 3,269 commits to 21 Dec · 3 rulings · 22 Dec 2026 · answered about 12:10 pm: 2 accepted, 1 in discussion (§5)"
+kicker: "Decision batch · cadence pull 20 · upstream a2c6aa2394, 3,269 commits to 21 Dec · 3 rulings · 22 Dec 2026 · answered 12:10 and 12:45 pm: 3 as recommended, plus a sizing of a move to the new phone app (§5)"
 reader:
   who: Carl, Loom's maintainer, ruling alone and between other things on the three questions pull 20 leaves to him
   knows: Loom and upstream T3 Code deeply as a user and maintainer; none of the pull's runbook, the researchers' findings, the orchestrating thread or upstream's week of PRs
@@ -303,14 +303,14 @@ All of this is read from the code, not run; the pull's live checks cover it befo
 
 ## 5. Your answers, as given on 22 Dec
 
-Two accepted as recommended at about 12:10 pm. The third, the widget tools, you marked for discussion with a question about the phone app. The cards above are left as you read them. Each answer is also a row in the pull's decision log.
+Two accepted as recommended at about 12:10 pm. The third, the widget tools, you marked for discussion with a question about the phone app, and settled at about 12:45 pm: the tools stay hidden, and a move to upstream's new phone app is sized after this pull ships. The cards above are left as you read them. Each answer is also a row in the pull's decision log.
 
 <Table
   density="compact"
   columns={["#", "Decision", "Your answer", "Your words", "What happens"]}
   rows={[
     ["1", "Suggest next prompt", { "badge": { "label": "accepted", "tone": "success" } }, "\"Review 1 · Suggest next prompt: I will switch it off in Settings → Threads before I deploy → accept\"", "The switch is yours to flip. When you answered, the cockpit's `settings.json` did not yet hold `\"promptSuggestionsEnabled\": false`, so it was still on. A task is recorded for the orchestrating thread to read that file before the deploy and remind you if the entry is missing."],
-    { "tone": "info", "cells": ["2", "The three widget tools", { "badge": { "label": "in discussion", "tone": "info" } }, "\"Is this because t3 code has migrated to the new phone app? Should loom also migrate?\"", "The three tools stay hidden meanwhile, which the merge has now done. Upstream has not migrated: its store app is still built from the old phone app, and the new one is a trial under a separate app id. Widgets exist only in the new one. Whether and when Loom follows is put to you as its own question in the thread that wrote this document."] },
+    { "tone": "info", "cells": ["2", "The three widget tools", { "badge": { "label": "hidden, plus a sizing", "tone": "info" } }, "\"Is this because t3 code has migrated to the new phone app? Should loom also migrate?\" Then, on the question that followed: \"Keep the tools hidden; size the move after this pull ships (Recommended)\"", "The three tools stay hidden, which the merge has done. Upstream has not migrated: its store app is still built from the old phone app, and the new one is a trial under a separate app id. Widgets exist only in the new one. After this pull ships, a research thread reports what moving Loom's phone app would cost, what the new app still lacks for your daily use, and which upstream event should trigger the move. No port starts without a further decision from you."] },
     ["3", "The emulator script", { "badge": { "label": "accepted", "tone": "success" } }, "\"Review 3 · The emulator script: I will run it in the gap, when the orchestrating thread says → accept\"", "You run the one command when the orchestrating thread posts that the gap is open. Not before."]
   ]}
 />
