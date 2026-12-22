@@ -8,7 +8,7 @@ manager_sessions:
 
 # 45: Cadence pull 20 (base `349fb6fb16` → upstream `main` `a2c6aa2394`, 2026-12-21)
 
-**Status: S3 done (22 Dec): green from a fresh install on `t3/weekly-upstream-pull-2`, the only failures three host-only cases (two `PeerLinks.test.ts`, one upstream desktop WSL case, DL-4287); the boots pass, 173 / 1077 reaches 1078 and `8124321` refuses the migrated slice; the full database's migrations measure about 46 s, under the 120 s line (DL-4285 to DL-4291, `s3-record.md`). Next: the hand-back eval and S4's first pass. Later sessions replace this line with their state.**
+**Status: S4's first pass done (22 Dec) on `e03ae499af7`: no code changed; 33 of 47 journeys pass and F8 ran, 5 are half-run and 7 named for pass 2, I1 is not reachable on a dev instance (`s4-record.md`, DL-4305 to DL-4310). Run, not read: "Suggest next prompt" shows nothing for pi yet still runs a second pi per typed turn, so Carl's switch-off stands (follow-ups row 60); Escape in the empty message box now stops a turn. Next: S4's second pass. Later sessions replace this line with their state.**
 
 
 This is the runbook for pull 20, in pull 19's shape (doc 44): the merge is

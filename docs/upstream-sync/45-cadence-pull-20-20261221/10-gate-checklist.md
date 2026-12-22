@@ -144,14 +144,14 @@ Each line names the one session that ticks it and what "done" means. A session a
 
 ### S4, pass 1
 
-- [ ] **dev-seed** · S4 pass 1: `vp run dev:seed` on S3's tree seeds the workstream (§9 "Before the journeys", item 2) ·
-- [ ] **replay-first** · S4 pass 1: one `Replay (dev)` turn streams and reaches Done before any paid turn; if not, `s4-record.md` says every live turn was a Haiku turn ·
-- [ ] **first-start-files** · S4 pass 1: journey J1: the instance's first start with the cockpit's `settings.json` and `keybindings.json` appends the two effort rules (110 rules to 112), moves nothing else and logs no settings warning; `deploy.md` item 8's S4 slot filled ·
-- [ ] **pi-prompt-live** · S4 pass 1: journey F1: a spawned child's `prompt-debug` capture carries its role overlay, the workstream addendum and its skills, and no orchestration, pull-request-linking or browser text ·
-- [ ] **pi-tools-live** · S4 pass 1: journeys F2 and F3: `T3_LOOM_HIDDEN_TOOLS` holds 75 names with the three `t3_widget_*` among them; `tool_search` finds no widget, delegate or feedback tool; a T3 tool held past five minutes returns ·
-- [ ] **foreign-home-live** · S4 pass 1: journey I3: no `t3-refresh` or `t3-checkpoint-prep` entry under a live checkout's git directory, and the guard's refusals logged (DL-4018, DL-4054) ·
-- [ ] **escape-live** · S4 pass 1: journey B3 run, and what Escape did in the empty message box, with text typed and with the `!` menu open recorded in `s4-record.md` and a DL row, replacing DL-4051's "read, not run" ·
-- [ ] **live-1** · S4 pass 1: pass 1's 47 journeys of §9 run, each with a result or named as unrun with why; fixes for what fails, with a reviewer if a fix touches an upstream file; DL rows in DL-4305 to DL-4329 ·
+- [x] **dev-seed** · S4 pass 1: `vp run dev:seed` on S3's tree seeds the workstream (§9 "Before the journeys", item 2) · Result: exit 0 into `.t3/s4/dev-instances/13970`; the workstream in the sidebar with its children.
+- [x] **replay-first** · S4 pass 1: one `Replay (dev)` turn streams and reaches Done before any paid turn; if not, `s4-record.md` says every live turn was a Haiku turn · Result: Replay "showcase" reached Done in about 18 s before any paid turn.
+- [x] **first-start-files** · S4 pass 1: journey J1: the instance's first start with the cockpit's `settings.json` and `keybindings.json` appends the two effort rules (110 rules to 112), moves nothing else and logs no settings warning; `deploy.md` item 8's S4 slot filled · Result: 110 → 112, the two effort rules only, no settings warning; `deploy.md` item 8 filled (DL-4305).
+- [x] **pi-prompt-live** · S4 pass 1: journey F1: a spawned child's `prompt-debug` capture carries its role overlay, the workstream addendum and its skills, and no orchestration, pull-request-linking or browser text · Result: coder overlay, addendum, Skills (18); no orchestration, PR-linking or browser block (`s4-record.md` F1).
+- [x] **pi-tools-live** · S4 pass 1: journeys F2 and F3: `T3_LOOM_HIDDEN_TOOLS` holds 75 names with the three `t3_widget_*` among them; `tool_search` finds no widget, delegate or feedback tool; a T3 tool held past five minutes returns · Result: 75 with the three `t3_widget_*`; no widget, delegate or feedback tool found; a `consult_thread` held 5 min 49.8 s returned (DL-4308).
+- [x] **foreign-home-live** · S4 pass 1: journey I3: no `t3-refresh` or `t3-checkpoint-prep` entry under a live checkout's git directory, and the guard's refusals logged (DL-4018, DL-4054) · Result: nothing under `/home/Carl/loom`'s git dir; refusals logged for `saveIndexRefresh` and `prepareProjectCheckpoint` (DL-4310).
+- [x] **escape-live** · S4 pass 1: journey B3 run, and what Escape did in the empty message box, with text typed and with the `!` menu open recorded in `s4-record.md` and a DL row, replacing DL-4051's "read, not run" · Result: empty box stops; text typed or menu open does not (DL-4307).
+- [ ] **live-1** · S4 pass 1: pass 1's 47 journeys of §9 run, each with a result or named as unrun with why; fixes for what fails, with a reviewer if a fix touches an upstream file; DL rows in DL-4305 to DL-4329 · Pass 1 result: of 47 journeys, 33 pass (some with notes) and F8 run (its outcome a finding, DL-4306), 5 half or partial (A2, C4, C8, C10, I2), 7 not run (C1, C3, C5, C6, C7, C11, C12), I1 not reachable on a dev instance; no fix needed; DL-4305 to DL-4310; `s4-record.md`. Open for pass 2.
 
 ### S4, pass 2
 
