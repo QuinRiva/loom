@@ -46,7 +46,7 @@ const openPi = Effect.fn("PiLoomTest.open")(function* (options: { withOffers?: b
 
 const after = (harness: AdapterHarness.AdapterHarness) => {
   const seen = new Set(harness.events());
-  return (event: ProviderAdapter.ProviderAdapterV2Event) => !seen.has(event);
+  return (event: ProviderAdapter.ProviderAdapterEvent) => !seen.has(event);
 };
 
 describe("PiAdapterV2 (loom)", () => {

@@ -9,6 +9,7 @@ import * as McpOAuth from "../../../auth/McpOAuth.ts";
 import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as ManagedPolicy from "../../../policy/ManagedPolicy.ts";
 import { documentQueryClient } from "../../../loom/query/queryPosture.ts";
 import { idleThreadProjection, liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import type { WorkstreamCaller } from "./authorisation.ts";
@@ -114,6 +115,7 @@ const oauthScope = Effect.gen(function* () {
           Layer.mock(ServerEnvironment.ServerEnvironment)({
             getEnvironmentId: Effect.succeed(EnvironmentId.make("environment-1")),
           }),
+          ManagedPolicy.layerTest(),
         ),
       ),
     ),

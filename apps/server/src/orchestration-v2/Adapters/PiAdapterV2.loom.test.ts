@@ -58,17 +58,17 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import {
-  ProviderAdapterV2RuntimePolicy,
-  type ProviderAdapterV2Event,
+  ProviderAdapterRuntimePolicy,
+  type ProviderAdapterEvent,
 } from "@t3tools/provider-core/server/ProviderAdapter";
-import { makePiAdapterV2 } from "@t3tools/provider-pi/server/adapter";
+import { makePiAdapter } from "@t3tools/provider-pi/server/adapter";
 import {
   decodeLoomMcpAppPayload,
   LOOM_MCP_APP_COMMAND,
   LOOM_MCP_APP_STATUS_KEY,
 } from "@t3tools/provider-pi/server/loom";
 import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
-import { PiAdapterV2Driver, PiDriver } from "@t3tools/provider-pi/server";
+import { PiAdapterDriver, PiDriver } from "@t3tools/provider-pi/server";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import { makePiRpcConnection, type PiRpcRecord } from "@t3tools/provider-pi/server/rpc";
 import { buildPiRpcLaunch } from "@t3tools/provider-pi/server/mcpInjection";
@@ -88,7 +88,7 @@ const THREAD_ID = ThreadId.make("thread-pi-loom");
 const SESSION_FILE = "/fake/.pi/agent/sessions/--workspace--/0001_loom.jsonl";
 const THREAD_CWD = "/workspace/loom-thread";
 const modelSelection = { instanceId: PI_INSTANCE_ID, model: "default" };
-const runtimePolicy = ProviderAdapterV2RuntimePolicy.make({
+const runtimePolicy = ProviderAdapterRuntimePolicy.make({
   runtimeMode: "full-access",
   interactionMode: "default",
   cwd: THREAD_CWD,
@@ -227,7 +227,7 @@ const openRuntime = Effect.fnUntraced(function* (
   resume?: { readonly initialNativeThreadId: string; readonly model: string },
 ) {
   const fake = yield* makeFakePi;
-  const adapter = yield* makePiAdapterV2({
+  const adapter = yield* makePiAdapter({
     instanceId: PI_INSTANCE_ID,
     settings: { enabled: true, binaryPath: "pi", launchArgs: "--approve", customModels: [] },
     environment: {},
@@ -242,7 +242,7 @@ const openRuntime = Effect.fnUntraced(function* (
     ...(loom === undefined ? {} : { loom }),
     ...(resume === undefined ? {} : { initialNativeThreadId: resume.initialNativeThreadId }),
   });
-  const events = yield* Queue.unbounded<ProviderAdapterV2Event>();
+  const events = yield* Queue.unbounded<ProviderAdapterEvent>();
   yield* runtime.events.pipe(
     Stream.runForEach((event) => Queue.offer(events, event)),
     Effect.forkScoped,
@@ -395,7 +395,7 @@ describe("PiAdapterV2 (loom)", () => {
       }
       yield* fake.emit({ type: "agent_settled" });
 
-      const turnUpdates: Array<ProviderAdapterV2Event> = [];
+      const turnUpdates: Array<ProviderAdapterEvent> = [];
       while (true) {
         const event = yield* Queue.take(events);
         if (event.type === "turn.terminal") break;
@@ -504,7 +504,7 @@ const runFailedTurn = Effect.fnUntraced(function* (
   yield* fake.emit({ type: "agent_start" });
   for (const event of events) yield* fake.emit(event);
   yield* fake.emit({ type: "agent_settled" });
-  let providerTurn: Extract<ProviderAdapterV2Event, { type: "provider_turn.updated" }> | undefined;
+  let providerTurn: Extract<ProviderAdapterEvent, { type: "provider_turn.updated" }> | undefined;
   let sessionError: string | null = null;
   while (true) {
     const event = yield* Queue.take(adapterEvents);
@@ -698,7 +698,7 @@ const resumeThroughDriver = Effect.fnUntraced(function* (withLoomLayer: boolean)
   const sessionFile = NodePath.join(dir, "0001_codex.jsonl");
   NodeFS.writeFileSync(sessionFile, CODEX_HISTORY);
   const registry = ProviderAdapterRegistry.layerFromAdaptersEffect(
-    PiAdapterV2Driver.create({
+    PiAdapterDriver.create({
       instanceId: PI_INSTANCE_ID,
       environment: [],
       displayName: undefined,
@@ -741,7 +741,7 @@ const resumeThroughDriver = Effect.fnUntraced(function* (withLoomLayer: boolean)
   );
 });
 
-describe("PiAdapterV2 (loom) — hooks reach PiAdapterV2Driver.create (gate `hooks`)", () => {
+describe("PiAdapterV2 (loom) — hooks reach PiAdapterDriver.create (gate `hooks`)", () => {
   it.effect("the driver the server builds runs Loom's live hooks, not the passthrough", () =>
     Effect.gen(function* () {
       const loaded = yield* resumeThroughDriver(true);

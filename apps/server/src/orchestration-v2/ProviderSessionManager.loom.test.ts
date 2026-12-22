@@ -41,16 +41,16 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import type {
-  ProviderAdapterV2OpenSessionInput,
-  ProviderAdapterV2SessionRuntime,
-  ProviderAdapterV2,
+  ProviderAdapterOpenSessionInput,
+  ProviderAdapterSessionRuntime,
+  ProviderAdapter,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderEventIngestor from "./ProviderEventIngestor.ts";
@@ -108,14 +108,14 @@ const mcpRegistry = Layer.effect(
 
 /** An adapter that records every open-session input it receives, and each session's close. */
 const recordingAdapter = (
-  opens: Ref.Ref<ReadonlyArray<ProviderAdapterV2OpenSessionInput>>,
+  opens: Ref.Ref<ReadonlyArray<ProviderAdapterOpenSessionInput>>,
   closes: Ref.Ref<number>,
   instanceId: ProviderInstanceId,
 ) =>
   ({
     instanceId,
     driver,
-    getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+    getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
     openSession: (input) =>
       Effect.gen(function* () {
@@ -133,15 +133,15 @@ const recordingAdapter = (
             status: "ready",
             cwd: process.cwd(),
             model: null,
-            capabilities: CodexProviderCapabilitiesV2,
+            capabilities: CodexProviderCapabilities,
             createdAt: now,
             updatedAt: now,
             lastError: null,
           },
           events: Stream.never,
-        } as unknown as ProviderAdapterV2SessionRuntime;
+        } as unknown as ProviderAdapterSessionRuntime;
       }),
-  }) as ProviderAdapterV2["Service"];
+  }) as ProviderAdapter["Service"];
 
 /**
  * With `loomStore`, the opened thread is a child of another thread and the store is its sidecar.
@@ -157,7 +157,7 @@ const openWith = (
   } = { id: instanceId },
 ) =>
   Effect.gen(function* () {
-    const opens = yield* Ref.make<ReadonlyArray<ProviderAdapterV2OpenSessionInput>>([]);
+    const opens = yield* Ref.make<ReadonlyArray<ProviderAdapterOpenSessionInput>>([]);
     const closes = yield* Ref.make(0);
     const registry = ProviderAdapterRegistry.layerSingle(
       recordingAdapter(opens, closes, instance.id),

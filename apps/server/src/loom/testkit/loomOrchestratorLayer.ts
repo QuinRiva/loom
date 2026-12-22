@@ -36,13 +36,13 @@ import * as Stream from "effect/Stream";
 import * as CheckpointStore from "../../checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as McpSessionRegistryTestkit from "../../mcp/McpSessionRegistry.testkit.ts";
-import { CodexProviderCapabilitiesV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
-import type { ProviderAdapterV2 } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderAdapter } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { ProviderSessionManagerV2 } from "../../orchestration-v2/ProviderSessionManager.ts";
-import * as ProviderTurnStartServiceTestkit from "../../orchestration-v2/ProviderTurnStartService.testkit.ts";
+import * as ProviderTurnStartServiceTestkit from "../../../testkit/ProviderTurnStartFixtures.ts";
 import * as CommandReceiptStore from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as RuntimeLayer from "../../orchestration-v2/runtimeLayer.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
@@ -83,7 +83,7 @@ const CheckpointStoreTestLayer = CheckpointStore.layer.pipe(
 const orchestrationAdapter = {
   instanceId: testModelSelection.instanceId,
   driver: testDriver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   // An inert live session: tests that need upstream's real interrupt path open one; nothing runs.
   openSession: (input) =>
@@ -100,8 +100,8 @@ const orchestrationAdapter = {
         model: testModelSelection.model,
         // As pi's: no native resume, so upstream's 2-minute idle release leaves it be.
         capabilities: {
-          ...CodexProviderCapabilitiesV2,
-          turns: { ...CodexProviderCapabilitiesV2.turns, supportsNativeResume: false },
+          ...CodexProviderCapabilities,
+          turns: { ...CodexProviderCapabilities.turns, supportsNativeResume: false },
         },
         createdAt: now,
         updatedAt: now,
@@ -118,7 +118,7 @@ const orchestrationAdapter = {
       rollbackThread: () => Effect.die("inert Loom test session"),
       forkThread: () => Effect.die("inert Loom test session"),
     })),
-} satisfies ProviderAdapterV2["Service"];
+} satisfies ProviderAdapter["Service"];
 const providerInstance = {
   instanceId: testModelSelection.instanceId,
   driverKind: testDriver,

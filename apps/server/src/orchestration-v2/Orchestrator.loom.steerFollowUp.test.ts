@@ -25,13 +25,13 @@ import {
   controlMessage,
   wakeNotification,
 } from "../loom/orchestration/dispatcher/controlMessage.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import type {
-  ProviderAdapterV2Event,
-  ProviderAdapterV2,
-  ProviderAdapterV2TurnInput,
+  ProviderAdapterEvent,
+  ProviderAdapter,
+  ProviderAdapterTurnInput,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
@@ -45,11 +45,11 @@ it.effect("a steered control wake that misses its turn starts the next one, loom
   Effect.scoped(
     Effect.gen(function* () {
       const cwd = yield* checkpointWorkspace("loom-steer-follow-up");
-      const events = yield* Queue.unbounded<ProviderAdapterV2Event>();
-      const started: ProviderAdapterV2TurnInput[] = [];
+      const events = yield* Queue.unbounded<ProviderAdapterEvent>();
+      const started: ProviderAdapterTurnInput[] = [];
       const steered: string[] = [];
-      const capabilities = CodexProviderCapabilitiesV2;
-      const adapter: ProviderAdapterV2["Service"] = {
+      const capabilities = CodexProviderCapabilities;
+      const adapter: ProviderAdapter["Service"] = {
         instanceId,
         driver,
         getCapabilities: () => Effect.succeed(capabilities),
