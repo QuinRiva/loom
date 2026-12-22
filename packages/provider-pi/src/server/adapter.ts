@@ -2724,7 +2724,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             const delta = event["assistantMessageEvent"];
             const deltaType = recordString(delta, "type");
             const contentIndex = recordNumber(delta, "contentIndex") ?? 0;
-            // loom: a long call being written shows no new row between its start and its end; keep the stall check's heartbeat moving (#714)
+            // loom: a long call being written shows no new row between its start and its end; keep the stall check's heartbeat moving
             if (deltaType?.startsWith("toolcall_"))
               yield* loomHooks.toolCallWriting(turn.turnInput.threadId);
             if (deltaType === "text_start" || deltaType === "thinking_start") {

@@ -175,7 +175,7 @@ export async function loadMcpBridge(
     NodePath,
     Type: { Unsafe: (schema: unknown) => schema },
     fetch: fetchStub,
-    httpRequest, // loom: see httpRequest
+    NodeHttp: { request: httpRequest }, // loom: see httpRequest
     pi: {
       on: (name: string, handler: AgentStartHook) => handlers.set(name, handler),
       registerCommand: () => {},

@@ -160,6 +160,9 @@ function makeBenchmarkProviderInstance(provider: ServerProvider): ProviderInstan
       refresh: Effect.succeed(provider),
       streamChanges: Stream.empty,
       applyUsageLimits: Effect.fn("wireBench.ProviderInstance.applyUsageLimits")(() => Effect.void),
+      retractUsageLimits: Effect.fn("wireBench.ProviderInstance.retractUsageLimits")(
+        () => Effect.void,
+      ), // loom: usage-limit retraction
     },
     snapshotForCwd: Effect.fn("wireBench.ProviderInstance.snapshotForCwd")(() =>
       Effect.die("snapshotForCwd is not exercised by wire benchmarks"),

@@ -296,6 +296,18 @@ export const make = Effect.gen(function* () {
     });
   });
 
+  // loom: report the auto-pull policy in force, from the project's settings override, not the
+  // legacy projection column.
+  const loomAutoPull = (projectId: ProjectId) =>
+    serverSettings.getSettings.pipe(
+      Effect.mapError(
+        (cause) => new ProjectOperationError({ operation: "read-project", projectId, cause }),
+      ),
+      Effect.map(
+        (settings) => resolveProjectSettings(settings, projectId).settings.defaultAutoPull,
+      ),
+    );
+
   const hydrate = Effect.fn("ProjectService.hydrate")(function* (row: ProjectStore.ProjectRow) {
     if (row.deletedAt === null) {
       yield* syncFolders(row).pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope));
@@ -304,19 +316,7 @@ export const make = Effect.gen(function* () {
       row.deletedAt === null
         ? yield* projectEnrichment.getAvailable(row.workspaceRoot)
         : yield* projectEnrichment.peek(row.workspaceRoot);
-    // loom: report the auto-pull policy in force, from the project's settings override, not the
-    // legacy projection column.
-    const settings = yield* serverSettings.getSettings.pipe(
-      Effect.mapError(
-        (cause) =>
-          new ProjectOperationError({ operation: "read-project", projectId: row.projectId, cause }),
-      ),
-    );
-    return toProject(
-      row,
-      enrichment,
-      resolveProjectSettings(settings, row.projectId).settings.defaultAutoPull,
-    );
+    return toProject(row, enrichment, yield* loomAutoPull(row.projectId)); // loom:
   });
 
   const readRow = (projectId: ProjectId, options?: { readonly includeDeleted?: boolean }) =>
@@ -1060,8 +1060,11 @@ export const make = Effect.gen(function* () {
         (row) =>
           // A catalog lookup needs repository identities. Refreshing every project's folders
           // here competes with turn startup for the same filesystem workers.
-          projectEnrichment.getAvailable(row.workspaceRoot).pipe(
-            Effect.map((enrichment) => toProject(row, enrichment)),
+          Effect.zipWith(
+            projectEnrichment.getAvailable(row.workspaceRoot),
+            loomAutoPull(row.projectId), // loom: autoPull via project settings
+            (enrichment, autoPull) => toProject(row, enrichment, autoPull),
+          ).pipe(
             Effect.filterOrElse(
               (project) => project.repositoryIdentity !== null,
               (project) =>

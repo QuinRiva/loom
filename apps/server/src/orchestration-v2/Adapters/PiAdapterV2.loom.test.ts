@@ -68,7 +68,8 @@ import {
   LOOM_MCP_APP_STATUS_KEY,
 } from "@t3tools/provider-pi/server/loom";
 import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
-import { PiAdapterDriver, PiDriver } from "@t3tools/provider-pi/server";
+import { PiAdapterDriver } from "@t3tools/provider-pi/server";
+import { PiDriver } from "@t3tools/provider-pi/server/driver";
 import * as ProviderAdapterRegistry from "../ProviderAdapterRegistry.ts";
 import { makePiRpcConnection, type PiRpcRecord } from "@t3tools/provider-pi/server/rpc";
 import { buildPiRpcLaunch } from "@t3tools/provider-pi/server/mcpInjection";
@@ -540,6 +541,7 @@ describe("PiAdapterV2 (loom) — quota errors", () => {
       const command = limitRecoveryCommand(
         {
           id: THREAD_ID,
+          providerInstanceId: PI_INSTANCE_ID,
           status: "failed",
           lastErrorClass: summary.lastErrorClass,
           latestRunId: runId,
@@ -989,6 +991,7 @@ describe("PiAdapterV2 (loom) — author labels", () => {
       const command = limitRecoveryCommand(
         {
           id: THREAD_ID,
+          providerInstanceId: PI_INSTANCE_ID,
           status: "failed",
           lastErrorClass: "usage_limit",
           latestRunId: runId,

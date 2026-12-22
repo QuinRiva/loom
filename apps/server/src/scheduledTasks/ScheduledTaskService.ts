@@ -2178,7 +2178,7 @@ export const layer = Layer.effect(
 
     const saveTaskInTx = Effect.fnUntraced(function* (
       id: ScheduledTaskId,
-      input: ScheduledTaskUpsertWithAuthor, // loom: the prompt's author rides into the save (#691)
+      input: ScheduledTaskUpsertWithAuthor, // loom: the prompt's author rides into the save
       initial: ScheduledTask | null,
       origin: WebhookOrigin,
     ) {

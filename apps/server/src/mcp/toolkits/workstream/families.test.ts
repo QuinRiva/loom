@@ -8,6 +8,7 @@ import { AttachmentToolkit } from "../attachment/tools.ts";
 import { DeviceStandardToolkit } from "../device/tools.ts";
 import { EnvironmentToolkit } from "../environment/tools.ts";
 import { FeedbackToolkit } from "../feedback/tools.ts";
+import { HomeWidgetToolkit } from "../homeWidgets/tools.ts";
 import { IssuesToolkit } from "../issues/tools.ts";
 import { MessageToolkit } from "../message/tools.ts";
 import { OrchestratorToolkit } from "../orchestrator/tools.ts";
@@ -125,7 +126,7 @@ describe("Loom tool families", () => {
     expect(PULL_REQUESTS).toContain("mcp__t3-code__link_pull_request");
   });
 
-  it("withholds exactly upstream's orchestration-shaped toolkits, tool search, issues, feedback, theme, send_to_user, workflows and the PR toolkit beyond its base, and none of preview or device", () => {
+  it("withholds exactly upstream's orchestration-shaped toolkits, tool search, issues, feedback, theme, send_to_user, workflows, home widgets and the PR toolkit beyond its base, and none of preview or device", () => {
     const expected = [
       ...[
         OrchestratorToolkit,
@@ -140,6 +141,7 @@ describe("Loom tool families", () => {
         ThemeToolkit,
         MessageToolkit,
         WorkflowToolkit,
+        HomeWidgetToolkit,
       ].flatMap(namesOf),
       ...namesOf(PullRequestsToolkit).filter(
         (name) => !(PULL_REQUESTS as ReadonlyArray<string>).includes(name),

@@ -123,7 +123,9 @@ const layerFor = (state: State) => {
         IdAllocator.layer,
         layerNode,
         layerCheckpointStore,
-        Layer.mock(LoomStore.LoomStoreV2)({ getWorkstream: () => Effect.succeed(null) } as never), // loom:
+        Layer.succeed(LoomStore.LoomStoreV2, {
+          getWorkstream: () => Effect.succeed(null),
+        } as never), // loom: CheckpointService reads a thread's workstream (P3-17)
         WorkspaceFolders.layer.pipe(
           Layer.provide(Layer.mergeAll(layerProjects, layerTaskFolders, layerGit)),
         ),

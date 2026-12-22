@@ -7,7 +7,7 @@ import {
   type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import * as NodeCrypto from "node:crypto";
-import { request as httpRequest } from "node:http"; // loom: post(), see there
+import * as NodeHttp from "node:http"; // loom: post(), see there
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -263,7 +263,7 @@ function post(
   signal?: AbortSignal,
 ): Promise<{ status: number; header: (name: string) => string | undefined; text: string }> {
   return new Promise((resolve, reject) => {
-    const req = httpRequest(
+    const req = NodeHttp.request(
       endpoint,
       { method: "POST", headers, ...(signal === undefined ? {} : { signal }) },
       (res) => {
@@ -735,7 +735,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
             : isDeferred(name)
               ? "deferred"
               : "direct";
-        const loomSnippet = tool._meta?.["loom/promptSnippet"]; // loom:
+        const loomSnippet = tool._meta?.["loom/promptSnippet"]; // loom: Loom's tool prose reaches pi
         const loomGuidelines = tool._meta?.["loom/promptGuidelines"]; // loom:
         pi.registerTool({
           name: toolName,

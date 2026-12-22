@@ -105,9 +105,7 @@ const recordingAdapter = (opens: Ref.Ref<ReadonlyArray<ProviderAdapterOpenSessio
       }),
   }) as ProviderAdapter["Service"];
 
-const layerInstanceRegistry = (
-  opens: Ref.Ref<ReadonlyArray<ProviderAdapterOpenSessionInput>>,
-) => {
+const layerInstanceRegistry = (opens: Ref.Ref<ReadonlyArray<ProviderAdapterOpenSessionInput>>) => {
   const instance = {
     instanceId,
     driverKind: driver,

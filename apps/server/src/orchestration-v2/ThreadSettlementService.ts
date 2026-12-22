@@ -294,7 +294,7 @@ export function resolveAutoSettlementAt(input: {
   if (hasUnfinishedLink) {
     pullRequest = null;
   } else if (links.length > 0) {
-    pullRequest = latestOwnedPullRequest(thread, links) ?? input.pullRequest;
+    pullRequest = latestOwnedPullRequest(thread, links) ?? pullRequest; // loom: input's undefined is null here
   }
   if (!isAutoSettlementCandidate(thread, input.nowMs)) return null;
   // loom: a finished root settles at its outcome time once its PR is known not to be open
@@ -302,7 +302,7 @@ export function resolveAutoSettlementAt(input: {
   // rule settles it, inactivity included, so a PR left for the human to merge keeps the root
   // in active work until it merges or closes.
   if (input.loomFinishedRootAt != null) {
-    return input.pullRequest !== undefined && !hasOpenLink && pullRequest?.state !== "open"
+    return input.pullRequest !== undefined && !hasUnfinishedLink && pullRequest?.state !== "open"
       ? input.loomFinishedRootAt
       : null;
   }

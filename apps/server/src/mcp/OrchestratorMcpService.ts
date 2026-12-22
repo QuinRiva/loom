@@ -62,7 +62,6 @@ import {
   ProviderRequestKind,
   type RuntimeMode,
   type ScheduledTask,
-  type ScheduledTaskUpsertInput,
   scheduledTaskEffectiveSendMode,
   scheduledTaskThreadMode,
   type ServerProvider,

@@ -9760,7 +9760,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       const hasRenderMarker = sql`(item.payload_json LIKE '%htmlRender%'
         OR item.payload_json LIKE ${`%${MCP_APP_OUTPUT_KEY}%`}
         OR item.payload_json LIKE '%preview_recording_stop%'
-        OR item.payload_json LIKE '%"attachmentId"%')`; // loom: tool output images (#467)
+        OR item.payload_json LIKE '%"attachmentId"%')`; // loom: tool output images
       const itemInRuns = runOrdinalBetween("item.run_id", from, through);
       // A window that skips early runs is usually a few runs, so check the run first and
       // skip reading the other runs' large tool outputs. CASE keeps SQLite to that order.

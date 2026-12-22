@@ -77,6 +77,7 @@ const makeAcpInstance = (
       refresh: Effect.succeed(provider),
       streamChanges: Stream.empty,
       applyUsageLimits: () => Effect.void,
+      retractUsageLimits: () => Effect.void, // loom: usage-limit retraction
     },
     orchestrationAdapter: {
       instanceId: acpInstanceId,

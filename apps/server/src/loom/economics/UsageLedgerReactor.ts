@@ -32,7 +32,7 @@ const recordTurnUsage = Effect.fn("loom.usage-ledger.record")(function* (event: 
           FROM orchestration_v2_projection_provider_turns WHERE provider_turn_id = ${turn.id}`)[0]
           ?.costUsd
       : turn.tokenUsage.costUsd) ?? 0;
-  // loom: upstream's turnTokenUsage (#55788) is set on every pi turn, with no tokens when none were reported
+  // loom: upstream's turnTokenUsage is set on every pi turn, with no tokens when none were reported
   const usage =
     turn.turnTokenUsage?.usageStatus === "unavailable" ? undefined : turn.turnTokenUsage;
   if (usage === undefined && costUsd <= 0) return;

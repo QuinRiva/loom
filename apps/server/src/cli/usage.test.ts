@@ -107,6 +107,7 @@ const config: ServerConfig = {
   keybindings: [],
   issues: [],
   availableEditors: [],
+  remoteEditorSshHost: null, // loom: remote editor SSH host on ServerConfig
   observability: {
     logsDirectoryPath: "/tmp/logs",
     localTracingEnabled: false,

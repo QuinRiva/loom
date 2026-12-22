@@ -81,6 +81,7 @@ const layerFor = (input: {
           invalidateStatus: () => Effect.void,
         }),
         Layer.mock(PullRequestService.PullRequestService)({
+          pollsChecks: () => false,
           summary: () => Effect.die("no host lookup in these cases"),
           subscribeMerges: Effect.succeed(Stream.empty),
         }),
