@@ -251,7 +251,11 @@ describe("ProjectSetupScriptRunner (loom)", () => {
       const { state, closeIdle } = yield* runBreadcrumbScenario(0);
       expect(state).toMatchObject({ status: "ready", exitCode: 0 });
       // Upstream's idle-shell close runs even though no caller consumed `completion`.
-      expect(closeIdle).toHaveBeenCalledWith({ threadId: "thread-1", terminalId: "setup-setup" });
+      expect(closeIdle).toHaveBeenCalledWith({
+        threadId: "thread-1",
+        terminalId: "setup-setup",
+        expectedPid: 123,
+      });
     }),
   );
 

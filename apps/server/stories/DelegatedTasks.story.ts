@@ -11,7 +11,8 @@ describe("Spec: Delegated Completion Delivery", () => {
     providers: { codex: { prefersMessageReferences: true } },
   });
 
-  const taskReference = /^.*task_status .*"taskId":"node:delegated-task:[^"]+"}$/;
+  // loom: derived ids are digests (IdAllocator.ts deriveId)
+  const taskReference = /^.*task_status .*"taskId":"node:[0-9a-f]{32}"}$/;
 
   it.effect("waits for an unread child steer before waking the parent", () => {
     const parent = Thread.ref("steer-parent");

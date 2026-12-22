@@ -174,6 +174,7 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
           Effect.provide(
             Layer.mock(PullRequestService.PullRequestService)({
               pollsChecks: () => false,
+              withSharedProjectReads: (effect) => effect,
               detail: () => Effect.die("no host in this test"),
               activity: () => Effect.die("no host in this test"),
             }),

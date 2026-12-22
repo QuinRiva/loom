@@ -694,7 +694,8 @@ describe("Regressions: Steering & Stop Safety", () => {
       return story(
         Story.runningTurn(t, "first"),
         ...steer("update one", /update one$/),
-        ...steer("long update ".repeat(200), /t3_thread_read .*"itemId":"turn-item:message:/),
+        // loom: derived ids are digests (IdAllocator.ts deriveId)
+        ...steer("long update ".repeat(200), /t3_thread_read .*"itemId":"turn-item:[0-9a-f]{32}"/),
         Story.when(Thread.restart(t, "replacement")),
         Story.turnInterrupts(t),
         Story.turnStarts(

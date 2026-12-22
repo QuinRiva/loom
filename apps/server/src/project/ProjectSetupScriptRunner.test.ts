@@ -339,7 +339,8 @@ const makeHarness = Effect.fn(function* (options: {
           childCommand,
           processIds: hasRunningSubprocess ? [1234] : [],
         };
-      }).pipe(Effect.andThen(TestClock.adjust("1 second"))),
+        // loom: one steady snapshot cadence (5 ticks); Loom's no-viewer sweep latch shifts the tick phase
+      }).pipe(Effect.andThen(TestClock.adjust("5 seconds"))),
     ).pipe(Effect.asVoid);
   const emitClosed = () => realManager.close({ threadId, terminalId }).pipe(Effect.asVoid);
   return {

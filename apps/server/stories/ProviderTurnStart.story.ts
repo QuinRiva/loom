@@ -474,7 +474,8 @@ describe("Regressions: Provider turn startup", () => {
       // Codex keeps every user message verbatim across compactions, so the body must not be one.
       Story.turnStarts(
         thread,
-        /^(?![\s\S]*MARKER_UPDATE_BODY)[\s\S]*t3_thread_read .*"itemId":"turn-item:message:/,
+        // loom: derived ids are digests (IdAllocator.ts deriveId)
+        /^(?![\s\S]*MARKER_UPDATE_BODY)[\s\S]*t3_thread_read .*"itemId":"turn-item:[0-9a-f]{32}"/,
       ),
     );
   });

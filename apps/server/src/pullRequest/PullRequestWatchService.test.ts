@@ -164,6 +164,34 @@ const makeHarness = Effect.fn("makePullRequestWatchHarness")(function* (
         occurredAt: NOW,
         payload: seededThread,
       },
+      // loom: the Loom row the real engine reads before it lets a child watch (DL-305)
+      ...(options.workstream === undefined
+        ? []
+        : [
+            {
+              id: EventId.make(`event:seed-workstream:${thread.id}`),
+              type: "thread.workstream-created" as const,
+              threadId: thread.id,
+              occurredAt: NOW,
+              payload: {
+                parentThreadId: thread.lineage.parentThreadId,
+                rootThreadId: thread.lineage.rootThreadId,
+                projectId: thread.projectId,
+                goalId: null,
+                anchorTaskId: null,
+                role: options.workstream.role ?? null,
+                purpose: null,
+                graphKey: null,
+                kickoffBriefPath: null,
+                held: false,
+                blockedBy: [],
+                routes: [],
+                spawnGeneration: null,
+                forkFromThreadId: null,
+                continuesThreadId: null,
+              },
+            },
+          ]),
     ],
   });
 
