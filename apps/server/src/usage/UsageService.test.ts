@@ -2866,7 +2866,12 @@ describe("UsageService", () => {
           (sinceDay): UsageSummaryInput => ({ ...WINDOW, sinceDay: UsageDay.make(sinceDay) }),
         );
         const serviceLayer = (prefix: string) =>
-          layerService({ prefix, home, settings, ratesDocument: COPY_RATES });
+          layerService({
+            prefix,
+            home,
+            settings: withLoomPiOff(settings),
+            ratesDocument: COPY_RATES,
+          }); // loom: Pi off, as above
         const sequential = yield* Effect.gen(function* () {
           const service = yield* UsageService.make;
           return yield* Effect.forEach(windows, (input) => service.readSummary(input));
