@@ -486,7 +486,8 @@ describe("omitOlderSettledShells", () => {
         const { snapshot } = yield* loadSubscriberShellSnapshot({
           sql,
           listShellIndex: Effect.succeed(
-            all.map((thread) => ({
+            // loom: the index carries Loom's own coarse workstream, not the shell's
+            all.map(({ workstream: _workstream, ...thread }) => ({
               ...thread,
               pinnedAt: null,
               snoozedUntil: null,

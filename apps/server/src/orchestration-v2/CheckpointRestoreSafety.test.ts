@@ -28,6 +28,7 @@ import * as Path from "effect/Path";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
+import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom:
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
@@ -206,6 +207,10 @@ const makeRealGitRollbackLayer = (options: {
         NodeServices.layer,
         checkpointStoreLayer,
         workspaceFoldersTestLayer(),
+        // loom: CheckpointService reads a thread's workstream (P3-17)
+        Layer.succeed(LoomStore.LoomStoreV2, {
+          getWorkstream: () => Effect.succeed(null),
+        } as never),
       ),
     ),
     Layer.provide(NodeCrypto.layer),

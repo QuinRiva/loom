@@ -448,7 +448,7 @@ const layerStartupDependencies = (options: {
         serve: () => Effect.void,
       }),
     ),
-    LoomStore.layer, // loom: loomStartupRecovery reads the sidecar (DL-199)
+    LoomStore.layer.pipe(Layer.provide(layerCoreBase)), // loom: loomStartupRecovery reads the sidecar (DL-199)
     Layer.succeed(WorkstreamDispatcher, { runPass: Effect.void } as never), // loom: one dispatcher pass at boot (seam 20)
   );
 };

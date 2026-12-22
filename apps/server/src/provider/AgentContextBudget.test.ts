@@ -315,6 +315,7 @@ const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
   Layer.provide(
     loomToolkitServiceStubs().pipe(
       Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-agent-context-budget-" })),
+      Layer.provide(NodeServices.layer),
     ),
   ),
 );

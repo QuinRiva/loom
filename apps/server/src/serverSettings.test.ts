@@ -217,8 +217,18 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           { provider: kept, model: "sol" },
         ],
         providerModelPreferences: {
-          [removed]: { hiddenModels: ["openai/o3"], modelOrder: ["anthropic/claude-fable-5-2"] },
-          [kept]: { hiddenModels: ["astra"], modelOrder: [] },
+          [removed]: {
+            selectedModels: [],
+            showOnlySelectedModels: false,
+            hiddenModels: ["openai/o3"],
+            modelOrder: ["anthropic/claude-fable-5-2"],
+          }, // loom: Loom's model-picker fields
+          [kept]: {
+            selectedModels: [],
+            showOnlySelectedModels: false,
+            hiddenModels: ["astra"],
+            modelOrder: [],
+          }, // loom:
         },
         projectSettingsOverrides: {
           [projectId]: {
@@ -235,7 +245,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       assert.isUndefined(settings.providerInstances[removed]);
       assert.deepEqual(settings.favorites, [{ provider: kept, model: "sol" }]);
       assert.deepEqual(settings.providerModelPreferences, {
-        [kept]: { hiddenModels: ["astra"], modelOrder: [] },
+        [kept]: {
+          selectedModels: [],
+          showOnlySelectedModels: false,
+          hiddenModels: ["astra"],
+          modelOrder: [],
+        }, // loom:
       });
       assert.isUndefined(settings.projectSettingsOverrides[projectId]?.defaultModelSelection);
     }).pipe(Effect.provide(layerServerSettings())),

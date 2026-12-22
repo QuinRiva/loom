@@ -756,6 +756,7 @@ describe("pools", () => {
       environments: [],
       sourceLabel: null,
       redeem: null,
+      login: null, // loom: hub login
       limits: { checkedAt, windows },
     });
 
