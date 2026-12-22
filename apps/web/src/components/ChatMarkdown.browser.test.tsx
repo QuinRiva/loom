@@ -14,6 +14,7 @@ import { filesystemEnvironment } from "../state/filesystem";
 import { hostRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { setMarkdownTaskChecked } from "@t3tools/shared/markdownTaskEdits";
 import { __setMetadataFetcherForTests } from "./chat/usePathExistence"; // loom:
+import { SCANNED_PATH_LINK_CLASS_NAME } from "../loom/codePathDecorations"; // loom: prose path links
 import { HostImageUrlContext } from "./chat/hostImageUrl";
 import { markdownTree } from "../markdown/wordsHast";
 
@@ -596,6 +597,16 @@ function unverifiedChipTargets(): Disposable {
   return { [Symbol.dispose]: () => __setMetadataFetcherForTests(null) };
 }
 
+// loom: scanned prose paths and unanchored code paths chip only once the host finds the file.
+function foundChipTargets(isFound: (path: string) => boolean = () => true): Disposable {
+  __setMetadataFetcherForTests((_environmentId, paths) =>
+    Promise.resolve(
+      new Map(paths.filter(isFound).map((path) => [path, { kind: "file" as const }])),
+    ),
+  );
+  return { [Symbol.dispose]: () => __setMetadataFetcherForTests(null) };
+}
+
 function renderText(text: string, props: Partial<Parameters<typeof ChatMarkdown>[0]> = {}) {
   return render(<ChatMarkdown cwd="/tmp/project" text={text} {...props} />);
 }
@@ -943,6 +954,7 @@ describe("ChatMarkdown workspace file opens", () => {
     // Move the parent after mounting so memoized media rows must resolve the host root on click.
     threadWorktrees.set(parentThread.threadId, "/repo-parent");
     using openFile = vi.spyOn(useRightPanelStore.getState(), "openFile");
+    using _verify = unverifiedChipTargets(); // loom: a click re-verifies its target first
     await act(async () => screen.container.querySelector("a")!.click());
 
     await vi.waitFor(() => expect(openFile).toHaveBeenCalledOnce());
@@ -973,6 +985,7 @@ describe("ChatMarkdown workspace file opens", () => {
       threadRef,
       agentDirectories: () => [() => ["/child"]],
     });
+    using _verify = unverifiedChipTargets(); // loom: a click re-verifies its target first
     const opened = [];
     for (const link of screen.container.querySelectorAll("a")) {
       await act(async () => link.click());
@@ -1856,15 +1869,14 @@ describe("ChatMarkdown inline code paths of another OS", () => {
     }
   });
 
-  // Prose drive paths link as a Markdown link to them does, through a file URL.
-  const windowsUrlPath = windowsPath.replaceAll("\\", "/");
-
+  // loom: prose paths link in place (chatPathScan) once the host finds the file, so a Linux
+  // host, which finds no drive path, leaves `C:\…` as text.
   it.each([
-    { host: "host-linux", chips: [posixPath] },
-    { host: "host-windows", chips: [windowsUrlPath, posixPath] },
-    { host: "host-older", chips: [windowsUrlPath, posixPath] },
-  ])("links prose paths on $host: $chips", async ({ host, chips }) => {
+    { host: "host-linux", links: [posixPath] },
+    { host: "host-windows", links: [windowsPath, posixPath] },
+  ])("links prose paths on $host: $links", async ({ host, links }) => {
     setup();
+    using _found = foundChipTargets((path) => host === "host-windows" || !path.includes(":"));
     await using screen = await renderText(`See ${windowsPath} and ${posixPath}.`, {
       cwd: host === "host-windows" ? "C:/Users/alice/project" : "/home/alice/project",
       environmentId: EnvironmentId.make(host),
@@ -1872,15 +1884,12 @@ describe("ChatMarkdown inline code paths of another OS", () => {
     const { container } = screen;
     await vi.waitFor(() =>
       expect(
-        [...container.querySelectorAll(".chat-markdown-file-link")].map((chip) =>
-          chip.getAttribute("href"),
+        [...container.querySelectorAll(`a.${SCANNED_PATH_LINK_CLASS_NAME}`)].map(
+          (link) => link.textContent,
         ),
-      ).toEqual(chips),
+      ).toEqual(links),
     );
-    // An unlinked path still reads as written.
-    if (!chips.includes(windowsUrlPath)) {
-      expect(container.textContent).toContain(`See ${windowsPath} and`);
-    }
+    expect(container.textContent).toContain(`See ${windowsPath} and ${posixPath}.`);
   });
 
   it.each([
@@ -1890,6 +1899,7 @@ describe("ChatMarkdown inline code paths of another OS", () => {
     { host: "host-older", labels: ["app.ts · ci/src", "app.ts · project/src"] },
   ])("names chips on $host: $labels", async ({ host, labels }) => {
     setup();
+    using _found = foundChipTargets(); // loom
     await using screen = await renderText("See `C:\\ci\\src\\app.ts` and `src/app.ts`.", {
       cwd: host === "host-windows" ? "C:/Users/alice/project" : "/home/alice/project",
       environmentId: EnvironmentId.make(host),

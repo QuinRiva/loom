@@ -88,6 +88,9 @@ vi.mock("~/state/entities", () => ({
     state.thread === null
       ? null
       : { projectId: state.thread.projectId, worktreePath: state.thread.worktreePath },
+  useQuietThreadShell: () => state.thread, // loom: review follow reads the followed shell
+  useQuietThreadShellSelector: (_ref: unknown, select: (shell: typeof state.thread) => unknown) =>
+    select(state.thread), // loom: isolated children, per-child diffs
   useProject: () => state.project,
   useThreadCheckpointSummaries: () => state.checkpoints,
   useQuietThreadVisibleTurnItems: () => [],

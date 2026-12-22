@@ -46,22 +46,31 @@ const state = vi.hoisted(() => ({
 vi.mock(import("../../state/threads"), async () => {
   const { Atom: EffectAtom } = await import("effect/reactivity");
   const byEnvironment = new Map<string, Atom.Atom<unknown>>();
+  const shellAtom = (ref: { environmentId: string }) => {
+    let atom = byEnvironment.get(ref.environmentId);
+    if (atom === undefined) {
+      atom = EffectAtom.make(() =>
+        ref.environmentId === "remote"
+          ? state.remote
+          : ref.environmentId === "saved-vm"
+            ? state.cached
+            : null,
+      );
+      byEnvironment.set(ref.environmentId, atom);
+    }
+    return atom;
+  };
+  // loom: ThreadMention reads the live shell and its environment's index
+  const indexAtom = (environmentId: string) =>
+    EffectAtom.make((get) => {
+      const shell = get(shellAtom({ environmentId })) as { readonly id: string } | null;
+      return new Map(shell === null ? [] : [[shell.id, shell]]);
+    });
   return {
     environmentThreadShells: {
-      quietThreadShellAtom: (ref: { environmentId: string }) => {
-        let atom = byEnvironment.get(ref.environmentId);
-        if (atom === undefined) {
-          atom = EffectAtom.make(() =>
-            ref.environmentId === "remote"
-              ? state.remote
-              : ref.environmentId === "saved-vm"
-                ? state.cached
-                : null,
-          );
-          byEnvironment.set(ref.environmentId, atom);
-        }
-        return atom;
-      },
+      quietThreadShellAtom: shellAtom,
+      threadShellAtom: shellAtom, // loom
+      environmentThreadIndexAtom: indexAtom, // loom
     } as never,
   };
 });
@@ -346,6 +355,7 @@ it("skips re-renders on unrelated environment changes while tracking its target 
     id: ThreadId.make("there"),
     title: "Saved thread",
     projectId: ProjectId.make("essay-project"),
+    source: {}, // loom: ThreadMention reads the shell's workstream role
     lineage: {
       rootThreadId: ThreadId.make("there"),
       parentThreadId: null,
@@ -427,7 +437,10 @@ it("skips re-renders on unrelated environment changes while tracking its target 
       ]),
     );
   });
-  await expect.element(screen.getByRole("link", { name: "Thread, Saved thread" })).toBeVisible();
+  // loom: a held shell reads as Loom's status-led mention, not upstream's chip
+  await expect
+    .element(screen.getByRole("link", { name: "Saved thread", exact: true }))
+    .toBeVisible();
   expect(renders).toBeGreaterThan(0);
 });
 
