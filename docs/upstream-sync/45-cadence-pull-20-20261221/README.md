@@ -8,7 +8,7 @@ manager_sessions:
 
 # 45: Cadence pull 20 (base `349fb6fb16` → upstream `main` `a2c6aa2394`, 2026-12-21)
 
-**Status: S4's first pass done (22 Dec) on `e03ae499af7`: no code changed; 33 of 47 journeys pass and F8 ran, 5 are half-run and 7 named for pass 2, I1 is not reachable on a dev instance (`s4-record.md`, DL-4305 to DL-4310). Run, not read: "Suggest next prompt" shows nothing for pi yet still runs a second pi per typed turn, so Carl's switch-off stands (follow-ups row 60); Escape in the empty message box now stops a turn. Next: S4's second pass. Later sessions replace this line with their state.**
+**Status: S4's second pass done (22 Dec) on `3e037d813d4`; `origin/main` unmoved, so no catch-up to check. No code changed. Nothing run in either pass shows a Loom behaviour lost; the right panels, F9's warm cache, H1's queued scheduled task and the pasted-key flow ran clean, and sidebar search's extra rows are Loom's semantic hits, unchanged (`s4-record.md`, DL-4311 to DL-4315). Not run before the ship: the phone list (follow-ups row 1) and about twenty journeys (row 61), both for the post-deploy session. Next: the final catch-up and `main` check, then the shipper on Carl's word. Later sessions replace this line with their state.**
 
 
 This is the runbook for pull 20, in pull 19's shape (doc 44): the merge is

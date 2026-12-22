@@ -111,3 +111,5 @@ First pass, 22 Dec, on `e03ae499af7`, a seeded dev instance with the cockpit's `
 - **Pi:** role, skills, withheld tools and a 5 min 50 s tool call all run as on `origin/main` (DL-4308).
 - **Copied database:** a migrate-dev-db slice of the live file booted on the merged build refused Git index refreshes and checkpoint preparation in Carl's `/home/Carl/loom` and left nothing there (DL-4310).
 - Nothing else run changes what `deploy.md` says.
+
+Second pass, 22 Dec, on `3e037d813d4` (`s4-record.md`, DL-4311 to DL-4315): nothing run changes what `deploy.md` says. Run: a pi root keeps its warm cache over 35 idle minutes; a scheduled task bound to a busy pi thread queues behind the turn; sidebar search's extra rows are Loom's semantic hits, unchanged by the merge. The phone checks and the journeys S4 did not reach are follow-ups rows 1 and 61, for after the deploy.

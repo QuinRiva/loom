@@ -155,9 +155,9 @@ Each line names the one session that ticks it and what "done" means. A session a
 
 ### S4, pass 2
 
-- [ ] **catch-up-spot** · S4 pass 2: the journeys whose files the catch-up merge touched rerun on the caught-up tree, named in `s4-record.md` ("none" if it brought nothing) ·
-- [ ] **live-2** · S4 pass 2: pass 1's leftovers and pass 2's 27 journeys run; every §9 journey has a result or a named owner; `s4-record.md` complete with ship-ready or the list of what is not ·
-- [ ] **emulator** · S4 pass 2: `ls /dev/kvm` (22 Dec: no such file); if it exists, phone checks 3 to 16 and 18 to 21 run on `loom-fold-16` after `vp run mobile:install android`; if not, a `follow-ups.md` row hands the phone list to the post-deploy session ·
+- [x] **catch-up-spot** · S4 pass 2: the journeys whose files the catch-up merge touched rerun on the caught-up tree, named in `s4-record.md` ("none" if it brought nothing) · Result: none: `origin/main` still `afeeac241a2` at pass 2's start, so the catch-up merge brought nothing (S4 pass 2).
+- [x] **live-2** · S4 pass 2: pass 1's leftovers and pass 2's 27 journeys run; every §9 journey has a result or a named owner; `s4-record.md` complete with ship-ready or the list of what is not · Result: pass 1's leftovers run but C5 (harness), A2, I1 and I2's second half; of pass 2's 27, eight pass, four half, K5 not reachable as written, B9 and D14 not completed (harness), the rest not run; every unrun journey is follow-ups row 61 (post-deploy session), so `s4-record.md` lists what is not run rather than "ship-ready" (DL-4315). Nothing run failed.
+- [x] **emulator** · S4 pass 2: `ls /dev/kvm` (22 Dec: no such file); if it exists, phone checks 3 to 16 and 18 to 21 run on `loom-fold-16` after `vp run mobile:install android`; if not, a `follow-ups.md` row hands the phone list to the post-deploy session · Result: `/dev/kvm` absent on 22 Dec in pass 2; the phone list stays follow-ups row 1, with check 13 named as the proof of DL-4238.
 
 ### Final catch-up
 

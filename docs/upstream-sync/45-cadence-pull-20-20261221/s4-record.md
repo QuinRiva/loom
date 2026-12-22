@@ -78,3 +78,60 @@ Start with C1, C3, C5 to C7, C8's `.mdx` half, C10's switch, C11, C12, B3's peek
 - pi sessions of a dev instance land in the host's own `~/.pi/agent/sessions/` (pi's default agent directory), as before.
 - A context delta rendered as "+-774" after a turn that shrank context.
 - The tab froze for about 45 s once while a `bench-stream` Replay streamed in another thread (a stress scenario).
+
+## S4 record: second pass (2026-12-22, 18:03 to 18:54 AEDT)
+
+Thread `thread:mcp:538a6b2b-e192-43b6-82cd-ec4dd3560bff:workstream-scaffold:12f52f40-a729-44a6-a301-5c38f9727395:2`, on `3e037d813d4`. `git fetch origin` at the start: `origin/main` still `afeeac241a2` (equal to `git ls-remote`), so the catch-up merge brought nothing and there was nothing to spot-check. Same seeded home (`.t3/s4/`), same `run-dev.sh`, a fresh default-profile tab. Decision rows DL-4311 to DL-4315. **No code changed.** Running notes: `.artifacts/pull20-s4/notes-pass2.md`. Money: 4 Haiku 5.5 (pooled) turns of our own (F9 ×2, the docs writer, the H1 fire) plus two queued `sleep` turns in "Weekend Python projects"; Replay for every other turn.
+
+### Lead: what Carl should hear before he ships
+
+| # | What | Run or read | What it means for Carl |
+| --- | --- | --- | --- |
+| 1 | Nothing run in pass 2 shows a Loom behaviour lost in the merge | Run | The right panels (Diff follow, author card with and without authors, interval diff, change keys, narrow header, width switch, MDX images, copied paths, file links) all behave as on `origin/main` |
+| 2 | **Sidebar search's extra rows are Loom's own semantic hits, unchanged by the merge** (D6, DL-4311) | Read, and run to identify the rows | Under the real hits, rows with no excerpt are the embedder's nearest roots, fused into the results by Loom's `ThreadSearch.loom.ts` ("a root only the semantic side found"). That file, `ThreadEmbedder.loom.ts` and the client's `searchThreadList` are byte-identical to `origin/main`. On the dev home only 9 threads are embedded, so the top 50 nearest is every thread; on the cockpit they are nearer to the query |
+| 3 | A pi root keeps its warm cache after 35 idle minutes (F9, DL-4313) | Run | Same pi process at 35 min 13 s, cache read 45,149 tokens on the next turn |
+| 4 | A scheduled task bound to a pi thread queues behind a running turn (H1, DL-4314) | Run | Row read "Queued", fired the moment the turn ended, with Loom's author label and no `[T3 Code: …]` line |
+| 5 | The runbook's pasted-key example is not a key (B7, DL-4312) | Run | `sk-test-000000000000` is plain text by design (only real key shapes are caught); a realistic fake was caught, secured to a mode-600 file, and "Paste as is" put it back |
+
+### Journeys
+
+| Journey | Result | Evidence and notes |
+| --- | --- | --- |
+| C1 review follow | **Pass** | Fresh page, seed root's Diff, `src/lexer.ts` line 1, author card (Lexer with review gate, `8f6cbca`), Open thread: the child opens with "Back to review" and "The diff from "Deliver the workstream fixture", as you left it there". The Turn submenu lists the reviewing root's 12 turns and Turn 12 shows the root's file, as pull 19's C1 (there the child reviewed). Back to review: no label, no Back button |
+| C3 since your message | **Pass** | The entry appears only after a message typed in the web composer (CLI-sent messages are not human). Selected it, hid the panel, changed `src/parser.ts` during a Replay turn, showed the panel: "Since your message · 6:25 PM" with only `src/parser.ts`. Changes, panel closed and opened: still Changes |
+| C4 hidden authors | **Pass** | Hide authors (header loses "Written by"); a plain gutter click opens nothing, as on `origin/main` (no `onLineSelectionEnd` without the card); the line's gutter "+" opens upstream's "Add a comment…" box with Cancel, Quote, Comment; Quote adds "Review comment, lexer.ts L1" |
+| C5 quote outside the diff | **Not observed (harness)** | The out-of-workspace README opened from its chat link with a source view; the Quote toolbar reads pierre's editor selection, which neither a triple-click nor Shift+Arrow from the harness set |
+| C6 change keys | **Pass** | `src/long.ts` (two changes), whole-file view, focus on the change surface: `]` scrolled 0 → 4134, `[` back to 0, composer empty. Clicking code text in a writable view places an edit caret, and then `[` types into the file (C16's editor, by design) |
+| C7 base directory | **Pass** | `docs/s4/notes.md` shows its `img/dot.png`; the `.mdx` image resolves to `<worktree>/docs/s4/img/dot.png` (200, 48 px) |
+| C8 `.mdx` half | **Pass** | `plan.mdx` active, Ctrl+Shift+C copied `docs/s4/plan.mdx` |
+| C10 Appearance switch | **Pass** | Off: root 362 px, another thread 539 px. On: both 539; resizing one to 480 moved the other. Off again |
+| C11 chat file chips | **Pass** | Bare prose path, code-block path and an absolute path outside the workspace each a link with the resolved absolute path; the prose one opened the file |
+| C12 narrow header | **Pass** | Panel at 362 px: "vs" one line (13 × 16 px), base picker on top and opens, toolbar scrolls (188/163) |
+| A2 long turn | **Owner: post-deploy** | Follow-ups row 61 |
+| B3 peek half | **Pass** | A `QuestionForm` ref chip in `plan.mdx`; with a Replay turn running, the peek opened and Escape closed it; Stop still shown, turn ran on |
+| I2 no-reload half | **Owner: post-deploy** | Follow-ups row 61 |
+| I1 exhaustion mark | **Owner: post-deploy** | Follow-ups row 61 |
+| D6 tail | **Unchanged by the merge** | Lead row 2 (DL-4311) |
+| H1 scheduled task | **Pass** | Lead row 4: Delivery "Queue"; fire at 07:11:00Z queued behind two `sleep` turns, ran at 07:13:16Z; prompt capture "[Scheduled-task prompt (task …), written earlier by the human]"; an edited interval task kept an empty Gate script and its `next_run_at`; both tasks gone |
+| F9 idle release | **Pass** | Lead row 3 |
+| D10 recent searches | **Pass** | Focused empty box lists the search and "Clear search history"; click and Enter fill the box; Clear empties it |
+| D11 Woke | **Pass** | "Woke" in blue (`text-info-foreground`) with a filled alarm icon; the row's snooze menu opens with "Dismiss Woke notification", which clears it. On hover the status slot becomes Settle, so a mouse click "on the label" settles the thread (that happened once here) |
+| D12 palette project chip | **Pass** | "server" typed: the Seed Fixture Project chip removed the server project's threads |
+| B6 `/` menu | **Half** | `/secret`, `/side`, `/btw`, `/fork`, `/clear`, `/handoff`, `/retro` listed; "absent while working" not run (row 61) |
+| B7 pasted key | **Pass** | Lead row 5 |
+| B8 selection actions | **Pass** | A pi reply: Cite, Ask in side chat; a plan passage: Comment, Query |
+| B9 promotion, D14 project order | **Not completed (harness)** | The Query box opened ("Ask this thread's fork") but its submit never reached the server in the harness, with no error shown; row 61 |
+| C13 Files tree | **Pass** | "Changed only · 6" with A/M marks; right-click: Open in new tab, Download, Copy path, Copy mention, Add to chat; the new tab is kept (upright, not the italic preview) |
+| C16 inline edit | **Half** | A key typed in the new side landed in the file on disk at once; comments moving with their lines not run (row 61) |
+| K5 Loom server setting | **Not reachable as written** | No web control edits the workstream model presets (`apps/web/src` has none); the patch round-trip rests on S3's suites |
+| L2 pi model picker | **Half** | Only pi's catalogue; Fable 5.2 offers Standard (selected) and Fast, Sonnet 5.6 offers neither; Mythos 5.2 is not in this dev home's catalogue; the cleared-default half not run (row 61) |
+| A3, A4, C14, C15, C17, C18, D13, D15, H2, I4, K4, K6, L3 | **Owner: post-deploy** | Not run for time. Follow-ups row 61 |
+| Phone list | **Owner: post-deploy** | `/dev/kvm` still absent; follow-ups row 1, check 13 named |
+
+### Fixes
+
+None. Nothing run failed in a Loom file.
+
+### Left on the dev home, then deleted
+
+"Replay: bench-stream" settled by a mis-click, a docs-writer worktree with test files, a stray review chip in the seed root's composer, one secured fake key: all deleted with `.t3/s4/` at the end.
