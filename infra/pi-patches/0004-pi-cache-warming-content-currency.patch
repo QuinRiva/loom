@@ -1,6 +1,6 @@
 --- a/dist/core/sdk.js
 +++ b/dist/core/sdk.js
-@@ -32,6 +32,17 @@
+@@ -33,6 +33,17 @@
      return getAgentDir();
  }
  /**
@@ -18,7 +18,7 @@
   * Create an AgentSession with the specified options.
   *
   * @example
-@@ -218,7 +229,7 @@
+@@ -210,7 +221,7 @@
              return (currentModel.provider === requestModel.provider &&
                  currentModel.id === requestModel.id &&
                  messages.length <= currentMessages.length &&
