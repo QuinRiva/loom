@@ -3102,7 +3102,6 @@ export default function ChatView(props: ChatViewProps) {
       <ArchivedThreadStatusLine
         threadRef={activeThreadRef}
         archivedAt={archivedAt}
-        clockMinute={nowMinute}
         disabled={!canOperateThread}
       />
     ) : (

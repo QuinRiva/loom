@@ -90,7 +90,9 @@ import {
   useThreadWorkspace,
   useQuietThreadVisibleTurnItems,
   useQuietThreadProjection,
+  useQuietThreadShellSelector, // loom: isolated children, per-child diffs
 } from "../state/entities";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell"; // loom: per-child diffs
 import { LoomScopeMenuEntries } from "../loom/review/LoomScopeMenuEntries"; // loom: change review
 import { LoomOpenWholeFileButton } from "../loom/review/FileChangeView"; // loom: change review
 import { useLoomReviewSelection } from "../loom/review/useLoomReviewSelection"; // loom: change review
@@ -261,6 +263,12 @@ const DiffFileHeaderSuffix = memo(function DiffFileHeaderSuffix({
   );
 });
 
+// loom: the two shell fields Loom reads, selected narrowly as upstream's workspace read is.
+const selectLoomIsolatedBranch = (shell: EnvironmentThreadShell | null) =>
+  shell?.source.workstream?.isolation != null ? shell.branch : null;
+const selectLoomSubagentTitle = (shell: EnvironmentThreadShell | null) =>
+  shell?.lineage.relationshipToParent === "subagent" ? shell.title : null;
+
 function useRetainedScopedValue<T>(
   scopeKey: string | null,
   value: T | null,
@@ -338,6 +346,8 @@ export default function DiffPanel({
   const threadRef = loomFollow.threadRef; // loom: upstream's reads below follow the review
   const activeThreadId = threadRef?.threadId ?? null;
   const serverThreadWorkspace = useThreadWorkspace(threadRef);
+  const loomIsolatedBranch = useQuietThreadShellSelector(threadRef, selectLoomIsolatedBranch); // loom: isolated children
+  const loomSubagentTitle = useQuietThreadShellSelector(threadRef, selectLoomSubagentTitle); // loom: per-child diffs
   // A new thread has no server thread yet; its draft names the checkout to diff.
   const draftThread = useComposerDraftStore((store) =>
     threadRef === null && typeof composerDraftTarget === "string"
@@ -399,10 +409,7 @@ export default function DiffPanel({
   );
   const threadFolderIsRepo = gitStatusData?.isRepo ?? true;
   // loom: isolated children — a finished child's own checkout is removed once safe; its branch stays.
-  const removedCheckoutBranch =
-    serverThread?.source.workstream?.isolation != null && gitStatusData?.isRepo === false
-      ? serverThread.branch
-      : null;
+  const removedCheckoutBranch = gitStatusData?.isRepo === false ? loomIsolatedBranch : null;
   // The checkout the Git scopes read: the thread's folder, or a repository the thread changed.
   // A plain folder has no history of its own, so it starts on the latest one changed.
   const repositoryStructure = useQuietThreadProjection(
@@ -1057,8 +1064,8 @@ export default function DiffPanel({
     intervalPatch: loomReview?.source?.diff ?? null,
     // loom: per-child diffs — a workstream child's panel starts on its own lines
     own:
-      threadRef && serverThread?.lineage.relationshipToParent === "subagent"
-        ? { threadId: threadRef.threadId, title: serverThread.title }
+      threadRef && loomSubagentTitle !== null
+        ? { threadId: threadRef.threadId, title: loomSubagentTitle }
         : null,
   });
   const repeatedStatPaths = new Set<string>();

@@ -4,6 +4,7 @@ import { useMessages } from "gt-react";
 import { useState } from "react";
 
 import { ThreadStatusLine } from "../components/chat/ThreadStatusLine";
+import { useNowMinute } from "../hooks/useNowMinute";
 import { useThreadActions } from "../hooks/useThreadActions";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 
@@ -14,17 +15,18 @@ import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 export function ArchivedThreadStatusLine(props: {
   readonly threadRef: ScopedThreadRef;
   readonly archivedAt: string;
-  readonly clockMinute: string;
   readonly disabled: boolean;
 }) {
   const { unarchiveThread } = useThreadActions();
   const messages = useMessages();
+  // Owns its clock, as upstream's status lines do, so ChatView does not re-render each minute.
+  const nowMinute = useNowMinute();
   const [isUnarchiving, setIsUnarchiving] = useState(false);
   return (
     <ThreadStatusLine
       icon={<ArchiveIcon />}
       label={`Archived ${formatRelativeTimeLabel(props.archivedAt, messages)}`}
-      clockMinute={props.clockMinute}
+      clockMinute={nowMinute}
       actionLabel={isUnarchiving ? "Unarchiving..." : "Unarchive"}
       actionDisabled={props.disabled || isUnarchiving}
       onAction={() => {

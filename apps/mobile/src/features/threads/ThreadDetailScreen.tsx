@@ -523,6 +523,14 @@ function ThreadTimelineFeed(
     pendingAcknowledgments,
     pendingCreation.length > 0 ? pendingCreationMessage : null,
   );
+  // loom: workstream view — "Show where it was dispatched" opens this thread at the spawn. It
+  // lives here because only this sibling holds the thread's built feed.
+  useDispatchJump(
+    threadKey,
+    feed,
+    feedProps.historyControls,
+    feedProps.contentPresentation.kind === "ready",
+  );
   return <ThreadFeed {...feedProps} feed={feed} />;
 }
 
@@ -1097,13 +1105,6 @@ function ThreadDetailBody(
   const selectedThreadFeed = props.selectedThreadFeed;
   const quietVisibleTurnItems = useQuietVisibleTurnItems(
     selectedThreadFeed === undefined ? props.selectedThreadDetailRef : null,
-  );
-  // loom: workstream view — "Show where it was dispatched" opens this thread at the spawn.
-  useDispatchJump(
-    selectedThreadKey,
-    selectedThreadFeed,
-    props.historyControls,
-    contentPresentationKind === "ready",
   );
   // A palette message result opens the thread at that message: earlier
   // history loads until the message is in the feed, which then scrolls to it.

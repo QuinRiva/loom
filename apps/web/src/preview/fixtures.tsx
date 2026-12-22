@@ -1901,13 +1901,8 @@ export const PREVIEW_GROUPS: ReadonlyArray<PreviewGroup> = [
               text={SKILL_TOKEN_MARKDOWN}
               cwd={undefined}
               skills={[
-                { name: "probe", displayName: "Probe", path: "/skills/probe", enabled: true },
-                {
-                  name: "librarian",
-                  displayName: "Librarian",
-                  path: "/skills/librarian",
-                  enabled: true,
-                },
+                { name: "probe", displayName: "Probe", path: "/skills/probe" },
+                { name: "librarian", displayName: "Librarian", path: "/skills/librarian" },
               ]}
             />
           </TimelineLayoutFrame>

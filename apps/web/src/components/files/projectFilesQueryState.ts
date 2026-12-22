@@ -344,13 +344,14 @@ export function useProjectAbsoluteFileQuery(
   absolutePath: string | null,
   maxBytes?: number,
 ): ProjectQueryState<ProjectReadFileResult> {
+  const resolve = useMessages(); // loom: the global `m` is gone upstream
   const atom = getProjectAbsoluteFileQueryAtom(environmentId, absolutePath, maxBytes);
   const result = useAtomValue(atom);
   const refreshAtom = useAtomRefresh(atom);
   const refresh = () => refreshAtom();
   return {
     data: Option.getOrNull(AsyncResult.value(result)),
-    error: errorMessage(failureCause(result), m),
+    error: errorMessage(failureCause(result), resolve),
     isPending: result.waiting,
     refresh,
   };
@@ -365,13 +366,14 @@ export function useProjectAbsoluteDirectoryQuery(
   environmentId: EnvironmentId,
   absolutePath: string | null,
 ): ProjectQueryState<ProjectListAbsoluteDirectoryResult> {
+  const resolve = useMessages(); // loom: the global `m` is gone upstream
   const atom = getProjectAbsoluteDirectoryQueryAtom(environmentId, absolutePath);
   const result = useAtomValue(atom);
   const refreshAtom = useAtomRefresh(atom);
   const refresh = () => refreshAtom();
   return {
     data: Option.getOrNull(AsyncResult.value(result)),
-    error: errorMessage(failureCause(result), m),
+    error: errorMessage(failureCause(result), resolve),
     isPending: result.waiting,
     refresh,
   };
