@@ -135,3 +135,40 @@ None. Nothing run failed in a Loom file.
 ### Left on the dev home, then deleted
 
 "Replay: bench-stream" settled by a mis-click, a docs-writer worktree with test files, a stray review chip in the seed root's composer, one secured fake key: all deleted with `.t3/s4/` at the end.
+
+## S4 record: third pass (2026-12-22, 18:58 to 19:46 AEDT)
+
+Thread `thread:mcp:538a6b2b-e192-43b6-82cd-ec4dd3560bff:workstream-spawn:cbc023fe-a9c2-479f-bdbc-f7d020073b4a`, on `932af396a3e` (`origin/main` still `afeeac241a2`). Follow-ups row 61's list, on a fresh seeded home (`.t3/s4/`, same `run-dev.sh`, settings with Haiku everywhere), an incognito tab. Decision rows DL-4316 to DL-4322. **No code changed.** Running notes: `.artifacts/pull20-s4/notes-pass3.md`. Money: 31 metered turns, $4.44, most of it one Sonnet 5.5 turn of 13 large tool calls built for A2; the rest Haiku 5.5.
+
+### Lead: what Carl should hear before he ships
+
+| # | What | Run or read | What it means for Carl |
+| --- | --- | --- | --- |
+| 1 | Nothing run in pass 3 shows a Loom behaviour lost in the merge | Run | Query and promotion, the project order with queries, restore in an isolated child, the server's move refusals, the missing-folder warning and Quote in source views all behave as designed |
+| 2 | The three "harness" journeys were the harness (DL-4316, DL-4317) | Run | Query's submit reaches the server from the keyboard; Quote works once a real selection exists. Pass 2's Query miss is most likely the card's Query button sitting at the bottom edge of an 800 px tab when the block is near the panel's foot |
+| 3 | `/fork` while a turn runs: hidden only once the running turn has replied (DL-4319) | Run | Upstream's rule. Before the turn's first reply, `/fork` is still offered and forks the previous reply |
+| 4 | "Suggest next prompt" did show a suggestion for pi this time (DL-4321) | Run (seen) | Pass 1 saw none. His ruling to switch it off before deploying stands |
+| 5 | Restore files refuses in the seeded project, by the seed's layout (DL-4318) | Run and read | Dev-only: the seed's project folder holds its own worktrees. Not on the cockpit |
+
+### Journeys
+
+| Journey | Result | Evidence and notes |
+| --- | --- | --- |
+| A2 long turn | **In part** | DL-4320: no gap reachable on a dev instance (finished turns fold; a gap needs over 150 work items in the newest turn); the jump unfolded the turn and tool group with the spawn row on screen. Gap case: follow-ups row 61 |
+| A3 restore in an isolated child | **Pass** | DL-4318: project outside the worktrees folder; "Revert files too" ran, files left the working tree, no refusal |
+| B6 second half | **Pass** | DL-4319: `/fork` gone once the running turn replied; still offered before it |
+| B9 promotion receipt | **Pass** | DL-4316: keyboard submit; Promote to author; author's chip; "Promoted from Query: plan.mdx" opens the query thread |
+| C5 Quote outside the diff | **Pass** | DL-4317: script-set selection, real Quote click; `.mdx` source and an out-of-workspace report each give a chip |
+| C14 details card and branch | **Pass** | Worktree thread: no Git actions, Changes shown; `git switch -c` in a shell and the card read the new branch |
+| D13 missing folder | **Pass** | A worktree thread's folder is recreated on its next turn, so the seed root (folder = project folder): folder moved, turn failed without a model call, "Workspace folder missing" offers Choose folder and Check again, no "Continue without project". Folder restored |
+| D14 project order | **Pass** | DL-4316: order A3 > Seed held through a query, live and after reload |
+| D15 server's move refusals | **Pass** | The real Move dialog of a plain thread with its request's thread id swapped in the outgoing WebSocket frame: the root gets "This thread has sub-threads, which cannot move with it.", a side chat "Side chats cannot change projects." |
+| I2 second half | **Pass** | Picker open through a pi turn, with a WebSocket hook: no `vcs.*` or branch request after the turn ended; no `refs/t3/*` listed |
+| K6 goal title before the stream | **Pass (fallback)** | Goal renamed, server stopped by its captured process group and restarted, cold reloads polled every 250 ms: the old title appears nowhere; this sidebar shows only the badge, and the tab cannot be throttled from the harness |
+| L2 cleared default | **Pass (draft)** | Default model removed from settings: a new thread in a project without an override opens on "Opus 5.5 (pooled)". Not sent |
+| A4, C15, C16 comment half, C17, C18, H2, I4, K4 `/handoff`, L3 | **Not run** | Context ran short; follow-ups row 61 |
+| I1 | **Owner: post-deploy** | Follow-ups row 62 |
+
+### Left behind
+
+Nothing running: the dev server stopped by its process group, no process with a cwd in the home, ports 13970 and 8699 free, the preview tab closed, `.t3/s4/` deleted.

@@ -159,6 +159,10 @@ Each line names the one session that ticks it and what "done" means. A session a
 - [x] **live-2** · S4 pass 2: pass 1's leftovers and pass 2's 27 journeys run; every §9 journey has a result or a named owner; `s4-record.md` complete with ship-ready or the list of what is not · Result: pass 1's leftovers run but C5 (harness), A2, I1 and I2's second half; of pass 2's 27, eight pass, four half, K5 not reachable as written, B9 and D14 not completed (harness), the rest not run; every unrun journey is follow-ups row 61 (post-deploy session), so `s4-record.md` lists what is not run rather than "ship-ready" (DL-4315). Nothing run failed.
 - [x] **emulator** · S4 pass 2: `ls /dev/kvm` (22 Dec: no such file); if it exists, phone checks 3 to 16 and 18 to 21 run on `loom-fold-16` after `vp run mobile:install android`; if not, a `follow-ups.md` row hands the phone list to the post-deploy session · Result: `/dev/kvm` absent on 22 Dec in pass 2; the phone list stays follow-ups row 1, with check 13 named as the proof of DL-4238.
 
+### S4, pass 3
+
+- [x] **live-3** · S4 pass 3: follow-ups row 61's list run, the three harness-stopped journeys (B9, D14, C5) given a second route, row 61 rewritten to what is still unrun · Result: A3, B6's second half, B9, C5, C14, D13, D14, D15, I2's second half, K6 (fallback) and L2's cleared-default half pass; A2 in part (no gap reachable on a dev instance); B9, D14 and C5 were the harness (DL-4316, DL-4317); A4, C15, C16's comment half, C17, C18, H2, I4, K4's `/handoff` half, L3 and A2's gap case stay in row 61, I1 is row 62. Nothing run failed; no code changed (DL-4316 to DL-4322).
+
 ### Final catch-up
 
 - [ ] **final-catch-up** · final catch-up: `git fetch origin`; `origin/main` merged if it moved, with S3's first-step checks and the tests beside what it touched; `git log --first-parent 8124321d47a..origin/main -- apps/server/src/persistence/Migrations apps/server/src/persistence/LoomMigrations.ts` names only #701's merge (22 Dec: `166a500408f`), or `deploy.md` item 7 names the new migration and S3's boots ran it; a DL row (DL-4350 to DL-4359) ·
