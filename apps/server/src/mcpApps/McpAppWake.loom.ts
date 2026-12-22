@@ -43,7 +43,7 @@ export const makeMcpAppWake = (deps: {
     // The thread moved to another instance: its next turn opens that one, not this stale session.
     if (thread.modelSelection.instanceId !== providerThread.providerInstanceId) return undefined;
     const resumeFromSession = providerSessions.find((session) => session.id === providerSessionId);
-    const runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime = yield* deps.runtimePolicy
+    const runtime: ProviderAdapter.ProviderAdapterSessionRuntime = yield* deps.runtimePolicy
       .resolve({ thread, modelSelection: thread.modelSelection })
       .pipe(
         Effect.flatMap((runtimePolicy) =>

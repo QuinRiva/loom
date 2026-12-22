@@ -30,11 +30,15 @@ const openingWidth = (storageKey: string) =>
   read(read(LAST_SHOWN_KEY, Schema.String), Schema.Finite) ??
   PREVIEW_PANEL_DEFAULT_WIDTH;
 
-/** Once shown, a workstream keeps the width it opened at, whatever is sized elsewhere later. */
-export function useCarriedPanelWidth(storageKey: string): number {
-  const width = openingWidth(storageKey);
+/**
+ * Once shown, a workstream keeps the width it opened at, whatever is sized elsewhere later.
+ * `undefined` is upstream's one shared width (Settings): the default, and nothing recorded.
+ */
+export function useCarriedPanelWidth(storageKey: string | undefined): number {
+  const width = storageKey === undefined ? PREVIEW_PANEL_DEFAULT_WIDTH : openingWidth(storageKey);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records the shown width in localStorage after the render that read it
   useLayoutEffect(() => {
+    if (storageKey === undefined) return;
     try {
       if (read(storageKey, Schema.Finite) === null)
         setLocalStorageItem(storageKey, width, Schema.Finite);

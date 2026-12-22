@@ -129,7 +129,16 @@ const handlers = {
     ),
     // loom: the service checks the capability (for scheduled tasks Loom's `workstream` also grants it).
     McpToolAccess.writesWithCapability(
-      ({ scheduledTaskId, prompt, title, schedule, enabled, freshSession, bindToCurrentThread }) =>
+      ({
+        scheduledTaskId,
+        prompt,
+        title,
+        schedule,
+        enabled,
+        freshSession,
+        bindToCurrentThread,
+        sendMode,
+      }) =>
         Effect.gen(function* () {
           if (scheduledTaskId === undefined) return yield* Effect.die("unreachable");
           const scope = yield* McpInvocationContext.McpInvocationContext;
@@ -142,6 +151,7 @@ const handlers = {
             enabled,
             freshSession,
             bindToCurrentThread,
+            sendMode,
           });
         }),
     ),

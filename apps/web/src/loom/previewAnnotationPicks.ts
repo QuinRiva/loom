@@ -2,11 +2,13 @@
 // in the previewed page, which ElectronBrowserHost keeps alive across panel and thread switches, so
 // a pick belongs to the tab, not the mounted PreviewView. It ends only on cancel (toggle or Escape),
 // submit, or the tab or its page going away (main settles the pick then).
+import { useAtomValue } from "@effect/atom-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
 
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
-import type { ThreadPreviewState } from "~/previewStateStore";
+import { previewStateAtom } from "~/previewStateStore";
 import type { RightPanelSurface } from "~/rightPanelStore";
 
 export interface PreviewPickRequest {
@@ -40,14 +42,21 @@ export function endPreviewPick(runtimeTabId: string, request: PreviewPickRequest
 export const usePreviewPickActive = (runtimeTabId: string | null): boolean =>
   usePicks((state) => runtimeTabId !== null && state.byTab[runtimeTabId] !== undefined);
 
-/** Whether the right panel's active surface is a browser tab with an annotation in progress. */
+/**
+ * Whether the right panel's active surface is a browser tab with an annotation in progress. It reads
+ * the preview state through a selector, so only a change of the annotated tab re-renders the caller.
+ */
 export function usePreviewSurfaceAnnotating(
   threadRef: ScopedThreadRef | null,
-  preview: Pick<ThreadPreviewState, "activeTabId" | "serverEpoch">,
   surface: RightPanelSurface | null,
 ): boolean {
-  const tabId = surface?.kind === "preview" ? (surface.resourceId ?? preview.activeTabId) : null;
-  return usePreviewPickActive(
-    threadRef && tabId ? previewRuntimeTabId(threadRef, preview.serverEpoch, tabId) : null,
+  const runtimeTabId = useAtomValue(
+    previewStateAtom(threadRef ? scopedThreadKey(threadRef) : ""),
+    (preview) => {
+      const tabId =
+        surface?.kind === "preview" ? (surface.resourceId ?? preview.activeTabId) : null;
+      return threadRef && tabId ? previewRuntimeTabId(threadRef, preview.serverEpoch, tabId) : null;
+    },
   );
+  return usePreviewPickActive(runtimeTabId);
 }

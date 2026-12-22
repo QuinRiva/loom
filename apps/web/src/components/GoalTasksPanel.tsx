@@ -24,7 +24,7 @@ import {
   anchoredThreadsByTask,
   TaskThreadChip,
 } from "../loom/TaskThreadChips";
-import { useThreadShells } from "../state/entities";
+import { useThreadShells } from "../loom/threadShells"; // loom
 import { useAtomCommand } from "../state/use-atom-command";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";

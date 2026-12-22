@@ -312,48 +312,41 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       }).pipe(Effect.provide(layerKeybindings())),
   );
 
-  // loom: a file from before upstream pull 17 lacks terminal cycling, and the old sync put it
-  // before the persisted tab rules, so mod+alt+] beat ctrl+alt+] in a focused terminal.
-  it.effect("orders persisted defaults like a fresh install and keeps custom rules last", () =>
+  it.effect("moves the saved Ctrl+Tab defaults to sidebar order only once", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      const recent = { key: "ctrl+tab", command: "thread.recent.next", when: "isDesktop" } as const;
+      const custom = { key: "ctrl+j", command: "thread.recent.next" } as const;
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        { key: "mod+shift+]", command: "thread.next" },
+        { key: "mod+shift+[", command: "thread.previous" },
+        recent,
+        { key: "ctrl+shift+tab", command: "thread.recent.previous", when: "isDesktop" },
+        custom,
+      ]);
+
       const keybindings = yield* Keybindings.Keybindings;
-      const custom: KeybindingRule = {
-        key: "mod+alt+]",
-        command: "script.custom-action.run",
-        when: "rightPanelOpen",
-      };
-      const isTerminalCycle = (rule: KeybindingRule) =>
-        rule.command === "terminal.previous" || rule.command === "terminal.next";
-      const terminalCycle = SharedKeybindings.DEFAULT_KEYBINDINGS.filter(isTerminalCycle);
-      const prePull17 = SharedKeybindings.DEFAULT_KEYBINDINGS.filter(
-        (rule) => !isTerminalCycle(rule),
-      );
-      for (const fixture of [
-        [custom, ...prePull17],
-        [...terminalCycle, custom, ...prePull17],
-      ]) {
-        yield* writeKeybindingsConfig(keybindingsConfigPath, fixture);
-        yield* keybindings.syncDefaultKeybindingsOnStartup;
-
-        assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), [
-          ...SharedKeybindings.DEFAULT_KEYBINDINGS,
-          custom,
-        ]);
-        const { keybindings: resolved } = yield* keybindings.loadConfigState;
-        assert.deepEqual(
-          resolved
-            .filter((rule) => rule.shortcut.key === "]" && rule.shortcut.altKey)
-            .map((rule) => rule.command),
-          ["tab.next", "terminal.next", "script.custom-action.run"],
-        );
-      }
-
-      const settled = JSON.stringify([...SharedKeybindings.DEFAULT_KEYBINDINGS, custom]);
-      yield* fs.writeFileString(keybindingsConfigPath, settled);
       yield* keybindings.syncDefaultKeybindingsOnStartup;
-      assert.equal(yield* fs.readFileString(keybindingsConfigPath), settled);
+      const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
+      assert.deepEqual(
+        persisted.filter((rule) => rule.key.endsWith("+tab")),
+        [
+          { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
+          { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
+        ],
+      );
+      assert.deepEqual(
+        persisted.filter((rule) => rule.command === "thread.recent.next"),
+        [custom],
+      );
+
+      // A user can opt back into recent threads after upgrading.
+      yield* keybindings.upsertKeybindingRule({
+        ...recent,
+        replace: { ...recent, command: "thread.next" },
+      });
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+      assert.deepEqual((yield* readKeybindingsConfig(keybindingsConfigPath)).at(-1), recent);
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
@@ -390,10 +383,10 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
     });
 
     return Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
-      yield* writeKeybindingsConfig(keybindingsConfigPath, [
-        { key: "mod+j", command: "script.custom-action.run" },
-      ]);
+      const custom = { key: "mod+j", command: "script.custom-action.run", note: "mine" };
+      yield* fs.writeFileString(keybindingsConfigPath, JSON.stringify([custom]));
 
       const keybindings = yield* Keybindings.Keybindings;
       yield* keybindings.syncDefaultKeybindingsOnStartup;
@@ -401,6 +394,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
       assert.isFalse(persisted.some((entry) => entry.command === "terminal.toggle"));
       assert.isTrue(persisted.some((entry) => entry.command === "script.custom-action.run"));
+      assert.deepEqual(JSON.parse(yield* fs.readFileString(keybindingsConfigPath)).at(-1), custom);
 
       assert.isTrue(
         messages.some((message) =>
@@ -594,7 +588,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       yield* fs.writeFileString(
         keybindingsConfigPath,
         JSON.stringify([
-          { key: "mod+r", command: "script.run-tests.run" },
+          { key: "mod+r", command: "script.run-tests.run", note: "mine" },
           futureCommand,
           badShortcut,
         ]),
@@ -608,7 +602,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       });
       assert.equal(saved.issues.length, 2);
       assert.deepEqual(yield* persisted, [
-        { key: "mod+r", command: "script.run-tests.run" },
+        { key: "mod+r", command: "script.run-tests.run", note: "mine" },
         futureCommand,
         badShortcut,
         { key: "mod+shift+r", command: "script.run-tests.run" },

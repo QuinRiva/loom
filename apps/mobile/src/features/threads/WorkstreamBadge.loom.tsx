@@ -24,7 +24,7 @@ import {
   useGoalTaskCount,
 } from "../workstream/workstreamGoal.loom";
 import { workstreamBadgesAtom } from "../workstream/workstreamView.loom";
-import { selectedThreadRowColors } from "./thread-list-v2-row-appearance";
+import { selectedThreadRowColors } from "./thread-list-row-appearance";
 
 const badgeAtom = Atom.family((key: string) => {
   const [environmentId, threadId] = JSON.parse(key) as [EnvironmentId, ThreadId];

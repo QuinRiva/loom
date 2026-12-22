@@ -6,9 +6,10 @@
 import type { LoomSpendGroupBy, LoomSpendProxyTotal } from "@t3tools/contracts";
 import { formatUsd } from "@t3tools/shared/usageFormat";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { useMessages } from "gt-react";
 import { createContext, type ReactNode, use, useState } from "react";
 
-import { formatRelativeTimeLabel } from "../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { Badge } from "../components/ui/badge";
 import { Toggle, ToggleGroup } from "../components/ui/toggle-group";
 import type { EnvironmentSpendRow, SpendLevel } from "./threadSpend";
@@ -114,6 +115,7 @@ function SpendRow({
   parentKey: string;
 }) {
   const context = use(SpendTableContext)!;
+  const messages = useMessages();
   const key = `${parentKey}/${row.environmentId}:${row.kind}:${row.id ?? "none"}`;
   const opens = row.kind !== "thread";
   const isOpen = opens && context.open.has(key);
@@ -147,7 +149,7 @@ function SpendRow({
           {row.kind === "thread" ? null : row.threadCount}
         </td>
         <td className="py-2 text-right text-xs text-muted-foreground tabular-nums">
-          {formatRelativeTimeLabel(row.lastActivityAt)}
+          {formatRelativeTimeLabel(row.lastActivityAt, messages)}
         </td>
         <td className={`py-2 text-right tabular-nums ${isOpen ? "font-medium" : ""}`}>
           {formatUsd(row.costUsd)}

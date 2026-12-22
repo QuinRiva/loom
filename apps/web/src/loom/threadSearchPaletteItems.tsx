@@ -3,7 +3,9 @@ import {
   withThreadSearchSubRows,
   type ThreadSearchSubRow,
 } from "@t3tools/client-runtime/state/loom/threadSearch";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { M } from "gt-react";
 import { CornerDownRightIcon } from "lucide-react";
 
 import {
@@ -12,7 +14,6 @@ import {
   type CommandPaletteGroup,
 } from "~/components/CommandPalette.logic";
 import { cn } from "~/lib/utils";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
 
 import { ArchivedBadge } from "./ShelllessSearchResultRow";
 import { openThreadSearchTarget } from "./threadSearchSwitches";
@@ -28,6 +29,7 @@ export function withPaletteSubThreadItems(
     readonly query: string;
     readonly navigateTo: (ref: ScopedThreadRef) => Promise<unknown>;
     readonly unfold: (root: ThreadSearchSubRow["root"]) => void;
+    readonly messages: M;
   },
 ): CommandPaletteGroup[] {
   if (subRows.size === 0) return [...groups];
@@ -64,7 +66,7 @@ export function withPaletteSubThreadItems(
             query: input.query,
           },
           ...(row.match.messageCreatedAt
-            ? { timestamp: formatRelativeTimeLabel(row.match.messageCreatedAt) }
+            ? { timestamp: formatRelativeTimeLabel(row.match.messageCreatedAt, input.messages) }
             : {}),
           ...(row.match.archivedAt === null ? {} : { titleTrailingContent: <ArchivedBadge /> }),
           run: () => openThreadSearchTarget(threadSearchTarget(row), input.query, input.navigateTo),

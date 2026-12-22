@@ -10,7 +10,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { memo, type ReactNode, use } from "react";
 
 import { TimelineRowCtx } from "~/components/chat/timelineRowContext";
-import { useThreadShells } from "~/state/entities";
+import { useQuietThreadShells } from "~/state/entities";
 import { buildThreadRouteParams } from "~/threadRoutes";
 
 import { ControlDigestCardView } from "./ControlDigestCard";
@@ -51,10 +51,7 @@ function ConnectedCard({
 }) {
   const ctx = use(TimelineRowCtx);
   const navigate = useNavigate();
-  // Only carded rows subscribe to the shells, and only for item titles.
-  const shells = useThreadShells(
-    model.kind === "card" && model.items.some((entry) => entry.item.threadId),
-  );
+  const shells = useQuietThreadShells();
   const wanted = new Set(
     model.kind === "card" ? model.items.flatMap((entry) => entry.item.threadId ?? []) : [],
   );

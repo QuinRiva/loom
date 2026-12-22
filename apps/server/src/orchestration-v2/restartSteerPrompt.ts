@@ -4,10 +4,12 @@ import {
   type OrchestrationV2RunAttempt,
   withMessageSenderNote,
 } from "@t3tools/contracts";
+import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import * as Effect from "effect/Effect";
 
 import { isSlashCommandMessage } from "./ContextHandoffDelivery.ts";
+import { withMessageReferences } from "./NotificationMailbox.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { isProviderCommand } from "./runOutput.ts";
 
@@ -17,16 +19,15 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
     readonly attempts: ReadonlyArray<OrchestrationV2RunAttempt>;
     readonly providerMessage: OrchestrationV2ConversationMessage;
     readonly manualResume: boolean;
-    readonly supportsReceipts: boolean;
+    readonly session: ProviderAdapterSessionRuntime;
     readonly environmentId?: EnvironmentId; // loom: thread mentions name their machine
-    readonly senderNote?: boolean; // loom: false for pi, whose adapter prefixes Loom's author label (DL-2074)
   }) {
     const { attempt, providerMessage } = input;
     const store = yield* ProjectionStore.ProjectionStoreV2;
     // Read after the interrupt settles so late receipts from the previous turn are visible.
     const carriedSteers =
       attempt.reason === "steering_restart" &&
-      input.supportsReceipts &&
+      input.session.supportsRestartSteerReceipts?.() === true &&
       !input.manualResume &&
       !isSlashCommandMessage(providerMessage) &&
       !isProviderCommand(providerMessage) &&
@@ -49,7 +50,7 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
               !item.textOmitted &&
               !isSlashCommandMessage({ role: "user", text: item.text }) &&
               (item.inputIntent === "steer" || item.inputIntent === "promoted_queued_to_steer")
-                ? [item]
+                ? [withMessageReferences(item, input.session, false)]
                 : [],
             )
             .toSorted((a, b) => a.ordinal - b.ordinal)
@@ -62,7 +63,8 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
           records: part.context?.records ?? [],
           ...(input.environmentId === undefined ? {} : { environmentId: input.environmentId }), // loom
         });
-        const text = input.senderNote === false ? composed : withMessageSenderNote(part, composed); // loom: DL-2074
+        const text =
+          input.session.driver === "pi" ? composed : withMessageSenderNote(part, composed); // loom: pi's adapter prefixes Loom's author label (DL-2074)
         return part.createdBy === "user" && promptMessages[index - 1]?.createdBy === "agent"
           ? `User message:\n${text}`
           : text;

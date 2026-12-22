@@ -10,7 +10,7 @@ import {
 import { parseFileUrlHref, splitFilePathPosition } from "@t3tools/shared/fileLinks";
 
 import { formatWorkspaceRelativePath } from "./filePathDisplay";
-import { isTerminalLinkActivation } from "./terminal-links";
+import { isTerminalLinkActivation } from "@t3tools/terminal-ghostty/links";
 
 export interface MarkdownFileLinkMeta {
   filePath: string;
@@ -83,9 +83,12 @@ export function resolveInlineCodeFileLinkMeta(
   codeText: string,
   cwd?: string,
   baseDir: string | undefined = cwd,
+  homeDirectory?: string,
 ): MarkdownFileLinkMeta | null {
-  return memoized(inlineCodeMetas, `${cwd ?? ""}\u0000${baseDir ?? ""}\u0000${codeText}`, () =>
-    resolveInlineCodeFileLinkMetaUncached(codeText, cwd, baseDir),
+  return memoized(
+    inlineCodeMetas,
+    `${cwd ?? ""}\u0000${baseDir ?? ""}\u0000${homeDirectory ?? ""}\u0000${codeText}`,
+    () => resolveInlineCodeFileLinkMetaUncached(codeText, cwd, baseDir, homeDirectory),
   );
 }
 
@@ -97,6 +100,7 @@ function resolveInlineCodeFileLinkMetaUncached(
   rawText: string,
   cwd: string | undefined,
   baseDir: string | undefined,
+  homeDirectory: string | undefined,
 ): MarkdownFileLinkMeta | null {
   const trimmed = rawText.trim();
   // Windows drive/UNC paths keep their backslashes; any other backslashes are
@@ -126,6 +130,7 @@ function resolveInlineCodeFileLinkMetaUncached(
     candidate,
     cwd,
     inlineCodePathNamesFromWorkspaceRoot(candidate, cwd, baseDir) ? cwd : baseDir,
+    homeDirectory,
   );
 }
 
@@ -311,10 +316,13 @@ export function resolveMarkdownFileLinkMeta(
   href: string | undefined,
   cwd?: string,
   baseDir: string | undefined = cwd,
+  homeDirectory?: string,
 ): MarkdownFileLinkMeta | null {
   if (href === undefined) return null;
-  return memoized(linkMetas, `${cwd ?? ""}\u0000${baseDir ?? ""}\u0000${href}`, () =>
-    resolveMarkdownFileLinkMetaUncached(href, cwd, baseDir),
+  return memoized(
+    linkMetas,
+    `${cwd ?? ""}\u0000${baseDir ?? ""}\u0000${homeDirectory ?? ""}\u0000${href}`,
+    () => resolveMarkdownFileLinkMetaUncached(href, cwd, baseDir, homeDirectory),
   );
 }
 
@@ -322,8 +330,9 @@ function resolveMarkdownFileLinkMetaUncached(
   href: string | undefined,
   cwd: string | undefined,
   baseDir: string | undefined,
+  homeDirectory: string | undefined,
 ): MarkdownFileLinkMeta | null {
-  const resolved = resolveMarkdownFileLink(href, cwd, baseDir);
+  const resolved = resolveMarkdownFileLink(href, cwd, baseDir, homeDirectory);
   if (!resolved) return null;
   const {
     sourcePath,

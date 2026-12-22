@@ -71,6 +71,17 @@ export function useConversationJump({
     if (request === null || request.threadId !== threadId || entries.length === 0) return;
     if (tried.current.request !== request)
       tried.current = { request, pages: new Set(), opened: new Set() };
+    // loom: rows the server skipped (a long newest turn, #54974) may hold the anchor; fill gaps
+    // first, as citationProcedure.ts counts them as history.
+    const gap = history?.gaps?.[0];
+    if (gap !== undefined && history?.onLoadGap) {
+      const key = `gap:${gap.seamItemId}:${entries.length}`;
+      if (!tried.current.pages.has(key) && tried.current.pages.size < MAX_HISTORY_PAGES) {
+        tried.current.pages.add(key);
+        void history.onLoadGap(gap.seamItemId);
+        return;
+      }
+    }
     const { at, consult } = request;
     // A consult anchor lands on the consult card itself, not on whatever row
     // ran alongside it, and pages back until that card is loaded.

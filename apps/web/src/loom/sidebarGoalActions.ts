@@ -44,6 +44,7 @@ export const showWithLoomGoalMenu =
     items: readonly ContextMenuItem<Id>[],
     position?: { x: number; y: number },
     source?: ContextMenuSource,
+    options?: { minWidth: number },
   ) =>
     api.contextMenu.show<Id | LoomGoalMenuId>(
       goal === null
@@ -64,6 +65,7 @@ export const showWithLoomGoalMenu =
           ],
       position,
       source,
+      options,
     );
 
 export function useLoomGoalActions() {

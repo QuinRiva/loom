@@ -1,5 +1,9 @@
 import { isLinkablePathText } from "~/markdown-links";
-import { FILE_PATH_PATTERN, trimClosingDelimiters, URL_PATTERN } from "~/terminal-links";
+import {
+  FILE_PATH_PATTERN,
+  trimClosingDelimiters,
+  URL_PATTERN,
+} from "@t3tools/terminal-ghostty/links";
 
 /**
  * Loom's loose path scanners for chat markdown: agents name files in bare prose and inside fenced
