@@ -8,7 +8,7 @@ manager_sessions:
 
 # 45: Cadence pull 20 (base `349fb6fb16` → upstream `main` `a2c6aa2394`, 2026-12-21)
 
-**Status: S2 (22 Dec): Gate 1 passed the merge commit `be24fd3e40b` clean. S2a is done: `vp run check` on the server track exits 0 and its suites pass except the two host-only `PeerLinks.test.ts` cases (DL-4200 to DL-4219). S2b's records are DL-4230 onwards. Later sessions replace this line with their state.**
+**Status: S3 done (22 Dec): green from a fresh install on `t3/weekly-upstream-pull-2`, the only failures three host-only cases (two `PeerLinks.test.ts`, one upstream desktop WSL case, DL-4287); the boots pass, 173 / 1077 reaches 1078 and `8124321` refuses the migrated slice; the full database's migrations measure about 46 s, under the 120 s line (DL-4285 to DL-4291, `s3-record.md`). Next: the hand-back eval and S4's first pass. Later sessions replace this line with their state.**
 
 
 This is the runbook for pull 20, in pull 19's shape (doc 44): the merge is
