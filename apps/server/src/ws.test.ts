@@ -67,6 +67,7 @@ import {
   type ServerProvider,
   UsageLimitSourceId,
   type UsageLimitSourceSnapshot,
+  UsageLimitSourceError, // loom: the hub login dialog
 } from "@t3tools/contracts";
 import {
   DEFAULT_RESOLVED_KEYBINDINGS,
@@ -148,6 +149,8 @@ import {
   subscribeOrchestrationV2Thread,
   WS_RPC_SERVER_OPTIONS,
 } from "./ws.ts";
+
+import { ProviderHealthRegistryLive } from "./provider/ProviderHealthRegistry.ts"; // loom:
 
 // loom: the shell stream reads Loom's goal and cache services; these tests never opt in (`loom: true`).
 const provideLoomShellServices = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -449,6 +452,7 @@ const makeLayerConfigSources = () => {
     Keybindings.layer,
     EnvironmentTheme.layer,
     ProviderInstanceRegistry.layerEmpty,
+    ProviderHealthRegistryLive, // loom: the providers fold reads exhaustion marks
     ExternalLauncher.layer,
     SessionStore.layer,
     PairingGrantStore.layer,
@@ -475,6 +479,8 @@ const makeLayerConfigSources = () => {
         streamChanges: Stream.make([]),
         refresh: Effect.void,
         consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
+        loginStart: () => Effect.fail(new UsageLimitSourceError({ detail: "no hub login here" })), // loom: the hub login dialog
+        loginFinish: () => Effect.succeed({ loggedIn: null }), // loom: the hub login dialog
       }),
     ),
     Layer.succeed(
@@ -1401,7 +1407,8 @@ it.live.each(["events", "changes", "live", "live-compact-deltas"] as const)(
             })),
           listActiveShellIndex: () =>
             Effect.sync(() =>
-              rows().map((row) => ({
+              // loom: the index carries Loom's own coarse workstream, not the shell's
+              rows().map(({ workstream: _workstream, ...row }) => ({
                 ...row,
                 mayBeLive: row.activityRunStatus !== null,
                 hasRemoteTasks: false,
@@ -2324,6 +2331,8 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
           streamChanges: Stream.make([]),
           refresh: Effect.void,
           consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
+          loginStart: () => Effect.fail(new UsageLimitSourceError({ detail: "no hub login here" })), // loom: the hub login dialog
+          loginFinish: () => Effect.succeed({ loggedIn: null }), // loom: the hub login dialog
         }),
       ),
     );
@@ -2741,6 +2750,9 @@ it.effect(
             ),
             refresh: Effect.void,
             consumeResetCredit: () => Effect.succeed({ outcome: "noCredit" as const }),
+            loginStart: () =>
+              Effect.fail(new UsageLimitSourceError({ detail: "no hub login here" })), // loom: the hub login dialog
+            loginFinish: () => Effect.succeed({ loggedIn: null }), // loom: the hub login dialog
           }),
         ),
       );
@@ -4070,7 +4082,7 @@ it.effect(
         compactDecoded.threads.map((thread) => thread.id).toSorted(),
         [activeChildId, rootId].toSorted(),
       );
-    }).pipe(Effect.provide(Layer.fresh(ReplayTestLayer)), Effect.scoped),
+    }).pipe(Effect.provide(Layer.fresh(ReplayTestLayer)), Effect.scoped, provideLoomShellServices), // loom
 );
 
 const serverConfigEventJsonCodec = Schema.toCodecJson(ServerConfigStreamEvent);
@@ -5301,5 +5313,5 @@ it.effect(
         assert.deepEqual(omittedVisibleCheckpointItem.filesTotal, expectedFilesTotal);
         assert.strictEqual(omittedVisibleCheckpointItem.filesOmitted, true);
       }
-    }).pipe(Effect.provide(Layer.fresh(ReplayTestLayer)), Effect.scoped),
+    }).pipe(Effect.provide(Layer.fresh(ReplayTestLayer)), Effect.scoped, provideLoomShellServices), // loom
 );

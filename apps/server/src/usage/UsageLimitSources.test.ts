@@ -18,6 +18,7 @@ import {
   type ServerProviderUsageWindow,
   type ServerSettings as ServerSettingsValue,
   type UsageLimitSourceSnapshot,
+  UsageLimitSourceError, // loom: the hub login dialog
 } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { collectLimitAccounts } from "@t3tools/shared/usageLimits";
@@ -25,9 +26,7 @@ import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -41,7 +40,6 @@ import { ServerConfig } from "../config.ts"; // loom: the hub login record needs
 import * as ServerSettings from "../serverSettings.ts";
 import * as UsageLimitSources from "./UsageLimitSources.ts";
 
-const isoOf = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
 const encodeConfigEvent = Schema.encodeSync(ServerConfigStreamEvent);
 
 const layerEmptySecretResolver = Layer.succeed(
@@ -519,6 +517,9 @@ it.effect("the reset fallback refreshes its hub, and a stalled hub cannot hold t
                 refresh: Effect.suspend(() => refresh),
                 streamChanges: Stream.empty,
                 consumeResetCredit: () => Effect.die("unused"),
+                loginStart: () =>
+                  Effect.fail(new UsageLimitSourceError({ detail: "no hub login here" })), // loom: the hub login dialog
+                loginFinish: () => Effect.succeed({ loggedIn: null }), // loom: the hub login dialog
               }),
             ),
           ),

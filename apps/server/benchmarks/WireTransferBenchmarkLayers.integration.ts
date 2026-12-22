@@ -30,6 +30,7 @@ import {
   type ServerProvider,
   type VcsStatusLocalResult,
   type VcsStatusRemoteResult,
+  UsageLimitSourceError, // loom: the hub login dialog
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import type * as DateTime from "effect/DateTime";
@@ -375,6 +376,13 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
         consumeResetCredit: Effect.fn("wireBench.UsageLimitSources.consumeResetCredit")(() =>
           Effect.succeed({ outcome: "noCredit" as const }),
         ),
+        // loom: the hub login dialog
+        loginStart: Effect.fn("wireBench.UsageLimitSources.loginStart")(() =>
+          Effect.fail(new UsageLimitSourceError({ detail: "no hub login here" })),
+        ),
+        loginFinish: Effect.fn("wireBench.UsageLimitSources.loginFinish")(() =>
+          Effect.succeed({ loggedIn: null }),
+        ),
       }),
     ),
     Layer.effect(
@@ -524,7 +532,9 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
       Effect.map(GitWorkflowService.GitWorkflowService, (base) =>
         GitWorkflowService.GitWorkflowService.of({
           ...base,
-          resolveRemoteStatusRepository: () => Effect.succeed(null), // loom: no repository batch
+          resolveRemoteStatusRepository: Effect.fn(
+            "wireBench.GitWorkflow.resolveRemoteStatusRepository",
+          )(() => Effect.succeed(null)), // loom: no repository batch
           localStatus: Effect.fn("wireBench.GitWorkflow.localStatus")(() =>
             Effect.sync(input.getCurrentVcsLocalStatus),
           ),

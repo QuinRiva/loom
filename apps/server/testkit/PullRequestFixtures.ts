@@ -93,6 +93,7 @@ export function gitManagerTestLayer(
     localStatus: unused("GitManager.localStatus"),
     readNonDefaultBranch: unused("GitManager.readNonDefaultBranch"),
     remoteStatus: unused("GitManager.remoteStatus"),
+    remoteStatuses: unused("GitManager.remoteStatuses"), // loom: the repository batch (DL-1614)
     branchPullRequest: () => Effect.succeed(null),
     commitPullRequest: () => Effect.succeed(null),
     checkedOutPullRequest: () => Effect.succeed(false),
