@@ -1,5 +1,5 @@
 /**
- * The dispatcher's wake rails: decision-bearing wakes are `steered`, the digest `fyi`. Ids are
+ * The dispatcher's wake rails: every wake is `steered`, the FYI digest included. Ids are
  * deterministic, so a receipt makes each episode exactly-once; the FYI rails read "already told"
  * from the parent's stored control messages, never dispatcher state. No rail clears a hold.
  */
@@ -699,10 +699,9 @@ export const blockedChildRail: PassStep = {
 };
 
 /**
- * The FYI digest: each parent's withheld items as ONE `start_if_idle` message
- * once its workstream is quiet or the oldest item is `FYI_DIGEST_FLUSH_MS` old.
- * A busy parent defers it (no receipt); the next
- * pass recomputes the same items, so it lands once, coalesced, when idle.
+ * The FYI digest: each parent's withheld items as ONE steered message once its workstream is quiet
+ * or the oldest item is `FYI_DIGEST_FLUSH_MS` old: into a running turn, or starting one on an idle
+ * parent, since a parent that hands back in the turn it was busy in would otherwise never hear.
  */
 export const digestFlush: PassStep = {
   name: "digestFlush",
@@ -729,7 +728,7 @@ export const digestFlush: PassStep = {
         controlMessage({
           threadId: parentId,
           id: digestCommandId(parentId, digestEpisodeHash(items.map((item) => item.key))),
-          tier: "fyi",
+          tier: "steered",
           origin: "control_notice",
           text: buildStandaloneDigest(members, extras),
           payload: buildDigestPayload(members, extras),
