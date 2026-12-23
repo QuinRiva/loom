@@ -20,6 +20,7 @@ tools:
     get_search_content,
     consult_manager,
     capture_lesson,
+    sign_document,
   ]
 toolsets: [history]
 ---
