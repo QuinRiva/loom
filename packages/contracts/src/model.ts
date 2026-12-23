@@ -148,7 +148,7 @@ export const PREFERRED_DEFAULT_CODEX_MODELS: ReadonlyArray<string> = [
   "gpt-5.6-terra",
 ];
 // loom: pi is the default provider; keep loom's pi model default.
-export const PI_DEFAULT_MODEL = "cliproxy/claude-opus-5-5";
+export const PI_DEFAULT_MODEL = "cliproxy/claude-opus-5-6";
 export const DEFAULT_TEXT_GENERATION_MODEL = "gpt-6-luna";
 /** The model an Antigravity instance advertises as its default. Never send this ID to ACP. */
 export const ANTIGRAVITY_DEFAULT_MODEL = "antigravity-default";
