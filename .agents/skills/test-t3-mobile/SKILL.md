@@ -19,7 +19,7 @@ and stop verification. Do not install or switch to another automation system.
 
 Reuse this task's healthy backend. Otherwise run `vp run dev` from the
 repository root, retain its terminal session, and read the actual backend port
-from the dev-runner output. Use the worktree's ignored `.t3` state. Never run
+and `baseDir` from the dev-runner output. <!-- loom: dev-instance home --> Use the worktree's ignored `.t3` state. Never run
 against `~/.t3/userdata`. The Browser panel is not required for this workflow.
 
 Test with meaningful project and thread data. Read the shared
@@ -76,7 +76,7 @@ arguments stored in `agent_device_command` and the Bash array
 
 ```bash
 .agents/skills/test-t3-mobile/scripts/pair-client.sh \
-  <server-port> <base-dir> <device-reachable-backend-origin> \
+  <server-port> <baseDir> <device-reachable-backend-origin> \
   "$agent_device_command" "${agent_device_target_args[@]}"
 ```
 
