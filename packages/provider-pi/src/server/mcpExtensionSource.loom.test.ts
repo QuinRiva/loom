@@ -5,12 +5,11 @@
  * The shipped source runs against a stub `pi` and a stub MCP server.
  */
 import * as NodeHttp from "node:http";
-import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
-import * as NodeVM from "node:vm";
 import { assert, it } from "@effect/vitest";
 
-import { PI_T3_MCP_EXTENSION_SOURCE } from "./mcpExtensionSource.ts";
+import { mcpExtensionScript } from "./mcpBridge.testkit.ts";
+import * as NodeCrypto from "node:crypto";
 
 interface Registered {
   readonly name: string;
@@ -40,12 +39,6 @@ const TOOLS = [
 it("registers Loom's _meta prose and never forces the system prompt", async () => {
   const registered: Array<Registered> = [];
   const handlers = new Map<string, Array<(event: object, ctx: object) => unknown>>();
-  const source = NodeModule.stripTypeScriptTypes(
-    PI_T3_MCP_EXTENSION_SOURCE.replace(/^import .*;$/gm, "").replace(
-      "export default async function",
-      "async function",
-    ),
-  );
   const server = NodeHttp.createServer((req, res) => {
     let body = "";
     req.on("data", (chunk: Buffer) => (body += chunk));
@@ -58,14 +51,15 @@ it("registers Loom's _meta prose and never forces the system prompt", async () =
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as { port: number };
-  await NodeVM.runInNewContext(`${source}\nt3McpExtension(pi)`, {
+  await mcpExtensionScript.runInNewContext({
+    NodeCrypto,
     process: {
       env: { T3_MCP_URL: `http://127.0.0.1:${port}/mcp`, T3_MCP_BEARER_TOKEN: "token" },
     },
     AbortSignal,
     NodePath,
     Type: { Unsafe: (schema: unknown) => schema },
-    httpRequest: NodeHttp.request,
+    NodeHttp,
     pi: {
       on: (name: string, handler: (event: object, ctx: object) => unknown) =>
         handlers.set(name, [...(handlers.get(name) ?? []), handler]),

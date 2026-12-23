@@ -65,7 +65,6 @@ export const linkedGoalHandoff = Effect.fn("LoomToolkit.linkedGoalHandoff")(func
           projects.getById(self.projectId),
         ).pipe(
           Effect.map(Option.getOrUndefined),
-          Effect.orElseSucceed(() => undefined),
           Effect.flatMap((project) =>
             project === undefined
               ? Effect.undefined
@@ -73,6 +72,8 @@ export const linkedGoalHandoff = Effect.fn("LoomToolkit.linkedGoalHandoff")(func
                   resolver.resolve(project.workspaceRoot),
                 ).pipe(Effect.map((identity) => identity?.canonicalKey)),
           ),
+          // A repository Git cannot read now is unknown, as an unreadable project is.
+          Effect.orElseSucceed(() => undefined),
         );
   const { machine, result } = yield* callLinked(
     caller,

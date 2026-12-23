@@ -3,6 +3,7 @@ import { QuestionAttachments } from "./QuestionAttachments";
 import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import type { ThreadUserInputQuestion } from "@t3tools/client-runtime/state/thread-requests";
 import {
+  markdownFieldsDirection,
   markdownProseDirection,
   textDirection,
   type TextDirection,
@@ -25,7 +26,8 @@ import { useControlTheme } from "../../components/ui/useControlTheme";
 import { ControlPill } from "../../components/ui/ControlPill";
 import { ListSection } from "../../components/ui/ListSection";
 import { cn } from "../../lib/cn";
-import { relativeTime } from "../../lib/time"; // loom: "asked N ago"
+import { askedAgo } from "@t3tools/client-runtime/relative-time"; // loom: "asked N ago"
+import { RelativeTime } from "../../components/RelativeTime"; // loom
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
@@ -35,7 +37,9 @@ import {
   resolveFileLinkPath,
   resolveWorkspaceRelativeFilePath,
 } from "../files/filePath";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { useLiveThreadLinkLabels } from "../../state/entities";
+import { serverEnvironment } from "../../state/server";
 import {
   isPendingUserInputOptionSelected,
   type PendingUserInputDraftAnswer,
@@ -99,7 +103,11 @@ function QuestionText(props: {
       void openPullRequest(href);
       return;
     }
-    const path = resolveFileLinkPath(props.workspaceRoot, link.path);
+    const path = resolveFileLinkPath(
+      props.workspaceRoot,
+      link.path,
+      appAtomRegistry.get(serverEnvironment.configValueAtom(props.environmentId))?.homeDirectory,
+    );
     if (path === null) return;
     navigation.navigate("ThreadFile", {
       environmentId: String(props.environmentId),
@@ -127,24 +135,17 @@ function QuestionText(props: {
 
 export function PendingUserInputCard(props: PendingUserInputCardProps) {
   const gt = useGT();
-  // loom: "Asked 3h ago" / "Asked just now".
-  const askedAgo = (createdAt: string) => {
-    const age = relativeTime(createdAt);
-    return age === "<1m" ? gt`Asked just now` : gt`Asked ${{ age }} ago`;
-  };
   const { colorScheme } = useControlTheme();
   const count = props.pendingUserInput.questions.length;
   const canRespond = props.pendingUserInput.responseCapability !== "not_resumable";
   const isResponding = props.respondingUserInputId === props.pendingUserInput.requestId;
   const responseDisabled = !canRespond || isResponding;
-  const setDirection = markdownProseDirection(
-    props.pendingUserInput.questions
-      .flatMap((question) => [
-        question.header,
-        question.question,
-        ...question.options.flatMap((option) => [option.label, option.description ?? ""]),
-      ])
-      .join(" "),
+  const setDirection = markdownFieldsDirection(
+    props.pendingUserInput.questions.flatMap((question) => [
+      question.header,
+      question.question,
+      ...question.options.flatMap((option) => [option.label, option.description ?? ""]),
+    ]),
   );
 
   const { cardCoverage, cardProgress, maxHeight } = props;
@@ -247,9 +248,9 @@ export function PendingUserInputCard(props: PendingUserInputCardProps) {
         showsVerticalScrollIndicator
         style={{ flexShrink: 1 }}
       >
-        {/* loom: how long the question has waited; computed on render, no ticker. */}
+        {/* loom: how long the question has waited */}
         <Text className="font-sans text-xs text-foreground-muted">
-          {askedAgo(props.pendingUserInput.createdAt)}
+          <RelativeTime timestamp={props.pendingUserInput.createdAt} sentence={askedAgo} />
         </Text>
         {!canRespond ? (
           <Text className="font-sans text-sm leading-5 text-foreground-muted">

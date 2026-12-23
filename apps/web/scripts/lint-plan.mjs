@@ -115,7 +115,14 @@ const server = await createServer({
   plugins: outFile ? (await import("@tailwindcss/vite")).default() : [],
   server: { middlewareMode: true, hmr: false, watch: null },
   // Upstream reaches `@pierre/words/core` and `/wasm` through tsconfig `paths` (not in its `exports`).
-  resolve: { tsconfigPaths: true, alias: { "~": NodePath.join(webRoot, "src") } },
+  // `gt-react`'s `node` build omits `getLocale`; outside the app use its testing build, as the unit tests do.
+  resolve: {
+    tsconfigPaths: true,
+    alias: [
+      { find: "~", replacement: NodePath.join(webRoot, "src") },
+      { find: /^gt-react$/, replacement: "gt-react/testing" },
+    ],
+  },
   optimizeDeps: { noDiscovery: true },
   // `lucide` (reached via ChatMarkdown) ships CJS `main` with no `exports`; vite-plus
   // inlines it into the ESM runner ("exports is not defined"). Node loads it natively.

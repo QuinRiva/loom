@@ -57,7 +57,7 @@ const item: OrchestrationV2TurnItem = {
   },
 };
 
-const runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy = {
+const runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy = {
   runtimeMode: "full-access",
   interactionMode: "default",
   cwd: "/work",
@@ -67,7 +67,7 @@ function setup(driver: string) {
   const opened: Array<Parameters<ProviderSessionManager.ProviderSessionManagerV2Shape["open"]>[0]> =
     [];
   const called: Array<string> = [];
-  const mcpApps: ProviderAdapter.ProviderAdapterV2McpApps = {
+  const mcpApps: ProviderAdapter.ProviderAdapterMcpApps = {
     listTools: () =>
       Effect.succeed([
         {
@@ -111,7 +111,7 @@ function setup(driver: string) {
           open: (input) =>
             Effect.sync(() => {
               opened.push(input);
-              return { mcpApps } as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+              return { mcpApps } as ProviderAdapter.ProviderAdapterSessionRuntime;
             }),
         }),
       ),

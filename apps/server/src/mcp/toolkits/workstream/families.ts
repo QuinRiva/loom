@@ -8,6 +8,7 @@ import { AttachmentToolkit } from "../attachment/tools.ts";
 import { DeviceToolkit } from "../device/tools.ts";
 import { EnvironmentToolkit } from "../environment/tools.ts";
 import { FeedbackToolkit } from "../feedback/tools.ts";
+import { HomeWidgetToolkit } from "../homeWidgets/tools.ts";
 import { HtmlToolkit } from "../html/tools.ts";
 import { IssuesToolkit } from "../issues/tools.ts";
 import { MessageToolkit } from "../message/tools.ts";
@@ -165,6 +166,8 @@ export const UPSTREAM_WITHHELD_TOOLS = [
     MessageToolkit,
     // Pull 17 §4: outside clients and the CLI only (hiddenFromThreads); classification only.
     WorkflowToolkit,
+    // Pull 20 §4: phone Home Screen widgets (DL-2511, DL-4011).
+    HomeWidgetToolkit,
   ),
   ...namesOf(PullRequestsToolkit).filter(
     (name) => !(PULL_REQUESTS as ReadonlyArray<string>).includes(name),

@@ -16,12 +16,21 @@ import type { SidebarThreadSummary } from "../types";
 
 type SidebarShell = Pick<SidebarThreadSummary, "archivedAt" | "source">;
 
+/** Upstream's status glyph for each Loom flag (DL-4035): one mapping with the phone's. */
+const LOOM_TOP_STATUS_ICONS = {
+  needs_guidance: "action",
+  awaiting_acceptance: "action",
+  "brief-needed": "action",
+  error: "failed",
+  awaiting_orchestrator: "waiting",
+} as const satisfies Record<WorkstreamAttentionReason, string>;
+
 /** The row's top-status override for a Loom attention reason (theme tokens only). */
 export function loomTopStatus(reason: WorkstreamAttentionReason) {
   return {
     label: attentionLabel(reason),
-    icon: null,
-    className: reason === "error" ? "text-error" : "text-warning-foreground",
+    icon: LOOM_TOP_STATUS_ICONS[reason],
+    className: reason === "error" ? "text-error-foreground" : "text-warning-foreground",
   };
 }
 

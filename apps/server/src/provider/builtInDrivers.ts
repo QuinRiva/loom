@@ -4,9 +4,9 @@ import { AntigravityDriver } from "./Drivers/AntigravityDriver.ts";
 import { ClaudeDriver } from "./Drivers/ClaudeDriver.ts";
 import { CodexDriver } from "./Drivers/CodexDriver.ts";
 import { CursorDriver } from "@t3tools/provider-cursor/server";
-import { OpenCodeDriver } from "@t3tools/provider-opencode/server";
-import { MuseDriver } from "@t3tools/provider-muse/server";
-import { PiDriver, type PiDriverEnv } from "@t3tools/provider-pi/server";
+import { OpenCodeDriver } from "@t3tools/provider-opencode/server/driver";
+import { MuseDriver } from "@t3tools/provider-muse/server/driver";
+import { PiDriver, type PiDriverEnv } from "@t3tools/provider-pi/server/driver";
 import type {
   AnyProviderDriver,
   ProviderUsageReaderEnv,

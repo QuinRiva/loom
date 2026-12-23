@@ -1,5 +1,5 @@
 /**
- * Loom's seam into upstream's `PiAdapterV2`: hooks come from the `loom` option, else the
+ * Loom's seam into upstream's `PiAdapter`: hooks come from the `loom` option, else the
  * {@link LoomPiAdapterHooks} reference, so no layer requirement (absent, a passthrough default
  * keeps upstream's behaviour and logs a warning). Live hooks are `LoomPiAdapterHooksLive` in
  * `apps/server/src/loom/serverLayers.ts`; `PiAdapterV2.loom.test.ts` proves they reach the driver.

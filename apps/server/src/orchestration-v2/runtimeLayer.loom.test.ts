@@ -16,9 +16,9 @@ import {
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import type {
-  ProviderAdapterV2,
-  ProviderAdapterV2OpenSessionInput,
-  ProviderAdapterV2SessionRuntime,
+  ProviderAdapter,
+  ProviderAdapterOpenSessionInput,
+  ProviderAdapterSessionRuntime,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -63,22 +63,22 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import { WorkflowForge, unavailable as unavailableForge } from "../workflows/WorkflowForge.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
-import { layerNoTaskFolders } from "./ProviderTurnStartService.testkit.ts";
+import { layerNoTaskFolders } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as RuntimeLayer from "./runtimeLayer.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
 const driver = ProviderDriverKind.make("codex");
 const modelSelection = { instanceId, model: "gpt-5.4" };
 
-const recordingAdapter = (opens: Ref.Ref<ReadonlyArray<ProviderAdapterV2OpenSessionInput>>) =>
+const recordingAdapter = (opens: Ref.Ref<ReadonlyArray<ProviderAdapterOpenSessionInput>>) =>
   ({
     instanceId,
     driver,
-    getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+    getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
     openSession: (input) =>
       Effect.gen(function* () {
@@ -95,19 +95,17 @@ const recordingAdapter = (opens: Ref.Ref<ReadonlyArray<ProviderAdapterV2OpenSess
             status: "ready",
             cwd: process.cwd(),
             model: null,
-            capabilities: CodexProviderCapabilitiesV2,
+            capabilities: CodexProviderCapabilities,
             createdAt: now,
             updatedAt: now,
             lastError: null,
           },
           events: Stream.never,
-        } as unknown as ProviderAdapterV2SessionRuntime;
+        } as unknown as ProviderAdapterSessionRuntime;
       }),
-  }) as ProviderAdapterV2["Service"];
+  }) as ProviderAdapter["Service"];
 
-const layerInstanceRegistry = (
-  opens: Ref.Ref<ReadonlyArray<ProviderAdapterV2OpenSessionInput>>,
-) => {
+const layerInstanceRegistry = (opens: Ref.Ref<ReadonlyArray<ProviderAdapterOpenSessionInput>>) => {
   const instance = {
     instanceId,
     driverKind: driver,
@@ -209,7 +207,7 @@ const unused = <S>(service: string) =>
     },
   ) as S;
 
-const layerProductionTest = (opens: Ref.Ref<ReadonlyArray<ProviderAdapterV2OpenSessionInput>>) =>
+const layerProductionTest = (opens: Ref.Ref<ReadonlyArray<ProviderAdapterOpenSessionInput>>) =>
   RuntimeLayer.layerProduction.pipe(
     Layer.provideMerge(RuntimeLayer.layerProjectService),
     Layer.provide(
@@ -283,7 +281,7 @@ const layerProductionTest = (opens: Ref.Ref<ReadonlyArray<ProviderAdapterV2OpenS
 
 it.effect("opens a pi-shaped session on the production root with Loom's composer", () =>
   Effect.gen(function* () {
-    const opens = yield* Ref.make<ReadonlyArray<ProviderAdapterV2OpenSessionInput>>([]);
+    const opens = yield* Ref.make<ReadonlyArray<ProviderAdapterOpenSessionInput>>([]);
     yield* Effect.gen(function* () {
       const projectId = ProjectId.make("runtime-layer-loom");
       const threadId = ThreadId.make("runtime-layer-loom");

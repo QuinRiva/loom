@@ -630,7 +630,7 @@ export function FileChangeView({
       <div
         className="flex min-h-0 flex-1"
         data-loom-file-change={mode}
-        data-loom-keys="[]"
+        aria-keyshortcuts="[ ]"
         onClickCapture={(event) => {
           const at = writable && !typing ? clickedCaret(event.nativeEvent) : null;
           if (at) setCaret(at);

@@ -63,6 +63,7 @@ const TestLayer = Layer.mergeAll(
           invalidateStatus: () => Effect.void,
         }),
         Layer.mock(PullRequestService.PullRequestService)({
+          pollsChecks: () => false,
           summary: () => Effect.die("no host lookup: the link snapshot is merged"),
           subscribeMerges: Effect.succeed(Stream.empty),
         }),
@@ -172,6 +173,8 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
         const reactor = yield* PullRequestWatchReactor.make.pipe(
           Effect.provide(
             Layer.mock(PullRequestService.PullRequestService)({
+              pollsChecks: () => false,
+              withSharedProjectReads: (effect) => effect,
               detail: () => Effect.die("no host in this test"),
               activity: () => Effect.die("no host in this test"),
             }),

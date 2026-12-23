@@ -17,9 +17,8 @@ import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import { Command } from "effect/cli";
 
-import { cli } from "../binCli.ts";
+import { runCliWith } from "../binCli.ts";
 import * as ServerConfig from "../config.ts";
 import { renderGoalTaskTree } from "../loom/goals/goalTaskRender.ts";
 import { flattenGoalTasks } from "../loom/goals/goalTaskTree.ts";
@@ -27,7 +26,7 @@ import * as LoomStore from "../loom/projection/LoomStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 
 const runCli = (args: ReadonlyArray<string>) =>
-  Command.runWith(cli, { version: "0.0.0" })(args).pipe(
+  runCliWith(args, { version: "0.0.0" }).pipe(
     Effect.provide(
       Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, FetchHttpClient.layer),
     ),

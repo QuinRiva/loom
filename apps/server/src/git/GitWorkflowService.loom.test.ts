@@ -7,7 +7,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
-import { layerRealGit } from "../orchestration-v2/ProviderTurnStartService.testkit.ts";
+import { layerRealGit } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { setForeignDatabaseForTest } from "../workspace/foreignHomeGuard.loom.ts";
 import * as GitWorkflowService from "./GitWorkflowService.ts";

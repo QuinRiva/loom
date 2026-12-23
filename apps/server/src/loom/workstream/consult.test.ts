@@ -29,7 +29,7 @@ import {
   serveMcp,
 } from "../../mcp/toolkits/workstream/mcpHttp.testkit.ts";
 import { McpSessionRegistry } from "../../mcp/McpSessionRegistry.ts";
-import { v2PullRequestThread } from "../../orchestration-v2/testkit/pullRequestFixtures.ts";
+import { v2PullRequestThread } from "../../../testkit/PullRequestFixtures.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { loomPaths } from "../loomPaths.ts";
 import { layer, LoomThreadConsult } from "./consult.ts";

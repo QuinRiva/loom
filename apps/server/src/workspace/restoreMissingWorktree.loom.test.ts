@@ -12,7 +12,7 @@ import * as ServerConfig from "../config.ts";
 import { DiskFloorBytes } from "../loom/workstream/diskFloor.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
-import { layerRealGit } from "../orchestration-v2/ProviderTurnStartService.testkit.ts";
+import { layerRealGit } from "../../testkit/ProviderTurnStartFixtures.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";

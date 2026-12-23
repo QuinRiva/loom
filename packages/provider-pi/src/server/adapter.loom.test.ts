@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 
-import { PI_INSTANCE_ID, makeFakePi, makePiAdapter, pi } from "./fakePi.testkit.ts";
+import { PI_INSTANCE_ID, makeFakePi, makeFakePiAdapter, pi } from "./fakePi.testkit.ts";
 
 const layerTest = AdapterHarness.testLayer();
 
@@ -28,7 +28,7 @@ const piEach = <T, A, E>(
 const openPi = Effect.fn("PiLoomTest.open")(function* (options: { withOffers?: boolean } = {}) {
   const fake = yield* makeFakePi();
   const offers = yield* Queue.unbounded<ProviderContinuationRequests.ProviderContinuationRequest>();
-  const adapter = yield* makePiAdapter(
+  const adapter = yield* makeFakePiAdapter(
     fake,
     options.withOffers
       ? { continuationRequests: { offer: (req) => Queue.offer(offers, req).pipe(Effect.asVoid) } }
@@ -46,7 +46,7 @@ const openPi = Effect.fn("PiLoomTest.open")(function* (options: { withOffers?: b
 
 const after = (harness: AdapterHarness.AdapterHarness) => {
   const seen = new Set(harness.events());
-  return (event: ProviderAdapter.ProviderAdapterV2Event) => !seen.has(event);
+  return (event: ProviderAdapter.ProviderAdapterEvent) => !seen.has(event);
 };
 
 describe("PiAdapterV2 (loom)", () => {

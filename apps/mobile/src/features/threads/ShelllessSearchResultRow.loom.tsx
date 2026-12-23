@@ -7,8 +7,8 @@ import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { cn } from "../../lib/cn";
-import { relativeTime } from "../../lib/time";
-import { selectedThreadRowColors } from "./thread-list-v2-row-appearance";
+import { RelativeTime } from "../../components/RelativeTime";
+import { selectedThreadRowColors } from "./thread-list-row-appearance";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import { openThreadSearchTarget } from "./useFilteredThreadSearch.loom";
 
@@ -82,7 +82,7 @@ export const ShelllessSearchResultRow = memo(function ShelllessSearchResultRow(p
           </View>
         )}
         <Text className={cn("font-mono text-sm tabular-nums", mutedClassName)}>
-          {relativeTime(match.updatedAt)}
+          <RelativeTime timestamp={match.updatedAt} />
         </Text>
       </View>
     </RowPressable>

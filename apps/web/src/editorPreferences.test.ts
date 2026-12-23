@@ -14,6 +14,10 @@ const state = vi.hoisted(() => ({
   setPreference: vi.fn(),
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("react", () => ({ useCallback: (callback: unknown) => callback }));
 // loom: the zed-ssh host read (react is mocked here, so the atom hook is too).
 vi.mock("./state/server", () => ({ primaryServerConfigAtom: "primaryServerConfig" }));

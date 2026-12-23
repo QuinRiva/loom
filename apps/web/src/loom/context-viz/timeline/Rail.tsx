@@ -8,7 +8,7 @@ import type { LoomContextReport } from "@t3tools/contracts";
 import { type RefObject, useRef, useState } from "react";
 
 import type { MessagesTimelineRow } from "../../../components/chat/MessagesTimeline.logic";
-import { forwardWheelToTimeline } from "../../../components/chat/timelineMinimapWheel";
+import { forwardWheelToTimeline } from "./timelineWheel";
 import { cn } from "../../../lib/utils";
 import { useConversationJumpStore } from "../../conversationJump";
 import { formatContextTokens } from "../format";

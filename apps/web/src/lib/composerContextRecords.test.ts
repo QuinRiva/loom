@@ -9,7 +9,7 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
-import { formatInlineContextReference } from "./composerContextReferences";
+import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references"; // loom:
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -25,7 +25,7 @@ import {
   terminalContextRecord,
   uploadedAttachmentContextRecord,
 } from "./composerContextRecords";
-import { m } from "~/i18n/messages";
+import { mSource } from "gt-react";
 
 const decodeMessageContext = Schema.decodeUnknownSync(OrchestrationMessageContext);
 const decodeReviewCommentRecord = Schema.decodeUnknownSync(ReviewCommentContextRecord); // loom:
@@ -315,7 +315,8 @@ describe("composerContextRecords", () => {
   });
 
   it("keeps marked regions and drawings that older messages list only in their summary", () => {
-    const targetText = (targetSummary: string) => previewAnnotationTargetText({ targetSummary }, m);
+    const targetText = (targetSummary: string) =>
+      previewAnnotationTargetText({ targetSummary }, mSource);
     expect(targetText("1 selected element, 2 marked regions, 3 drawings.")).toBe(
       "1 selected element, 2 marked regions, 3 drawings",
     );

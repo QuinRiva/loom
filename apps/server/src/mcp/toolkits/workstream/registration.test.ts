@@ -9,6 +9,7 @@ import * as McpOAuth from "../../../auth/McpOAuth.ts";
 import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
+import * as ManagedPolicy from "../../../policy/ManagedPolicy.ts";
 import { documentQueryClient } from "../../../loom/query/queryPosture.ts";
 import { idleThreadProjection, liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import type { WorkstreamCaller } from "./authorisation.ts";
@@ -114,6 +115,7 @@ const oauthScope = Effect.gen(function* () {
           Layer.mock(ServerEnvironment.ServerEnvironment)({
             getEnvironmentId: Effect.succeed(EnvironmentId.make("environment-1")),
           }),
+          ManagedPolicy.layerTest(),
         ),
       ),
     ),
@@ -153,7 +155,7 @@ it.effect("an OAuth-signed outside agent is refused by every Loom tool before it
     const scope = yield* oauthScope;
     expect(scope.capabilities.has("workstream")).toBe(false);
     const { ran, results } = yield* callEveryTool(scope);
-    expect(results).toHaveLength(29);
+    expect(results).toHaveLength(28);
     for (const { def, result } of results) {
       // A soft-mode tool refuses as plain text; only throw-mode tools set isError.
       expect(result.isError, def.name).toBe(def.errorMode === "throw");
@@ -189,7 +191,7 @@ it.effect("a read-only consult fork reaches only workstream_list and goal_task_l
       ...scope(["workstream", "pull-requests"]),
       client: { sessionId: "consult-1", label: "consult fork", access: "read-only" },
     });
-    expect(results).toHaveLength(29);
+    expect(results).toHaveLength(28);
     for (const { def, result } of results) {
       if (def.name === "workstream_list" || def.name === "goal_task_list") {
         expect(result.content, def.name).toEqual([{ type: "text", text: "ran" }]);
@@ -253,7 +255,7 @@ it.effect("unknown or mistyped parameters are refused, closed like the JSON sche
   }),
 );
 
-it.effect("/mcp lists exactly the 29 Loom tools with _meta prose, object schemas and hints", () =>
+it.effect("/mcp lists exactly the 28 Loom tools with _meta prose, object schemas and hints", () =>
   Effect.gen(function* () {
     const mcp = yield* serveMcp({}, { threadId: LOOM_TEST_THREAD, capabilities: ["workstream"] });
     const tools = yield* mcp.listTools;
@@ -261,7 +263,7 @@ it.effect("/mcp lists exactly the 29 Loom tools with _meta prose, object schemas
     expect(loom.map((tool) => tool.name).toSorted()).toEqual(
       LOOM_TOOL_DEFS.map((def) => def.name).toSorted(),
     );
-    expect(loom).toHaveLength(29);
+    expect(loom).toHaveLength(28);
     // The hidden link tools are another Loom server's alone.
     expect(tools.map((tool) => tool.name)).not.toContain("loom_link_search");
     for (const tool of loom) {

@@ -202,6 +202,7 @@ const NO_SELECTION: Selection = { threads: "()", goals: "()" };
 const TRIGGER_MAINTAINED_TABLES = [
   "orchestration_v2_projection_turn_item_counts",
   "orchestration_v2_projection_thread_item_counts",
+  "orchestration_v2_projection_turn_item_ordinal_buckets", // WITHOUT ROWID (migration 161)
 ];
 
 const movedTables = (schema: SliceSchema) =>

@@ -127,13 +127,13 @@ export const makePiMcpAppBridge = (deps: {
       }),
     );
 
-  const mcpApps: ProviderAdapter.ProviderAdapterV2McpApps = {
+  const mcpApps: ProviderAdapter.ProviderAdapterMcpApps = {
     listTools: ({ server }) =>
       ask({ op: "listTools", server }).pipe(
         asAdapterError,
         Effect.flatMap((tools) =>
           Array.isArray(tools) && tools.every((tool) => piRecordString(tool, "name") !== undefined)
-            ? Effect.succeed(tools as ReadonlyArray<ProviderAdapter.ProviderAdapterV2McpTool>)
+            ? Effect.succeed(tools as ReadonlyArray<ProviderAdapter.ProviderAdapterMcpTool>)
             : Effect.fail(malformed("tool list")),
         ),
       ),
@@ -142,7 +142,7 @@ export const makePiMcpAppBridge = (deps: {
         asAdapterError,
         Effect.flatMap((result) =>
           Array.isArray(piRecordField(result, "content"))
-            ? Effect.succeed(result as ProviderAdapter.ProviderAdapterV2McpCallToolResult)
+            ? Effect.succeed(result as ProviderAdapter.ProviderAdapterMcpCallToolResult)
             : Effect.fail(malformed("tool result")),
         ),
       ),
@@ -222,7 +222,7 @@ export const makePiMcpAppNotes = () => {
   return (
     providerThreadId: string,
     message: string,
-    appContext: ProviderAdapter.ProviderAdapterV2TurnInput["appContext"],
+    appContext: ProviderAdapter.ProviderAdapterTurnInput["appContext"],
   ) => {
     const seen = delivered.get(providerThreadId);
     const unsent = message.startsWith("/")

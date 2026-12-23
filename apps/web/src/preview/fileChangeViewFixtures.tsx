@@ -13,7 +13,7 @@ import {
 } from "../loom/review/FileChangeView";
 import small from "../../../server/src/cli/theme.ts?raw";
 import medium from "../../../server/src/git/GitManager.ts?raw";
-import large from "../../../server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts?raw";
+import large from "../../../server/src/orchestration-v2/Adapters/ClaudeAdapter.ts?raw";
 import { LoomChangeCounter } from "../loom/review/ChangeRuler";
 import type { PreviewGroup } from "./fixtures";
 
@@ -70,7 +70,7 @@ const FILES = [
   { id: "medium", path: "apps/server/src/git/GitManager.ts", contents: medium },
   {
     id: "large",
-    path: "apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts",
+    path: "apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts",
     contents: large,
   },
 ];

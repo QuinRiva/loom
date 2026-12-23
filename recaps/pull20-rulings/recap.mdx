@@ -1,0 +1,316 @@
+---
+kicker: "Decision batch · cadence pull 20 · upstream a2c6aa2394, 3,269 commits to 21 Dec · 3 rulings · 22 Dec 2026 · answered 12:10 and 12:45 pm: 3 as recommended, plus a sizing of a move to the new phone app (§5)"
+reader:
+  who: Carl, Loom's maintainer, ruling alone and between other things on the three questions pull 20 leaves to him
+  knows: Loom and upstream T3 Code deeply as a user and maintainer; none of the pull's runbook, the researchers' findings, the orchestrating thread or upstream's week of PRs
+  after_first_screen: there are three decisions and nothing is waiting on him, because the merge opened this morning on the recommendations; only one costs money if ignored, upstream's "Suggest next prompt" turning on for pi at the deploy at about $530 a week of Claude quota, and the answer is to switch it off himself in Settings → Threads before deploying; the laptop script must not be run until the orchestrating thread says so
+manager_sessions:
+  - id: 01a29b1f-221f-766f-a232-f39b8a052294
+    name: Pull 20 rulings batch for Carl
+    role: recap
+    authored_at: 2026-12-22T00:31:59.043Z
+---
+
+# Pull 20: one switch to flip before you deploy, and nothing waiting on you
+
+**Three things** in this week's upstream pull are yours to decide, and **only one costs you anything if you do nothing**. Upstream's "Suggest next prompt" starts working for pi with this deploy, already switched on. On Loom it would cost about **$2.70 of Claude quota for every message you type**, about **$530 a week**. The answer is a switch you can flip today: **Settings → Threads → Suggest next prompt, off**.
+
+The other two are near-formalities. Three new agent tools for phone widgets stay hidden. A laptop script that restarts the cockpit VM waits for a gap you will be told about.
+
+<Stats
+  items={[
+    { "value": "3", "label": "Decisions", "detail": "One with a cost (card 1), two near-formalities (cards 2 and 3). The recommendations are the pull's runbook's, checked by an independent reviewer." },
+    { "value": "~$530", "label": "A week, if you do nothing", "tone": "warning", "detail": "\"Suggest next prompt\" for pi, on by default from the deploy: about $2.70 per message you type. An estimate; read from the code, not yet run." },
+    { "value": "1 switch", "label": "Your act", "tone": "accent", "detail": "Settings → Threads → Suggest next prompt, off. It is in the build you run today and does nothing for pi there, so flipping it now loses nothing." },
+    { "value": "0", "label": "Waiting on you", "tone": "success", "detail": "The merge opened at 11:18 am on 22 Dec, on the runbook's judgement that no question blocks it." }
+  ]}
+/>
+
+<Callout tone="decision" title="What it means now" focus>
+  The merge is under way and acts on the recommendations. An item you leave undecided takes its recommendation, but two of the three recommendations are acts only you can do, so here is what silence means for each:
+
+  - **Suggest next prompt (card 1): it turns on at the deploy unless you flip the switch.** No agent changes that setting for you. Flip it now and it is off from the deploy's first minute.
+  - **The three widget tools (card 2): they stay hidden.** Nothing for you to do.
+  - **The laptop script (card 3): please do not run it yet.** It restarts the VM, which today would cut the merge mid-file. The orchestrating thread, "Cadence pull 20 (upstream a2c6aa2394)", will tell you there when the gap opens, most likely 23 Dec. If you never run it, the phone checks stay yours, as for the last three pulls.
+
+  On a card, Accept takes the recommended answer. To choose another option, pick Reject and name it in the note.
+
+  **Two things that are no longer decisions, in §4.** The cut of Loom's own tests (PR #727) was asked of you this morning and has lapsed to its stated default: it now waits until the pull has shipped. And five other open PRs wait the same way, under your instruction of 8 Dec.
+</Callout>
+
+## 1. All three at a glance
+
+<Table
+  density="compact"
+  columns={["#", "Decision", "Kind", "Recommended answer", "Where it stands", "With no answer", "Ruling differently later costs"]}
+  rows={[
+    { "tone": "warning", "cells": ["1", "**Suggest next prompt** for pi: a predicted next message after each message you type", { "badge": { "label": "costs quota", "tone": "warning" } }, "You switch it off in Settings → Threads before you deploy", "The switch reads on today; nothing in the merge depends on it", "On at the deploy: about $530 a week", "Nothing: it is the same switch at any time"] },
+    ["2", "**Three new upstream agent tools** that make, list and delete phone Home Screen widgets", { "badge": "stay hidden" }, "Keep all three hidden from Loom's agents", "Being withheld in the merge, one line", "They stay hidden", "A server switch, one list entry and an eval, plus a phone app that can show a widget"],
+    { "tone": "accent", "cells": ["3", "**The laptop script** that restarts the VM so agents can run a phone emulator", { "badge": { "label": "your act", "tone": "accent" } }, "Run it in the gap the orchestrating thread names, most likely 23 Dec, and not before", "Staged and ready; must not run today", "Nothing runs; the phone checks stay yours", "Nothing: any later time works, outside a merge or a deploy"] }
+  ]}
+/>
+
+## 2. The one that costs money if you leave it
+
+<Card
+  id="card-suggest-next-prompt"
+  eyebrow="1 · SUGGEST NEXT PROMPT"
+  heading="From the deploy, Loom would predict your next message after every message you type in a pi thread, at about $2.70 of Claude quota each. Switch it off before you deploy, leave it on, or leave it on and have it made cheap?"
+  tone="warning"
+  badge="recommend: switch it off yourself"
+  meta={["your act: one switch", "on by default from the deploy", "read from the code, not yet run"]}
+>
+  **Recommended: switch it off, and do it now.** Settings → Threads → "Suggest next prompt" (typing "suggest" in the settings search finds it). The runbook's reason: it is a feature you have never had on pi, as shipped it costs about $530 a week on Loom, and the cheap form is untested. In the build you run today the switch does nothing for pi, so turning it off now loses nothing and cannot be forgotten on deploy day.
+
+  **Who it touches, and how you would notice.** You, after each message you type yourself, on the web or the phone, in any pi thread that is not a sub-thread. When the agent's turn ends, a grey predicted next message appears in the empty message box: Tab uses it on the web and desktop, Space on the phone. Workstream sub-threads, scheduled tasks and messages sent by agents never get one.
+
+  **Why it is expensive on Loom and not upstream.** For each suggestion the server starts a second pi process on a throwaway copy of the conversation. It asks the same model, on the same pooled Claude accounts, what you will say next. Upstream's own description of the switch says "Each is an extra cached request on your plan." That holds for upstream.
+
+  On Loom the copy starts without Loom's additions to the system prompt, about 16 KB on a root thread. Its request therefore does not begin the way the live thread's does, so it cannot reuse the thread's prompt cache. Each suggestion is a full-price read of the whole conversation. <Sidenote>Runbook §6, "Prompt suggestions now run for pi, on by default"; the pi researcher's finding, 22 Dec.</Sidenote>
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from, and how sure"]}
+    rows={[
+      ["What upstream changed", "\"Suggest next prompt\" now runs for pi. Last pull it was on but did nothing in pi threads: pull 19's live check recorded \"on; pi threads showed none\".", "Upstream #55495; pull 19's live-check record"],
+      ["Your setting today", "The cockpit's `settings.json` has no entry for it, so it follows the default, which is on.", "The live file, read 22 Dec"],
+      ["The switch today", "Settings → Threads → \"Suggest next prompt\". It reads on. Its description in your build still says \"after a Claude or Codex turn\".", "The code of the release you run (deployed 17 Dec); not opened in a browser"],
+      ["What one flip covers", "It is stored on the cockpit server, not in the browser, so one flip covers the web, the desktop app and the phone. Afterwards `settings.json` holds `\"promptSuggestionsEnabled\": false`, which an agent can read to confirm before the deploy.", "The same release's code"],
+      { "tone": "warning", "cells": ["Cost of one suggestion", "**About $2.70**: one full write of the conversation into the cache. That is about 525,000 tokens at $5 a million on Opus 5.5, or about 280,000 at $10 a million on Fable 5.2.", "The pi researcher's measurement of your threads' context sizes, and pi's own price table"] },
+      { "tone": "warning", "cells": ["Cost of a week", "**About $530**, at the 199 messages that would have got a suggestion in the seven days measured (150 on Opus, 49 on Fable). Re-counted for this document: you typed 184 messages in the calendar week 15 to 21 Dec, 182 on the web and 2 on the phone.", "The pi researcher, 22 Dec; the cockpit database, read-only, 22 Dec"] },
+      ["What kind of cost", "Not a bill. It is quota on the pooled Claude subscription accounts every thread shares, priced at what the API would charge, so the week's allowance runs out sooner. For scale, Loom recorded $2,490 of model spend in the seven days measured (which included pull 19's day) and $1,663 in 15 to 21 Dec: the feature would add a fifth to a third.", "Loom's usage ledger, read 22 Dec"],
+      ["If the cache did hit", "About $0.09 a suggestion, about $19 a week.", "The same arithmetic at the cache-read price, $0.20 a million"],
+      ["Where the spend would show", "Not against the thread. The copies' calls are recorded only as untagged traffic on the hub, so no thread's cost figure would include them.", "The pi researcher's finding"],
+      { "tone": "risk", "cells": ["What nobody has run", "The feature on a pi thread, the switch, and the cache miss itself. All three are read from the code. The query behind the context sizes was not kept, so that sum is not re-derived here.", "Runbook; this document's own checks"] },
+      { "tone": "success", "cells": ["What runs before you deploy", "The pull's live checks type a message in a root pi thread on a test instance. With the switch on, a grey suggestion must appear and Tab must accept it, with none in a workstream sub-thread. With it off, no suggestion and no second pi process. That proves the switch. It does not measure the cost.", "Runbook's verification list"] }
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What you see", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Off, switched by you before the deploy**" }, "Nothing new. You lose a feature that has never worked on pi.", "Ten seconds, now. Nothing in the fork."],
+      ["**On, as upstream shipped it**", "A grey predicted next message after each message you type in a thread that is not a sub-thread.", "About $2.70 each and about $530 a week of quota, plus a second pi process after each of your turns. The first suggestion after the deploy has its real cost read from the hub's log, which settles the estimate either way."],
+      ["**On, made cheap**", "The same suggestions.", "One marked Loom line, so the copy starts like the live session and reuses its cache: about $19 a week if it works. Untested: Loom's own pi extension (background jobs, command guards) would start in the throwaway copy too. It is follow-up work after the deploy, then a week's measurement, so until it lands you would be on one of the other two."]
+    ]}
+  />
+
+  **What changes if you accept.** Nothing in the code. You flip the switch, and the pull's live check confirms that off means off.
+
+  **If nothing is decided:** it turns on with the deploy, and the first message you type afterwards costs about $2.70 more than it does today. Changing your mind costs nothing in either direction: it is the same switch. Flipped after the deploy, a thread that is already open may keep suggesting until it restarts.
+
+  <Details summary="How the estimate was built, and what would settle it">
+    **The arithmetic.** The pull's pi researcher measured a rolling seven days, read on 22 Dec. In it, 199 turns met upstream's conditions for a suggestion:
+
+    - you typed the message, on the web or the phone;
+    - the thread is a pi thread that is not a sub-thread or a scheduled task;
+    - the message is not a slash command, and the turn completed.
+
+    The conversations' sizes when those turns began summed to 78.8 million tokens on Opus 5.5 and 13.8 million on Fable 5.2. That is a lower bound, because a conversation grows during the turn. At pi's cache-write prices: 78.8 × $5 + 13.8 × $10 = **about $530**. At the cache-read price instead: 92.6 × $0.20 = about $19.
+
+    **What the copy has and lacks.** It has pi's global extensions, T3's own bridge extension and a guard that blocks every tool call. It lacks everything Loom adds at launch: the appended system prompt (the work model, the role and the goal), Loom's skills, Loom's own pi extension and Loom's cache setting. Anthropic reuses a cache only when a request matches the earlier one byte for byte from the start: tools, then system prompt, then messages. The copy differs in the first two.
+
+    **What would settle it.** One suggestion on a running build. Straight after a turn you typed ends, the hub's log holds the copy's call. A cache write near the size of the conversation is a miss, the expected reading. A cache read near that size with a small write is a hit, which would make the feature cheap. The pull's follow-up list carries the exact query, to be run after the deploy only if the switch is still on.
+
+    **The inputs moved once already.** The researchers' first round put it at about 220 messages and $650 a week; the second round's 199 and $530 is the figure above. Treat it as "a few hundred dollars a week", not as a measurement.
+  </Details>
+
+  <ReviewChoice itemId="suggest-next-prompt" label="1 · Suggest next prompt: I will switch it off in Settings → Threads before I deploy" placeholder="To choose another option, Reject and name it: leave it on as shipped, or leave it on and have it made cheap…" />
+</Card>
+
+## 3. Two near-formalities
+
+Neither costs anything under any answer. The first comes to you because Loom's standing rule puts every agent tool upstream adds in front of you. The second is here only so the timing of your act is agreed.
+
+<Card
+  id="card-widget-tools"
+  eyebrow="2 · THREE NEW UPSTREAM AGENT TOOLS"
+  heading="Upstream added three agent tools that make, list and delete widgets for a phone's Home Screen. Loom's phone app cannot show a widget. Keep all three hidden from Loom's agents, or expose them?"
+  tone="neutral"
+  badge="recommend: keep all three hidden"
+  meta={["being withheld in the merge", "you see no change", "exposing later: a switch, a list entry, an eval"]}
+>
+  **Recommended: keep all three hidden.** The runbook's reason: the pulls' standing rule hides a new upstream tool set unless you say otherwise, and nothing these tools make could reach your Home Screen today.
+
+  **Who it touches.** No agent in a Loom thread sees any of the three, before or after the deploy, and you see no change.
+
+  <Table
+    density="compact"
+    columns={["Tool", "What it does"]}
+    rows={[
+      ["`t3_widget_set`", "Creates or replaces a widget: a title with text, progress gauges, checklists, counters, and buttons that open a link, send a fixed message to the thread that made it, or run a scheduled task. Up to 50 widgets per server."],
+      ["`t3_widget_list`", "Lists every widget with its title, content and id. Read only."],
+      ["`t3_widget_delete`", "Deletes one widget. Its own description tells agents to use it \"only when the user asks\"."]
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["Where a widget could appear", "Only in upstream's second phone app, which is unreleased. Loom's phone app shows \"Home Screen widgets aren't supported in this app.\" On the web each attempt would leave a card in the thread saying widgets are not supported on this platform.", "Upstream #56206, #56238; the phone app's code in the merged tree"],
+      ["Upstream's own gate", "Upstream offers the three tools only on a server started with a feature switch for Home Screen widgets. The cockpit does not set it.", "Upstream's code; the cockpit's running server, read 22 Dec"],
+      ["Why the merge needs an edit this time", "Loom's hidden list names whole tool sets, and these three arrive as a new set that is not on it. So today only upstream's switch would hide them. The merge adds the set to Loom's list, one line, so they stay hidden even if that switch is ever turned on.", "Runbook §4; the edit was still to be made when this was written, midday 22 Dec"],
+      ["Exposing them would take", "The server switch turned on, one entry in Loom's list of exposed tools, an eval case, and a Loom phone app that can place a widget. Until the last exists, an agent could create widgets that appear nowhere.", "Runbook's questions table"]
+    ]}
+  />
+
+  **The rule at stake.** "new upstream toolkits are withheld unless Carl rules otherwise". <Sidenote>Pull 17's decision log. The rule is the runbooks' wording, not a sentence of yours.</Sidenote> Your answers so far have matched it: last pull you accepted "keep it hidden from Loom's agents" for both tools upstream added.
+
+  **If nothing is decided:** all three stay hidden.
+
+  <ReviewChoice itemId="widget-tools" label="2 · The three widget tools (t3_widget_set, t3_widget_list, t3_widget_delete): keep all three hidden" placeholder="To expose any of them, Reject and say which and why…" />
+</Card>
+
+<Card
+  id="card-emulator-script"
+  eyebrow="3 · THE EMULATOR SCRIPT"
+  heading="One script, run from your laptop, restarts the cockpit VM so agents can run a phone emulator on it. Will you run it in the gap the orchestrating thread names, after the pull has shipped, or not at all?"
+  tone="accent"
+  badge="recommend: in the gap, when told"
+  meta={["your act: one command from your laptop", "do not run it yet", "gap opens most likely 23 Dec"]}
+>
+  **Recommended: run it when the orchestrating thread says the gap is open, and not before.** The runbook's reason: this pull's phone checks then run on an emulated phone and an emulated foldable before you deploy. Otherwise they land on you afterwards, for a fourth pull running. A restart in the gap cuts only threads that are idle between stages.
+
+  <Callout tone="warning" title="Not today">
+    The restart stops Loom and every running thread for a few minutes. Right now that would cut the merge's sessions mid-file. It must never run while the merge, its fixes or the final full test run are under way, or during a deploy. The orchestrating thread, "Cadence pull 20 (upstream a2c6aa2394)", will post there when the gap opens: after the full test run and before the agents' live checks, most likely 23 Dec. That date is an estimate from last pull's pace, not a promise.
+  </Callout>
+
+  **Who it touches.** You, for one command and a few minutes without Loom. After that the phone checks you have been asked to walk since pull 17 become agent work.
+
+  <Table
+    density="compact"
+    columns={["Fact", "The literal value", "Where it comes from"]}
+    rows={[
+      ["What the script does", "Turns on nested virtualisation for the VM and restarts it. A plain reboot does not turn it on. If the VM is asleep it wakes it first.", "The script itself, read 22 Dec"],
+      ["Why only you can run it", "The agents' account is not allowed to change the VM. The script runs on your laptop with the cloud command line signed in as you.", "Re-checked by the emulator thread, 16 Dec"],
+      ["Where it is", "On the VM at `~/vm-nested-virt/laptop/enable-nested-virt-from-laptop.sh`, with a README beside it holding the one-line command and the undo. The thread \"Android emulator on the cockpit VM\" staged it.", "The files, read 22 Dec"],
+      ["What happens after the restart", "With nobody watching, a boot-time job installs the emulator and boots two devices once: a Pixel 7 and a Pixel 9 Pro Fold. About 30 to 40 minutes from the restart to a phone an agent can drive, plus about 9 minutes to rebuild the phone dev app for this pull. Loom starts itself again.", "The emulator thread's readiness report, 16 Dec; runbook"],
+      ["The machine today", "No emulator can start: the VM has no virtualisation device.", "`ls /dev/kvm`, 22 Dec"],
+      { "tone": "warning", "cells": ["What cannot be proven before the restart", "The two first boots on nested virtualisation and how long they take, whether the foldable shows up in the Device panel as expected, and whether the VM still suspends overnight with the setting on.", "The same readiness report"] },
+      ["What stays yours under any option", "The update installing over your own app (the deploy's phone build does not install on the emulator), the camera, dictating real speech, and a hardware keyboard's Esc.", "Runbook's phone checks"]
+    ]}
+  />
+
+  **The instruction this follows.** "Let's make the changes that we need to make to the VM to install the android emulator to actually test these.  Then we can do a reboot." <Sidenote>Your reply on pull 19's post-deploy recap, 16 Dec.</Sidenote> Everything except the restart has been done since.
+
+  <Table
+    density="compact"
+    columns={["Option", "What happens", "What it costs"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**In the gap, when the orchestrating thread says**" }, "The second round of the pull's live checks runs the phone list on the emulated Pixel and foldable, before you deploy.", "A few minutes without Loom, at a moment when only idle threads are cut."],
+      ["**After the pull has shipped**", "The session that reads back the deploy runs the phone list instead, on the deployed build.", "Phone defects are found after the deploy, not before. You pick the moment for the restart."],
+      ["**Not at all**", "You walk the phone list yourself on your phone, as for the last three pulls.", "Your time each pull. The staged emulator files stay on the VM, about 5 GB, unused."]
+    ]}
+  />
+
+  **If nothing is decided:** nothing runs and nothing breaks. The live checks skip the phone list, and it falls to the session after the deploy if the emulator is on by then, otherwise to you.
+
+  <Details summary="The command, for when the gap opens">
+    Run on your laptop, not on the VM:
+
+    <Code language="sh" wrap code={"scp carl-dev:vm-nested-virt/laptop/enable-nested-virt-from-laptop.sh . && sh enable-nested-virt-from-laptop.sh"} />
+
+    The undo (it needs an account that may change the VM, and a second restart) is in `~/vm-nested-virt/README.md` on the VM, under "Way back".
+  </Details>
+
+  <ReviewChoice itemId="emulator-script" label="3 · The emulator script: I will run it in the gap, when the orchestrating thread says" placeholder="To choose another option, Reject and name it: after the pull has shipped, or not at all…" />
+</Card>
+
+## 4. No answer needed
+
+### The cut of Loom's own tests (PR #727) now waits until the pull has shipped
+
+This was the one question with a deadline, and the deadline has passed. PR #727 deletes 1,411 of the 1,823 test cases Loom added, so weekly merges conflict less. Nothing in the app changes with it.
+
+<Steps>
+  <Step at="9:21 am" title="The orchestrating thread asked you whether to ship #727 before the merge.">
+    A question card in that thread, with the default stated on it: "If you have not said "ship it" on #727 by the time the runbook passes its review, the merge starts without it and #727 is held until the pull has shipped."
+  </Step>
+  <Step at="11:16 am" title="The runbook passed its review with no answer." />
+  <Step at="11:18 am" tone="warning" title="The merge opened without #727, and the question was withdrawn." badge="default applied">
+    Shipping it first is no longer possible.
+  </Step>
+  <Step at="11:21 am" title="A hold comment went on the PR, and its own thread was told." />
+</Steps>
+
+<Table
+  density="compact"
+  columns={["What the default cost", "The figure"]}
+  rows={[
+    ["Conflicted files in this merge", "139, against 125 with #727 landed first. The 14 extra are 13 test files and one story file."],
+    ["Test work on tests that #727 will then delete", "Loom's exemption list for upstream's ban on hand-built mocks covers 40 Loom test files, against 23. Eight more Loom test files have their imports re-pointed after upstream's moves."],
+    ["The final full test run", "About 3 minutes longer."],
+    ["#727 afterwards", "Its own thread rebases it across this pull's 3,269 upstream commits."],
+    ["Anything you use", "Nothing."]
+  ]}
+/>
+
+**It must not land while the pull is open.** It touches 393 files, 29 of them files this merge resolves by hand, so landing it now would collide with a half-merged tree. **The one thing left that is yours:** say "ship it" in #727's own thread once the pull has shipped. <Sidenote>Runbook §2.3 and §8.1; `gh pr view 727`, 22 Dec: open and mergeable.</Sidenote>
+
+### Five open PRs wait until the pull ships; one is closed
+
+A heads-up under an instruction you have already given: "Merge each batch as I approve it, unless you need to hold because merge order is important (assuming I just haven't gotten to the ones that should be merged first)." <Sidenote>Your message in the thread "Overnight GitHub Issue Backlog Burn-down", 8 Dec.</Sidenote> Each of the five edits files this merge rewrites, so each waits and is rebased once afterwards. Each carries a hold comment dated 22 Dec.
+
+<Table
+  density="compact"
+  columns={["PR", "What it is", "Now", "On GitHub, 22 Dec"]}
+  rows={[
+    ["**#705**", "Sidebar: Sub-threads and Goal tasks become their own items in the row editor", { "badge": "held" }, "Already conflicts with `main`"],
+    ["**#708**", "Deleting a thread removes everything Loom and pi hold for it. It takes Loom's next migration number after the pull.", { "badge": "held" }, "Already conflicts with `main`"],
+    ["**#681**", "Dev-server command examples in the skills docs", { "badge": "held" }, "Mergeable"],
+    ["**#491**", "Delete the `t3 goal` command", { "badge": "held" }, "Already conflicts with `main`"],
+    ["**#423**", "Download files from the file browser and the file viewer", { "badge": "held" }, "Already conflicts with `main`"],
+    ["**#698**", "Retire pi patch 0001", { "badge": { "label": "closed", "tone": "info" } }, "Closed at 11:21 am by the orchestrating thread. #733, merged at 9:06 am, had already done it. The branch is kept."]
+  ]}
+/>
+
+Seven open PRs that touch only Loom's own files can still land during the pull, on your word as usual: #679, #676, #688, #669, #672, #717 and #732. To have one of the held five merged now anyway, say so in the orchestrating thread; the cost is one more catch-up for that PR's files.
+
+### What else you will notice at the deploy
+
+All of this is read from the code, not run; the pull's live checks cover it before you deploy. The pull is likely to be ready for your "ship it" on 23 Dec, possibly 24 Dec.
+
+- **The switch-over is longer and one-way.** About 1 to 2 minutes without Loom while the database takes 36 upstream upgrade steps (last pull: about 50 seconds). Going back afterwards is through `loom-deploy back` only. One act may fall to you on the day: raising the release runner's start limit, only if the final full test run measures the upgrade at over 120 seconds.
+- **Escape in an empty message box stops a running turn**, as the Stop button does.
+- **The commit, push and create-PR row is hidden in thread details** unless you had saved that row. It comes back from the card's right-click menu or Settings → Appearance → Thread details.
+- **The question card is back to round radios**, upstream having reverted last pull's numbered rows. Loom's open-questions rail keeps its numbered rows for now.
+- **Pasting an API key turns it into a chip** offering "Secure key" or "Paste as is".
+- **Loom work merged since your last deploy rides along:** no false stall alarm while a model writes a long tool call, no "looks wedged" flags, and the trimmed `AGENTS.md`.
+
+<Details summary="The rest of the list">
+  - **Sidebar and search.** Every status has a filled icon, and Loom's flags keep their words. "Woke" is blue and is dismissed from the snooze menu. The empty search box shows recent searches. In the desktop app only, Ctrl+Tab moves to the next thread.
+  - **Chat.** Typing `:` and a skill name pastes that skill's instructions into the draft. `/fork` forks the thread from the last finished reply; Query, side chat, `/handoff` and `/retro` all stay. Ctrl+Shift+comma and Ctrl+Shift+period lower and raise reasoning effort. Tool calls appear as the model writes them.
+  - **Right panel.** Thread details show the environment and the checkout as two rows. PR details gain an Artifacts tab. The terminal drawer gains a hide button. The Diff panel's comment box is upstream's.
+  - **Settings.** New switches, all off. For notifications: "Only when a thread needs you". For layout: one right-panel width in every thread, and open threads at your last message. Also automatic provider CLI updates, which cannot touch Loom's pi, and raw audio for voice. Scheduled tasks that post into one thread gain a Delivery choice; your four stay as they are.
+  - **Unchanged.** Models, tools and prompts for pi. Node and pnpm. Workflows and Home Screen widgets, both off. Your `keybindings.json` keys; the file is rewritten once and gains the two reasoning-effort shortcuts.
+  - **On the phone, once you install the rebuilt app.** Filled status icons, "asked 5m ago" on question cards, pin from the title menu, "Open diff" on a changed-file link, and hold the shutter for video with sound.
+</Details>
+
+<Details summary="Where these come from">
+  The three decisions and two heads-ups are the seven rows of "Questions for Carl" in `docs/upstream-sync/45-cadence-pull-20-20261221/08-pre-rulings.md`, with the three widget tools gathered into one card. The evidence is in that runbook's `04-agent-tools.md`, `06-seams.md`, `09-verification.md`, `follow-ups.md` and `decision-log.md` (rows DL-4007, DL-4011, DL-4048, DL-4055 and DL-4056), and in the researchers' findings under `.artifacts/pull20-measure/`. The full list of what changes at the deploy is `00-headline.md` in the same folder.
+
+  Checked again for this document on 22 Dec, all read-only:
+
+  - the state of every PR named here on GitHub, and its hold comment;
+  - the merge being open in the pull's worktree;
+  - the cockpit's `settings.json`, and the settings code of the release it runs;
+  - the count of messages you typed and the usage ledger's totals for 15 to 21 Dec;
+  - the laptop script, its README and the absence of `/dev/kvm`;
+  - from the orchestrating thread, the times in §4 and the wording of its question to you.
+</Details>
+
+## 5. Your answers, as given on 22 Dec
+
+Two accepted as recommended at about 12:10 pm. The third, the widget tools, you marked for discussion with a question about the phone app, and settled at about 12:45 pm: the tools stay hidden, and a move to upstream's new phone app is sized after this pull ships. The cards above are left as you read them. Each answer is also a row in the pull's decision log.
+
+<Table
+  density="compact"
+  columns={["#", "Decision", "Your answer", "Your words", "What happens"]}
+  rows={[
+    ["1", "Suggest next prompt", { "badge": { "label": "accepted", "tone": "success" } }, "\"Review 1 · Suggest next prompt: I will switch it off in Settings → Threads before I deploy → accept\"", "The switch is yours to flip. When you answered, the cockpit's `settings.json` did not yet hold `\"promptSuggestionsEnabled\": false`, so it was still on. A task is recorded for the orchestrating thread to read that file before the deploy and remind you if the entry is missing."],
+    { "tone": "info", "cells": ["2", "The three widget tools", { "badge": { "label": "hidden, plus a sizing", "tone": "info" } }, "\"Is this because t3 code has migrated to the new phone app? Should loom also migrate?\" Then, on the question that followed: \"Keep the tools hidden; size the move after this pull ships (Recommended)\"", "The three tools stay hidden, which the merge has done. Upstream has not migrated: its store app is still built from the old phone app, and the new one is a trial under a separate app id. Widgets exist only in the new one. After this pull ships, a research thread reports what moving Loom's phone app would cost, what the new app still lacks for your daily use, and which upstream event should trigger the move. No port starts without a further decision from you."] },
+    ["3", "The emulator script", { "badge": { "label": "accepted", "tone": "success" } }, "\"Review 3 · The emulator script: I will run it in the gap, when the orchestrating thread says → accept\"", "You run the one command when the orchestrating thread posts that the gap is open. Not before."]
+  ]}
+/>

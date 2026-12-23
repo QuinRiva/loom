@@ -23,6 +23,7 @@ import * as DeviceService from "../../../device/DeviceService.ts";
 import { EnvironmentThemeService } from "../../../environmentTheme.ts";
 import { FeedbackStore } from "../../../feedback/FeedbackStore.ts";
 import { GitManager } from "../../../git/GitManager.ts";
+import * as HomeWidgets from "../../../homeWidgets.ts";
 import { IssueService } from "../../../issue/IssueService.ts";
 import { ThreadIssueService } from "../../../orchestration-v2/ThreadIssueService.ts";
 import { PullRequestService } from "../../../pullRequest/PullRequestService.ts";
@@ -31,6 +32,7 @@ import * as ServerEnvironment from "../../../environment/ServerEnvironment.ts";
 import * as GitWorkflowService from "../../../git/GitWorkflowService.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
+import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
 import * as ProviderAdapterRegistry from "../../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
@@ -58,7 +60,8 @@ import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as VcsStatusBroadcaster from "../../../vcs/VcsStatusBroadcaster.ts";
 import * as MilestoneHub from "../../../milestones/MilestoneHub.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
-import * as HandoffTestkit from "../../../peer/handoff/ThreadHandoff.testkit.ts";
+import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
+import * as ThreadHandoff from "../../../peer/handoff/ThreadHandoff.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as Workflows from "../../../workflows/Workflows.ts";
 import { McpSignIn } from "../../../mcpApps/McpSignIn.ts";
@@ -137,8 +140,10 @@ const stubServices = (stubs: McpServiceStubs) =>
     Layer.mock(GitManager)({}),
     Layer.mock(IssueService)({}),
     Layer.mock(ThreadIssueService)({}),
-    Layer.mock(PullRequestService)(stubs.pullRequests ?? {}),
+    Layer.mock(PullRequestService)({ pollsChecks: () => false, ...stubs.pullRequests }),
     Layer.mock(TaskFolders)({}),
+    Layer.mock(HomeWidgets.HomeWidgetService)({}),
+    Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
     Layer.mock(HostResources.HostResources)({}),
     Layer.mock(MilestoneHub.MilestoneHub)({}),
     Layer.mock(ThreadImportService.ThreadImportService)({}),
@@ -146,7 +151,8 @@ const stubServices = (stubs: McpServiceStubs) =>
     Layer.mock(McpSignIn)({}),
     Layer.mock(WorkspaceFolders)({}),
     ThreadViewers.layer,
-    HandoffTestkit.layerUnused,
+    Layer.mock(ThreadHandoff.ThreadHandoff)({}),
+    Layer.mock(HandoffImport.HandoffImport)({}),
     loomToolkitServiceStubs(stubs.loomStore, stubs.consult),
   );
 

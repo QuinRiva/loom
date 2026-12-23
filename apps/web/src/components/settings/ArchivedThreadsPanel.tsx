@@ -1,7 +1,8 @@
+import { foldSearchText } from "@t3tools/shared/path";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import { m as resolveMessage } from "~/i18n/messages";
+
 import { settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import { Spinner } from "~/components/ui/spinner";
 import {
@@ -226,9 +227,9 @@ export function ArchivedThreadsPanel() {
   })();
 
   const filteredGroups = (() => {
-    const query = searchQuery.trim().toLocaleLowerCase();
+    const query = foldSearchText(searchQuery.trim());
     const foldedQuery = foldSearchQuery(searchQuery);
-    const matches = (text: string) => text.toLocaleLowerCase().includes(query);
+    const matches = (text: string) => foldSearchText(text).includes(query);
     const filtered = [];
     let firstRow = 0;
     for (const group of archivedGroups) {
@@ -242,7 +243,7 @@ export function ArchivedThreadsPanel() {
             if (
               matches(thread.project.title) ||
               matches(thread.project.searchPath) ||
-              matches(thread.environmentLabel)
+              (hasMultipleEnvironments && matches(thread.environmentLabel))
             ) {
               strong = true;
               threads.push(thread);
@@ -251,7 +252,11 @@ export function ArchivedThreadsPanel() {
             if (!foldedQuery) continue;
             const match = scoreThreadSearch(
               foldedQuery,
-              threadSearchSubject(thread, group.title, thread.environmentLabel),
+              threadSearchSubject(
+                thread,
+                group.title,
+                hasMultipleEnvironments ? thread.environmentLabel : undefined,
+              ),
               0,
               { typos, picks: false },
             );
@@ -291,7 +296,7 @@ export function ArchivedThreadsPanel() {
         title,
         description:
           error instanceof Error
-            ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
+            ? (thrownErrorMessage(error, m) ?? error.message)
             : gt`An error occurred.`,
       }),
     );

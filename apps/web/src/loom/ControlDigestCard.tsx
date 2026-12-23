@@ -4,12 +4,8 @@
  * nothing; expanding shows per-item detail and the raw payload. Everything comes from the persisted
  * message except sender titles; no router or timeline context, so `/preview` can mount it directly.
  */
-import type {
-  EnvironmentId,
-  ScopedThreadRef,
-  ServerProviderSkill,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { ArrowUpRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState, type ReactElement, type ReactNode } from "react";
 
@@ -74,7 +70,7 @@ export function ControlDigestCardView({
   senderLabels: ReadonlyMap<ThreadId, string>;
   cwd: string | undefined;
   threadRef: ScopedThreadRef | null;
-  skills: ReadonlyArray<ServerProviderSkill>;
+  skills: ReadonlyArray<ProviderMentionSkill>;
   /** `environmentId`: the item's thread is on that linked machine. */
   onOpenThread: ((threadId: ThreadId, environmentId?: EnvironmentId) => void) | null;
   defaultExpanded?: boolean;

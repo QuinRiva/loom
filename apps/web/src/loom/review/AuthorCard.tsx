@@ -25,6 +25,7 @@ import {
   QuoteIcon,
   XIcon,
 } from "lucide-react";
+import { type M, useMessages } from "gt-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { DiffCommentAnnotation } from "../../components/diffs/DiffCommentAnnotation";
@@ -38,7 +39,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { loomCommands } from "../loomGoalState";
 import { AUTHOR_COLOURS, NEUTRAL_AUTHOR_COLOUR, type AuthorGroup } from "./authorship";
 import { type CodeQuestion, lineText, marks } from "./codeQueryMarks";
@@ -107,12 +108,13 @@ function rowOf(
   commit: LoomReviewAuthorshipCommit,
   threads: ReadonlyArray<LoomReviewAuthorshipThread>,
   groups: ReadonlyArray<AuthorGroup>,
+  messages: M,
 ): AuthorRow {
   const author = authorOf(commit, threads);
   if (author.kind === "thread") {
     const { thread } = author;
     const finished = thread.lastRunAt
-      ? `finished ${formatRelativeTimeLabel(thread.lastRunAt)}`
+      ? `finished ${formatRelativeTimeLabel(thread.lastRunAt, messages)}`
       : null;
     return {
       key: commit.sha,
@@ -173,6 +175,7 @@ function AuthorCard({
   section: CardSection;
 }) {
   const navigate = useNavigate();
+  const messages = useMessages();
   const codeQuery = useAtomCommand(loomCommands.codeQuery, { reportFailure: false });
   const [asking, setAsking] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -199,7 +202,7 @@ function AuthorCard({
   const groups = (branch ?? authorship)?.groups ?? [];
   const ownerRows = branchShas.flatMap((sha) => {
     const commit = commitOf(sha);
-    return commit && result ? [rowOf(commit, result.threads, groups)] : [];
+    return commit && result ? [rowOf(commit, result.threads, groups, messages)] : [];
   });
   // Each thread by its newest commit in this file: commits arrive oldest first.
   const newestByThread = new Map<string, LoomReviewAuthorshipCommit>();
@@ -209,7 +212,7 @@ function AuthorCard({
       if (commit) newestByThread.set(owner.group.key, commit);
     }
   const fileRows = result
-    ? [...newestByThread.values()].map((commit) => rowOf(commit, result.threads, groups))
+    ? [...newestByThread.values()].map((commit) => rowOf(commit, result.threads, groups, messages))
     : [];
   const owners = authorship ? lines.map((line) => authorship.at(filePath, line)) : [];
   const shas = [...new Set(owners.flatMap((owner) => (owner?.sha ? [owner.sha] : [])))];
@@ -218,7 +221,7 @@ function AuthorCard({
       ? []
       : shas.flatMap((sha) => {
           const commit = result.commits.find((candidate) => candidate.sha === sha);
-          return commit ? [rowOf(commit, result.threads, authorship?.groups ?? [])] : [];
+          return commit ? [rowOf(commit, result.threads, authorship?.groups ?? [], messages)] : [];
         });
   const uncommitted = owners.some((owner) => owner?.group.kind === "uncommitted");
   const history = useEnvironmentQuery(
@@ -243,7 +246,7 @@ function AuthorCard({
   const currentThreads = new Set(current.map((row) => row.threadId));
   const earlier = (history.data?.commits ?? [])
     .filter((commit) => !shas.includes(commit.sha))
-    .map((commit) => rowOf(commit, history.data?.threads ?? [], authorship?.groups ?? []))
+    .map((commit) => rowOf(commit, history.data?.threads ?? [], authorship?.groups ?? [], messages))
     .filter(
       (row, index, rows) =>
         row.threadId !== null &&
@@ -339,7 +342,7 @@ function AuthorCard({
         ?
       </span>
       <span className="min-w-0 flex-1 truncate">
-        Asked here {formatRelativeTimeLabel(question.askedAt)}
+        Asked here {formatRelativeTimeLabel(question.askedAt, messages)}
       </span>
       <Button
         variant="outline"

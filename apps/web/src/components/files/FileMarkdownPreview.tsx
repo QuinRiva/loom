@@ -2,14 +2,19 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 
 import ChatMarkdown from "~/components/ChatMarkdown";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
-// loom: one notion of "the directory a document's relative paths resolve against",
-// shared with the `.mdx` renderer's `<Image>` block.
-import { documentBaseDir } from "./mdx-plan/planDocument";
+import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+import { isWindowsAbsolutePath } from "@t3tools/shared/path";
 import { maskMarkdownFrontmatter } from "@t3tools/shared/markdownFrontmatter";
 
 /** The folder a Markdown file's relative links and images resolve from. */
 export function fileMarkdownBaseDir(cwd: string, relativePath: string): string {
-  return documentBaseDir(relativePath, cwd); // loom: one base-directory rule, shared with the .mdx renderer
+  const slash = relativePath.lastIndexOf("/");
+  const lastSeparator = isWindowsAbsolutePath(cwd)
+    ? Math.max(slash, relativePath.lastIndexOf("\\"))
+    : slash;
+  return lastSeparator >= 0
+    ? resolvePathLinkTarget(relativePath.slice(0, lastSeparator + 1), cwd)
+    : cwd;
 }
 
 export function FileMarkdownPreview(props: {
@@ -24,11 +29,13 @@ export function FileMarkdownPreview(props: {
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
 }) {
+  const imageBaseDir = fileMarkdownBaseDir(props.cwd, props.relativePath);
+
   return (
     <ChatMarkdown
       text={maskMarkdownFrontmatter(props.text)}
       cwd={props.cwd}
-      imageBaseDir={documentBaseDir(props.relativePath, props.cwd)}
+      imageBaseDir={imageBaseDir}
       threadRef={props.threadRef}
       workspaceMutationId={props.workspaceMutationId}
       className={props.className ?? "mx-auto max-w-4xl px-6 py-5"}

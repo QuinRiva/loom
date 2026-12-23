@@ -16,7 +16,6 @@ import {
   workstreamIndexOf,
 } from "@t3tools/client-runtime/state/loom/workstream";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type {
   EnvironmentId,
   OrchestrationV2ThreadShell,
@@ -80,8 +79,8 @@ export function threadMentionStatus(
   return isRunning({ activity: thread.activityRunStatus ?? null }) ? "running" : null;
 }
 
-// Both atoms derive a primitive, so a mention re-renders only when its own dot
-// changes, not on every shell update in the environment.
+// Each atom derives a primitive, so a mention re-renders only when its own
+// facts change, not on every shell update in the environment.
 const statusAtom = Atom.family((key: string) => {
   const ref = parseThreadKey(key);
   return Atom.make((get) => {
@@ -95,6 +94,14 @@ const projectIdAtom = Atom.family((key: string) =>
   Atom.make(
     (get) => get(environmentThreadShells.threadShellAtom(parseThreadKey(key)))?.projectId ?? null,
   ).pipe(Atom.withLabel(`loom-thread-mention-project:${key}`)),
+);
+
+const roleAtom = Atom.family((key: string) =>
+  Atom.make(
+    (get) =>
+      get(environmentThreadShells.threadShellAtom(parseThreadKey(key)))?.source.workstream?.role ??
+      null,
+  ).pipe(Atom.withLabel(`loom-thread-mention-role:${key}`)),
 );
 
 const NULL_ATOM = Atom.make(null);
@@ -193,25 +200,25 @@ export function ThreadMentionView(props: {
   return <SharedTooltipTrigger side="top" label={tooltip} render={link} />;
 }
 
-/** A resolved (or unresolved, `thread` null) mention, written in `fromThreadRef`'s message. */
+/** A mention of a thread this client holds a shell for, written in `fromThreadRef`'s message. */
 export function ThreadMention(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly title: string;
-  readonly thread: EnvironmentThreadShell | null;
   readonly fromThreadRef: ScopedThreadRef | undefined;
 }) {
-  const { environmentId, thread } = props;
-  const status = useAtomValue(
-    thread === null ? NULL_ATOM : statusAtom(threadKey(scopeThreadRef(environmentId, thread.id))),
-  );
+  const { environmentId } = props;
+  const key = threadKey(scopeThreadRef(environmentId, props.threadId));
+  const status = useAtomValue(statusAtom(key));
+  const projectId = useAtomValue(projectIdAtom(key));
+  const role = useAtomValue(roleAtom(key));
   const fromProjectId: ProjectId | null = useAtomValue(
     props.fromThreadRef === undefined ? NULL_ATOM : projectIdAtom(threadKey(props.fromThreadRef)),
   );
   // An unknown viewer (a brief card, a file preview) reads as same-project.
   const otherProject = useProject(
-    thread !== null && fromProjectId !== null && thread.projectId !== fromProjectId
-      ? scopeProjectRef(environmentId, thread.projectId)
+    projectId !== null && fromProjectId !== null && projectId !== fromProjectId
+      ? scopeProjectRef(environmentId, projectId)
       : null,
   );
   return (
@@ -219,8 +226,8 @@ export function ThreadMention(props: {
       environmentId={environmentId}
       threadId={props.threadId}
       title={props.title}
-      resolved={thread !== null}
-      role={thread?.source.workstream?.role ?? null}
+      resolved
+      role={role}
       status={status}
       otherProject={otherProject}
     />

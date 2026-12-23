@@ -10,7 +10,7 @@ import { Text as NativeText, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { cn } from "../../lib/cn";
-import { selectedThreadRowColors } from "./thread-list-v2-row-appearance";
+import { selectedThreadRowColors } from "./thread-list-row-appearance";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import { openThreadSearchTarget } from "./useFilteredThreadSearch.loom";
 

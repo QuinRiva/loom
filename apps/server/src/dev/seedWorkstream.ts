@@ -60,16 +60,16 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as TerminalManager from "../terminal/Manager.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as LoomStore from "../loom/projection/LoomStore.ts";
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import type {
-  ProviderAdapterV2,
-  ProviderAdapterV2Event,
+  ProviderAdapter,
+  ProviderAdapterEvent,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
-import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { layerConfig as SqlitePersistenceLayerLive } from "../persistence/Sqlite.ts";
 import * as ProjectEnrichmentService from "../project/ProjectEnrichmentService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -130,13 +130,13 @@ const seedHolds = new Map<
  * commit markers, then completes with one assistant message, after a
  * `consult_thread` call per consult marker. No provider process exists.
  */
-const seedAdapter: ProviderAdapterV2["Service"] = {
+const seedAdapter: ProviderAdapter["Service"] = {
   instanceId,
   driver,
-  getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
   openSession: Effect.fn("seedWorkstream.seedAdapter.openSession")(function* (sessionInput) {
-    const events = yield* PubSub.unbounded<ProviderAdapterV2Event>();
+    const events = yield* PubSub.unbounded<ProviderAdapterEvent>();
     const now = yield* DateTime.now;
     const unused = () => Effect.die("unused by the dev seed");
     return {
@@ -150,7 +150,7 @@ const seedAdapter: ProviderAdapterV2["Service"] = {
         status: "ready",
         cwd: sessionInput.runtimePolicy.cwd ?? process.cwd(),
         model: MODEL_SELECTION.model,
-        capabilities: CodexProviderCapabilitiesV2,
+        capabilities: CodexProviderCapabilities,
         createdAt: now,
         updatedAt: now,
         lastError: null,

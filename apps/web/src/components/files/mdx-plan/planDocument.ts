@@ -2,8 +2,6 @@ import { createContext } from "react";
 
 import type { ScopedThreadRef } from "@t3tools/contracts";
 
-import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
-
 /**
  * Where the rendered document lives, so a block can resolve a document-relative path
  * and request a signed asset URL for the thread. Provided by `FilePreviewPanel`; absent
@@ -24,11 +22,3 @@ export interface PlanDocumentLocation {
 }
 
 export const PlanDocumentContext = createContext<PlanDocumentLocation | null>(null);
-
-/** The absolute directory holding a workspace-relative document. */
-export function documentBaseDir(relativePath: string, cwd: string): string {
-  const lastSeparator = Math.max(relativePath.lastIndexOf("/"), relativePath.lastIndexOf("\\"));
-  return lastSeparator >= 0
-    ? resolvePathLinkTarget(relativePath.slice(0, lastSeparator + 1), cwd)
-    : cwd;
-}
