@@ -17,7 +17,9 @@ The PR deletes **1,411 of the 1,823 test cases Loom added** (77%) and keeps **41
 
 **Updated 18 December.** The branch now holds 418 Loom cases, not 412. PRs merged to `main` after the audit added nine cases it never judged. They also deleted three it had kept, along with the code those tested. The audit's figures below are left as the record of what it judged; the nine and the three are named in §8. All three follow-ups now have your yes, and one of them has since been built in this PR (§7).
 
-**Updated 22 December.** Follow-up A is done: pi patch 0001 and its contract test are gone on `main`, merged as PR #733. That deletes the nine cases this branch had held back for it. The branch has not been caught up with that merge, so it still holds 418 today. Once it is caught up it holds 409.
+**Updated 22 December.** Follow-up A is done: pi patch 0001 and its contract test are gone on `main`, merged as PR #733. That deletes the nine cases this branch had held back for it. Caught up with that merge, the branch holds 409.
+
+**Updated 23 December.** The branch has been carried across this week's upstream merge (pull 20, PR #738) and holds **409** Loom cases, as expected. The pull had already made 52 of the audit's cuts in files it was resolving anyway, so this PR now removes the other 1,359. A reviewer redid the match against every test file on `main`: no kept case was lost, no cut case came back under a new path or title, and no upstream case changed. Against today's `main` the diff is 374 files, +2,131/−34,924: 122 test files gone whole and 128 trimmed. The two-number fix to `registration.test.ts` named in §8 is no longer in the PR, because `main` now carries it.
 
 Follow-up C is closed with nothing built, on your word (§7). The plan written for it found that this recap's figures for it overstated the cost: about half of the 876 lines were a formatter re-indenting one file. Each such figure now has its whitespace-insensitive count beside it. The headline saving was recounted the same way and holds: 1,278 lines in five pulls, still about 250 a week (§3).
 
