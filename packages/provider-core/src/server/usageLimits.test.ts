@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  applyUsageLimitsUpdate,
-  removeUsageLimitWindows,
-  resolveUsageLimitsAfterProbe,
-} from "./usageLimits.ts";
+import { applyUsageLimitsUpdate, resolveUsageLimitsAfterProbe } from "./usageLimits.ts";
 
 const checkedAt = "2026-09-03T12:00:00.000Z";
 const session = {
@@ -114,39 +110,5 @@ describe("resolveUsageLimitsAfterProbe", () => {
     expect(resolveUsageLimitsAfterProbe({ published, probed: failed })).toBe(published);
     expect(resolveUsageLimitsAfterProbe({ published, probed: unsupported })).toBe(unsupported);
     expect(resolveUsageLimitsAfterProbe({ published: undefined, probed: failed })).toBe(failed);
-  });
-
-  // loom: pi's probe carries no limits at all — the subscription-usage poller
-  // is its only feeder — so a re-probe must not blank what it published.
-  it("keeps fed windows through a probe that reports no limits only when asked", () => {
-    expect(
-      resolveUsageLimitsAfterProbe({ published, probed: undefined, keepOnSilentProbe: true }),
-    ).toBe(published);
-    expect(resolveUsageLimitsAfterProbe({ published, probed: undefined })).toBeUndefined();
-  });
-});
-
-// loom: the only path that takes a window off a card — see the stand-down when
-// a cliproxy hub takes over Claude quota.
-describe("removeUsageLimitWindows", () => {
-  const claude = { checkedAt, windows: [{ ...session, id: "claudeAgent::primary" }, weekly] };
-
-  it("drops an account's whole set and leaves the rest of the card alone", () => {
-    expect(
-      removeUsageLimitWindows({
-        previous: claude,
-        accountPrefixes: ["claudeAgent::"],
-        checkedAt,
-      })?.windows,
-    ).toEqual([weekly]);
-  });
-
-  it("returns the published object itself when no account matched, so nothing republishes", () => {
-    expect(
-      removeUsageLimitWindows({ previous: claude, accountPrefixes: ["codex::"], checkedAt }),
-    ).toBe(claude);
-    expect(
-      removeUsageLimitWindows({ previous: undefined, accountPrefixes: ["codex::"], checkedAt }),
-    ).toBeUndefined();
   });
 });

@@ -33,7 +33,7 @@ const LANE_STEP = COL_GAP / 2; // step when searching outward for a clear vertic
 const CONSULT_LANE_STEP = 9; // per-edge offset so shared consult channels never overlap
 // Query-thread satellites (plans/plan-query-threads/plan.mdx §5 step 11): a smaller
 // card hung under its author, indented like a nested block.
-export const SATELLITE_W = 132;
+const SATELLITE_W = 132;
 const SATELLITE_H = 40;
 const SATELLITE_GAP = 14; // card → first satellite, and between stacked satellites
 const SATELLITE_ROOT_GAP = 28; // a bridge-only root's satellites sit this far left of its first bridge
@@ -775,7 +775,7 @@ function clearChannelBelow(
  * routes that obstacle-pushing collapsed onto one coordinate, which counters keyed on the
  * preliminary band cannot catch.
  */
-export class BackEdgeLanes {
+class BackEdgeLanes {
   private readonly horizontal: Array<{ coord: number; lo: number; hi: number }> = [];
   private readonly vertical: Array<{ coord: number; lo: number; hi: number }> = [];
 

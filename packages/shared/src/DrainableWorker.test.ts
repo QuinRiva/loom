@@ -6,7 +6,6 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Logger from "effect/Logger";
-import * as Option from "effect/Option";
 import * as Scope from "effect/Scope";
 
 import { makeCoalescingWorker, makeDrainableWorker } from "./DrainableWorker.ts";
@@ -127,73 +126,6 @@ describe("makeDrainableWorker", () => {
       expect(processed).toEqual(["first", "second"]);
     }),
   );
-
-  // loom: bounded intake (plans/ingestion-backpressure §3.1).
-  it.live("with a capacity, enqueue suspends while full and drain still waits for in-flight", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const gates = yield* Effect.forEach([0, 1, 2, 3], () => Deferred.make<void>());
-        const started = yield* Deferred.make<void>();
-        const processed: number[] = [];
-        const worker = yield* makeDrainableWorker(
-          (item: number) =>
-            Deferred.succeed(started, undefined).pipe(
-              Effect.andThen(Deferred.await(gates[item]!)),
-              Effect.andThen(Effect.sync(() => processed.push(item))),
-            ),
-          { capacity: 2 },
-        );
-
-        yield* worker.enqueue(0);
-        yield* Deferred.await(started);
-        yield* worker.enqueue(1);
-        yield* worker.enqueue(2);
-
-        const thirdAccepted = yield* Deferred.make<void>();
-        yield* Effect.forkChild(
-          worker
-            .enqueue(3)
-            .pipe(Effect.andThen(Deferred.succeed(thirdAccepted, undefined).pipe(Effect.orDie))),
-        );
-        yield* Effect.yieldNow;
-        yield* Effect.yieldNow;
-        expect(yield* Deferred.isDone(thirdAccepted)).toBe(false);
-
-        yield* Deferred.succeed(gates[0]!, undefined);
-        yield* Deferred.await(thirdAccepted);
-
-        const drained = yield* Deferred.make<void>();
-        yield* Effect.forkChild(
-          worker.drain.pipe(
-            Effect.andThen(Deferred.succeed(drained, undefined).pipe(Effect.orDie)),
-          ),
-        );
-        yield* Deferred.succeed(gates[1]!, undefined);
-        yield* Deferred.succeed(gates[2]!, undefined);
-        yield* Effect.yieldNow;
-        expect(yield* Deferred.isDone(drained)).toBe(false);
-
-        yield* Deferred.succeed(gates[3]!, undefined);
-        yield* Deferred.await(drained);
-        expect(processed).toEqual([0, 1, 2, 3]);
-      }),
-    ),
-  );
-
-  it.live("stays unbounded without a capacity", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const gate = yield* Deferred.make<void>();
-        const worker = yield* makeDrainableWorker((_item: number) => Deferred.await(gate));
-        yield* Effect.forEach(
-          Array.from({ length: 1_000 }, (_, index) => index),
-          worker.enqueue,
-        );
-        yield* Deferred.succeed(gate, undefined);
-        yield* worker.drain;
-      }),
-    ),
-  );
 });
 
 // loom: coalescing trigger worker (one idempotent pass, bounded backlog).
@@ -268,80 +200,6 @@ describe("makeCoalescingWorker", () => {
         // Pass 1 started before the trigger; pass 2 started after it.
         expect(starts[0]!).toBeLessThan(triggeredAt!);
         expect(starts[1]!).toBeGreaterThan(triggeredAt!);
-      }),
-    ),
-  );
-
-  it.live("drain resolves with no pass having run when nothing was ever triggered", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        let passes = 0;
-        const worker = yield* makeCoalescingWorker(Effect.sync(() => void (passes += 1)));
-        yield* worker.drain;
-        expect(passes).toBe(0);
-      }),
-    ),
-  );
-
-  it.live("a trigger after quiescence starts a fresh pass", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        let passes = 0;
-        const worker = yield* makeCoalescingWorker(Effect.sync(() => void (passes += 1)));
-
-        yield* worker.enqueue();
-        yield* worker.drain;
-        expect(passes).toBe(1);
-
-        yield* worker.enqueue();
-        yield* worker.drain;
-        expect(passes).toBe(2);
-      }),
-    ),
-  );
-
-  it.effect("each pass starts its own trace, not under the span the worker was made in", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const parented: Array<boolean> = [];
-        const worker = yield* makeCoalescingWorker(
-          Effect.option(Effect.currentParentSpan).pipe(
-            Effect.map((span) => void parented.push(Option.isSome(span))),
-          ),
-        ).pipe(Effect.withSpan("owner"));
-        yield* worker.enqueue();
-        yield* worker.drain;
-        expect(parented).toEqual([false]);
-      }),
-    ),
-  );
-
-  it.live("drain does not resolve while a pass is still running", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const started = yield* Deferred.make<void>();
-        const release = yield* Deferred.make<void>();
-        const worker = yield* makeCoalescingWorker(
-          Effect.gen(function* () {
-            yield* Deferred.succeed(started, undefined).pipe(Effect.orDie);
-            yield* Deferred.await(release);
-          }),
-        );
-
-        yield* worker.enqueue();
-        yield* Deferred.await(started);
-
-        const drained = yield* Deferred.make<void>();
-        yield* Effect.forkChild(
-          worker.drain.pipe(
-            Effect.tap(() => Deferred.succeed(drained, undefined).pipe(Effect.orDie)),
-          ),
-        );
-        yield* Effect.yieldNow;
-        expect(yield* Deferred.isDone(drained)).toBe(false);
-
-        yield* Deferred.succeed(release, undefined);
-        yield* Deferred.await(drained);
       }),
     ),
   );

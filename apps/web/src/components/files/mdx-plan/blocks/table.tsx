@@ -43,23 +43,8 @@ export type TableCell = z.infer<typeof cellSchema>;
 export type TableRow = z.infer<typeof rowSchema>;
 export type TableData = z.infer<typeof tableSchema>;
 
-export const tableMdx: BlockMdxConfig<TableData> = {
+const tableMdx: BlockMdxConfig<TableData> = {
   tag: "Table",
-  toAttrs: (data) => ({
-    columns: data.columns,
-    rows: data.rows,
-    align: data.align,
-    density: data.density && data.density !== "normal" ? data.density : undefined,
-    filterable: data.filterable ? true : undefined,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      columns: attrs.array<string>("columns") ?? [],
-      rows: attrs.array<TableRow>("rows") ?? [],
-      align: attrs.array<(typeof TABLE_ALIGNS)[number]>("align"),
-      density: parseDensity(attrs.string("density")),
-      filterable: attrs.bool("filterable"),
-    }) as TableData,
 };
 
 /** A row's cells and tint, whichever shape it was authored in. */
@@ -67,7 +52,7 @@ export const rowParts = (row: TableRow): { cells: TableCell[]; tone?: Tone | und
   Array.isArray(row) ? { cells: row } : row;
 
 /** The searchable/sortable text of a cell: badge label, then markdown source. */
-export const cellText = (cell: TableCell): string =>
+const cellText = (cell: TableCell): string =>
   typeof cell === "string"
     ? cell
     : [cell.badge && resolveBadge(cell.badge).label, cell.md].filter(Boolean).join(" ");
@@ -84,12 +69,6 @@ function CellContent({ cell }: { cell: TableCell }) {
       {cell.md && <InlineMarkdown text={cell.md} />}
     </>
   );
-}
-
-function parseDensity(value: string | undefined): TableDensity | undefined {
-  return value && TABLE_DENSITIES.includes(value as TableDensity)
-    ? (value as TableDensity)
-    : undefined;
 }
 
 /** Stable, collision-free React keys from content (rows/cells carry no id): the
@@ -130,7 +109,7 @@ function compareCells(a: string, b: string): number {
   return a.localeCompare(b, undefined, { numeric: true });
 }
 
-export function TableRead({ data, blockId }: PlanBlockReadProps<TableData>) {
+function TableRead({ data, blockId }: PlanBlockReadProps<TableData>) {
   const columns = data.columns ?? [];
   const rows = data.rows ?? [];
   const pad = CELL_PAD[data.density ?? "normal"];

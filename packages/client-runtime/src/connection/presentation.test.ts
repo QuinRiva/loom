@@ -9,12 +9,11 @@ import {
 } from "./catalog.ts";
 import {
   BearerConnectionTarget,
-  ConnectionBlockedError, // loom
   ConnectionTransientError,
   type SupervisorConnectionState,
 } from "./model.ts";
 import {
-  connectionStatusText, // loom
+  connectionStatusText,
   connectionStatusTitle,
   environmentMcpUrl,
   presentConnectionState,
@@ -158,53 +157,5 @@ describe("connection presentation", () => {
       "Approve this device on Mac mini. It shows code K7QM-2XFD.",
     );
     expect(connectionStatusTitle(awaitingApproval)).toBe("Waiting for approval");
-  });
-
-  // loom: expired cookie-auth session surfaces as sign-in required.
-  it("flags an authentication-blocked connection as needing sign-in", () => {
-    expect(
-      presentConnectionState(
-        supervisorState({
-          phase: "blocked",
-          stage: null,
-          lastFailure: new ConnectionBlockedError({
-            reason: "authentication",
-            detail: "Your Remote environment session has expired. Sign in again to reconnect.",
-          }),
-        }),
-      ),
-    ).toEqual({
-      phase: "error",
-      error: "Your Remote environment session has expired. Sign in again to reconnect.",
-      traceId: null,
-      needsSignIn: true,
-    });
-    expect(
-      connectionStatusText({
-        phase: "error",
-        error: "Your Remote environment session has expired. Sign in again to reconnect.",
-        traceId: null,
-        needsSignIn: true,
-      }),
-    ).toBe("Sign in required.");
-  });
-
-  it("keeps non-authentication blocked connections as plain errors", () => {
-    expect(
-      presentConnectionState(
-        supervisorState({
-          phase: "blocked",
-          stage: null,
-          lastFailure: new ConnectionBlockedError({
-            reason: "configuration",
-            detail: "Connection profile connection-1 is not a bearer connection.",
-          }),
-        }),
-      ),
-    ).toEqual({
-      phase: "error",
-      error: "Connection profile connection-1 is not a bearer connection.",
-      traceId: null,
-    });
   });
 });

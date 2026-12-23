@@ -310,10 +310,10 @@ export function planShipSteps(options: ShipPlanOptions): ReadonlyArray<ShipStep>
 }
 
 /**
- * Validate the user-facing summary and kind every shipped PR carries. Pure so the refusal is
- * unit-testable; runs before anything else so a refused ship has changed nothing.
+ * Validate the user-facing summary and kind every shipped PR carries. Runs before anything else
+ * so a refused ship has changed nothing.
  */
-export function assertSummaryKind(
+function assertSummaryKind(
   summary: string | undefined,
   kind: string | undefined,
 ): Effect.Effect<{ readonly summary: string; readonly kind: ShipKind }, ShipSummaryKindError> {

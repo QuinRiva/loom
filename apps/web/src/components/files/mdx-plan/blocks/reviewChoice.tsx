@@ -30,17 +30,6 @@ const reviewChoiceSchema = z.object({
 
 const reviewChoiceMdx: BlockMdxConfig<ReviewChoiceData> = {
   tag: "ReviewChoice",
-  toAttrs: (data) => ({
-    itemId: data.itemId,
-    label: data.label,
-    placeholder: data.placeholder,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      itemId: attrs.string("itemId") ?? "",
-      label: attrs.string("label"),
-      placeholder: attrs.string("placeholder"),
-    }) as ReviewChoiceData,
 };
 
 const VERDICTS: { id: ReviewVerdict; label: string; active: string }[] = [
@@ -49,7 +38,7 @@ const VERDICTS: { id: ReviewVerdict; label: string; active: string }[] = [
   { id: "discuss", label: "Discuss", active: "bg-amber-500 text-white" },
 ];
 
-export function ReviewChoiceRead({ data, blockId }: PlanBlockReadProps<ReviewChoiceData>) {
+function ReviewChoiceRead({ data, blockId }: PlanBlockReadProps<ReviewChoiceData>) {
   const api = useContext(PlanReviewChoicesContext);
   const sectionRef = useRef<HTMLElement>(null);
   const choice = api ? api.getChoice(data.itemId) : EMPTY_REVIEW_CHOICE;

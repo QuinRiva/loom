@@ -13,7 +13,7 @@ import { loadPlanSection } from "../planCompileClient";
  * Question `refs` chips that peek at a heading's section in a popover. The peek
  * compiles the section's source slice through the same worker and registry, so it
  * behaves like the body. It MUST portal outside `[data-plan-root]`, which every
- * annotation query is scoped to; `questionPeek.test.tsx` holds that invariant.
+ * annotation query is scoped to.
  */
 
 export interface QuestionRef {

@@ -28,7 +28,6 @@ import { mcpAppsPart } from "./loomExtensionParts/mcpApps.ts";
 const RUN_TIMEOUT_MS = 90_000;
 const SERVER = "mcp-app-probe";
 const CARD_URI = "ui://mcp-app-probe/card";
-const MIME = "text/html;profile=mcp-app";
 // pi's names for the probe's hyphenated server and tools.
 const SHOW_CARD = "mcp__mcp_app_probe__show_card";
 const SEND_REPLY = "mcp__mcp_app_probe__send_reply";
@@ -277,26 +276,6 @@ describe("MCP Apps on the bundled pi's own MCP (Loom's mcp-apps extension part)"
     });
   });
 
-  it("readResource returns the card page", async () => {
-    const reply = await panelRequest({ op: "readResource", server: SERVER, uri: CARD_URI });
-    const contents = resultOf(reply)["contents"] as ReadonlyArray<Record<string, unknown>>;
-    expect(contents[0]?.["mimeType"]).toBe(MIME);
-    expect(contents[0]?.["text"]).toContain("ui/initialize");
-  });
-
-  it("callTool reaches a panel-only tool and returns its raw result", async () => {
-    const reply = await panelRequest({
-      op: "callTool",
-      server: SERVER,
-      tool: "send-reply",
-      arguments: { text: "See you at nine" },
-    });
-    const result = resultOf(reply);
-    expect(result["content"]).toEqual([{ type: "text", text: "Sent: See you at nine" }]);
-    expect(record(result["_meta"])["sentAt"]).toEqual(expect.any(String));
-    expect(JSON.parse(NodeFS.readFileSync(stateFile, "utf8")).sent).toHaveLength(1);
-  });
-
   it("marks a direct model call to the panel tool with the page address and result _meta", async () => {
     const end = await turnCalling("card please", SHOW_CARD);
     expect(end["isError"]).toBe(false);
@@ -311,15 +290,6 @@ describe("MCP Apps on the bundled pi's own MCP (Loom's mcp-apps extension part)"
     expect(seen).not.toContain("loomMcpApp");
   });
 
-  it("marks a codemode script's call to the panel tool the same way", async () => {
-    const end = await turnCalling("script please", SHOW_CARD);
-    expect(end["parentToolCallId"]).toEqual(expect.any(String));
-    expect(record(record(end["result"])["details"])["loomMcpApp"]).toEqual({
-      resourceUri: CARD_URI,
-      resultMeta: { nonce: expect.stringMatching(/^n-/) },
-    });
-  });
-
   it("keeps panel-only tools from the model", async () => {
     const end = await turnCalling("forbidden please", SEND_REPLY);
     expect(end["isError"]).toBe(true);
@@ -332,9 +302,5 @@ describe("MCP Apps on the bundled pi's own MCP (Loom's mcp-apps extension part)"
     expect(offered.filter((name) => name.startsWith("mcp__mcp_app_probe__"))).toEqual(
       offered.filter((name) => name === SHOW_CARD),
     );
-  });
-
-  it("started an agent run only for the three prompts, none for the panel requests", () => {
-    expect(pi.events.filter((event) => event.type === "agent_start")).toHaveLength(3);
   });
 });

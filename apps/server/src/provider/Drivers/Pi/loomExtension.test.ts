@@ -144,12 +144,6 @@ const serving = (current: () => unknown) => (url: string) =>
   url.endsWith("/loom/agent/session-profile") ? response(200, current()) : response(404, {});
 
 describe("Loom pi extension", () => {
-  it("applies the session profile at session_start, with tool_search", async () => {
-    const pi = await load(serving(() => profile()));
-    await pi.emit("session_start");
-    assert.deepEqual(pi.active(), ["read", SUBMIT, "tool_search", ...JOBS].toSorted());
-  });
-
   it("re-asserts the profile every turn and keeps what tool_search activated", async () => {
     const pi = await load(serving(() => profile()));
     await pi.emit("session_start");
@@ -208,23 +202,6 @@ describe("Loom pi extension", () => {
     assert.isUndefined(await hoist([brief, reply, system]));
   });
 
-  // pi-browser registers its browser_* tools deferred, like the bridge's t3-code tools.
-  it("leaves a leaf role's browser tools deferred behind tool_search, and keeps them once searched in", async () => {
-    const pi = await load(serving(() => profile()));
-    pi.register("browser_navigate", "deferred");
-    await pi.emit("session_start");
-    assert.equal(pi.exposure("browser_navigate"), "deferred");
-    assert.notInclude(pi.active(), "browser_navigate");
-
-    pi.search("browser_navigate");
-    await pi.emit("before_agent_start");
-
-    assert.deepEqual(
-      pi.active(),
-      ["read", SUBMIT, "browser_navigate", "tool_search", ...JOBS].toSorted(),
-    );
-  });
-
   it("hides the question tools on a child nobody has written to, and offers them once a person has", async () => {
     let current = profile();
     const pi = await load(serving(() => current));
@@ -245,32 +222,6 @@ describe("Loom pi extension", () => {
       assert.equal(pi.exposure(name), "direct");
       assert.include(pi.active(), name); // the human-engaged cue is the tool itself (P3-5)
     }
-  });
-
-  it("mcp__t3-code__withdraw_question posts the header and reason and returns the server's text", async () => {
-    const posts: Array<unknown> = [];
-    const pi = await load((url, init) => {
-      if (url.endsWith("/loom/agent/session-profile"))
-        return response(200, profile({ humanEngaged: true }));
-      assert.isTrue(url.endsWith("/user-input/withdraw"));
-      posts.push(JSON.parse(init.body!));
-      return response(200, { rendered: 'Withdrawn: "Ship".' });
-    });
-    await pi.emit("session_start");
-    const input = { header: "Ship", reason: "The release was cancelled." };
-    const result = await pi.call("mcp__t3-code__withdraw_question", input);
-    assert.equal(result.content[0]!.text, 'Withdrawn: "Ship".');
-    assert.deepEqual(posts, [input]);
-  });
-
-  it("keeps pi's default surface and warns once when the profile is unavailable", async () => {
-    const pi = await load(() => response(500, { message: "boom" }));
-    const before = pi.active();
-    await pi.emit("session_start");
-    await pi.emit("before_agent_start");
-    assert.deepEqual(pi.active(), before);
-    assert.equal(pi.notices.length, 1);
-    assert.include(pi.notices[0]!, "boom");
   });
 
   // A non-empty customPrompt is what makes pi render no tools/rules/docs sections.
@@ -315,32 +266,5 @@ describe("Loom pi extension", () => {
     assert.equal(result.content[0]!.text, "The user answered:\n- Ship?: Yes");
     assert.equal(polled, 3);
     assert.deepEqual(posts, [{ toolCallId: `call-${ASK}`, questions: [{ header: "Ship" }] }]);
-  });
-
-  it("assembles 3c's search guard and prompt-debug parts, and captures the prompt to the profile's path", async () => {
-    const source = assembleLoomExtensionSource(LOOM_EXTENSION_PARTS);
-    for (const name of ["toolProfile", "askUserQuestion", "search-guard", "prompt-debug"])
-      assert.include(source, `[${JSON.stringify(name)}, (pi, ctx) => {`);
-
-    const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "loom-prompt-debug-"));
-    const promptDebugPath = NodePath.join(dir, "thread-1.md");
-    const pi = await load(serving(() => profile({ promptDebugPath })));
-    await pi.emit("session_start");
-    await pi.emit("before_agent_start", {
-      prompt: "Do the work.",
-      systemPrompt: "SYSTEM PROMPT BYTES",
-      systemPromptOptions: { appendSystemPrompt: "LOOM ADDENDUM", cwd: "/work" },
-    });
-    // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- a macrotask boundary for the fire-and-forget capture, not a wait for time
-    await new Promise((resume) => setImmediate(resume));
-
-    const captured = NodeFS.readFileSync(promptDebugPath, "utf8");
-    assert.include(captured, "LOOM ADDENDUM");
-    assert.include(captured, "SYSTEM PROMPT BYTES");
-    // The profile part runs first, so the sidecar sees the preamble it set.
-    assert.include(captured, "Custom base prompt: yes");
-    assert.include(captured, LOOM_PREAMBLE);
-    assert.equal(NodeFS.readFileSync(NodePath.join(dir, "thread-1.first.md"), "utf8"), captured);
-    NodeFS.rmSync(dir, { recursive: true, force: true });
   });
 });

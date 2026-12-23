@@ -273,7 +273,7 @@ export const renderNotifyCandidates = (
 
 /**
  * The load step ending every text that names a `linked_*` tool its reader may not hold, other than
- * the tool whose result it is: that query with that limit loads exactly the four (linkedFamily.test.ts).
+ * the tool whose result it is: that query with that limit loads exactly the four.
  */
 export const loadLinkedTools = (subject: "it" | "they") =>
   `if ${subject === "it" ? "it is" : "they are"} not among your tools, call tool_search with query "linked machine" and limit 4 first.`;

@@ -13,7 +13,7 @@ import type * as RuntimePolicy from "../orchestration-v2/RuntimePolicy.ts";
 import type * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 
 const PI_DRIVER = ProviderDriverKind.make("pi");
-export const MCP_APP_WAKE_IDLE_MS = 5 * 60_000;
+const MCP_APP_WAKE_IDLE_MS = 5 * 60_000;
 
 /**
  * A stopped Pi thread's panel reopens its session quietly: no run, no message, no model request,

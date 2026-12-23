@@ -58,7 +58,7 @@ import * as VcsProcess from "../../vcs/VcsProcess.ts";
 import * as WorkspacePaths from "../../workspace/WorkspacePaths.ts";
 import * as LoomStore from "../projection/LoomStore.ts";
 
-export const testDriver = ProviderDriverKind.make("codex");
+const testDriver = ProviderDriverKind.make("codex");
 export const testModelSelection = {
   instanceId: ProviderInstanceId.make("codex"),
   model: "gpt-5.4",

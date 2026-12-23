@@ -43,8 +43,8 @@ import { LOOM_REVIEW_REFS_PREFIX } from "../../vcs/loomPrivateRefs.loom.ts";
 import { refuseForeignHomeSideEffect } from "../../workspace/foreignHomeGuard.loom.ts";
 import { enumerateReviewSources, type ReviewSource } from "./ReviewSources.ts";
 
-export const SNAPSHOTS_PER_SOURCE = 50;
-export const QUIET_DAYS = 14;
+const SNAPSHOTS_PER_SOURCE = 50;
+const QUIET_DAYS = 14;
 const MAX_ARTIFACT_FILE_BYTES = 5 * 1024 * 1024;
 const LIVE_COALESCE = Duration.seconds(2);
 const LISTING_MAX_BYTES = 64 * 1024 * 1024;

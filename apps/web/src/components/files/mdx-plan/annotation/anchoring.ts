@@ -26,29 +26,14 @@ export const blockSelector = (id: string): string => `[data-plan-block-id="${esc
  * carry real client rects — the overlay geometry model is identical to prose. */
 const WIREFRAME_BLOCK_TYPES = new Set(["wireframe", "design"]);
 
-/** A pixel-space box relative to the board container that a coordinate anchor
- * resolves to. Distinct from a DOM `Range` (which free-floating canvas notes
- * have no element to produce) — the canvas overlay draws from this directly. */
-export interface AnchorBox {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-/** Board→pixel transform the canvas renderer provides for `anchorKind:"canvas"`
- * resolution: maps free-floating board units to pixels relative to the board
- * container, accounting for pan/zoom. */
+/** Board→pixel transform the canvas renderer lays its board out with: maps board
+ * units to pixels relative to the board container. */
 export interface CanvasTransform {
   /** Map a board-space point to a pixel point relative to the board container. */
   boardToPixel(point: { x: number; y: number }): { x: number; y: number };
   /** Board-units → pixels multiplier, for sizing an optional region box. */
   boardScale: number;
 }
-
-/** Fallback pixel footprint (in board units, pre-scale) for a point anchor with
- * no authored region size, so it still overlays a visible marker. */
-const CANVAS_POINT_SIZE = 12;
 
 /** Count non-overlapping occurrences of `needle` in `haystack`. */
 const countOccurrences = (haystack: string, needle: string): number => {
@@ -173,7 +158,7 @@ function asElement(node: Node): Element | null {
 /** The plan block ([data-plan-block-type]) enclosing a node. Inside a container
  * (`Columns`/`Tabs`), `closest` returns the nested block, not the container, so
  * whole-block anchors key on the nested block's unique id. */
-export function enclosingBlock(node: Node): { element: Element; id: string; type: string } | null {
+function enclosingBlock(node: Node): { element: Element; id: string; type: string } | null {
   const element = asElement(node)?.closest("[data-plan-block-type]");
   if (!element) return null;
   return {
@@ -460,7 +445,7 @@ function resolveWireframeNode(artboard: Element, anchor: PlanCommentAnchor): Ele
 /** Serialise a pin on an element inside a wireframe/design artboard into a
  * `"wireframe"` anchor: the artboard selector, the element's `data-wf-node` id and a
  * structural path fallback. `null` when the element is not inside an artboard. */
-export function anchorForWireframeNode(
+function anchorForWireframeNode(
   target: Element,
   root: Element,
 ): { anchor: PlanCommentAnchor; quotedText: string } | null {
@@ -490,46 +475,8 @@ export function anchorForWireframeNode(
   };
 }
 
-/** Serialise a free-floating board-space point (optionally a region) into a
- * `"canvas"` anchor, resolved by {@link resolveCanvasAnchor}. Node-pinned canvas
- * notes use the wireframe branch instead. */
-export function anchorForCanvasPoint(board: {
-  x: number;
-  y: number;
-  width?: number;
-  height?: number;
-}): PlanCommentAnchor {
-  return {
-    anchorKind: "canvas",
-    targetKind: "canvas",
-    canvasX: board.x,
-    canvasY: board.y,
-    ...(board.width !== undefined ? { canvasWidth: board.width } : {}),
-    ...(board.height !== undefined ? { canvasHeight: board.height } : {}),
-  };
-}
-
-/** Resolve a `"canvas"` anchor to a pixel-space box via the board→pixel
- * transform the canvas renderer provides, or `null` when the anchor carries no
- * board coordinates (detached). Guarded: never throws for a bad anchor. */
-export function resolveCanvasAnchor(
-  anchor: PlanCommentAnchor,
-  transform: CanvasTransform,
-): AnchorBox | null {
-  if (anchor.anchorKind !== "canvas") return null;
-  if (anchor.canvasX === undefined || anchor.canvasY === undefined) return null;
-  const origin = transform.boardToPixel({ x: anchor.canvasX, y: anchor.canvasY });
-  return {
-    x: origin.x,
-    y: origin.y,
-    width: (anchor.canvasWidth ?? CANVAS_POINT_SIZE) * transform.boardScale,
-    height: (anchor.canvasHeight ?? CANVAS_POINT_SIZE) * transform.boardScale,
-  };
-}
-
-/** Re-resolve an anchor to a live `Range`, or `null` when it is detached.
- * Canvas coordinate anchors have no element — resolve those via
- * {@link resolveCanvasAnchor} instead (this returns `null` for them). */
+/** Re-resolve an anchor to a live `Range`, or `null` when it is detached
+ * (always for a canvas coordinate anchor, which has no element). */
 export function resolveAnchor(
   anchor: PlanCommentAnchor,
   root: Element,
@@ -565,7 +512,7 @@ export function resolveAnchor(
     range.selectNode(node);
     return range;
   }
-  if (anchor.anchorKind === "canvas") return null; // resolve via resolveCanvasAnchor
+  if (anchor.anchorKind === "canvas") return null;
 
   if (anchor.anchorKind === "visual" || (anchor.targetSelector && !anchor.textQuote)) {
     if (!anchor.targetSelector) return null;

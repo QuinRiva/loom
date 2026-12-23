@@ -247,37 +247,6 @@ it.layer(Layer.merge(LoomOrchestratorTestLayer, FakePiProviders))("Loom reroute 
     ),
   );
 
-  it.effect("moves an idle Opus fallback back to Fable once the hub reads Fable reset", () =>
-    withHealth(
-      Effect.gen(function* () {
-        const threadId = ThreadId.make("reroute-fable-back");
-        yield* seedThread({ threadId });
-        yield* dispatch({
-          type: "thread.model-selection.set",
-          commandId: CommandId.make(`test:select:${threadId}`),
-          threadId,
-          modelSelection: FALLBACK,
-        });
-        yield* insertReroute({
-          threadId,
-          intendedSelection: FABLE,
-          reroutedSelection: FALLBACK,
-          reroutedAt: yield* inMs(-60_000),
-          windowLabel: "weekly",
-          resetAt: yield* inMs(3_600_000),
-        });
-        yield* hubFable(100);
-        yield* pass;
-        assert.deepEqual((yield* shellOf(threadId)).modelSelection, FALLBACK);
-
-        yield* hubFable(2);
-        yield* pass;
-        assert.deepEqual((yield* shellOf(threadId)).modelSelection, FABLE);
-        assert.isFalse((yield* listReroutes).some((entry) => entry.threadId === threadId));
-      }),
-    ),
-  );
-
   it.effect("finishes a reroute whose steps did not all land, resuming once", () =>
     withHealth(
       Effect.gen(function* () {

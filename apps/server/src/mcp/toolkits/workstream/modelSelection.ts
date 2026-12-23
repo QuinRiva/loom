@@ -189,7 +189,7 @@ const withinResetDiscount = (resetsAt: string | null, nowMs: number): boolean =>
  * stale data (never demote on unknown). Pooled accounts aggregate to their
  * best remaining, as the router fails over between them.
  */
-export const headroomBucketFor = (
+const headroomBucketFor = (
   selection: ModelSelection,
   input: ShapeHeadroomInput,
 ): HeadroomBucket => {

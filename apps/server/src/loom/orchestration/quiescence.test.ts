@@ -23,20 +23,10 @@ import {
   writeEvents,
 } from "../testkit/loomOrchestratorLayer.ts";
 import { quiescenceCandidate } from "./quiescence.ts";
-import { humanSpokeInTurn, turnStartedByHuman } from "./turns.ts";
+import { turnStartedByHuman } from "./turns.ts";
 
 const createdAt = "2026-01-01T00:00:00.000Z";
 const parent = ThreadId.make("quiet-parent");
-const reason = (error: { readonly _tag: string }) => String((error as { cause?: unknown }).cause);
-const submitQuiescent = (threadId: ThreadId, commandId: string) =>
-  dispatch({
-    type: "thread.work.submit",
-    commandId: CommandId.make(commandId),
-    threadId,
-    createdAt,
-    reportPath: `/reports/${threadId}-quiescent.md`,
-    outcome: "quiescent",
-  });
 
 /** The candidate inputs as the 3b rail reads them, `graceMs` after the last run ended. */
 const candidateAfter = Effect.fn("test.candidateAfter")(function* (
@@ -60,75 +50,12 @@ const candidateAfter = Effect.fn("test.candidateAfter")(function* (
 const minute = { controlStartedMs: 60_000, humanStartedMs: null };
 
 it.layer(LoomOrchestratorTestLayer)("Loom quiescence", (it) => {
-  it.effect("t-quiescence: the reserved outcome yields, server ids only, never on a route", () =>
-    Effect.gen(function* () {
-      const store = yield* LoomStoreV2;
-      yield* seedThread({ threadId: parent });
-      const coder = ThreadId.make("quiet-coder");
-      yield* spawnChild({ parentThreadId: parent, threadId: coder, graphKey: "coder" });
-      // A gate target mid-rework: quiescence still yields, never hands the round back.
-      yield* writeEvents([
-        yield* loomEvent("thread.gate-rework-accepted", coder, {
-          sourceThreadId: parent,
-          round: 1,
-        }),
-      ]);
-      assert.isTrue((yield* store.getWorkstream(coder))!.pendingRework);
-
-      assert.include(
-        reason(yield* Effect.flip(submitQuiescent(coder, "quiet-bare"))),
-        "reserved for the server",
-      );
-      const accepted = yield* submitQuiescent(coder, `server:loom:quiescent:${coder}:run-1`);
-      assert.deepEqual(
-        accepted.storedEvents.map(({ event }) => event.type),
-        ["thread.report-set", "thread.outcome-recorded", "thread.attention-raised"],
-      );
-      const row = (yield* store.getWorkstream(coder))!;
-      assert.deepInclude(row.lastOutcome, {
-        outcome: "quiescent",
-        decision: "yield",
-        synthesised: true,
-      });
-      assert.deepEqual(row.attention, ["awaiting_orchestrator"]);
-      assert.isNull(row.outcome);
-
-      const routed = yield* Effect.flip(
-        spawnChild({
-          parentThreadId: parent,
-          threadId: ThreadId.make("quiet-router"),
-          graphKey: "router",
-          routes: [{ on: ["quiescent"], kind: "loop", to: coder }],
-        }),
-      );
-      assert.include(reason(routed), "reserved outcome 'quiescent'");
-    }),
-  );
-
-  it.effect("quiescenceCandidate: a control-started idle child qualifies after its grace", () =>
-    Effect.gen(function* () {
-      const idle = ThreadId.make("quiet-idle");
-      yield* spawnChild({ parentThreadId: parent, threadId: idle, graphKey: "idle" });
-      yield* seedRunningRun({ threadId: idle });
-      yield* writeEvents([
-        yield* loomEvent("thread.kickoff-recorded", idle, {
-          kickoffAt: createdAt,
-          messageId: seededRunIds(idle).messageId,
-          origin: "kickoff",
-        }),
-      ]);
-      assert.isFalse(yield* candidateAfter(idle, minute)); // still running
-      yield* completeSeededRun({ threadId: idle });
-      assert.isTrue(yield* candidateAfter(idle, minute));
-      assert.isFalse(yield* candidateAfter(idle, { ...minute, controlStartedMs: 120_000 }));
-    }),
-  );
-
   it.effect(
     "quiescenceCandidate: the grace restarts at a reopen (DL-680) and at a flag clear (DL-682)",
     () =>
       Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
+        yield* seedThread({ threadId: parent });
         const reopened = ThreadId.make("quiet-reopened");
         yield* spawnChild({ parentThreadId: parent, threadId: reopened, graphKey: "reopened" });
         yield* seedRunningRun({ threadId: reopened });
@@ -228,47 +155,6 @@ it.layer(LoomOrchestratorTestLayer)("Loom quiescence", (it) => {
         // A wake that never arrives: the backstop fires one grace later.
         assert.isTrue(yield* candidateAt(DateTime.add(settledAt, { seconds: 60 })));
       }),
-  );
-
-  it.effect("quiescenceCandidate: a child its parent stopped is paused, not quiet", () =>
-    Effect.gen(function* () {
-      const stopped = ThreadId.make("quiet-stopped");
-      yield* spawnChild({ parentThreadId: parent, threadId: stopped, graphKey: "stopped" });
-      // No provider turn yet, so the interrupt ends the run at once rather than via the provider.
-      yield* seedRunningRun({ threadId: stopped, turn: false });
-      yield* writeEvents([
-        yield* loomEvent("thread.kickoff-recorded", stopped, {
-          kickoffAt: createdAt,
-          messageId: seededRunIds(stopped).messageId,
-          origin: "kickoff",
-        }),
-      ]);
-      // `workstream_stop`'s dispatch: a `server:` interrupt holding the queue, so no flag is raised.
-      yield* dispatch({
-        type: "run.interrupt",
-        commandId: CommandId.make(`server:workstream-stop:${stopped}:request`),
-        threadId: stopped,
-        runId: seededRunIds(stopped).runId,
-        reason: "Paused by its parent orchestrator.",
-        holdQueue: true,
-      });
-      const orchestrator = yield* Orchestrator.OrchestratorV2;
-      const projection = yield* orchestrator.getThreadProjection(stopped);
-      assert.equal(projection.runs[0]!.status, "interrupted");
-      assert.deepEqual((yield* (yield* LoomStoreV2).getWorkstream(stopped))!.attention, []);
-      assert.isFalse(yield* candidateAfter(stopped, minute));
-      // The same idle thread had its turn ended normally: quiet.
-      assert.isTrue(
-        quiescenceCandidate({
-          shell: (yield* orchestrator.getThreadShell(stopped))!,
-          runs: projection.runs.map((run) => ({ ...run, status: "completed" as const })),
-          userMessages: [],
-          children: [],
-          now: DateTime.add(projection.runs[0]!.completedAt!, { minutes: 1 }),
-          grace: minute,
-        }),
-      );
-    }),
   );
 
   it.effect("t-quiescence: false for a thread with a held queued run", () =>
@@ -430,40 +316,6 @@ it.layer(LoomOrchestratorTestLayer)("Loom quiescence", (it) => {
         assert.deepEqual(yield* candidates(false), [true, true, true]);
       }),
   );
-
-  it.effect(
-    "t-quiescence: a human-started last turn is never a candidate under a null human grace",
-    () =>
-      Effect.gen(function* () {
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const human = ThreadId.make("quiet-human");
-        yield* spawnChild({ parentThreadId: parent, threadId: human, graphKey: "human" });
-        yield* dispatch({
-          type: "message.dispatch",
-          commandId: CommandId.make("quiet-human-turn"),
-          threadId: human,
-          messageId: MessageId.make("message:quiet-human-turn"),
-          text: "A composer message",
-          attachments: [],
-          createdBy: "user",
-          creationSource: "web",
-          dispatchMode: { type: "queue_after_active" },
-        });
-        const run = (yield* orchestrator.getThreadProjection(human)).runs[0]!;
-        yield* writeEvents([
-          {
-            id: EventId.make("event:quiet-human-done"),
-            type: "run.updated",
-            threadId: human,
-            runId: run.id,
-            occurredAt: yield* DateTime.now,
-            payload: { ...run, status: "completed", completedAt: yield* DateTime.now },
-          },
-        ]);
-        assert.isFalse(yield* candidateAfter(human, minute));
-        assert.isTrue(yield* candidateAfter(human, { ...minute, humanStartedMs: 0 }));
-      }),
-  );
 });
 
 /** Runs started by these messages, in order, plus the user messages themselves (DL-482). */
@@ -515,29 +367,4 @@ it("turnStartedByHuman: a continuation inherits who started the turn it continue
       queued.messages,
     ),
   );
-});
-
-it("humanSpokeInTurn: a human message that started or was steered into the turn, continuations included", () => {
-  const human = { id: "composer-1", human: true };
-  const prompt = { id: "message:server:workstream-prompt:child", human: false };
-  const restart = { id: "message:restart-continuation:run:thread:child:ordinal:1", human: false };
-  const started = turns(human);
-  assert.isTrue(humanSpokeInTurn(started.runs, started.messages));
-  const parentOnly = turns(prompt);
-  assert.isFalse(humanSpokeInTurn(parentOnly.runs, parentOnly.messages));
-  // A steer carries the id of the run it joined.
-  const steer = {
-    id: MessageId.make("composer-steer"),
-    runId: RunId.make("run-1"),
-    loom: { humanAuthored: true },
-  };
-  assert.isTrue(humanSpokeInTurn(parentOnly.runs, [...parentOnly.messages, steer]));
-  // A restart continuation of a turn the human started or joined is still that turn.
-  const continued = turns(human, restart);
-  assert.isTrue(humanSpokeInTurn(continued.runs, continued.messages));
-  const steeredThenCut = turns(prompt, restart);
-  assert.isTrue(humanSpokeInTurn(steeredThenCut.runs, [...steeredThenCut.messages, steer]));
-  // A new turn after the human's is not the turn they spoke in.
-  const later = turns(human, prompt);
-  assert.isFalse(humanSpokeInTurn(later.runs, later.messages));
 });

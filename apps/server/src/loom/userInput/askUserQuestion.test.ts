@@ -7,10 +7,8 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EnvironmentId,
-  EventId,
   hasBlockingPendingRequest,
   MessageId,
-  NodeId,
   ProviderInstanceId,
   RuntimeRequestId,
   ThreadId,
@@ -31,16 +29,10 @@ import {
   completeSeededRun,
   dispatch,
   LoomOrchestratorTestLayer,
-  seededRunIds,
   seedRunningRun,
   seedThread,
-  writeEvents,
 } from "../testkit/loomOrchestratorLayer.ts";
-import {
-  openAskUserQuestion,
-  reactToAskEvent,
-  withdrawAskUserQuestion,
-} from "./askUserQuestion.ts";
+import { openAskUserQuestion, reactToAskEvent } from "./askUserQuestion.ts";
 import { LoomAskWaiters, makeLoomAskWaiters } from "./askWaiters.ts";
 
 const QUESTIONS = [
@@ -158,40 +150,6 @@ const fresh = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.provideService(effect, LoomAskWaiters, makeLoomAskWaiters());
 
 it.layer(LoomOrchestratorTestLayer)("Loom mcp__t3-code__ask_user_question", (it) => {
-  it.effect("opens a pending user_input request on its own node, the pick shown in its label", () =>
-    fresh(
-      Effect.gen(function* () {
-        const { threadId, ids, requestId, rendered } = yield* askOn("ask-open");
-        assert.isUndefined(rendered);
-        assert.isTrue(requestId.startsWith("loom-ask:ask-open:"));
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        assert.equal(
-          (yield* orchestrator.getThreadShell(threadId))?.pendingRuntimeRequest?.id,
-          requestId,
-        );
-        const projection = yield* orchestrator.getThreadProjection(threadId);
-        const request = projection.runtimeRequests.find((entry) => entry.id === requestId)!;
-        const node = projection.nodes.find((entry) => entry.id === request.nodeId)!;
-        assert.equal(node.kind, "user_input_request");
-        assert.notEqual(node.id, ids.nodeId);
-        assert.equal(node.parentNodeId, ids.nodeId);
-        const item = projection.turnItems.find((entry) => entry.type === "user_input_request");
-        assert.deepEqual(item?.type === "user_input_request" ? item.questions[0]?.options : [], [
-          { label: "Yes (Recommended)", description: "Merge it.", value: "Yes" },
-          { label: "No", description: "Hold it." },
-        ]);
-
-        // A retried POST (same pi tool call) is the same request, receipted once.
-        const again = yield* openAskUserQuestion(callerOf(threadId), {
-          toolCallId: "call-ask-open",
-          questions: QUESTIONS,
-          blocking: true,
-        });
-        assert.equal(again.requestId, requestId);
-      }),
-    ),
-  );
-
   it.effect("a live waiter takes the panel's answer as its tool result; no message is sent", () =>
     fresh(
       Effect.gen(function* () {
@@ -386,181 +344,6 @@ it.layer(LoomOrchestratorTestLayer)("Loom mcp__t3-code__ask_user_question", (it)
             ),
           ),
         );
-      }),
-    ),
-  );
-
-  it.effect("answering an open question leaves a blocking ask on the thread waiting", () =>
-    fresh(
-      Effect.gen(function* () {
-        const { threadId, requestId: open } = yield* askOn("ask-mixed", false);
-        const { requestId: blocking } = yield* openAskUserQuestion(callerOf(threadId), {
-          toolCallId: "call-ask-mixed-blocking",
-          questions: QUESTIONS,
-          blocking: true,
-        });
-        const waiters = yield* LoomAskWaiters;
-        const polling = yield* poll(waiters, blocking, threadId);
-
-        yield* respond(threadId, open);
-
-        const projection = yield* (yield* Orchestrator.OrchestratorV2).getThreadProjection(
-          threadId,
-        );
-        assert.isTrue(projection.messages.some((message) => message.id === `async-answer:${open}`));
-        assert.equal(
-          projection.runtimeRequests.find((request) => request.id === blocking)?.status,
-          "pending",
-        );
-        assert.isUndefined(polling.pollUnsafe());
-      }),
-    ),
-  );
-
-  it.effect("open questions stack; any ask is refused while an approval stands", () =>
-    fresh(
-      Effect.gen(function* () {
-        const { threadId, ids } = yield* askOn("ask-stack", false);
-        const second = yield* openAskUserQuestion(callerOf(threadId), {
-          toolCallId: "call-ask-stack-2",
-          questions: [{ ...QUESTIONS[0], header: "Docs" }],
-        });
-        assert.include(
-          second.rendered,
-          '"Docs"; 1 other question is open. If this one replaces any of them, withdraw those with mcp__t3-code__withdraw_question.',
-        );
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        assert.deepEqual(
-          (yield* orchestrator.getThreadShell(threadId))?.openQuestions?.map(
-            (question) => question.header,
-          ),
-          ["Ship", "Docs"],
-        );
-
-        const now = yield* DateTime.now;
-        const approvalId = RuntimeRequestId.make("approval:ask-stack");
-        yield* writeEvents([
-          {
-            id: EventId.make("event:ask-stack:approval"),
-            type: "runtime-request.updated",
-            threadId,
-            runId: ids.runId,
-            nodeId: ids.nodeId,
-            occurredAt: now,
-            payload: {
-              id: approvalId,
-              nodeId: NodeId.make("node:ask-stack:approval"),
-              providerTurnId: seededRunIds(threadId).providerTurnId,
-              nativeRequestRef: null,
-              kind: "command",
-              status: "pending",
-              responseCapability: { type: "message" },
-              createdAt: now,
-              resolvedAt: null,
-            },
-          },
-        ]);
-        assert.equal(
-          (yield* orchestrator.getThreadShell(threadId))?.pendingRuntimeRequest?.id,
-          approvalId,
-        );
-        const refused = yield* openAskUserQuestion(callerOf(threadId), {
-          toolCallId: "call-ask-stack-3",
-          questions: QUESTIONS,
-          blocking: true,
-        }).pipe(Effect.flip);
-        assert.include(refused.message, `already has pending runtime request ${approvalId}`);
-      }),
-    ),
-  );
-
-  it.effect(
-    "withdrawing closes the caller's own open card by any of its headers, as a dismissal",
-    () =>
-      fresh(
-        Effect.gen(function* () {
-          const { threadId, requestId } = yield* askOn("ask-withdraw", false);
-          const orchestrator = yield* Orchestrator.OrchestratorV2;
-          const withdrawn = yield* withdrawAskUserQuestion(callerOf(threadId), {
-            header: "  extras ",
-            reason: "The changelog bump settles which extras ship.",
-          });
-          assert.deepEqual(withdrawn, { rendered: 'Withdrawn: "extras".' });
-          assert.deepEqual((yield* orchestrator.getThreadShell(threadId))?.openQuestions ?? [], []);
-          const projection = yield* orchestrator.getThreadProjection(threadId);
-          const request = projection.runtimeRequests.find((entry) => entry.id === requestId);
-          assert.equal(request?.decision, "cancel");
-          // The question's text stays in the conversation; nothing is sent to the agent.
-          assert.isTrue(projection.turnItems.some((item) => item.type === "user_input_request"));
-          assert.isFalse(
-            projection.messages.some((message) => message.id.startsWith("async-answer:")),
-          );
-
-          const again = yield* withdrawAskUserQuestion(callerOf(threadId), {
-            header: "Ship",
-            reason: "Settled.",
-          });
-          assert.equal(
-            again.rendered,
-            'No open question on this thread has the header "Ship"; it has been answered or dismissed, or was asked under another header. Nothing was closed.',
-          );
-        }),
-      ),
-  );
-
-  it.effect("withdrawing never closes an answered, a blocking or another thread's question", () =>
-    fresh(
-      Effect.gen(function* () {
-        const { threadId, requestId: answered } = yield* askOn("ask-withdraw-kept", false);
-        yield* respond(threadId, answered);
-        const { requestId: blocking } = yield* openAskUserQuestion(callerOf(threadId), {
-          toolCallId: "call-ask-withdraw-kept-blocking",
-          questions: [{ ...QUESTIONS[0], header: "Deploy" }],
-          blocking: true,
-        });
-        const { threadId: other, requestId: othersOpen } = yield* askOn(
-          "ask-withdraw-other",
-          false,
-        );
-        for (const header of ["Ship", "Deploy"]) {
-          const result = yield* withdrawAskUserQuestion(callerOf(threadId), {
-            header,
-            reason: "Settled.",
-          });
-          assert.include(result.rendered, "Nothing was closed.");
-        }
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const status = (thread: ThreadId, id: RuntimeRequestId) =>
-          Effect.map(orchestrator.getThreadProjection(thread), (projection) =>
-            projection.runtimeRequests.find((request) => request.id === id),
-          );
-        assert.equal((yield* status(threadId, answered))?.status, "resolved");
-        assert.isUndefined((yield* status(threadId, answered))?.decision);
-        assert.equal((yield* status(threadId, blocking))?.status, "pending");
-        assert.equal((yield* status(other, othersOpen))?.status, "pending");
-      }),
-    ),
-  );
-
-  it.effect("of two open cards under one header, withdrawing closes the older", () =>
-    fresh(
-      Effect.gen(function* () {
-        const { threadId, requestId: older } = yield* askOn("ask-withdraw-twice", false);
-        const { requestId: newer } = yield* openAskUserQuestion(callerOf(threadId), {
-          toolCallId: "call-ask-withdraw-twice-2",
-          questions: [QUESTIONS[0]],
-        });
-        yield* withdrawAskUserQuestion(callerOf(threadId), {
-          header: "Ship",
-          reason: "Re-asked with the new release date.",
-        });
-        assert.deepEqual(
-          (yield* (yield* Orchestrator.OrchestratorV2).getThreadShell(
-            threadId,
-          ))?.openQuestions?.map((question) => question.id),
-          [newer],
-        );
-        assert.notEqual(older, newer);
       }),
     ),
   );

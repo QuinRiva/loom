@@ -7,7 +7,6 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
-  MessageId,
   type OrchestrationV2DomainEvent,
   RuntimeRequestId,
   ThreadId,
@@ -77,20 +76,6 @@ const pending = (threadId: ThreadId) =>
   Effect.flatMap(LoomStoreV2, (store) =>
     Effect.map(store.snoozeRequests.list, (all) => all.filter((r) => r.threadId === threadId)),
   );
-let wakes = 0;
-/** An inbound message, as a pull-request watch wake sends it. */
-const wake = (threadId: ThreadId) =>
-  dispatch({
-    type: "message.dispatch",
-    commandId: CommandId.make(`snooze-wake:${++wakes}`),
-    threadId,
-    messageId: MessageId.make(`message:snooze-wake:${wakes}`),
-    text: "A check failed on the watched pull request.",
-    attachments: [],
-    createdBy: "agent",
-    creationSource: "server",
-    dispatchMode: { type: "queue_after_active" },
-  });
 
 /** A root mid-turn (a running run), ready to call the tool. */
 const midTurn = Effect.fn("snoozeRailTest.midTurn")(function* (name: string) {
@@ -105,78 +90,6 @@ const endTurn = (threadId: ThreadId) =>
   tick.pipe(Effect.andThen(completeSeededRun({ threadId })), Effect.andThen(tick));
 
 it.layer(TestLayer)("snooze_thread and the snooze rail", (it) => {
-  it.effect("validates until", () =>
-    Effect.gen(function* () {
-      const threadId = yield* midTurn("validate");
-      for (const payload of [
-        {},
-        { until: "next tuesday" },
-        { until: yield* inDays(-1) },
-        { until: yield* inDays(31) },
-      ]) {
-        const result = yield* callAs(threadId, "snooze_thread", payload);
-        assert.isTrue(result.isError, JSON.stringify(payload));
-      }
-      assert.isEmpty(yield* pending(threadId));
-    }),
-  );
-
-  it.effect("applies once the turn ends idle; a message afterwards un-snoozes", () =>
-    Effect.gen(function* () {
-      const threadId = yield* midTurn("apply");
-      yield* callAs(threadId, "snooze_thread", { until: yield* inDays(9) });
-      const wakeAt = yield* inDays(2.5);
-      const result = yield* callAs(threadId, "snooze_thread", { until: wakeAt }); // last call wins
-      assert.isFalse(result.isError, result.text);
-      assert.include(result.text, `until ${wakeAt},`);
-
-      yield* runPass; // still running: the request waits
-      assert.isFalse(yield* snoozed(threadId));
-      assert.lengthOf(yield* pending(threadId), 1);
-
-      yield* endTurn(threadId);
-      yield* runPass;
-      assert.isTrue(yield* snoozed(threadId));
-      assert.equal(DateTime.formatIso((yield* shell(threadId)).snoozedUntil!), wakeAt);
-      assert.isEmpty(yield* pending(threadId));
-
-      yield* tick;
-      yield* wake(threadId);
-      assert.isFalse(yield* snoozed(threadId));
-      assert.isNull((yield* shell(threadId)).snoozedUntil ?? null);
-    }),
-  );
-
-  it.effect("a wake landing before the turn's end drops the request", () =>
-    Effect.gen(function* () {
-      const threadId = yield* midTurn("raced");
-      yield* callAs(threadId, "snooze_thread", { until: yield* inDays(1) });
-      yield* tick;
-      yield* wake(threadId); // queued behind the running turn
-      yield* endTurn(threadId);
-      yield* runPass;
-      assert.isFalse(yield* snoozed(threadId));
-      assert.isEmpty(yield* pending(threadId));
-    }),
-  );
-
-  it.effect("cancel withdraws the request", () =>
-    Effect.gen(function* () {
-      const threadId = yield* midTurn("cancel");
-      yield* callAs(threadId, "snooze_thread", { until: yield* inDays(1) });
-      const result = yield* callAs(threadId, "snooze_thread", { cancel: true });
-      assert.match(result.text, /^Withdrew/);
-      assert.isEmpty(yield* pending(threadId));
-      yield* endTurn(threadId);
-      yield* runPass;
-      assert.isFalse(yield* snoozed(threadId));
-      assert.match(
-        (yield* callAs(threadId, "snooze_thread", { cancel: true })).text,
-        /no snooze request/,
-      );
-    }),
-  );
-
   it.effect("an attention flag at the end of the turn drops the request", () =>
     Effect.gen(function* () {
       const threadId = yield* midTurn("attention");

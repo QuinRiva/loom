@@ -76,9 +76,8 @@ function parseRetroDraft(text: string): RetroDraftParse {
 
 // Inline copy for the `/handoff` composer intercept (plan D2). Australian
 // English in UI prose.
-export const HANDOFF_EMPTY_EXPLANATION_MESSAGE =
-  "Add an explanation after /handoff before sending.";
-export const HANDOFF_BLOCKED_CONTEXT_MESSAGE =
+const HANDOFF_EMPTY_EXPLANATION_MESSAGE = "Add an explanation after /handoff before sending.";
+const HANDOFF_BLOCKED_CONTEXT_MESSAGE =
   "Attachments and contexts aren’t supported with /handoff yet. Remove them and try again.";
 
 /**
@@ -117,7 +116,7 @@ export function decideHandoffSend(input: {
 
 // Inline copy for the `/retro` composer intercept. Australian English in UI
 // prose.
-export const RETRO_BLOCKED_CONTEXT_MESSAGE =
+const RETRO_BLOCKED_CONTEXT_MESSAGE =
   "Attachments and contexts aren’t supported with /retro. Remove them and try again.";
 
 /**
@@ -166,7 +165,7 @@ export interface ComposerContentSnapshot {
  * attached) anything while the send was in flight, their content wins and the
  * submitted text is left out — never clobbered over the top.
  */
-export function shouldRestoreSubmittedDraft(snapshot: ComposerContentSnapshot): boolean {
+function shouldRestoreSubmittedDraft(snapshot: ComposerContentSnapshot): boolean {
   return (
     snapshot.prompt.length === 0 &&
     snapshot.attachmentCount === 0 &&

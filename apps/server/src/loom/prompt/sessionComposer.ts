@@ -8,7 +8,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-export const EMPTY_LOOM_OPEN_SESSION_FIELDS: LoomOpenSessionFields = {
+const EMPTY_LOOM_OPEN_SESSION_FIELDS: LoomOpenSessionFields = {
   appendSystemPrompt: "",
   skills: [],
   extensions: [],

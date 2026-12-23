@@ -81,15 +81,6 @@ export const questionFormSchema = z.object({
 
 const questionFormMdx: BlockMdxConfig<QuestionFormData> = {
   tag: "QuestionForm",
-  toAttrs: (data) => ({
-    questions: data.questions,
-    submitLabel: data.submitLabel,
-  }),
-  fromAttrs: (attrs) =>
-    ({
-      questions: attrs.array<PlanQuestion>("questions") ?? [],
-      submitLabel: attrs.string("submitLabel"),
-    }) as QuestionFormData,
 };
 
 const MODE_LABEL: Record<QuestionMode, string> = {

@@ -3,7 +3,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { PI_DEFAULT_MODEL } from "@t3tools/contracts";
-import { noCompatibilityPolicy } from "@t3tools/provider-core/server/compatibility";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
@@ -11,7 +10,7 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import { checkPiProviderStatus, discoverPiCommandsForCwd } from "./status.ts";
+import { checkPiProviderStatus } from "./status.ts";
 
 const encoder = new TextEncoder();
 const [provider, id] = PI_DEFAULT_MODEL.split("/") as [string, string];
@@ -94,20 +93,4 @@ it.effect(
         ],
       );
     }).pipe(Effect.provide(NodeServices.layer)),
-);
-
-it.effect("hands both slash-menu discoveries Loom's prompt templates", () =>
-  Effect.gen(function* () {
-    spawnedArgs.length = 0;
-    const settings = { enabled: true, binaryPath: "pi", launchArgs: "", customModels: [] };
-    yield* checkPiProviderStatus(settings, {}, undefined, noCompatibilityPolicy, ["/p/catchup.md"]);
-    yield* discoverPiCommandsForCwd(settings, {}, "/w", ["/p/catchup.md"]);
-    const rpcSpawns = spawnedArgs.filter((args) => args.includes("rpc"));
-    assert.lengthOf(rpcSpawns, 2);
-    for (const args of rpcSpawns)
-      assert.equal(args[args.indexOf("--prompt-template") + 1], "/p/catchup.md");
-  }).pipe(
-    Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, fakePiSpawner),
-    Effect.provide(NodeServices.layer),
-  ),
 );

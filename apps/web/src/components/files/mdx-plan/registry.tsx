@@ -1,7 +1,6 @@
 import type { FC, ReactNode } from "react";
 
-import type { MdxAttrValue, PlanBlock } from "./blockTypes";
-import { createAttrReader, parseFirstJsxBlock, serializeBlockElement } from "./mdxAttrs";
+import type { PlanBlock } from "./blockTypes";
 import { annotatedCodeBlock } from "./blocks/annotatedCode";
 import { badgeBlock } from "./blocks/badge";
 import { calloutBlock } from "./blocks/callout";
@@ -174,22 +173,3 @@ export const PLAN_BLOCK_COMPONENTS: Record<string, FC<Record<string, unknown>>> 
   GlossaryScope,
   GlossaryTerm,
 };
-
-/* Byte-stable MDX round-trip (authoring / import contract)                   */
-
-/** Serialize block `data` → a self-closing MDX element string. */
-export function serializePlanBlock(entry: RegisteredBlock, data: unknown): string {
-  const attrs = entry.block.mdx.toAttrs(data);
-  const childrenField = entry.block.mdx.childrenField;
-  const filtered = Object.fromEntries(
-    Object.entries(attrs).filter(([key]) => key !== childrenField),
-  ) as Record<string, MdxAttrValue | undefined>;
-  return serializeBlockElement(entry.tag, filtered);
-}
-
-/** Parse an MDX block element string → block `data` (via the block's fromAttrs). */
-export function parsePlanBlock(entry: RegisteredBlock, source: string): unknown {
-  const node = parseFirstJsxBlock(source);
-  if (!node) throw new Error(`No <${entry.tag}> element found in source`);
-  return entry.block.mdx.fromAttrs(createAttrReader(node), "");
-}

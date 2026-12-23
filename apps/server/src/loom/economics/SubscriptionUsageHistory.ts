@@ -94,7 +94,7 @@ const fromRow = (row: ReadingRow): WindowReading => ({
   resetsAt: row.resetsAt === null ? null : Date.parse(row.resetsAt),
 });
 
-export const make = Effect.fn("SubscriptionUsageHistory.make")(function* (routerLogPath: string) {
+const make = Effect.fn("SubscriptionUsageHistory.make")(function* (routerLogPath: string) {
   const sql = yield* SqlClient.SqlClient;
   const sources = yield* UsageLimitSources;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;

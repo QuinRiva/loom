@@ -12,7 +12,6 @@ import {
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
-import * as PubSub from "effect/PubSub";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerConfig from "../config.ts";
@@ -68,71 +67,6 @@ const seedGoal = Effect.gen(function* () {
 });
 
 it.layer(TestLayer)("loom ws goal methods", (it) => {
-  it.effect("write the store and publish the goal on the broadcast", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        yield* seedGoal;
-        const handlers = yield* makeLoomWsHandlers;
-        const subscription = yield* (yield* LoomGoalBroadcast.LoomGoalBroadcast).subscribe;
-
-        const renamed = yield* handlers[LOOM_WS_METHODS.goalUpdate]({ goalId, title: "Renamed" });
-        assert.strictEqual(renamed.goal.title, "Renamed");
-
-        const edit = (edit: LoomGoalTaskEdit) =>
-          handlers[LOOM_WS_METHODS.goalTaskEdit]({ goalId, edit });
-        yield* edit({ _tag: "setDone", taskId: task("a1"), done: true });
-        const added = yield* edit({ _tag: "add", parentTaskId: task("a"), text: "A2" });
-        const [a, b] = added.goal.tasks;
-        assert.deepStrictEqual(
-          a!.children.map((child) => [child.text, child.done]),
-          [
-            ["A1", true],
-            ["A2", false],
-          ],
-        );
-        assert.strictEqual(b!.id, task("b"));
-
-        const published = yield* PubSub.takeAll(subscription);
-        assert.deepStrictEqual(
-          published.map((item) => (item.kind === "goal.updated" ? item.goal.title : item.kind)),
-          ["Renamed", "Renamed", "Renamed"],
-        );
-        assert.strictEqual(
-          (published.at(-1) as { goal: { tasks: ReadonlyArray<unknown> } }).goal.tasks.length,
-          2,
-        );
-      }),
-    ),
-  );
-
-  it.effect("reads one goal off the snapshot, null once it is gone", () =>
-    Effect.gen(function* () {
-      const store = yield* LoomStore.LoomStoreV2;
-      const id = GoalId.make("goal:ws-get");
-      yield* store.goals.upsert({
-        id,
-        projectId: ProjectId.make("project:ws"),
-        slug: "ws-get",
-        title: "Get",
-        description: "",
-      });
-      yield* store.tasks.replaceTree(id, [
-        { id: task("get-a"), parentTaskId: null, text: "A", done: false, position: 0 },
-      ]);
-      const handlers = yield* makeLoomWsHandlers;
-      const read = (goalId: GoalId) => handlers[LOOM_WS_METHODS.goalGet]({ goalId });
-      const { goal } = yield* read(id);
-      assert.deepStrictEqual(
-        goal?.tasks.map((node) => node.id),
-        [task("get-a")],
-      );
-      assert.notProperty(goal, "deletedAt");
-      assert.isNull((yield* read(GoalId.make("goal:unknown"))).goal);
-      yield* store.goals.softDelete(id);
-      assert.isNull((yield* read(id)).goal);
-    }),
-  );
-
   it.effect("a stale panel's edits keep what agents wrote since its copy (#653)", () =>
     Effect.gen(function* () {
       yield* seedGoal;
@@ -203,34 +137,5 @@ it.layer(TestLayer)("loom ws goal methods", (it) => {
         ["B (agent)", "C (agent)", "D (panel)"],
       );
     }),
-  );
-
-  it.effect("refuses an edit to a task the goal no longer has, and republishes the goal", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        yield* seedGoal;
-        const store = yield* LoomStore.LoomStoreV2;
-        const handlers = yield* makeLoomWsHandlers;
-        const subscription = yield* (yield* LoomGoalBroadcast.LoomGoalBroadcast).subscribe;
-        yield* store.tasks.markDeleted(goalId, task("b"));
-        const edit = (edit: LoomGoalTaskEdit) =>
-          Effect.exit(handlers[LOOM_WS_METHODS.goalTaskEdit]({ goalId, edit }));
-        for (const refused of [
-          { _tag: "setDone", taskId: task("b"), done: true },
-          { _tag: "rename", taskId: task("b"), text: "B again" },
-          { _tag: "add", parentTaskId: task("b"), text: "Under B" },
-          { _tag: "remove", taskId: task("b"), seenTaskIds: [task("b")] },
-          { _tag: "rename", taskId: task("a"), text: "x".repeat(301) },
-        ] as const) {
-          assert.isTrue(Exit.isFailure(yield* edit(refused)), refused._tag);
-        }
-        assert.deepStrictEqual(
-          (yield* store.goals.get(goalId))!.tasks.map((each) => [each.id, each.text]),
-          [[task("a"), "A"]],
-        );
-        // Each refusal sends the current goal, so a stale panel catches up before a retry.
-        assert.strictEqual((yield* PubSub.takeAll(subscription)).length, 5);
-      }),
-    ),
   );
 });

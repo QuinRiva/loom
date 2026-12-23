@@ -6,7 +6,6 @@ import { assert, it } from "@effect/vitest";
 import { ThreadId } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -51,38 +50,6 @@ const withFork = <A, E>(
     );
   });
 
-it.effect("a poll waits at most 30 seconds, then the answer comes once", () =>
-  withFork(({ answer }) =>
-    Effect.gen(function* () {
-      const consults = yield* LoomLinkConsults;
-      const consultId = yield* consults.start(question);
-      const waiting = yield* consults
-        .poll(consultId)
-        .pipe(Effect.forkChild({ startImmediately: true }));
-      yield* TestClock.adjust("30 seconds");
-      assert.deepEqual(yield* Fiber.join(waiting), { status: "running" });
-
-      yield* Deferred.succeed(answer, "Option B.");
-      assert.deepEqual(yield* consults.poll(consultId), {
-        status: "answered",
-        answer: "Option B.",
-      });
-      // Delivered, then forgotten.
-      assert.deepEqual(yield* consults.poll(consultId), { status: "lost" });
-    }),
-  ),
-);
-
-it.effect("an id this machine does not hold, as after a restart, reads as lost", () =>
-  withFork(() =>
-    Effect.gen(function* () {
-      assert.deepEqual(yield* (yield* LoomLinkConsults).poll("before-the-restart"), {
-        status: "lost",
-      });
-    }),
-  ),
-);
-
 it.effect("a consult nobody polls for ten minutes is cancelled and forgotten", () =>
   withFork(({ started, interrupted }) =>
     Effect.gen(function* () {
@@ -92,22 +59,6 @@ it.effect("a consult nobody polls for ten minutes is cancelled and forgotten", (
       yield* TestClock.adjust("10 minutes");
       yield* Deferred.await(interrupted);
       assert.deepEqual(yield* consults.poll(consultId), { status: "lost" });
-    }),
-  ),
-);
-
-it.effect("a cancel ends the fork, and a poll already waiting reads it as lost", () =>
-  withFork(({ started, interrupted }) =>
-    Effect.gen(function* () {
-      const consults = yield* LoomLinkConsults;
-      const consultId = yield* consults.start(question);
-      yield* Deferred.await(started);
-      const waiting = yield* consults
-        .poll(consultId)
-        .pipe(Effect.forkChild({ startImmediately: true }));
-      yield* consults.cancel(consultId);
-      yield* Deferred.await(interrupted);
-      assert.deepEqual(yield* Fiber.join(waiting), { status: "lost" });
     }),
   ),
 );

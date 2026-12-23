@@ -74,10 +74,7 @@ export function contextJoin(report: LoomContextReport, thread: ContextJoinThread
   return join;
 }
 
-export function buildContextJoin(
-  report: LoomContextReport,
-  thread: ContextJoinThread,
-): ContextJoin {
+function buildContextJoin(report: LoomContextReport, thread: ContextJoinThread): ContextJoin {
   const callOfTool = new Map(
     report.calls.flatMap((call) => call.toolCallIds.map((id) => [id, call.index] as const)),
   );

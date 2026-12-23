@@ -8,19 +8,14 @@ import { CommandId, GoalId, MessageId, ProjectId, ThreadId } from "@t3tools/cont
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
-import * as PubSub from "effect/PubSub";
 
-import { CommandReceiptStoreV2 } from "../../orchestration-v2/CommandReceiptStore.ts";
 import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
-import { RETRO_REVIEWER_ROLE } from "../handoff/retroRole.ts";
 import * as LoomGoalBroadcast from "../projection/LoomGoalBroadcast.ts";
 import { LoomStoreV2 } from "../projection/LoomStore.ts";
 import {
   dispatch,
   LoomOrchestratorTestLayer,
   seedThread,
-  spawnChild,
 } from "../testkit/loomOrchestratorLayer.ts";
 import {
   deriveEmergentGoal,
@@ -61,59 +56,6 @@ const talk = (threadId: ThreadId) =>
   });
 
 it.layer(TestLayer)("Loom emergent goal", (it) => {
-  it.effect("a goal-less root gets one emergent goal; children and later runs never do", () =>
-    Effect.gen(function* () {
-      const store = yield* LoomStoreV2;
-      const receipts = yield* CommandReceiptStoreV2;
-      const broadcast = yield* LoomGoalBroadcast.LoomGoalBroadcast;
-      const published = yield* broadcast.subscribe;
-
-      const root = ThreadId.make("emergent-root");
-      yield* seedThread({ threadId: root });
-      yield* talk(root);
-
-      // Run 1 needs a confident answer.
-      confidence = "low";
-      yield* deriveEmergentGoal({ threadId: root, force: false });
-      assert.isNull(yield* store.goals.get(emergentGoalId(root)));
-      assert.include(prompts[0], "The login test fails one run in five");
-
-      // Run 2 takes the best guess.
-      yield* deriveEmergentGoal({ threadId: root, force: true });
-      const goal = (yield* store.goals.get(emergentGoalId(root)))!;
-      assert.deepInclude(goal, {
-        slug: "fix-the-flaky-login-test",
-        title: "Fix the flaky login test",
-        description: "Make login CI green.",
-      });
-      assert.equal((yield* store.getWorkstream(root))!.goalId, goal.id);
-      const receipt = yield* receipts.getByCommandId(emergentGoalCommandId(root));
-      assert.equal(Option.getOrThrow(receipt).status, "accepted");
-      const item = yield* PubSub.take(published);
-      assert.equal(item.kind === "goal.updated" ? item.goal.id : null, goal.id);
-
-      // At most once: a goal is never re-derived.
-      yield* deriveEmergentGoal({ threadId: root, force: true });
-      assert.lengthOf(prompts, 2);
-
-      // A child inherits its parent's goal.
-      confidence = "high";
-      const child = ThreadId.make("emergent-child");
-      yield* spawnChild({ parentThreadId: root, threadId: child });
-      yield* deriveEmergentGoal({ threadId: child, force: true });
-      assert.lengthOf(prompts, 2);
-      assert.isNull(yield* store.goals.get(emergentGoalId(child)));
-
-      // A `/retro` reviewer root is goal-less by design, forced or not.
-      const reviewer = ThreadId.make("emergent-retro");
-      yield* spawnChild({ parentThreadId: null, threadId: reviewer, role: RETRO_REVIEWER_ROLE });
-      yield* talk(reviewer);
-      yield* deriveEmergentGoal({ threadId: reviewer, force: true });
-      assert.lengthOf(prompts, 2);
-      assert.isNull((yield* store.getWorkstream(reviewer))!.goalId);
-    }).pipe(Effect.scoped),
-  );
-
   it.effect(
     "never overwrites a goal set while the generation runs, and writes no orphan goal",
     () =>

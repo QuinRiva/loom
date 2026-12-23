@@ -25,7 +25,7 @@ import { environmentThreadDetails, environmentThreadShells } from "../state/thre
 import { loomCommands } from "./loomGoalState";
 
 /** The `askedAt` of the exchange `runId`'s answer belongs to, or null when it has none. */
-export function promotableExchangeAt(
+function promotableExchangeAt(
   runs: ReadonlyArray<Pick<OrchestrationV2Run, "id" | "ordinal" | "userMessageId">>,
   questions: ReadonlyArray<Pick<LoomDocumentQueryQuestion, "messageId" | "askedAt">>,
   runId: RunId,

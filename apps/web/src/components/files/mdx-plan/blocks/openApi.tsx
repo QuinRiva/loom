@@ -24,12 +24,6 @@ const openApiSpecSchema = z.object({
 
 const openApiMdx: BlockMdxConfig<OpenApiSpecData> = {
   tag: "OpenApi",
-  toAttrs: (data) => ({ title: data.title, spec: data.spec }),
-  fromAttrs: (attrs) =>
-    ({
-      spec: attrs.string("spec") ?? "",
-      title: attrs.string("title"),
-    }) as OpenApiSpecData,
 };
 
 /* ── Defensive spec parsing + normalization (verbatim port) ─────────────────── */

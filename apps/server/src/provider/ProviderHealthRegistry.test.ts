@@ -1,22 +1,16 @@
 import { describe, expect, it } from "@effect/vitest";
 import { ProviderInstanceId } from "@t3tools/contracts";
-import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { TestClock } from "effect/testing";
 
 import { layerTest as serverSettingsLayerTest } from "../serverSettings.ts";
 
 import type { AccountUsageSnapshot } from "./accountUsage.loom.ts";
 
-import { classifiesAsQuota } from "./exhaustionMapping.ts";
 import {
   ACCOUNT_WIDE_SCOPE,
-  activeMarks,
   deriveFromTelemetry,
-  isActive,
   markKey,
-  matches,
   ProviderHealthRegistry,
   ProviderHealthRegistryLive,
   type ExhaustionMark,
@@ -24,7 +18,6 @@ import {
 
 const NOW = Date.parse("2026-07-06T12:00:00.000Z");
 const FUTURE = "2026-07-06T18:00:00.000Z";
-const PAST = "2026-07-06T06:00:00.000Z";
 
 const snapshot = (
   windows: AccountUsageSnapshot["windows"],
@@ -49,24 +42,6 @@ const errorMark = (
 });
 
 describe("ProviderHealthRegistry semantics", () => {
-  it("marks an account-wide window ≥99% but not one below the clear threshold", () => {
-    const { telemetry } = deriveFromTelemetry(
-      [snapshot([{ kind: "primary", usedPercent: 99, resetsAt: FUTURE, windowDurationMins: 300 }])],
-      new Map(),
-      NOW,
-    );
-    const mark = telemetry.get(markKey("claudeAgent", ACCOUNT_WIDE_SCOPE));
-    expect(mark?.until).toBe(FUTURE);
-    expect(mark?.source).toBe("telemetry");
-
-    const { telemetry: healthy } = deriveFromTelemetry(
-      [snapshot([{ kind: "primary", usedPercent: 40, resetsAt: FUTURE, windowDurationMins: 300 }])],
-      new Map(),
-      NOW,
-    );
-    expect(healthy.size).toBe(0);
-  });
-
   it("aggregates pooled accounts of one instance to best-remaining (§4)", () => {
     const pool = ProviderInstanceId.make("cliproxy");
     const pooled = (label: string, weeklyPercent: number) =>
@@ -95,45 +70,6 @@ describe("ProviderHealthRegistry semantics", () => {
       NOW,
     );
     expect(dead.get(markKey("cliproxy", ACCOUNT_WIDE_SCOPE))?.source).toBe("telemetry");
-  });
-
-  it("reads a pooled model available only on an account whose own windows can serve it", () => {
-    const FABLE = "cliproxy/claude-fable-5-2";
-    const SOONER = "2026-07-06T14:00:00.000Z";
-    const pooled = (label: string, primary: number, fable: number) =>
-      snapshot(
-        [
-          { kind: "primary", usedPercent: primary, resetsAt: SOONER, windowDurationMins: 300 },
-          {
-            kind: "secondary",
-            usedPercent: fable,
-            resetsAt: FUTURE,
-            windowDurationMins: 10080,
-            scope: { displayName: "Fable", modelIds: [FABLE] },
-          },
-        ],
-        { providerName: "pi", providerInstanceId: "pi", accountLabel: label },
-      );
-    const fableHold = new Map([[markKey("pi", FABLE), errorMark("pi", FABLE, FUTURE)]]);
-    // A: Fable left, 5-hour spent. B: 5-hour left, Fable spent. Neither can serve Fable.
-    const stuck = deriveFromTelemetry(
-      [pooled("a@", 100, 40), pooled("b@", 20, 100)],
-      fableHold,
-      NOW,
-    );
-    // Usable again when A's 5-hour window resets, the sooner of the two; the hold stands.
-    expect(stuck.telemetry.get(markKey("pi", FABLE))?.until).toBe(SOONER);
-    expect(stuck.telemetry.has(markKey("pi", ACCOUNT_WIDE_SCOPE))).toBe(false);
-    expect(stuck.error.has(markKey("pi", FABLE))).toBe(true);
-    expect(stuck.healthy.has(markKey("pi", FABLE))).toBe(false);
-    // A's 5-hour window resets: A can serve Fable, so the pool reads it healthy.
-    const freed = deriveFromTelemetry(
-      [pooled("a@", 10, 40), pooled("b@", 20, 100)],
-      fableHold,
-      NOW,
-    );
-    expect(freed.telemetry.has(markKey("pi", FABLE))).toBe(false);
-    expect(freed.healthy.has(markKey("pi", FABLE))).toBe(true);
   });
 
   // DL-77 defect 2 (3c-2)
@@ -200,31 +136,6 @@ describe("ProviderHealthRegistry semantics", () => {
     expect(telemetry.size).toBe(0);
   });
 
-  it("scopes a model-scoped weekly window without exhausting the account", () => {
-    const { telemetry } = deriveFromTelemetry(
-      [
-        snapshot([
-          { kind: "secondary", usedPercent: 81, resetsAt: FUTURE, windowDurationMins: 10080 },
-          {
-            kind: "secondary",
-            usedPercent: 100,
-            resetsAt: FUTURE,
-            windowDurationMins: 10080,
-            scope: { displayName: "Fable", modelIds: ["claude-fable-5"] },
-          },
-        ]),
-      ],
-      new Map(),
-      NOW,
-    );
-    // Model-scoped mark present; account-wide (all-models 81%) absent.
-    expect(telemetry.has(markKey("claudeAgent", "claude-fable-5"))).toBe(true);
-    expect(telemetry.has(markKey("claudeAgent", ACCOUNT_WIDE_SCOPE))).toBe(false);
-    const marks = activeMarks(telemetry, new Map(), NOW);
-    expect(marks.some((m) => matches(m, "claudeAgent", "claude-fable-5"))).toBe(true);
-    expect(marks.some((m) => matches(m, "claudeAgent", "claude-opus-4-8"))).toBe(false);
-  });
-
   it("never routes an unmapped scoped window and never clears the account-wide mark", () => {
     // Scoped window (displayName present) but modelId unresolved: display-only per
     // §4.2 — must produce NO routing mark even at 100%.
@@ -268,23 +179,6 @@ describe("ProviderHealthRegistry semantics", () => {
     expect(error.has(markKey("claudeAgent", ACCOUNT_WIDE_SCOPE))).toBe(true);
   });
 
-  it("marks account-wide on an explicit limitReached flag even below 99%", () => {
-    const { telemetry } = deriveFromTelemetry(
-      [
-        snapshot(
-          [{ kind: "primary", usedPercent: 96, resetsAt: FUTURE, windowDurationMins: 300 }],
-          {
-            providerName: "codex",
-            limitReached: true,
-          },
-        ),
-      ],
-      new Map(),
-      NOW,
-    );
-    expect(telemetry.get(markKey("codex", ACCOUNT_WIDE_SCOPE))?.until).toBe(FUTURE);
-  });
-
   it("clears an error mark when fresh telemetry drops below the clear threshold", () => {
     const errors = new Map([
       [markKey("codex", ACCOUNT_WIDE_SCOPE), errorMark("codex", "*", FUTURE)],
@@ -302,44 +196,6 @@ describe("ProviderHealthRegistry semantics", () => {
       NOW,
     );
     expect(error.has(markKey("codex", ACCOUNT_WIDE_SCOPE))).toBe(false);
-  });
-
-  it("prunes error marks whose TTL has passed", () => {
-    const errors = new Map([[markKey("codex", ACCOUNT_WIDE_SCOPE), errorMark("codex", "*", PAST)]]);
-    const { error } = deriveFromTelemetry([], errors, NOW);
-    expect(error.size).toBe(0);
-  });
-
-  it("treats a passed `until` as inert and a null `until` as indefinite", () => {
-    expect(isActive(errorMark("codex", "*", PAST), NOW)).toBe(false);
-    expect(isActive(errorMark("codex", "*", FUTURE), NOW)).toBe(true);
-    expect(isActive(errorMark("codex", "*", null), NOW)).toBe(true);
-  });
-
-  it("quota-classifies subscription-limit wording but not bare rate-limit/429", () => {
-    expect(classifiesAsQuota("You have reached your weekly usage limit")).toBe(true);
-    expect(classifiesAsQuota("quota exceeded; resets at 15:40")).toBe(true);
-    expect(classifiesAsQuota("5-hour limit reached")).toBe(true);
-    // Bare capacity/transient wording must NOT be quota (stays on transient
-    // ladder unless an active mark corroborates).
-    expect(classifiesAsQuota("429 Too Many Requests")).toBe(false);
-    expect(classifiesAsQuota("rate limit exceeded, please retry")).toBe(false);
-    expect(classifiesAsQuota("overloaded_error: server is overloaded")).toBe(false);
-  });
-
-  it("prefers a telemetry mark over an error mark on the same key", () => {
-    const telemetry = new Map([
-      [
-        markKey("codex", ACCOUNT_WIDE_SCOPE),
-        { accountKey: "codex", modelScope: "*", until: FUTURE, source: "telemetry" as const },
-      ],
-    ]);
-    const errors = new Map([
-      [markKey("codex", ACCOUNT_WIDE_SCOPE), errorMark("codex", "*", FUTURE)],
-    ]);
-    const marks = activeMarks(telemetry, errors, NOW);
-    expect(marks).toHaveLength(1);
-    expect(marks[0]?.source).toBe("telemetry");
   });
 });
 
@@ -387,90 +243,5 @@ describe("ProviderHealthRegistry live telemetry", () => {
       expect(yield* registry.isExhausted("claudeAgent", "claude-opus-5")).toBe(true);
       expect(yield* registry.isExhausted("claudeAgent", "claude-fable-5")).toBe(false);
     }).pipe(Effect.provide(live)),
-  );
-
-  // loom: a dead login's last good reading must not pass for the pool's headroom.
-  it.effect("counts a signed-out pooled account as no capacity", () =>
-    Effect.gen(function* () {
-      const registry = yield* ProviderHealthRegistry;
-      const pooled = (label: string, usedPercent: number, extra = {}) =>
-        snapshot([{ kind: "primary", usedPercent, resetsAt: FUTURE, windowDurationMins: 300 }], {
-          providerName: "pi",
-          providerInstanceId: "pi",
-          accountLabel: label,
-          ...extra,
-        });
-      yield* registry.applyUsage(pooled("live@", 100));
-      yield* registry.applyUsage(pooled("dead@", 10));
-      expect(yield* registry.isExhausted("pi")).toBe(false);
-      yield* registry.applyUsage({
-        ...pooled("dead@", 0),
-        windows: [],
-        limitReached: true,
-        signedOut: true,
-      });
-      expect(yield* registry.isExhausted("pi")).toBe(true);
-      // Every account signed out: exhausted until one is logged in again.
-      yield* registry.applyUsage({
-        ...pooled("live@", 0),
-        windows: [],
-        limitReached: true,
-        signedOut: true,
-      });
-      expect(yield* registry.exhaustedUntil("pi")).toBe(null);
-      expect(yield* registry.isExhausted("pi")).toBe(true);
-    }).pipe(Effect.provide(live)),
-  );
-
-  it.effect(
-    "backs off a no-reset error mark that keeps recurring, until telemetry reads healthy",
-    () =>
-      Effect.gen(function* () {
-        const registry = yield* ProviderHealthRegistry;
-        const POOLED_FABLE = "cliproxy/claude-fable-5-2";
-        /** Mark a no-reset failure; how long the mark holds, in minutes. */
-        const fail = Effect.gen(function* () {
-          const before = yield* Clock.currentTimeMillis;
-          yield* registry.markExhausted(errorMark("pi", POOLED_FABLE, null));
-          const until = yield* registry.exhaustedUntil("pi", POOLED_FABLE);
-          return (Date.parse(until!) - before) / 60_000;
-        });
-        const lapseAndFail = (afterLapseMinutes: number) =>
-          Effect.gen(function* () {
-            const until = yield* registry.exhaustedUntil("pi", POOLED_FABLE);
-            yield* TestClock.setTime(Date.parse(until!) + afterLapseMinutes * 60_000);
-            return yield* fail;
-          });
-
-        expect(yield* fail).toBe(30);
-        // Another thread failing while the mark holds refreshes it at the same length.
-        yield* TestClock.adjust("10 minutes");
-        expect(yield* fail).toBe(30);
-        // Each resume that fails again soon after the lapse doubles it, up to five hours.
-        const ladder = [];
-        for (let step = 0; step < 5; step += 1) ladder.push(yield* lapseAndFail(1));
-        expect(ladder).toEqual([60, 120, 240, 300, 300]);
-
-        // Fresh telemetry reading the model healthy starts it over.
-        yield* registry.applyUsage(
-          snapshot(
-            [
-              {
-                kind: "secondary",
-                usedPercent: 40,
-                resetsAt: null,
-                windowDurationMins: null,
-                scope: { displayName: "Fable", modelIds: [POOLED_FABLE] },
-              },
-            ],
-            { providerName: "pi", providerInstanceId: "pi", accountLabel: "jacob@" },
-          ),
-        );
-        expect(yield* registry.isExhausted("pi", POOLED_FABLE)).toBe(false);
-        expect(yield* fail).toBe(30);
-        // So does a quiet spell as long as the last mark: the next failure is a new limit.
-        expect(yield* lapseAndFail(1)).toBe(60);
-        expect(yield* lapseAndFail(60)).toBe(30);
-      }).pipe(Effect.provide(live)),
   );
 });

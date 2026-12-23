@@ -42,7 +42,7 @@ export function unanchoredFileLink(
 }
 
 /** The paths a message names that could be folders, collected as web collects them. */
-export function messageDirectoryBases(markdown: string, workspaceRoot: string): string[] {
+function messageDirectoryBases(markdown: string, workspaceRoot: string): string[] {
   const targets = [
     ...extractInlineCodeSpans(markdown).flatMap((span) => inlineCodeFilePathCandidate(span) ?? []),
     ...extractMarkdownLinkHrefs(renderCodexInlineDirectivesAsMarkdown(markdown)).map(

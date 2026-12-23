@@ -69,7 +69,7 @@ function TabPanelSlot({
   return <TabPanelContext.Provider value={value}>{children}</TabPanelContext.Provider>;
 }
 
-export function TabRead({ children }: PlanBlockReadProps<TabData>) {
+function TabRead({ children }: PlanBlockReadProps<TabData>) {
   const { active, tabId, panelId } = useContext(TabPanelContext);
   return (
     <div
@@ -91,14 +91,12 @@ export const tabBlock: PlanBlock<TabData> = {
   mdx: {
     tag: "Tab",
     passChildren: true,
-    toAttrs: (data) => ({ label: data.label }),
-    fromAttrs: (attrs) => ({ label: attrs.string("label") }) as TabData,
   },
 };
 
 type TabElementProps = { label?: unknown; id?: unknown };
 
-export function TabsRead({ data, blockId, children }: PlanBlockReadProps<TabsData>) {
+function TabsRead({ data, blockId, children }: PlanBlockReadProps<TabsData>) {
   const orientation: TabsOrientation = data.orientation ?? "horizontal";
   const panels = Children.toArray(children).filter(
     isValidElement,
@@ -183,8 +181,5 @@ export const tabsBlock: PlanBlock<TabsData> = {
   mdx: {
     tag: "TabsBlock",
     passChildren: true,
-    toAttrs: (data) => ({ orientation: data.orientation }),
-    fromAttrs: (attrs) =>
-      ({ orientation: attrs.string("orientation") as TabsOrientation | undefined }) as TabsData,
   },
 };

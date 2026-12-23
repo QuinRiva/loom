@@ -243,7 +243,7 @@ export const deriveFromTelemetry = (
   return { telemetry, error, healthy };
 };
 
-export const activeMarks = (
+const activeMarks = (
   telemetry: ReadonlyMap<string, ExhaustionMark>,
   error: ReadonlyMap<string, ExhaustionMark>,
   now: number,

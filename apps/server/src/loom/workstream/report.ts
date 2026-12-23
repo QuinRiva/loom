@@ -20,7 +20,7 @@ import { QUIESCENT_HUMAN_STARTED_LINE } from "../prompt/provenance.ts";
  * plane synthesised (no author to write one) or one written before blocks were
  * required.
  */
-export const LEGACY_REPORT_HEAD_LIMIT = 400;
+const LEGACY_REPORT_HEAD_LIMIT = 400;
 
 /**
  * A guard against a report that wrapped itself in the tag, not a target length:

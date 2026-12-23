@@ -15,7 +15,7 @@ export class ContextUsageReadError extends Schema.TaggedError<ContextUsageReadEr
   { path: Schema.String, cause: Schema.Defect() },
 ) {}
 
-export const reportFromSession = async (path: string): Promise<LoomContextReport | null> => {
+const reportFromSession = async (path: string): Promise<LoomContextReport | null> => {
   const session = await readPiSessionContext(path);
   if (session === null) return null;
   const { toolArgs, ...rest } = session;

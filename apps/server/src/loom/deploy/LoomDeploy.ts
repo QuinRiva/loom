@@ -107,8 +107,8 @@ const reader = <A>(span: string, decode: (text: string) => Effect.Effect<A, Sche
   });
 
 /** The notice or status in `path`, or null when the file is absent or does not decode. */
-export const readDeployNotice = reader("LoomDeploy.readNotice", decodeNotice);
-export const readDeployStatus = reader("LoomDeploy.readStatus", decodeStatus);
+const readDeployNotice = reader("LoomDeploy.readNotice", decodeNotice);
+const readDeployStatus = reader("LoomDeploy.readStatus", decodeStatus);
 
 /** The store's configuration, when the launcher started this server from a store naming its home. */
 const resolveDeployable = Effect.fn("LoomDeploy.resolveDeployable")(function* (baseDir: string) {
@@ -143,7 +143,7 @@ interface BranchPosition {
  * store's mirror after fetching that branch alone; null when the fetch or a count fails, so a stale
  * mirror never shows as a count.
  */
-export const compareWithBranch = Effect.fn("LoomDeploy.compareWithBranch")(function* (
+const compareWithBranch = Effect.fn("LoomDeploy.compareWithBranch")(function* (
   mirror: string,
   branch: string,
   sha: string,

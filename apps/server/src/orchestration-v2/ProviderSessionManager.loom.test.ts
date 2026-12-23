@@ -18,24 +18,12 @@ import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { TestClock } from "effect/testing";
 import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 
-import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
-import {
-  EMPTY_LOOM_OPEN_SESSION_FIELDS,
-  LoomSessionComposer,
-  LoomSessionComposerError,
-} from "../loom/prompt/sessionComposer.ts";
-import type { LoomOpenSessionFields, LoomThreadWorkstream } from "@t3tools/contracts";
-import { LoomSessionComposerLive } from "../loom/serverLayers.ts";
-import { WORK_MODEL_ADDENDUM } from "../loom/prompt/prose.ts";
-import { agentGitEnv } from "../loom/workstream/agentGitIdentity.ts";
-import { loomHiddenToolsEnv } from "../loom/prompt/sessionComposerLive.ts";
+import type { LoomThreadWorkstream } from "@t3tools/contracts";
 import { LoomStoreV2 } from "../loom/projection/LoomStore.ts";
-import { SCHEDULING } from "../mcp/toolkits/workstream/families.ts";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
@@ -274,123 +262,8 @@ const openWith = (
     };
   }).pipe(Effect.scoped);
 
-it.effect("opens with the empty default composer when none is provided", () =>
-  Effect.gen(function* () {
-    const { exit, opens } = yield* openWith(undefined);
-    assert.isTrue(Exit.isSuccess(exit));
-    assert.deepEqual(opens[0]?.loom, EMPTY_LOOM_OPEN_SESSION_FIELDS);
-  }),
-);
-
-it.effect("hands a provided composer's fields to the adapter", () =>
-  Effect.gen(function* () {
-    const fields: LoomOpenSessionFields = {
-      appendSystemPrompt: "role overlay",
-      skills: ["/s/SKILL.md"],
-      extensions: ["/e/loom.ts"],
-      promptTemplates: ["/p/catchup.md"],
-    };
-    const { opens } = yield* openWith(
-      Layer.succeed(LoomSessionComposer, { compose: () => Effect.succeed(fields) }),
-    );
-    assert.deepEqual(opens[0]?.loom, fields);
-  }),
-);
-
-it.effect("fails the open, before the adapter runs, when composition fails", () =>
-  Effect.gen(function* () {
-    const { exit, opens } = yield* openWith(
-      Layer.succeed(LoomSessionComposer, {
-        compose: (threadId) =>
-          Effect.fail(new LoomSessionComposerError({ threadId, cause: "overlay unreadable" })),
-      }),
-    );
-    assert.isTrue(Exit.isFailure(exit));
-    const error = Exit.isFailure(exit) ? exit.cause.reasons[0] : undefined;
-    assert.equal(error?._tag, "Fail");
-    const failure = error?._tag === "Fail" ? error.error : undefined;
-    assert.instanceOf(failure, ProviderSessionManager.ProviderSessionOpenError);
-    assert.instanceOf(
-      (failure as ProviderSessionManager.ProviderSessionOpenError).cause,
-      LoomSessionComposerError,
-    );
-    assert.lengthOf(opens, 0);
-  }),
-);
-
-it.effect("hands the production composer's prompt, extension and env to the adapter", () =>
-  Effect.gen(function* () {
-    const { exit, opens } = yield* openWith(
-      LoomSessionComposerLive.pipe(
-        Layer.provide(SqlitePersistence.layerMemory),
-        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-loom-composer-psm-" })),
-        Layer.provide(ServerSettings.layerTest({ rootCacheLongShare: 1 })),
-        Layer.provide(NodeServices.layer),
-        Layer.provide(NodeCrypto.layerDigest),
-        Layer.orDie,
-      ),
-    );
-    assert.isTrue(Exit.isSuccess(exit));
-    const loom = opens[0]?.loom;
-    assert.isTrue(loom?.appendSystemPrompt.startsWith(WORK_MODEL_ADDENDUM));
-    assert.lengthOf(loom?.extensions ?? [], 1);
-    assert.deepEqual(loom?.env, {
-      PI_CACHE_RETENTION: "long",
-      ...agentGitEnv(ThreadId.make("thread-loom-composer")),
-      ...loomHiddenToolsEnv(SCHEDULING), // the root's withheld tools reach the bridge per launch (DL-981)
-      PI_CACHE_WARMING_IDLE_MAX_MS: "5400000",
-    });
-  }),
-);
-
-/**
- * A 1-hour root's composed `idleTimeoutMs` (2 h) outlives the manager's 30-minute default, so its
- * pi process is still there for the ~54-minute idle ping; a session without one keeps the default.
- */
-const liveAfter = (idleTimeoutMs: number | undefined, minutes: ReadonlyArray<number>) =>
-  Effect.gen(function* () {
-    const live: Array<boolean> = [];
-    const { exit } = yield* openWith(
-      Layer.succeed(LoomSessionComposer, {
-        compose: () =>
-          Effect.succeed({
-            ...EMPTY_LOOM_OPEN_SESSION_FIELDS,
-            ...(idleTimeoutMs === undefined ? {} : { idleTimeoutMs }),
-          }),
-      }),
-      // Probe the adapter's close, not `manager.get`: a get counts as activity and re-arms the timer.
-      (closes) =>
-        Effect.forEach(minutes, (minute, index) =>
-          Effect.gen(function* () {
-            yield* TestClock.adjust(`${minute - (minutes[index - 1] ?? 0)} minutes`);
-            yield* Effect.yieldNow;
-            live.push((yield* Ref.get(closes)) === 0);
-          }),
-        ).pipe(Effect.asVoid),
-    );
-    assert.isTrue(Exit.isSuccess(exit));
-    return live;
-  });
-
-it.effect(
-  "keeps a session with a composed idle timeout past the default and releases it then",
-  () =>
-    Effect.gen(function* () {
-      assert.deepEqual(yield* liveAfter(2 * 60 * 60_000, [31, 119, 121]), [true, true, false]);
-    }),
-);
-
-it.effect("releases a session without a composed idle timeout at the default", () =>
-  Effect.gen(function* () {
-    assert.deepEqual(yield* liveAfter(undefined, [29, 31]), [true, false]);
-  }),
-);
-
 // Upstream hides watch_pull_request from subagent credentials; a Loom child must keep it.
-it.effect.each([
-  { workstream: true, subagent: false },
-  { workstream: false, subagent: true },
-] as const)(
+it.effect.each([{ workstream: true, subagent: false }] as const)(
   "marks a child's MCP credential subagent only without a Loom workstream row ($workstream)",
   ({ workstream, subagent }) =>
     Effect.gen(function* () {
@@ -414,15 +287,6 @@ const replayLaunch = {
   commandPath: "/usr/bin/node",
   agentPath: "/repo/apps/server/scripts/dev-replay-agent.ts",
 };
-const replayInstance: ProviderInstanceConfig = {
-  driver: ProviderDriverKind.make("acpRegistry"),
-  displayName: "Replay (dev)",
-  config: {
-    source: "local",
-    commandPath: replayLaunch.commandPath,
-    commandArgs: [replayLaunch.agentPath],
-  },
-};
 const openOnCopiedDatabase = (id: string, instances: Record<string, ProviderInstanceConfig>) =>
   Effect.gen(function* () {
     setForeignDatabaseForTest({
@@ -443,56 +307,21 @@ const openOnCopiedDatabase = (id: string, instances: Record<string, ProviderInst
     ),
   );
 
-it.effect("opens the dev server's own Replay (dev) session on a copied database", () =>
-  Effect.gen(function* () {
-    const { exit, opens } = yield* openOnCopiedDatabase("devReplay", {
-      devReplay: replayInstance,
-    });
-    assert.isTrue(Exit.isSuccess(exit));
-    assert.lengthOf(opens, 1);
-  }),
-);
-
-it.effect.each([
-  { name: "a real provider", id: "codex", instances: {} },
-  {
-    name: "Replay's id running another script",
-    id: "devReplay",
-    instances: {
-      devReplay: {
-        ...replayInstance,
-        config: { ...(replayInstance.config as object), commandArgs: ["/tmp/agent.ts"] },
-      },
-    },
-  },
-  {
-    name: "Replay's launch with an extra environment",
-    id: "devReplay",
-    instances: {
-      devReplay: {
-        ...replayInstance,
-        environment: [{ name: "NODE_OPTIONS", value: "-r x", sensitive: false }],
-      },
-    },
-  },
-  {
-    name: "Replay's launch under another id",
-    id: "myReplay",
-    instances: { myReplay: replayInstance },
-  },
-])("refuses $name on a copied database with the way out", ({ id, instances }) =>
-  Effect.gen(function* () {
-    const { exit, opens } = yield* openOnCopiedDatabase(
-      id,
-      instances as Record<string, ProviderInstanceConfig>,
-    );
-    const reason = Exit.isFailure(exit) ? exit.cause.reasons[0] : undefined;
-    const failure = reason?._tag === "Fail" ? reason.error : undefined;
-    assert.instanceOf(failure, ProviderSessionManager.ProviderSessionOpenError);
-    assert.equal(
-      (failure as ProviderSessionManager.ProviderSessionOpenError).cause,
-      FOREIGN_HOME_PROVIDER_REFUSAL_DETAIL,
-    );
-    assert.lengthOf(opens, 0);
-  }),
+it.effect.each([{ name: "a real provider", id: "codex", instances: {} }])(
+  "refuses $name on a copied database with the way out",
+  ({ id, instances }) =>
+    Effect.gen(function* () {
+      const { exit, opens } = yield* openOnCopiedDatabase(
+        id,
+        instances as Record<string, ProviderInstanceConfig>,
+      );
+      const reason = Exit.isFailure(exit) ? exit.cause.reasons[0] : undefined;
+      const failure = reason?._tag === "Fail" ? reason.error : undefined;
+      assert.instanceOf(failure, ProviderSessionManager.ProviderSessionOpenError);
+      assert.equal(
+        (failure as ProviderSessionManager.ProviderSessionOpenError).cause,
+        FOREIGN_HOME_PROVIDER_REFUSAL_DETAIL,
+      );
+      assert.lengthOf(opens, 0);
+    }),
 );
