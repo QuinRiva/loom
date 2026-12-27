@@ -642,7 +642,7 @@ export function useComposerSend(input: ComposerSendInput) {
     }
     // loom: pins on images; clears copies an earlier send left and stages this one's
     if (!answeringQuestion) {
-      stageImagePinCopies({
+      void stageImagePinCopies({
         draftTarget: composerDraftTarget,
         environmentId,
         direct: directAnnotation !== undefined,

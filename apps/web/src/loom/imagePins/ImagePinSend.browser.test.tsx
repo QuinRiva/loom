@@ -27,10 +27,13 @@ import {
   ExpandedImageDialogHost,
   openExpandedImagePreview,
 } from "../../components/chat/ExpandedImageDialog";
+import { holdComposerSend } from "../../components/chat/preparingComposerImages";
+import { toastManager } from "../../components/ui/toast";
 import { type ComposerImageAttachment, useComposerDraftStore } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentSession } from "../../state/session";
 import { agentImage, commentBox, imageRegion } from "./imagePins.fixtures";
+import { stageImagePinCopies } from "./stageImagePinCopies";
 
 const environmentId = EnvironmentId.make("environment:pin-send");
 const threadRef = scopeThreadRef(environmentId, ThreadId.make("thread:pin-send"));
@@ -82,7 +85,7 @@ const draft = () => useComposerDraftStore.getState().getComposerDraft(threadRef)
 
 /** The composer and the view as ChatView mounts them, on an interrupted thread. */
 function InterruptedChat(props: {
-  onSend: (context: ReturnType<ChatComposerHandle["getSendContext"]>) => void;
+  onSend: (context: ReturnType<ChatComposerHandle["getSendContext"]>) => unknown;
   onResume: () => void;
   pendingUserInputs: ChatComposerProps["pendingUserInputs"];
 }) {
@@ -231,6 +234,27 @@ it("sends the note from an empty composer instead of resuming the interrupted th
   });
   expect(view.onResume).not.toHaveBeenCalled();
   await expect.element(imageRegion("front.png")).toBeVisible();
+});
+
+it("holds a pop-up's Send until its marked-up copy has joined", async () => {
+  await using view = await openPinPopup();
+  using toast = vi.spyOn(toastManager, "add");
+  // What `onSend` does before it reads the draft it sends.
+  view.onSend.mockImplementation(async () => {
+    void stageImagePinCopies({ draftTarget: threadRef, environmentId, direct: false });
+    const result = await holdComposerSend(threadRef);
+    return result?.status === "ready" ? draft() : null;
+  });
+  await userEvent.keyboard("Too thick{Control>}{Enter}{/Control}");
+
+  await expect.poll(() => view.onSend).toHaveBeenCalledOnce();
+  expect(await view.onSend.mock.results[0]!.value).toMatchObject({
+    prompt: expect.stringContaining("front.png pin 1"),
+    reviewComments: [{ kind: "image-pin", text: "Too thick" }],
+    images: [{ name: "front (pins).jpg", mimeType: "image/jpeg" }],
+  });
+  expect(toast).not.toHaveBeenCalled();
+  expect(view.onResume).not.toHaveBeenCalled();
 });
 
 it("offers no Send while the agent has a question open, and Save leaves the answer alone", async () => {

@@ -63,9 +63,11 @@ function pinnedImages(comments: ReadonlyArray<ReviewCommentContext>): PinnedImag
 /**
  * Called as a send begins, before it is held. Clears what an earlier send left, then holds this one
  * behind a placeholder per pinned image while the marked-up copies are drawn. A `direct` send is
- * never held, so its pins go without copies.
+ * never held, so its pins go without copies. Resolves once the copies have joined or been dropped.
  */
-export function stageImagePinCopies(input: StageInput & { readonly direct: boolean }): void {
+export async function stageImagePinCopies(
+  input: StageInput & { readonly direct: boolean },
+): Promise<void> {
   const { draftTarget } = input;
   const draftKey = composerTargetKey(draftTarget);
   if (!input.direct) {
@@ -80,10 +82,7 @@ export function stageImagePinCopies(input: StageInput & { readonly direct: boole
     useComposerDraftStore.getState().getComposerDraft(draftTarget)?.reviewComments ?? [],
   );
   if (images.length === 0) return;
-  if (input.direct) {
-    void warnNotMarkedUp(images);
-    return;
-  }
+  if (input.direct) return warnNotMarkedUp(images);
   const placeholders = images.map(({ pins: [{ imageName }] }) => ({
     id: randomUUID(),
     name: imageName,
@@ -94,7 +93,7 @@ export function stageImagePinCopies(input: StageInput & { readonly direct: boole
   attempts.set(draftKey, attempt);
   addPreparingComposerImages(draftKey, placeholders);
   watchImagePins(draftTarget);
-  void joinCopies(input, images, attempt);
+  await joinCopies(input, images, attempt);
 }
 
 async function joinCopies(

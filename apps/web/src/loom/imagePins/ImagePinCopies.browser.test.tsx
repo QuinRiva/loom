@@ -3,7 +3,6 @@ import { EnvironmentId, type LoomImagePinTarget, ThreadId } from "@t3tools/contr
 import { isImagePinCopyImageId } from "@t3tools/shared/imagePins.loom";
 import { expect, it, vi } from "vite-plus/test";
 
-import { act } from "../../../test/render";
 import { snapshotComposerSend } from "../../components/ChatView.logic";
 import { restoreComposerDraft } from "../../components/chat/chatViewSend";
 import {
@@ -14,12 +13,9 @@ import {
 import { toastManager } from "../../components/ui/toast";
 import { composerTargetKey, useComposerDraftStore } from "../../composerDraftStore";
 import { buildMessageContext } from "../../lib/composerContextRecords";
-import { makeImagePinCopy } from "./copy/makeImagePinCopy";
 import { createImagePin, removeImagePin, saveImagePin } from "./imagePinDraft";
 import { keepImagePinPicture } from "./imagePinPictures";
 import { stageImagePinCopies } from "./stageImagePinCopies";
-
-vi.mock(import("./copy/makeImagePinCopy"), { spy: true });
 
 const environmentId = EnvironmentId.make("environment:copies");
 const threadRef = scopeThreadRef(environmentId, ThreadId.make("thread:copies"));
@@ -34,7 +30,6 @@ const draft = () => store().getComposerDraft(threadRef);
 const copies = () => (draft()?.images ?? []).filter((image) => isImagePinCopyImageId(image.id));
 
 function setup() {
-  vi.mocked(makeImagePinCopy).mockClear();
   return {
     [Symbol.dispose]: () => {
       cancelHeldComposerSend(draftKey);
@@ -74,11 +69,11 @@ function pin(
 
 /** What `onSend` does up to the point where it reads the draft back. */
 function pressSend() {
-  stageImagePinCopies({ draftTarget: threadRef, environmentId, direct: false });
-  return holdComposerSend(threadRef);
+  const drawn = stageImagePinCopies({ draftTarget: threadRef, environmentId, direct: false });
+  return { drawn, held: holdComposerSend(threadRef) };
 }
 async function send() {
-  await expect(pressSend()).resolves.toEqual({ status: "ready" });
+  await expect(pressSend().held).resolves.toEqual({ status: "ready" });
   return draft()!;
 }
 
@@ -106,13 +101,6 @@ function deferred<T>() {
     resolve = fulfill;
   });
   return { promise, resolve };
-}
-
-/** Lets every drawing started so far finish, and act on its result. */
-async function drawingsSettled() {
-  await act(async () => {
-    await Promise.allSettled(vi.mocked(makeImagePinCopy).mock.results.map(({ value }) => value));
-  });
 }
 
 it("sends a copy per pinned image under its own name, with close-ups for the pins that need one", async () => {
@@ -208,20 +196,18 @@ it("never joins a drawing whose send was cancelled by a new pin and pressed agai
   const cancelled = pressSend();
   await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
   pin(front, 0.75, 0.5);
-  await expect(cancelled).resolves.toEqual({ status: "cancelled" });
+  await expect(cancelled.held).resolves.toEqual({ status: "cancelled" });
 
-  const held = pressSend();
+  const repeated = pressSend();
   await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
   // The first drawing finishes while the second send waits, the moment it could slip in.
   first.resolve(new Response(await pictureBlob(GREEN)));
-  await act(async () => {
-    await vi.mocked(makeImagePinCopy).mock.results[0]!.value;
-  });
+  await cancelled.drawn;
   expect(copies()).toEqual([]);
   expect(countPreparingComposerImages(draftKey)).toBe(1);
 
   second.resolve(new Response(await pictureBlob(BLUE)));
-  await expect(held).resolves.toEqual({ status: "ready" });
+  await expect(repeated.held).resolves.toEqual({ status: "ready" });
   const [copy, ...others] = copies();
   expect(others).toEqual([]);
   expect(await headAt(copy!.file, 0.25, 0.5)).toBe("pin");
@@ -235,11 +221,12 @@ it("leaves no copy behind when the held send is cancelled and not repeated", asy
   using _fetch = vi.spyOn(window, "fetch").mockReturnValue(response.promise);
   pin(front, 0.25, 0.5);
   pin(front, 0.26, 0.5);
-  const held = pressSend();
+  const { drawn, held } = pressSend();
   cancelHeldComposerSend(draftKey);
   await expect(held).resolves.toEqual({ status: "cancelled" });
   response.resolve(new Response(await pictureBlob(BLUE)));
-  await vi.waitFor(() => expect(countPreparingComposerImages(draftKey)).toBe(0));
+  await drawn;
+  expect(countPreparingComposerImages(draftKey)).toBe(0);
   expect(draft()!.images).toEqual([]);
   expect(draft()!.reviewComments.some((comment) => "closeUp" in comment)).toBe(false);
 });
@@ -318,5 +305,4 @@ it("sends the notes without a copy, and says so, when the image cannot be read",
       expect.objectContaining({ title: "Couldn't mark up front.png" }),
     ),
   );
-  await drawingsSettled();
 });

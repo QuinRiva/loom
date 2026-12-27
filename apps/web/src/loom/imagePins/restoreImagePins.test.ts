@@ -9,22 +9,15 @@ import { ensureInlineContextReferences } from "@t3tools/client-runtime/composer-
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
+import * as chatViewLogic from "../../components/ChatView.logic";
 import { rewindToMessage } from "../../components/chat/chatViewSend";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import {
   buildMessageContext,
   reviewCommentContextReference,
 } from "../../lib/composerContextRecords";
+import * as session from "../../state/session";
 import type { ImagePinReviewCommentContext } from "../../reviewCommentContext";
-
-vi.mock(import("../../components/ChatView.logic"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  waitForRevertedMessage: async () => [],
-}));
-vi.mock(import("../../state/session"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  readPreparedConnection: (() => ({ httpBaseUrl: "http://localhost" })) as never,
-}));
 
 const threadRef = scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("reverted"));
 
@@ -67,6 +60,10 @@ it("reverting a pinned message drops its old copy and points its pin at the rest
     })),
   });
   const requested: string[] = [];
+  using _connection = vi
+    .spyOn(session, "readPreparedConnection")
+    .mockReturnValue({ httpBaseUrl: "http://localhost" } as never);
+  using _reverted = vi.spyOn(chatViewLogic, "waitForRevertedMessage").mockResolvedValue([]);
   using _fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("png"));
 
   const result = await rewindToMessage({
