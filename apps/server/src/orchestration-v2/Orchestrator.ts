@@ -4398,6 +4398,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : { scheduledTaskId: message.scheduledTaskId }),
         ...(message.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
         ...(message.linkedSender === undefined ? {} : { linkedSender: message.linkedSender }),
+        ...(message.loom === undefined ? {} : { loom: message.loom }), // loom: carry on requeue
       } as const;
       yield* dispatchWithReceiptEffect(followUp).pipe(
         // Older servers recorded planning failures permanently. Only a confirmed
@@ -19201,6 +19202,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         // loom: a human stop (non-server: id) on a live Loom thread raises needs_guidance
         yield* loomHumanStopRaise({
           command,
+          planned: yield* Ref.get(events),
           loomStore,
           emit: emit(events, command),
           toDispatchError: mapDispatchError(command),
@@ -19233,6 +19235,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         break;
       case "thread.stop":
         cancelUnsettledEffects = yield* dispatchThreadStop(command, events, effects);
+        // loom: the clients' Stop flags a live Loom thread, as run.interrupt above does
+        yield* loomHumanStopRaise({
+          command,
+          planned: yield* Ref.get(events),
+          loomStore,
+          emit: emit(events, command),
+          toDispatchError: mapDispatchError(command),
+        });
         break;
       case "queued-message.promote-to-steer":
         cancelUnsettledEffects = yield* dispatchQueuedMessagePromoteToSteer(

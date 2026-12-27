@@ -1,7 +1,7 @@
 /**
- * A Loom control message steered into a turn that ends before delivery is re-dispatched by upstream
- * as a new turn under the same id, and must keep its `loom` field: without it the card renders raw
- * and turn-start rules see an anonymous agent message.
+ * A message steered into a turn that ends before delivery, or before the agent reads it, is
+ * re-dispatched by upstream under the same id, and must keep its `loom` field: without it the card
+ * renders raw, the author label is lost and turn-start rules see an anonymous agent message.
  */
 import { assert, it } from "@effect/vitest";
 import {
@@ -13,6 +13,7 @@ import {
   ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
+  ScheduledTaskId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -41,7 +42,7 @@ const driver = ProviderDriverKind.make("codex");
 const instanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId, model: "test-model" };
 
-it.effect("a steered control wake that misses its turn starts the next one, loom intact", () =>
+it.effect("a steer that misses its turn or goes unread in it is sent again, loom intact", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const cwd = yield* checkpointWorkspace("loom-steer-follow-up");
@@ -186,33 +187,46 @@ it.effect("a steered control wake that misses its turn starts the next one, loom
           first.runId,
         );
 
+        const endTurn = Effect.fn("test.endTurn")(function* (input: ProviderAdapterTurnInput) {
+          const settled = yield* awaitEvent(
+            (event) =>
+              event.type === "run.updated" &&
+              event.payload.id === input.runId &&
+              event.payload.status === "completed",
+          );
+          const turn = (yield* orchestrator.getThreadProjection(threadId)).providerTurns.find(
+            (candidate) => candidate.runAttemptId === input.attemptId,
+          )!;
+          yield* Queue.offer(events, {
+            type: "provider_turn.updated",
+            driver,
+            providerTurn: { ...turn, status: "completed", completedAt: yield* DateTime.now },
+          });
+          yield* Queue.offer(events, {
+            type: "turn.terminal",
+            driver,
+            providerThreadId: turn.providerThreadId,
+            providerTurnId: turn.id,
+            runOrdinal: input.runOrdinal,
+            status: "completed",
+            failure: null,
+            threadDisposition: "reusable",
+          });
+          yield* Fiber.join(settled);
+          yield* worker.drain();
+          yield* orchestrator.resumeQueuedRuns;
+        });
+
         // …and the turn ends before the worker delivers it; the run completes with it.
-        const settled = yield* awaitEvent(
+        yield* endTurn(first);
+        const secondRunning = yield* awaitEvent(
           (event) =>
-            event.type === "run.updated" &&
-            event.payload.id === first.runId &&
-            event.payload.status === "completed",
+            event.type === "provider-turn.updated" &&
+            event.payload.status === "running" &&
+            event.payload.runAttemptId !== first.attemptId,
         );
-        const turn = (yield* orchestrator.getThreadProjection(threadId)).providerTurns[0]!;
-        yield* Queue.offer(events, {
-          type: "provider_turn.updated",
-          driver,
-          providerTurn: { ...turn, status: "completed", completedAt: yield* DateTime.now },
-        });
-        yield* Queue.offer(events, {
-          type: "turn.terminal",
-          driver,
-          providerThreadId: turn.providerThreadId,
-          providerTurnId: turn.id,
-          runOrdinal: first.runOrdinal,
-          status: "completed",
-          failure: null,
-          threadDisposition: "reusable",
-        });
-        yield* Fiber.join(settled);
         yield* worker.drain();
-        yield* orchestrator.resumeQueuedRuns;
-        yield* worker.drain();
+        yield* Fiber.join(secondRunning);
 
         assert.deepEqual(steered, []);
         assert.equal(started.length, 2);
@@ -223,6 +237,72 @@ it.effect("a steered control wake that misses its turn starts the next one, loom
         assert.equal(message?.runId, started[1]?.runId);
         assert.equal(message?.loom?.origin, "control_notice");
         assert.equal(message?.loom?.controlPayload?.kind, "yield");
+
+        // The agent takes two steers into the second turn, which ends with neither read.
+        const second = started[1]!;
+        const author = ThreadId.make("thread:prompt-author");
+        const unread = [
+          { id: "parent-prompt", loom: { origin: "orchestrator" } },
+          {
+            id: "scheduled-fire",
+            scheduledTaskId: ScheduledTaskId.make("scheduled-task:nightly"),
+            loom: { promptAuthorThreadId: author },
+          },
+        ] as const;
+        for (const { id, ...fields } of unread) {
+          const messageId = MessageId.make(`message:${id}`);
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(id),
+            threadId,
+            messageId,
+            text: id,
+            attachments: [],
+            dispatchMode: { type: "steer_active", targetRunId: second.runId },
+            createdBy: "agent",
+            creationSource: "mcp",
+            ...fields,
+          });
+          yield* worker.drain();
+          const pending = yield* awaitEvent(
+            (event) =>
+              event.type === "turn-item.updated" &&
+              event.payload.type === "user_message" &&
+              event.payload.messageId === messageId &&
+              event.payload.status === "pending",
+          );
+          yield* Queue.offer(events, {
+            type: "steer.updated",
+            driver,
+            threadId,
+            runId: second.runId,
+            messageId,
+            status: "pending",
+          });
+          yield* Fiber.join(pending);
+        }
+        assert.equal(steered.length, 2);
+        const requeued = yield* Effect.forEach(unread, ({ id }) =>
+          awaitEvent(
+            (event) =>
+              event.type === "message.updated" &&
+              event.payload.id === `message:${id}` &&
+              event.payload.runId !== second.runId,
+          ),
+        );
+        yield* endTurn(second);
+        yield* Effect.forEach(requeued, Fiber.join, { discard: true });
+
+        const { messages } = yield* orchestrator.getThreadProjection(threadId);
+        assert.deepEqual(
+          unread.map(
+            ({ id }) => messages.find((candidate) => candidate.id === `message:${id}`)?.loom,
+          ),
+          [
+            { origin: "orchestrator", humanAuthored: false },
+            { promptAuthorThreadId: author, humanAuthored: false },
+          ],
+        );
       }).pipe(
         Effect.provide(
           ProviderReplayHarness.layerWithRegistry(

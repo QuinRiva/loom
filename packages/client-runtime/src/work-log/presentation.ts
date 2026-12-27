@@ -84,11 +84,15 @@ export function contextCompactionTokenCounts(
 }
 
 export function contextCompactionLabel(
-  item: CompactionLabelItem,
+  // loom: driver and summary, for a compact pi refused
+  item: CompactionLabelItem &
+    Pick<Extract<OrchestrationV2TurnItem, { type: "compaction" }>, "driver" | "summary">,
   resolve: M = mSource,
   locale?: string,
 ): string {
   if (item.status === "failed") return resolve(msg("Context compaction failed"));
+  // loom: pi's adapter gives a cancelled compaction a summary only when pi refused it, so the reason is the row.
+  if (item.status === "cancelled" && item.driver === "pi" && item.summary) return item.summary;
   if (item.status === "cancelled" || item.status === "interrupted")
     return resolve(msg("Context compaction stopped"));
   if (isOrchestrationV2WorkActive(item.status)) return resolve(msg("Compacting context"));

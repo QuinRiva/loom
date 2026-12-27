@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@t3tools/contracts";
+import {
+  ProviderDriverKind,
+  ThreadId,
+  TurnItemId,
+  type OrchestrationV2TurnItem,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { mSource, type M } from "gt-i18n";
 
 import {
+  contextCompactionLabel, // loom: refused compact
   contextCompactionTokenCounts,
   liveThoughtLine,
   resolveWorkEntryToolPresentation,
@@ -24,6 +30,23 @@ describe("contextCompactionTokenCounts", () => {
         "de",
       ),
     ).toEqual({ before: "45,6K", after: "12,5K" });
+  });
+});
+
+// loom: a compact pi refused reads as pi's reason; every other stopped compaction is unchanged.
+describe("contextCompactionLabel", () => {
+  const pi = ProviderDriverKind.make("pi");
+  const reason = "Nothing to compact (session too small)";
+  it.each([
+    [reason, { status: "cancelled", driver: pi, summary: reason }],
+    ["Context compaction stopped", { status: "cancelled", driver: pi }],
+    [
+      "Context compaction stopped",
+      { status: "cancelled", driver: ProviderDriverKind.make("muse"), summary: "partial" },
+    ],
+    ["Context compaction failed", { status: "failed", driver: pi, summary: "No model selected" }],
+  ] as const)("reads %s", (label, item) => {
+    expect(contextCompactionLabel(item)).toBe(label);
   });
 });
 

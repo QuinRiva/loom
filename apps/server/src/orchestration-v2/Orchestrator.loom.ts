@@ -79,6 +79,7 @@ export class LoomDispatchDeferredError extends Schema.TaggedError<LoomDispatchDe
 
 type MessageDispatch = Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>;
 type RunInterrupt = Extract<OrchestrationV2Command, { readonly type: "run.interrupt" }>;
+type HumanStop = RunInterrupt | Extract<OrchestrationV2Command, { readonly type: "thread.stop" }>;
 type QueuedRunCancel = Extract<OrchestrationV2Command, { readonly type: "queued-run.cancel" }>;
 type CommandOf<T extends LoomCommand["type"]> = Extract<LoomCommand, { readonly type: T }>;
 type LoomEventOf<T extends LoomEventType> = Extract<LoomDomainEvent, { readonly type: T }>;
@@ -432,14 +433,21 @@ export const loomAskTakesAnswer = Effect.fn("Orchestrator.loomAskTakesAnswer")(f
 
 // run.interrupt and thread.auto-settle hunks
 
-/** A human stop (non-`server:` run.interrupt or thread.stop) on a live Loom thread raises needs_guidance. */
+/**
+ * A human stop (non-`server:` run.interrupt or thread.stop) on a live Loom thread raises
+ * needs_guidance. A thread.stop with `stopDelegatedTasks: false` is an agent's or the delegated-task
+ * cascade's, and one that planned nothing but `cleanup` found nothing to stop.
+ */
 export const loomHumanStopRaise = Effect.fn("loom.humanStopRaise")(function* (input: {
-  readonly command: RunInterrupt;
+  readonly command: HumanStop;
+  readonly planned: ReadonlyArray<OrchestrationV2DomainEvent>;
   readonly loomStore: LoomStoreV2["Service"];
   readonly emit: Emit;
   readonly toDispatchError: ToDispatchError;
 }) {
   if (isServerCommand(input.command)) return;
+  if (input.command.type === "thread.stop" && input.command.stopDelegatedTasks === false) return;
+  if (input.planned.every((event) => event.cleanup === true)) return;
   const workstream = yield* input.loomStore
     .getWorkstream(input.command.threadId)
     .pipe(input.toDispatchError);

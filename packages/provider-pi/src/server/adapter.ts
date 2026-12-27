@@ -1347,6 +1347,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         compaction: PiCompactionState,
         status: PiCompactionStatus,
         details: {
+          readonly title?: string; // loom: a refused compact is titled with pi's reason
           readonly summary?: string;
           readonly beforeTokenCount?: number;
           readonly afterTokenCount?: number;
@@ -2915,9 +2916,13 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               }
               const errorMessage =
                 recordString(event, "errorMessage") ?? "Pi context compaction failed.";
-              yield* emitCompaction(turn, compaction, "failed", {
-                summary: errorMessage.slice(0, 1_000),
-              });
+              // loom: a refusal is "cancelled", not "failed"; "completed" would tell readers the context shrank.
+              const reason = errorMessage.replace(/^Compaction failed: /, "");
+              yield* isPiCompactRefusal(reason)
+                ? emitCompaction(turn, compaction, "cancelled", { title: reason, summary: reason })
+                : emitCompaction(turn, compaction, "failed", {
+                    summary: errorMessage.slice(0, 1_000),
+                  });
               if (
                 (turn.settleWhenIdle || !turn.sawAgentActivity) &&
                 releasedPromptTurnId !== turn.providerTurn.id

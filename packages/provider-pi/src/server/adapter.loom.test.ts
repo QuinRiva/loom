@@ -202,7 +202,8 @@ describe("PiAdapterV2 (loom)", () => {
       }),
   );
 
-  // pi refusing a Compact (nothing to compact, already compacted) ends the turn completed.
+  // pi refusing a Compact (nothing to compact, already compacted) ends the turn completed, and its
+  // row says why without claiming a failure or a compaction.
   piEach(
     [
       {
@@ -212,17 +213,28 @@ describe("PiAdapterV2 (loom)", () => {
           errorMessage: "Compaction failed: Nothing to compact (session too small)",
         },
         error: "Nothing to compact (session too small)",
+        status: "completed",
+        item: { status: "cancelled", summary: "Nothing to compact (session too small)" },
       },
       {
         name: "completes a compact Pi refuses as already compacted",
         compactionEnd: { aborted: false, errorMessage: "Compaction failed: Already compacted" },
         error: "Already compacted",
+        status: "completed",
+        item: { status: "cancelled", summary: "Already compacted" },
       },
-    ],
+      {
+        name: "keeps a compact that really failed as failed",
+        compactionEnd: { aborted: false, errorMessage: "Compaction failed: model request failed" },
+        error: "model request failed",
+        status: "failed",
+        item: { status: "failed", summary: "Compaction failed: model request failed" },
+      },
+    ] as const,
     "$name",
-    ({ compactionEnd, error }) =>
+    ({ compactionEnd, error, status, item }) =>
       Effect.gen(function* () {
-        const { fake, thread } = yield* openPi();
+        const { fake, harness, thread } = yield* openPi();
         const turn = yield* thread.startTurn("/compact");
         yield* fake.takeRequest("compact");
         yield* fake.emitAll(pi.compactStart(), pi.compactEnd({ result: null, ...compactionEnd }));
@@ -230,7 +242,12 @@ describe("PiAdapterV2 (loom)", () => {
         const terminal = yield* turn.awaitTerminal();
         assert.deepEqual(
           { status: terminal.status, failure: terminal.failure?.message },
-          { status: "completed", failure: undefined },
+          { status, failure: status === "failed" ? error : undefined },
+        );
+        const row = harness.turnItems().findLast((candidate) => candidate.type === "compaction");
+        assert.deepEqual(
+          row?.type === "compaction" ? { status: row.status, summary: row.summary } : null,
+          item,
         );
       }),
   );
