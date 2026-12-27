@@ -54,14 +54,16 @@ export function assertPiCompactionOutput(
   assertSemanticProjectionIntegrity(projection);
   const compactionRuns = [projection.runs[1], projection.runs[4]];
   const compactions = projection.turnItems.filter((item) => item.type === "compaction");
+  // loom: pi's refusal is a cancelled item titled with its reason, not a failure.
+  const refusal = String(field(refused, "errorMessage")).replace("Compaction failed: ", "");
   assert.deepEqual(
     compactions.map((item) => [item.runId, item.status, item.title]),
     [
-      [compactionRuns[0]?.id ?? null, "failed", "Context compaction failed"],
+      [compactionRuns[0]?.id ?? null, "cancelled", refusal],
       [compactionRuns[1]?.id ?? null, "completed", "Context compacted"],
     ],
   );
-  assert.equal(compactions[0]?.summary, field(refused, "errorMessage"));
+  assert.equal(compactions[0]?.summary, refusal);
   assert.equal(compactions[1]?.summary, field(compactionResult, "summary"));
   assert.equal(compactions[1]?.beforeTokenCount, field(compactionResult, "tokensBefore"));
   assert.equal(compactions[1]?.afterTokenCount, field(compactionResult, "estimatedTokensAfter"));
