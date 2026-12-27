@@ -1363,7 +1363,7 @@ describe("tool-ordering part", () => {
     fileLook: base,
     browser: [...base, "browser"],
     device: [...base, "device"],
-    loomAction: [...base, "loomAction"],
+    loomAction: ["fileWrite", "jobStart", "loomAction"],
     free: [],
   };
 
@@ -1393,18 +1393,21 @@ describe("tool-ordering part", () => {
 
   it("waits for every earlier call it depends on, and for no later one", async () => {
     const session = load();
-    const [bashA, read, bashB, notify] = session.message([
+    const [bashA, read, bashB, preview, notify] = session.message([
       ["bash"],
       ["read"],
       ["bash"],
+      [`${T3}html_preview`],
       [`${T3}notify_thread`],
     ]);
-    const [reading, notifying] = [session.ordering.enter(read!), session.ordering.enter(notify!)];
+    const [reading, previewing] = [session.ordering.enter(read!), session.ordering.enter(preview!)];
+    // A Loom action goes out at once beside both commands.
+    await session.ordering.enter(notify!);
     session.end(bashA!);
     await reading;
-    expect(await isOpen(notifying)).toBe(true);
+    expect(await isOpen(previewing)).toBe(true);
     session.end(bashB!);
-    await notifying;
+    await previewing;
   });
 
   it("lets five reads, a nested call and a call it never saw start at once", async () => {
@@ -1424,8 +1427,8 @@ describe("tool-ordering part", () => {
 
   it("routes the bridge's call to the session that saw it, and frees it on abort", async () => {
     const [one, other] = [load(), load()];
-    const [bash, action] = one.message([["bash"], [`${T3}goal_update`]]);
-    other.message([["bash"]]);
+    const [write, action] = one.message([["write"], [`${T3}goal_update`]]);
+    other.message([["write"]]);
     const stop = new AbortController();
     const stopped = shared().enter(action!, stop.signal);
     const held = shared().enter(action!);
@@ -1434,7 +1437,7 @@ describe("tool-ordering part", () => {
     await expect(stopped).rejects.toThrow("stopped");
     await expect(shared().enter(action!, stop.signal)).rejects.toThrow("stopped");
     expect(await isOpen(held)).toBe(true);
-    one.end(bash!);
+    one.end(write!);
     await held;
   });
 

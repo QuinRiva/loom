@@ -43,9 +43,9 @@ The prose and the schema are separate files with separate authors.
   ignores `_meta`.
 - **The read-only mark** (`readOnly` in `defs.ts`, `Tool.Readonly` elsewhere)
   also decides order in a pi thread. When one message holds several calls, a tool
-  without the mark waits for the shell commands, file writes and state-changing
-  Loom calls written before it; a tool with the mark never waits and is never
-  waited for. The exceptions are ordered by name, whatever their mark:
+  without the mark waits for the file writes, `bg_start` calls and state-changing
+  Loom calls written before it, but not for shell commands; a tool with the mark
+  never waits and is never waited for. The exceptions are ordered by name, whatever their mark:
   `preview_*` and `device_*` tools wait for earlier shell commands, file writes
   and calls to the same browser or device, and `html_preview` and `html_render`
   wait for earlier shell commands and file writes. So a tool that reads what

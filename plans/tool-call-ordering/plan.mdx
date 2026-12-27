@@ -355,6 +355,7 @@ The brief, this plan and `measure.py` are untracked in the main checkout today. 
 
 Built on the extension route: all nine spike checks passed, so there is no patch on pi's loop. Where the build departs from the plan:
 
+- **Loom actions do not wait for bash.** After the plan was approved Carl chose "Loom's tools do not wait for bash". A Loom action waits for earlier file writes, job starts and Loom actions, but not for an earlier shell call. The figures on the plan's first screen and in section 1 (9.5 minutes, +17 s, the 31 delayed `notify_thread` calls) describe the rule before that choice. Replayed as built, the rule still prevents 551 of the 590, adds 7.1 minutes in the 33 days, slows 118 messages by over a second and 2 by over ten, and the worst message still gains 17 s. No Loom action starts more than a minute late.
 - **A built-in that another extension has already replaced is left alone.** pi keeps the first extension's registration, so registering Loom's copy would have silently overridden a user's own `bash` or `read`. An extension that replaces a built-in during `session_start`, after Loom's part has run, is still overridden by Loom's copy.
 - **The work entry carries no separate flag.** It already holds the turn item, so the label helper reads the held field there, and `apps/web/src/session-logic.ts` is unchanged.
 - **The label shows only on a row that is in progress**, so a row left behind by a dead server does not claim to be waiting.

@@ -12,9 +12,9 @@ plan: plans/tool-call-ordering/plan.mdx
 
 **Goal.** "I don't want to run all tools serially, but is there a way that we can detect the sort of scenarios where a tool has a dependency chain and run those particular tools serially?" A pi agent often puts several tool calls in one message. A call that uses what an earlier call makes should run after it. Everything else should stay as fast as today.
 
-**The rule proposed.** In a message with several tool calls, **every call that is not a plain bash command waits for the bash commands and file writes written before it**. That covers a file read, a write or edit, a `bg_start`, a page preview and a Loom tool that changes something. **Bash commands keep running beside each other, and so do reads and look-ups.** A bash command waits only for a `write` or `edit` before it, which takes milliseconds.
+**The rule proposed.** In a message with several tool calls, **a file read, a write or edit, a `bg_start` or a page preview waits for the bash commands and file writes written before it**. A Loom tool that changes something, such as a notice, a prompt or a spawn, waits for earlier file writes and for other such tools, but not for bash. **Bash commands keep running beside each other, and so do reads and look-ups.** A bash command waits only for a `write` or `edit` before it, which takes milliseconds.
 
-Replayed over 33 days of this machine's pi sessions, the rule removes **507 of 590** ordering failures. It adds **9.5 minutes** of waiting in total, across every thread.
+Replayed over 33 days of this machine's pi sessions, the rule removes **507 of 590** ordering failures. It adds **7.1 minutes** of waiting in total, across every thread.
 
 <Stats
   items={[
@@ -37,7 +37,7 @@ Replayed over 33 days of this machine's pi sessions, the rule removes **507 of 5
       detail: "86%; 551 of 590 (93%) with the `bg_wait` fix, which Carl chose",
     },
     {
-      value: "9.5 min",
+      value: "7.1 min",
       label: "waiting added in 33 days",
       tone: "success",
       detail: "all threads together; the worst single message gains 17 s. Running everything in order adds 139 min",
@@ -50,7 +50,7 @@ Replayed over 33 days of this machine's pi sessions, the rule removes **507 of 5
 
   Waiting costs real time only when **two slow calls** that could have overlapped run one after the other. In these sessions that is almost always bash beside bash, so bash never waits for bash.
 
-  What that gives up is the bash-then-bash failure: 36 in the month, 29 of them an `ls` an agent added to check its file had landed. Carl chose to leave those: catching them costs 3 to 6 times the waiting.
+  What that gives up is the bash-then-bash failure: 36 in the month, 29 of them an `ls` an agent added to check its file had landed. Carl chose to leave those: catching them costs 4 to 8 times the waiting.
 </Callout>
 
 **You'll know it works when.**
@@ -79,10 +79,10 @@ Replayed over 33 days of this machine's pi sessions, the rule removes **507 of 5
 - Bash after bash: Carl chose "Never: bash commands always run side by side". The 36 bash-then-bash failures a month stay.
 - `bg_wait` after `bg_start`: Carl chose "Yes: an id that is no job's, after a `bg_start` in the same message, means that job".
 - Agent instructions: Carl chose "Ship the ordering alone, and look at the sleeps a week later". No model-facing text changes in this build; a week after it ships the measurement is run again and the sleeps looked at.
+- Loom's own tools after bash: Carl chose "Loom's tools do not wait for bash". They still wait for earlier file writes and for each other.
 
 - _Assumed:_ calls that only wait, or only look something up in Loom, never wait and never hold anything up. These are `bg_wait`, `consult_thread`, `thread_search`, `goal_task_list`, `workstream_list` and `tool_search`. A `bg_wait` runs 2.5 minutes at the median. Redirect if wrong.
 - _Assumed:_ Loom's tools that change something run in the order written. Several `notify_thread` calls to different threads stay together. Redirect if wrong.
-- _Assumed:_ a Loom tool that changes something, written after a long bash command, also runs when that command ends. In the month, 31 `notify_thread` calls would have been sent more than a minute later than they were. The first replay left this wait out and gave 7 minutes and a worst message of 15 s. The question form below still shows those figures. With the wait the rule adds 9.5 minutes and 17 s. Redirect if Loom's tools should not wait for bash.
 - _Assumed:_ a `bg_start` written after a long bash command starts when that command ends. In the month, 20 jobs would have started more than a minute later than they did. That is the price of fixing what you reported earlier, "the job started before the script was written". Redirect if a job should wait only when it names a file the command names.
 
 **Not doing.** Changing Loom's agent instructions, in this build. Other providers' agents. pi run from a terminal outside Loom, unless the patch route is the one built. Anything that makes a later call wait for a background job's output. Changing the order of results.
@@ -167,11 +167,11 @@ Each rule was replayed over all 8,533 messages with the recorded duration of eve
       tone: "success",
       cells: [
         { badge: { label: "recommended", tone: "success" }, md: "" },
-        "**Everything but bash waits for earlier bash and writes; bash never waits for bash**",
+        "**Everything but bash and Loom's own actions waits for earlier bash and writes; bash never waits for bash**",
         "**507**",
-        "33%",
+        "29%",
         "**2**",
-        "**9.5 min**",
+        "**7.1 min**",
         "+17 s"
       ]
     },
@@ -180,7 +180,7 @@ Each rule was replayed over all 8,533 messages with the recorded duration of eve
   ]}
 />
 
-The recommended row is the rule as built, with Loom's tools waiting for earlier bash. The two rows under it were replayed without that wait; each would be about 2.5 minutes higher with it.
+The recommended row is the rule as built, in which Loom's tools do not wait for earlier bash. The question form at the end shows 7 minutes and a worst message of 15 s, from an earlier replay.
 
 **Why reading shell commands buys little.** A classifier that recognises read-only commands such as `ls`, `grep`, `git status` or a `curl` GET passes 46% of the bash calls in these messages. Those are the fast ones, 27 ms at the median. The slow ones are opaque: 2,500 of them run Python, inline or from a file. Letting reads skip the wait behind a read-only command saves one minute in the month, so the recommended rule has no classifier at all.
 

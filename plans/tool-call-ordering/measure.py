@@ -8,7 +8,7 @@ compact record per assistant message that carries two or more tool calls, and pr
   1. the denominators (messages with tool calls, and those with two or more);
   2. failed later calls by shape, found from the error text of the result;
   3. later bash/bg_start calls that open with `sleep N` (the agents' own guard);
-  4. a replay of the plan's waiting rule over the recorded durations: what it prevents and adds.
+  4. a replay of the waiting rule as built over the recorded durations: what it prevents and adds.
 
 Usage:  python3 plans/tool-call-ordering/measure.py [--since 2026-12-23] [--until 2026-12-27T07:17:30]
         [--new-sessions] [--sessions DIR] [--list] [--rows-out FILE]
@@ -424,7 +424,7 @@ def find_failures(rows):
     return F, review
 
 
-# ---------------------------------------------------------------- the plan's waiting rule
+# ---------------------------------------------------------------- the waiting rule as built
 
 # t3-code tools the server marks read-only (annotations.readOnlyHint), as of 27 Dec 2026. In the
 # build the bridge reports the hint at run time; this copy exists only for the replay.
@@ -457,7 +457,7 @@ def klass(c):
 
 
 def waits_for(calls):
-    """For each call, the indices of the earlier calls it waits for (plan section 2)."""
+    """For each call, the indices of the earlier calls it waits for: the rule as built (WAITS_FOR in toolOrdering.ts)."""
     K = [klass(c) for c in calls]
     D = [set() for _ in calls]
     for i, c in enumerate(calls):
@@ -475,7 +475,7 @@ def waits_for(calls):
                 if kj == "write":
                     D[i].add(j)
                 continue
-            if kj in ("shell", "write", "job"):
+            if kj in ("write", "job") or (kj == "shell" and ki != "action"):
                 D[i].add(j)
             elif ki in ("browser", "device") and kj == ki:
                 D[i].add(j)
@@ -587,7 +587,7 @@ def main():
             if s[i] > 60 and klass(c) in ("job", "action"):
                 late[nm(c)] += 1
     xs = sorted(added)
-    print("\nreplay of the plan's rule over the recorded durations:")
+    print("\nreplay of the rule as built over the recorded durations:")
     print("  prevents %d of %d failed calls (%.0f%%): %s" % (sum(prevented.values()), len(F), 100 * sum(prevented.values()) / max(1, len(F)), dict(prevented)))
     print("  messages with a held call: %.0f%%; slowed by over 1 s: %d (%.1f%%); over 10 s: %d; over 60 s: %d" % (
         100 * held / len(rows), sum(x > 1 for x in xs), 100 * sum(x > 1 for x in xs) / len(rows), sum(x > 10 for x in xs), sum(x > 60 for x in xs)))

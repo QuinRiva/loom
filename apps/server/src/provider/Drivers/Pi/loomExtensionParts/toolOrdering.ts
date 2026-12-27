@@ -40,7 +40,8 @@ export const WAITS_FOR: Readonly<Record<ToolClass, ReadonlyArray<ToolClass>>> = 
   fileLook: ["shell", "fileWrite", "jobStart"],
   browser: ["shell", "fileWrite", "jobStart", "browser"],
   device: ["shell", "fileWrite", "jobStart", "device"],
-  loomAction: ["shell", "fileWrite", "jobStart", "loomAction"],
+  // Not shell: a notice, prompt or spawn goes out at once, however long the command beside it runs.
+  loomAction: ["fileWrite", "jobStart", "loomAction"],
   free: [],
 };
 
