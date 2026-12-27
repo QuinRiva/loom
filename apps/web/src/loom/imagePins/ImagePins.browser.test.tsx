@@ -239,6 +239,16 @@ describe("saving pins", () => {
     for (const number of [1, 2, 3, 4, 5]) await expect.element(pinMarker(number)).toBeVisible();
   });
 
+  it("names each chip's image when the agent gave neither image alt text", async () => {
+    const unnamed = (name: string) => ({ ...agentImage(name), name: "image" });
+    await using _view = await openImages([unnamed("front.png"), unnamed("side.png")]);
+    await savePin("image", 40, 60, "one");
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(pinMarker(1)).not.toBeInTheDocument();
+    await savePin("image", 40, 60, "two");
+    expect(chipLabels()).toEqual(["front.png pin 1", "side.png pin 1"]);
+  });
+
   it("edits a note under the same pin, asks before discarding, and leaves a gap when one goes", async () => {
     await using _view = await openImages([agentImage("front.png")]);
     for (const x of [40, 100, 160]) await savePin("front.png", x, 60, `at ${x}`);

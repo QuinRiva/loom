@@ -21,7 +21,7 @@ import { clearImagePinFocus, readImagePinFocus } from "./imagePinFocus";
 import type { ImagePinHost } from "./imagePinHost";
 import { ImagePinLayer } from "./ImagePinLayer";
 import { keepImagePinPicture } from "./imagePinPictures";
-import { imagePinTarget } from "./imagePinTarget";
+import { imagePinName, imagePinTarget } from "./imagePinTarget";
 import { IMAGE_PIN_POPUP_DELAY_MS, imageFraction } from "./pinGeometry";
 
 // Most images are never commented on, so opening one does not load this.
@@ -134,7 +134,7 @@ export function useExpandedImagePins(
     };
   }, []);
 
-  if (!host || !target || !pins) {
+  if (!host || !item || !target || !pins) {
     return {
       zoomable: undefined,
       popup: null,
@@ -154,7 +154,7 @@ export function useExpandedImagePins(
       if (!spot || !settle("outside-press")) return;
       const pin = createImagePin(host.draftTarget, {
         target,
-        imageName: item?.name.trim() || "image",
+        imageName: imagePinName(item, target),
         ...spot,
         ...(zoomed ? { closeUp: true } : {}),
       });

@@ -1,3 +1,4 @@
+import { mediaReferenceFileName, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
 import type { AssetResource, LoomImagePinTarget } from "@t3tools/contracts";
 import { isImagePinCopyImageId } from "@t3tools/shared/imagePins.loom";
 
@@ -51,4 +52,17 @@ export function imagePinTarget(item: ExpandedImageItem): LoomImagePinTarget | nu
   if (resource) return assetPinTarget(resource);
   const url = item.originalUrl?.trim();
   return url && url.length <= URL_MAX_CHARS && /^https?:/i.test(url) ? { _tag: "url", url } : null;
+}
+
+/** What a pin calls its image. The chat calls every image shown without alt text "image". */
+export function imagePinName(item: ExpandedImageItem, target: LoomImagePinTarget): string {
+  const name = item.name.trim();
+  if (name && name !== "image") return name;
+  const reference =
+    target._tag === "url"
+      ? mediaUrlReference(target.url)
+      : "path" in target
+        ? { kind: "file" as const, path: target.path }
+        : undefined;
+  return (reference && mediaReferenceFileName(reference)) || "image";
 }

@@ -4,7 +4,7 @@ import { EnvironmentId, ThreadId, TurnItemId, type AssetResource } from "@t3tool
 import { imagePinTargetKey } from "@t3tools/shared/imagePins.loom";
 import { expect, it } from "vite-plus/test";
 
-import { imagePinTarget } from "./imagePinTarget";
+import { imagePinName, imagePinTarget } from "./imagePinTarget";
 
 const threadId = ThreadId.make("thread:agent");
 const item = (resource: AssetResource) => ({
@@ -65,6 +65,18 @@ it("names your own attachment by id, except while its message is still being sen
     attachmentId: "shot",
   });
   expect(own("blob:local", false)).toBeNull();
+});
+
+it("calls an image shown without alt text by its file name, and keeps a name it was given", () => {
+  const file = { _tag: "media-file" as const, threadId, path: "/repo/renders/front.png" };
+  const page = { _tag: "url" as const, url: "https://example.com/a/side%20view.png?v=2" };
+  const called = (name: string, target: Parameters<typeof imagePinName>[1]) =>
+    imagePinName({ src: "https://host/a", name }, target);
+  expect(called("image", file)).toBe("front.png");
+  expect(called(" ", page)).toBe("side view.png");
+  expect(called("Front view", file)).toBe("Front view");
+  expect(called("image", { _tag: "url", url: "https://example.com/" })).toBe("image");
+  expect(called("image", { _tag: "attachment", attachmentId: "a" })).toBe("image");
 });
 
 it("names a web image by URL and gives an image with no lasting identity no target", () => {
