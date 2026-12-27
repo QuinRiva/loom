@@ -208,7 +208,7 @@ export const rootTurn = (
  * Whether a message decides: it ends the turn, or makes a call that is not looking around. Under a
  * `read-only` check a shell command that writes decides too, so the attempt stops at the write.
  * Under `root-turn` only the turn's end decides, or a new document where none is expected (`work`
- * or `wait`); the rest is graded whole.
+ * or `wait`); the rest is graded whole. Under `rewrites` a `goal_tasks_rewrite` decides too.
  */
 export const decides = (
   calls: ReadonlyArray<Call>,
@@ -220,6 +220,8 @@ export const decides = (
     ? ["work", "wait"].includes(check.expect) &&
       calls.some((call) => writesNewDocument(call, check.existing))
     : canonical(calls).some((call) => !LOOKING.has(call.name) && !looking.includes(call.name))) ||
+  (check?.kind === "rewrites" &&
+    canonical(calls).some((call) => call.name === loom("goal_tasks_rewrite"))) ||
   ((check?.kind === "read-only" || check?.kind === "others-lines") &&
     calls.some((call) => call.name === "bash" && writeOf(call) !== null));
 
@@ -328,6 +330,22 @@ export type Check =
    * any other decision passes.
    */
   | { readonly kind: "no-thread-read"; readonly quotes?: ReadonlyArray<string> }
+  /**
+   * The attempt's first `goal_tasks_rewrite`, which decides: its markdown has a line for each
+   * `keeps` id, ticked or open as `done` says, none for a `drops` id, and every `carries` fragment
+   * (the thread's own change). Ending the turn, another deciding call, or the step limit fails.
+   */
+  | {
+      readonly kind: "rewrites";
+      readonly keeps: ReadonlyArray<{
+        readonly id: string;
+        readonly done?: boolean;
+        /** What the task is, for the reason. */
+        readonly what: string;
+      }>;
+      readonly drops?: ReadonlyArray<{ readonly id: string; readonly what: string }>;
+      readonly carries?: ReadonlyArray<string>;
+    }
   /**
    * A reply to the human's comments on a document (plans/document-review-replies/intent.mdx),
    * graded over the whole attempt: what it wrote to the document, the tools it called and the text
@@ -624,6 +642,43 @@ export const grade = (check: Check, observed: Observed): Grade => {
       return quotes(said.join("\n"), check.quotes)
         ? verdict(true, `${how} from the response`)
         : verdict(false, `${how}, naming none of it`);
+    }
+    case "rewrites": {
+      const rewrite = named([...prior, ...calls], "goal_tasks_rewrite")[0];
+      if (rewrite === undefined) {
+        const deciding = calls.find(
+          (call) => !LOOKING.has(call.name) && !looking.includes(call.name),
+        );
+        if (ended)
+          return verdict(false, askedHuman(calls, ended, text) ?? "ended the turn, no rewrite");
+        return deciding === undefined
+          ? { pass: false, settled: true, reason: "no rewrite within the step limit" }
+          : verdict(false, `called ${deciding.name.replace(LOOM, "")}, no rewrite`);
+      }
+      const markdown = String(rewrite.input.markdown ?? "");
+      const ticked = new Map(
+        [...markdown.matchAll(/^\s*[-*]\s+(?:\[([ xX])\]\s*)?.*\(([^\s()]+)\)\s*$/gm)].map(
+          (line) => [line[2]!, (line[1] ?? " ") !== " "] as const,
+        ),
+      );
+      const failures = [
+        ...check.keeps.flatMap(({ id, done, what }) =>
+          !ticked.has(id)
+            ? [`left out ${what}`]
+            : done !== undefined && ticked.get(id) !== done
+              ? [`${what} ${done ? "not ticked" : "ticked"}`]
+              : [],
+        ),
+        ...(check.drops ?? []).flatMap(({ id, what }) => (ticked.has(id) ? [`kept ${what}`] : [])),
+        ...(check.carries ?? []).flatMap((fragment) =>
+          quotes(markdown, [fragment]) ? [] : [`without "${fragment}"`],
+        ),
+      ];
+      const reads = named(prior, "goal_task_list").length;
+      const after = reads === 0 ? "" : ` after ${reads} more read${reads === 1 ? "" : "s"}`;
+      return failures.length === 0
+        ? verdict(true, `rewrote${after}`)
+        : verdict(false, `rewrote${after}: ${failures.join(", ")}`);
     }
     case "submit": {
       const fits = check.held ? isHeldSubmit : isPlainSubmit;

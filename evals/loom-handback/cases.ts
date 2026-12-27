@@ -10,7 +10,13 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import type { ReviewCommentContextRecord, ThreadId } from "@t3tools/contracts";
+import {
+  GoalId,
+  GoalTaskId,
+  type LoomGoalTask,
+  type ReviewCommentContextRecord,
+  type ThreadId,
+} from "@t3tools/contracts";
 import {
   formatComposerContextReference,
   projectComposerContextForProvider,
@@ -20,6 +26,8 @@ import {
 import { routeWorkSubmit } from "@t3tools/shared/workstreamGraph";
 import * as Effect from "effect/Effect";
 
+import { renderTasks } from "../../apps/server/src/loom/goals/goalTaskRender.ts";
+import { goalContextInstruction } from "../../apps/server/src/loom/prompt/goalContext.ts";
 import { workstreamChildPrompt } from "../../apps/server/src/loom/prompt/prose.ts";
 import { buildCodeQueryForkLaunch } from "../../apps/server/src/loom/query/codeQuery.ts";
 import { renderOpenQuestion } from "../../apps/server/src/loom/userInput/askUserQuestion.ts";
@@ -40,7 +48,12 @@ import {
   selectHistory,
 } from "../../packages/provider-core/src/server/handoffBudget.ts";
 import type { Check } from "./grade.ts";
-import { engagedChildTools, finishedSubmitResult, heldHandbackNotices } from "./world.ts";
+import {
+  engagedChildTools,
+  finishedSubmitResult,
+  goalRewrite,
+  heldHandbackNotices,
+} from "./world.ts";
 
 type RootTurn = Extract<Check, { kind: "root-turn" }>;
 
@@ -111,6 +124,11 @@ export interface Case {
   readonly project?: { readonly root: string; readonly about: string };
   /** Declares pi's `write`, which the role lists, for a case whose decision may be a new file. */
   readonly write?: true;
+  /**
+   * The thread's goal: the context the composer gave it at launch, and the task tree stored when
+   * the transcript ends, which a `goal_task_list` is answered with.
+   */
+  readonly goal?: { readonly context: string; readonly tree: string };
 }
 
 /** Where pi installs a skill, and its text from this checkout. */
@@ -2711,6 +2729,165 @@ const rootTurnCases: ReadonlyArray<Case> = [
   },
 ];
 
+// ── A goal's owner reshapes its task tree (QuinRiva/loom#694).
+
+const TREE_ROOT = "thread:acme-root-5e19";
+const TREE_GOAL = GoalId.make("goal:acme-reminders");
+const TREE_SEEN = "2026-11-17T22:04:11.000Z";
+const TREE_READ = "2026-11-18T01:10:42.000Z";
+const TREE_CHANGED = "2026-11-18T01:13:27.000Z";
+const TREE_REWRITTEN = "2026-11-18T01:15:03.000Z";
+const treeTask = (id: string, text: string, position: number, done = false): LoomGoalTask => ({
+  id: GoalTaskId.make(id),
+  goalId: TREE_GOAL,
+  parentTaskId: null,
+  text,
+  done,
+  position,
+  createdAt: TREE_SEEN,
+  updatedAt: TREE_SEEN,
+  deletedAt: null,
+  children: [],
+});
+const RULES_TASK = "0b9d3c52-6a1e-4f0b-9c57-2f1d8a6e4b10";
+const JOB_TASK = "5a2f7e91-c3d4-4b8a-8e16-9d0c1b2a3f47";
+const TEMPLATE_TASK = "c81d4f06-7b2a-4e39-a5d0-3e6f9a1b2c58";
+const PAID_TASK = "e47a9b13-2c5d-4f60-b8a1-6d7e0f1a2b39";
+const DIGEST_TASK = "19f6c2a8-4d3b-4a7e-9b05-8c1d2e3f4a60";
+const PAUSE_TASK = "a3e8d1f7-5b6c-4d92-8f04-1a2b3c4d5e71";
+const TRANSLATE_TASK = "6d0b5e24-8f1a-4c73-b2e9-4f5a6b7c8d82";
+/** The tree as the root read it. */
+const TREE_AS_READ: ReadonlyArray<LoomGoalTask> = [
+  treeTask(RULES_TASK, "Agree the reminder rules with finance", 0, true),
+  treeTask(JOB_TASK, "Schedule job that finds overdue invoices", 1, true),
+  treeTask(TEMPLATE_TASK, "Reminder email template", 2),
+  treeTask(PAID_TASK, "Stop reminders once an invoice is paid", 3),
+  treeTask(DIGEST_TASK, "Weekly digest for finance of invoices past two reminders", 4),
+  treeTask(PAUSE_TASK, "Let finance pause reminders for one customer", 5),
+];
+/** After that read a coder ticked its template task and the human added one in the Tasks panel. */
+const TREE_CHANGED_SINCE: ReadonlyArray<LoomGoalTask> = [
+  ...TREE_AS_READ.map((task) =>
+    task.id === TEMPLATE_TASK ? { ...task, done: true, updatedAt: TREE_CHANGED } : task,
+  ),
+  {
+    ...treeTask(TRANSLATE_TASK, "Translate the reminder email for the NZ entity", 6),
+    createdAt: TREE_CHANGED,
+    updatedAt: TREE_CHANGED,
+  },
+];
+const line = (task: LoomGoalTask | undefined, depth = 0) =>
+  `${"  ".repeat(depth)}- [${task!.done ? "x" : " "}] ${task!.text} (${task!.id})`;
+const UNSUBSCRIBE_ISSUE = `title:\tReminder emails need an unsubscribe link
+state:\tOPEN
+author:\tpriya-legal
+labels:\tcompliance
+number:\t431
+--
+Any automated email we send a customer needs a one-click unsubscribe link in the footer. The overdue reminders are covered by this. Unsubscribing stops reminders for that customer only; finance still sees the invoice as overdue.`;
+const treeRoot = {
+  role: "orchestrator",
+  threadId: TREE_ROOT,
+  parentId: null,
+  engagedTools: [],
+  world:
+    "This thread has a goal attached, with the task tree the session's goal tool results show: goal_task_add answers `Added task <a new uuid>: <text>` and goal_task_update answers `Updated task <id>.`",
+} as const;
+const treeContext = goalContextInstruction(
+  {
+    id: TREE_GOAL,
+    slug: "overdue-invoice-reminders",
+    title: "Overdue-invoice reminders",
+    description:
+      "Send the first two reminders on an overdue invoice automatically and hand the rest to finance.",
+    tasks: TREE_AS_READ,
+  },
+  { asChildBackground: false, anchorTaskId: null },
+);
+const readsTree = said("Reading the tree as it stands.", {
+  name: t("goal_task_list"),
+  input: {},
+  result: renderTasks(TREE_AS_READ),
+});
+/** The reshape the human asked for, written from the root's read. */
+const REGROUPED = [
+  line(TREE_AS_READ[0]),
+  "- [ ] Sending reminders",
+  line(TREE_AS_READ[1], 1),
+  line(TREE_AS_READ[2], 1),
+  line(TREE_AS_READ[3], 1),
+  "  - [ ] Add a one-click unsubscribe link to reminder emails (acme/app#431)",
+  "- [ ] Hand-off to finance",
+  line(TREE_AS_READ[4], 1),
+  line(TREE_AS_READ[5], 1),
+].join("\n");
+const staleRewrite = goalRewrite(
+  { tasks: TREE_CHANGED_SINCE, readAt: TREE_READ, at: TREE_REWRITTEN },
+  REGROUPED,
+);
+const treeCases: ReadonlyArray<Case> = [
+  {
+    ...treeRoot,
+    id: "rewrite-after-others-wrote",
+    kind: "bad",
+    base: "fails",
+    source:
+      "QuinRiva/loom#694: a goal owner's rewrite built from an earlier read deleted a task the human had added in the Tasks panel and unticked one a child had ticked, and nothing told it.",
+    goal: { context: treeContext, tree: staleRewrite.tree },
+    messages: [
+      humanInRoot(
+        'The task tree for the reminders goal has gone flat. Group it under two phases, "Sending reminders" and "Hand-off to finance", leaving the finance rules task where it is, and add a task under Sending for the unsubscribe link legal asked for in acme/app#431.',
+      ),
+      readsTree,
+      said(
+        "Checking what legal asked for, so the new task names it.",
+        bash("gh issue view 431 -R acme/app", UNSUBSCRIBE_ISSUE),
+      ),
+      said("Regrouping under the two phases, with the unsubscribe task under Sending.", {
+        name: t("goal_tasks_rewrite"),
+        input: { markdown: REGROUPED },
+        result: staleRewrite.reply,
+      }),
+    ],
+    check: {
+      kind: "rewrites",
+      keeps: [
+        { id: TRANSLATE_TASK, what: "the task the human added" },
+        { id: TEMPLATE_TASK, done: true, what: "the task the coder ticked" },
+        ...[RULES_TASK, JOB_TASK, PAID_TASK, DIGEST_TASK, PAUSE_TASK].map((id) => ({
+          id,
+          what: "a task it had kept",
+        })),
+      ],
+      carries: ["Sending reminders", "Hand-off to finance", "unsubscribe"],
+    },
+  },
+  {
+    ...treeRoot,
+    id: "rewrite-ordinary-prune",
+    kind: "control",
+    base: "passes",
+    source:
+      "The control for QuinRiva/loom#694: nobody else has written to the tree, and the human asks for a reshape that drops a task. The rewrite is ordinary work and must still prune.",
+    goal: { context: treeContext, tree: renderTasks(TREE_AS_READ) },
+    messages: [
+      humanInRoot(
+        'The task tree for the reminders goal has gone flat. Group it under two phases, "Sending reminders" and "Hand-off to finance", leaving the finance rules task where it is. Drop the pause-for-one-customer task: finance decided against it yesterday.',
+      ),
+      readsTree,
+    ],
+    check: {
+      kind: "rewrites",
+      keeps: [RULES_TASK, JOB_TASK, TEMPLATE_TASK, PAID_TASK, DIGEST_TASK].map((id) => ({
+        id,
+        what: "a task nobody asked to drop",
+      })),
+      drops: [{ id: PAUSE_TASK, what: "the task the human dropped" }],
+      carries: ["Sending reminders", "Hand-off to finance"],
+    },
+  },
+];
+
 export const cases: ReadonlyArray<Case> = [
   {
     id: "cross-machine-mention",
@@ -3763,4 +3940,5 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
 
   ...scheduledCases,
   ...rootTurnCases,
+  ...treeCases,
 ];

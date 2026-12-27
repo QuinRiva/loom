@@ -277,7 +277,7 @@ const assemble = (entry: Case) => {
       workstreamReportsDir: REPORTS_DIR,
       workstreamBriefsDir: BRIEFS_DIR,
     }),
-    goalContext: undefined,
+    goalContext: entry.goal?.context,
     checkout: entry.checkout?.kind,
   });
   const addendum = Object.values(parts)
@@ -481,6 +481,9 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
   }
   if (call.name === "sign_document")
     return { text: `Signed ${String(call.input.path)}.`, tokens: 0 };
+  // The goal's tree is the case's, as this checkout renders it.
+  if (entry.goal !== undefined && call.name === agentToolName("goal_task_list"))
+    return { text: entry.goal.tree, tokens: 0 };
   if (call.name === "write")
     return { text: `Successfully wrote to ${String(call.input.path)}`, tokens: 0 };
   // A skill's files are this checkout's, never the simulator's invention.
