@@ -43,6 +43,26 @@ export function selectImagePins(
     .toSorted((left, right) => left.number - right.number);
 }
 
+/**
+ * What a pin on `target` calls its image beside the `held` pins. Every image in a tool's output has
+ * one name, so a second one pinned in the same draft takes a number.
+ */
+function pinnedImageName(
+  { target, imageName }: Pick<LoomImagePin, "target" | "imageName">,
+  held: ReadonlyArray<ReviewCommentContext>,
+): string {
+  if (target._tag !== "tool-output-image") return imageName;
+  const key = imagePinTargetKey(target);
+  const pins = held.filter((comment) => comment.kind === "image-pin");
+  const sameImage = pins.find((pin) => imagePinTargetKey(pin.target) === key);
+  if (sameImage) return sameImage.imageName;
+  const taken = new Set(pins.map((pin) => pin.imageName));
+  const stem = imageName.replace(/ \d+$/, "");
+  let name = imageName;
+  for (let next = 2; taken.has(name); next++) name = `${stem} ${next}`;
+  return name;
+}
+
 /** A pin on `target` that is not in the draft yet, numbered after the ones that are. */
 export function createImagePin(
   draftTarget: ComposerThreadTarget,
@@ -55,6 +75,7 @@ export function createImagePin(
     text: "",
     ...imagePinCommentFields({
       ...pin,
+      imageName: pinnedImageName(pin, draft?.reviewComments ?? []),
       number: nextImagePinNumber(selectImagePins(draft, pin.target) ?? NO_PINS),
     }),
   };
@@ -62,7 +83,8 @@ export function createImagePin(
 
 /**
  * A comment from a message as it joins a draft. A pin whose number another pin on its image already
- * has takes the next free one, or the marked-up copy would show that number twice.
+ * has takes the next free one, or the marked-up copy would show that number twice. Its image is named
+ * as for a new pin.
  */
 export function numberArrivingPin(
   comment: ReviewCommentContext,
@@ -76,7 +98,8 @@ export function numberArrivingPin(
   const number = others.some((other) => other.number === comment.number)
     ? nextImagePinNumber(others)
     : comment.number;
-  return { ...comment, ...imagePinCommentFields({ ...comment, number }) };
+  const imageName = pinnedImageName(comment, held);
+  return { ...comment, ...imagePinCommentFields({ ...comment, imageName, number }) };
 }
 
 /** The composer drops a held send when its draft changes. True if `edit` did that to a message. */
