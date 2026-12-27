@@ -580,6 +580,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             args: scopedLaunch.args,
             cwd,
             env: launch.env,
+            loomPathPrepend: input.loom?.pathPrepend, // loom: the git and Vite+ shims
             loomRouteRecord: mcpAppBridge.routeRecord, // loom: MCP App replies skip the event pump
             hold: (pid) =>
               scopeUnit === undefined

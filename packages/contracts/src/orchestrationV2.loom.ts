@@ -1482,7 +1482,7 @@ export interface LoomOpenSessionFields {
    * (pi's idle-warming horizon).
    */
   readonly env?: Readonly<Record<string, string>>;
-  /** Prepended to the pi process PATH: the agent git shim's directory (`agentGitIdentity.ts`). */
+  /** First on the pi process PATH: the shims' directory (`agentGitIdentity.ts`, `checkoutTools.ts`). */
   readonly pathPrepend?: string;
   /** The idle release for this process when it differs from the default (1-hour roots). */
   readonly idleTimeoutMs?: number;

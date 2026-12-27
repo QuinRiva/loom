@@ -37,6 +37,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
 import * as Path from "effect/Path";
+import * as ChildProcess from "effect/process/ChildProcess"; // loom:
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Ref from "effect/Ref";
 import * as Queue from "effect/Queue";
@@ -77,6 +78,7 @@ import * as TaskFolders from "../workspace/TaskFolders.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { layerRealGit } from "../../testkit/ProviderTurnStartFixtures.ts";
+import { materializeCheckoutTools } from "../loom/workstream/checkoutTools.ts"; // loom:
 import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
 import { terminalOutputStream } from "./OutputProtocol.ts";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
@@ -260,6 +262,7 @@ interface CreateManagerOptions {
   managedBinaryCacheDir?: string;
   managedBinaryToolsDir?: string;
   browserCommand?: string;
+  shimDir?: string; // loom:
 }
 
 interface ManagerFixture {
@@ -321,6 +324,7 @@ const createManager = (
               managedBinaryToolsDir: options.managedBinaryToolsDir,
             }),
         ...(options.browserCommand === undefined ? {} : { browserCommand: options.browserCommand }),
+        ...(options.shimDir === undefined ? {} : { shimDir: options.shimDir }), // loom:
       }).pipe(Effect.provideService(SpawnExecutableResolution, (command) => command));
       const eventsRef = yield* Ref.make<ReadonlyArray<TerminalEvent>>([]);
       if (options.subscribeToEvents !== false) {
@@ -2334,6 +2338,36 @@ it.layer(
       expect(spawnInput.env.LD_LIBRARY_PATH).toBe("/home/user/.local/lib");
       expect(spawnInput.env.XDG_DATA_DIRS).toBe("/usr/local/share:/usr/share");
       expect(spawnInput.env.TEST_TERMINAL_KEEP).toBe("keep-me");
+    }),
+  );
+
+  // loom: the terminal's half of checkoutTools.test.ts.
+  it.effect("runs the vp of the checkout the terminal moves to", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { join } = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-terminal-checkouts-" });
+      for (const checkout of ["a", "b"]) {
+        const bin = join(root, checkout, "node_modules", ".bin");
+        yield* fs.makeDirectory(bin, { recursive: true });
+        yield* fs.writeFileString(join(bin, "vp"), `#!/bin/sh\necho ${checkout}\n`);
+        yield* fs.chmod(join(bin, "vp"), 0o755);
+      }
+      const { manager, ptyAdapter } = yield* createManager(5, {
+        env: { PATH: "/usr/bin:/bin" },
+        shimDir: yield* materializeCheckoutTools(join(root, "shims")),
+      });
+      yield* manager.open(openInput({ cwd: join(root, "a") }));
+
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const output = yield* spawner.string(
+        ChildProcess.make("/bin/sh", ["-c", "vp; cd ../b; vp"], {
+          cwd: join(root, "a"),
+          env: ptyAdapter.spawnInputs[0]!.env,
+          extendEnv: false,
+        }),
+      );
+      expect(output).toBe("a\nb\n");
     }),
   );
 

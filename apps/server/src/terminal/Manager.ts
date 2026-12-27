@@ -82,6 +82,8 @@ import * as SynchronizedRef from "effect/SynchronizedRef";
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
 import { writeTerminalBrowserCommand } from "./browserCommand.ts";
+import { loomShimDir } from "../loom/loomPaths.ts"; // loom:
+import { materializeCheckoutTools } from "../loom/workstream/checkoutTools.ts"; // loom:
 import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
@@ -2062,6 +2064,7 @@ function createTerminalSpawnEnv(
   home: string,
   threadId: string,
   browserCommand: string | undefined,
+  shimDir: string | undefined, // loom: goes ahead of that node_modules/.bin
 ): NodeJS.ProcessEnv {
   const envName = (key: string) => (platform === "win32" ? key.toUpperCase() : key);
   const unset = new Set(runtimeUnsetEnv.map(envName));
@@ -2126,7 +2129,7 @@ function createTerminalSpawnEnv(
   // node-pty writes every key it gets, so the keys the AppImage cleanup blanks are left out.
   return Object.fromEntries(
     Object.entries(
-      withLocalNodeModulesBin(stripAppImageRuntimeEnv(spawnEnv), cwd, platform),
+      withLocalNodeModulesBin(stripAppImageRuntimeEnv(spawnEnv), cwd, platform, shimDir),
     ).filter(([, value]) => value !== undefined),
   );
 }
@@ -2155,6 +2158,8 @@ interface TerminalManagerOptions {
   managedBinaryToolsDir?: string;
   /** What integrated terminals get as BROWSER unless they already have one. */
   browserCommand?: string;
+  /** loom: the directory of command shims that goes first on PATH. */
+  shimDir?: string;
   subprocessInspector?: TerminalSubprocessInspector;
   processTable?: Effect.Effect<
     ReadonlyArray<ResourceMonitorProcessTableEntry>,
@@ -2299,6 +2304,12 @@ export const make = Effect.fn("TerminalManager.make")(function* (
       ),
     ),
   );
+  // loom: a terminal that cannot have the shims still opens, with its own checkout's tools.
+  const shimDir = yield* materializeCheckoutTools(loomShimDir(config)).pipe(
+    Effect.catch((cause) =>
+      Effect.logWarning("terminal command shims unavailable", { cause }).pipe(Effect.as(undefined)),
+    ),
+  );
   return yield* makeWithOptions({
     logsDir: terminalLogsDir,
     ptyAdapter,
@@ -2310,6 +2321,7 @@ export const make = Effect.fn("TerminalManager.make")(function* (
     managedBinaryCacheDir: providerStatusCacheDir,
     managedBinaryToolsDir: path.join(baseDir, "tools"),
     ...(browserCommand === undefined ? {} : { browserCommand }),
+    ...(shimDir === undefined ? {} : { shimDir }), // loom:
     registerTerminalProcesses: portDiscovery.registerTerminalProcesses,
     unregisterTerminal: portDiscovery.unregisterTerminal,
     resolveProviderInstanceEnvironment,
@@ -3671,6 +3683,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
               yield* HostProcess.HomeDirectory,
               session.threadId,
               options.browserCommand,
+              options.shimDir, // loom:
             );
             // Append managed install directories so agent commands resolve without shadowing user/system tools.
             if (

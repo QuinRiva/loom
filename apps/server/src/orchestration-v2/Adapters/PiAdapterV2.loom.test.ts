@@ -132,6 +132,7 @@ const makeFakePi = Effect.gen(function* () {
   // How many prompts pi has received, offered on each one, so a test awaits a count.
   const promptCounts = yield* Queue.unbounded<number>();
   const spawns: Array<ReadonlyArray<string>> = [];
+  const spawnedPaths: Array<unknown> = [];
   // The session file's bytes at the moment each switch_session frame reached pi.
   const switchedFiles: Array<string | null> = [];
   // The `--session` file's bytes at the moment pi was spawned on it.
@@ -149,6 +150,7 @@ const makeFakePi = Effect.gen(function* () {
       if (ChildProcess.isStandardCommand(command)) {
         const args = command.args.map(String);
         spawns.push(args);
+        spawnedPaths.push(command.options.env?.PATH);
         const session = args[args.indexOf("--session") + 1];
         if (args.includes("--session") && session !== undefined)
           spawnedFiles.push(
@@ -216,6 +218,7 @@ const makeFakePi = Effect.gen(function* () {
     requests,
     promptCounts,
     spawns,
+    spawnedPaths,
     switchedFiles,
     spawnedFiles,
     answers,
@@ -332,7 +335,9 @@ describe("PiAdapterV2 (loom)", () => {
 
   it.effect("openSession spawns pi with the composed fields", () =>
     Effect.gen(function* () {
-      const { fake } = yield* openRuntime(LOOM);
+      const { fake } = yield* openRuntime({ ...LOOM, pathPrepend: "/shims" });
+      // The shims go ahead of the checkout's own bin, or a `cd` could never reach another's.
+      assert.match(String(fake.spawnedPaths[0]), /^\/shims:[^:]*\/node_modules\/\.bin$/);
       const args = fake.spawns[0]!;
       assert.include(args.join(" "), "--append-system-prompt You are a coder sub-thread.");
       assert.deepEqual(

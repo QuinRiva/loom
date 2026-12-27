@@ -21,6 +21,10 @@ export const loomPaths = (config: Pick<ServerDerivedPaths, "stateDir">) => ({
   mobileAppPath: NodePath.join(config.stateDir, "mobile-app.json"),
 });
 
+/** Loom's command shims (`git`, `vp`, …), first on the PATH of the shells it spawns. */
+export const loomShimDir = (config: Pick<ServerDerivedPaths, "providerStatusCacheDir">) =>
+  NodePath.join(config.providerStatusCacheDir, "loom-bin");
+
 export type LoomPaths = ReturnType<typeof loomPaths>;
 
 /**
