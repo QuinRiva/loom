@@ -23,7 +23,6 @@ import type { mcpCommand } from "./cli/connect.ts";
 import type { doctorCommand } from "./cli/doctor.ts";
 import type { environmentCommand } from "./cli/environment.ts";
 import type { feedbackCommand } from "./cli/feedback.ts";
-import type { goalCommand } from "./cli/goal.ts"; // loom: t3 goal (DT-26)
 import type { loomMigrateCommand } from "./cli/loomMigrate.loom.ts"; // loom: t3 loom-migrate
 import type { installCommand } from "./cli/install.ts";
 import type { pairCommand } from "./cli/pair.ts";
@@ -132,7 +131,6 @@ type LoadedCliSubcommand =
   | typeof mcpCommand
   | typeof browserCommand
   | typeof projectCommand
-  | typeof goalCommand // loom: t3 goal (DT-26)
   | typeof loomMigrateCommand // loom: t3 loom-migrate
   | typeof threadCommand
   | typeof feedbackCommand
@@ -232,12 +230,6 @@ function makeSubcommandEntries(
       name: "project",
       description: "Manage projects.",
       load: () => import("./cli/project.ts").then((m) => m.projectCommand),
-    },
-    // loom: t3 goal (DT-26)
-    {
-      name: "goal",
-      description: "Manage Loom goals and their task trees.",
-      load: () => import("./cli/goal.ts").then((m) => m.goalCommand),
     },
     // loom: t3 loom-migrate
     {
