@@ -145,7 +145,7 @@ export const LOOM_TOOL_PROSE = {
   },
   goal_tasks_rewrite: {
     description:
-      "Replace what you own in this thread's goal task tree with a markdown checklist: restructure, re-nest, reorder, merge, rename, tick and prune in one call. The goal's owner submits the whole tree; an anchored thread submits exactly its branch, one top-level line carrying its anchor's id plus everything beneath it, and the rest of the goal is untouched; a child with no anchor is refused and instead appends with mcp__t3-code__goal_task_add and ticks with mcp__t3-code__goal_task_update. Rewrite from a fresh mcp__t3-code__goal_task_list read at that scope, since anything added since your last read and left out is lost.",
+      "Replace what you own in this thread's goal task tree with a markdown checklist: restructure, re-nest, reorder, merge, rename, tick and prune in one call. The goal's owner submits the whole tree; an anchored thread submits exactly its branch, one top-level line carrying its anchor's id plus everything beneath it, and the rest of the goal is untouched; a child with no anchor is refused and instead appends with mcp__t3-code__goal_task_add and ticks with mcp__t3-code__goal_task_update. Write it from your latest read of that scope: a rewrite that would delete, re-tick, rename or move a task someone else changed after that read is refused with nothing written, and the reply names those changes and carries the current tree to rewrite from.",
     promptSnippet:
       "replace the tree you own (the whole goal, or your own branch when you are anchored) with an edited markdown checklist (the mcp__t3-code__goal_task_list form); one call restructures, re-nests, renames, done-marks and prunes.",
     promptGuidelines: "",

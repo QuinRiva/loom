@@ -7,11 +7,13 @@
 import { GoalTaskId, type IsoDateTime, type LoomGoalTask } from "@t3tools/contracts";
 
 import {
+  goalTaskRewriteConflicts,
   parseGoalTaskMarkdown,
   resolveGoalTaskRewrite,
 } from "../../apps/server/src/loom/goals/goalTaskMarkdown.ts";
 import {
   renderGoalTaskEcho,
+  renderGoalTaskRewriteRefusal,
   renderTasks,
 } from "../../apps/server/src/loom/goals/goalTaskRender.ts";
 import {
@@ -105,6 +107,23 @@ export const goalRewrite = (
     mintTaskId: () =>
       GoalTaskId.make(`7c1e0000-0000-4000-8000-${String(++mintedCount).padStart(12, "0")}`),
   });
+  const conflicts = goalTaskRewriteConflicts({
+    next: tasks,
+    current,
+    deleted: [],
+    readAt: world.readAt,
+  });
+  if (conflicts.length > 0)
+    return {
+      reply: renderGoalTaskRewriteRefusal({
+        conflicts,
+        next: tasks,
+        tasks: world.tasks,
+        anchor: null,
+        readAt: world.readAt,
+      }),
+      tree: renderTasks(world.tasks),
+    };
   const stored = new Map<string, (typeof current)[number]>(current.map((task) => [task.id, task]));
   const written = buildGoalTaskTree(
     tasks.map((task) => ({

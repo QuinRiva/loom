@@ -3,7 +3,7 @@
  * write format, and the contract is ROUND-TRIP IDENTITY (an unedited `goal_task_list` output
  * resubmitted verbatim changes nothing). Pure functions; id minting lives at the caller's edge.
  */
-import { GoalTaskId } from "@t3tools/contracts";
+import { GoalTaskId, type IsoDateTime } from "@t3tools/contracts";
 
 import { agentToolName } from "../../mcp/toolkits/workstream/families.ts";
 import type { LoomGoalTaskInput } from "../projection/LoomStore.ts";
@@ -252,4 +252,44 @@ export const resolveGoalTaskRewrite = (input: {
             }`
           : "Rewrote the task tree: no changes (the submitted tree matches the current one).",
   };
+};
+
+/** A task another writer changed since the caller's read, which a rewrite would change back. */
+export interface GoalTaskRewriteConflict {
+  /** The task as stored. */
+  readonly task: FlatGoalTask;
+  /** Stored as deleted: the rewrite restores it. */
+  readonly deleted: boolean;
+  /** What the rewrite writes for it; null deletes it. */
+  readonly next: LoomGoalTaskInput | null;
+}
+
+/**
+ * What a rewrite would undo of others' writes: each task stamped after `readAt` (null = the thread
+ * never read the tree, so every task counts) that `next` deletes, restores, re-ticks, renames or
+ * re-parents. A sibling reorder is not stamped, so it is never one.
+ */
+export const goalTaskRewriteConflicts = (input: {
+  /** The tree the rewrite would write: `resolveGoalTaskRewrite`'s `tasks`. */
+  readonly next: ReadonlyArray<LoomGoalTaskInput>;
+  readonly current: ReadonlyArray<FlatGoalTask>;
+  readonly deleted: ReadonlyArray<FlatGoalTask>;
+  readonly readAt: IsoDateTime | null;
+}): ReadonlyArray<GoalTaskRewriteConflict> => {
+  const next = new Map<string, LoomGoalTaskInput>(input.next.map((task) => [task.id, task]));
+  const unseen = (task: FlatGoalTask) => input.readAt === null || task.updatedAt > input.readAt;
+  return [
+    ...input.current.filter(unseen).flatMap((task) => {
+      const to = next.get(task.id) ?? null;
+      return to !== null &&
+        to.text === task.text &&
+        to.done === task.done &&
+        to.parentTaskId === task.parentTaskId
+        ? []
+        : [{ task, deleted: false, next: to }];
+    }),
+    ...input.deleted
+      .filter((task) => unseen(task) && next.has(task.id))
+      .map((task) => ({ task, deleted: true, next: next.get(task.id)! })),
+  ];
 };
