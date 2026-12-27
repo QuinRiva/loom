@@ -4398,6 +4398,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : { scheduledTaskId: message.scheduledTaskId }),
         ...(message.senderThreadId === undefined ? {} : { senderThreadId: message.senderThreadId }),
         ...(message.linkedSender === undefined ? {} : { linkedSender: message.linkedSender }),
+        ...(message.loom === undefined ? {} : { loom: message.loom }), // loom: carry on requeue
       } as const;
       yield* dispatchWithReceiptEffect(followUp).pipe(
         // Older servers recorded planning failures permanently. Only a confirmed
