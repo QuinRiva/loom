@@ -15,10 +15,10 @@ import {
   TurnItemId,
 } from "./baseSchemas.ts";
 import { GUEST_MESSAGE_MAX_LENGTH, GUEST_NAME_MAX_LENGTH } from "./guestShare.ts";
-// loom: the fork's `mdxAnchor` review payload lives in its own module; the import is
+// loom: the fork's `mdxAnchor` and `imagePin` review payloads live in their own module; the import is
 // strictly one-way (see that file's constraint note). Loom's own `thread` record was
 // deleted in pull 9 for upstream's (DL-88).
-import { LoomMdxAnchorReviewContext } from "./composerContext.loom.ts";
+import { LoomImagePinReviewContext, LoomMdxAnchorReviewContext } from "./composerContext.loom.ts";
 
 /** Image and file records reference `ChatAttachment` ids, never bytes. */
 
@@ -219,6 +219,7 @@ export const ReviewCommentContextRecord = Schema.Struct({
   // loom: present only on the MDX-plan annotation variant, which anchors to a
   // passage instead of a line range.
   mdxAnchor: Schema.optionalKey(LoomMdxAnchorReviewContext),
+  imagePin: Schema.optionalKey(LoomImagePinReviewContext), // loom: present only on a pin on an image
 }).check(Schema.makeFilter((record) => record.endIndex >= record.startIndex));
 export type ReviewCommentContextRecord = typeof ReviewCommentContextRecord.Type;
 

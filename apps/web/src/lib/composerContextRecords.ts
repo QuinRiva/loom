@@ -41,6 +41,7 @@ import {
   sanitizeComposerContextLabel,
   toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
+import { bindImagePinCopies } from "@t3tools/shared/imagePins.loom"; // loom: pins on images
 import {
   clampReviewCommentFenceLanguage,
   clampReviewCommentSectionId,
@@ -86,7 +87,7 @@ function clampContextText(value: string, max: number): string {
   return `${value.slice(0, end)}${TRUNCATION_MARKER}`;
 }
 
-// loom: the fork's ReviewCommentContext is a union (`line` | `mdx-anchor`).
+// loom: the fork's ReviewCommentContext is a union (`line` | `mdx-anchor` | `image-pin`).
 // Only the `line` variant carries the diff / index / pull-request fields, so the
 // helpers below read them through these accessors rather than off the union.
 type ReviewCommentPresentation = ReviewCommentContext | ReviewCommentContextRecord;
@@ -463,9 +464,9 @@ export function terminalContextRecord(context: TerminalContextDraft): TerminalCo
   };
 }
 
-// loom: both variants get a record. The `mdx-anchor` one anchors to a passage
-// rather than a line range, so it carries `mdxAnchor` and leaves the
-// line/diff fields neutral (as the PR-summary context already does).
+// loom: every variant gets a record. `mdx-anchor` anchors to a passage and
+// `image-pin` to a spot on an image, not a line range, so each carries its own
+// field and leaves the line/diff fields neutral (as the PR-summary context does).
 export function reviewCommentContextRecord(
   comment: ReviewCommentContext,
 ): ReviewCommentContextRecord {
@@ -502,6 +503,19 @@ export function reviewCommentContextRecord(
               ? { queryThreadId: comment.queryThreadId }
               : {}),
             ...(comment.promotionId ? { promotionId: comment.promotionId } : {}),
+          },
+        }
+      : {}),
+    // loom: a pin on an image; `buildMessageContext` adds the ids of the message's copies.
+    ...(comment.kind === "image-pin"
+      ? {
+          imagePin: {
+            target: comment.target,
+            imageName: comment.imageName,
+            number: comment.number,
+            x: comment.x,
+            y: comment.y,
+            ...(comment.closeUp ? { closeUp: comment.closeUp } : {}),
           },
         }
       : {}),
@@ -674,7 +688,10 @@ export function buildMessageContext(input: {
   );
   const records: ComposerContextRecord[] = [
     ...input.terminalContexts.map(terminalContextRecord),
-    ...input.reviewComments.map(reviewCommentContextRecord),
+    // loom: a pin names the marked-up copy and close-ups sent with it.
+    ...input.reviewComments.map((comment) =>
+      bindImagePinCopies(reviewCommentContextRecord(comment), screenshotAttachmentIds),
+    ),
     ...(input.threadContexts ?? []),
     ...(input.environmentContexts ?? []),
     ...(input.replyTo ? [input.replyTo] : []),
@@ -784,6 +801,15 @@ export function reviewCommentFromRecord(record: ReviewCommentContextRecord): Rev
   // loom: `mdxAnchor` is the wire discriminator for the MDX-plan variant.
   if (record.mdxAnchor) {
     return { kind: "mdx-anchor", ...base, ...record.mdxAnchor };
+  }
+  // loom: the copies belong to the message that sent them, so their ids never reach a draft.
+  if (record.imagePin) {
+    const {
+      markedImageContextId: _markedImage,
+      closeUpsImageContextId: _closeUps,
+      ...pin
+    } = record.imagePin;
+    return { kind: "image-pin", ...base, ...pin };
   }
   return {
     kind: "line", // loom:

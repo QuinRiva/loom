@@ -143,6 +143,15 @@ const knownRecords: Record<(typeof COMPOSER_CONTEXT_KINDS)[number], Record<strin
   },
 };
 
+// loom: a pin on an image rides on the review-comment record.
+const imagePin = {
+  target: { _tag: "url", url: "https://acme.test/a.png" },
+  imageName: "a.png",
+  number: 1,
+  x: 0,
+  y: 1,
+};
+
 describe("ComposerContextRecord", () => {
   it("keeps unknown kinds with their payload", () => {
     const decoded = decodeRecord({
@@ -192,6 +201,7 @@ describe("OrchestrationMessageContext", () => {
     const records = [
       ...COMPOSER_CONTEXT_KINDS.map((kind) => bare[kind]),
       { ...review, mdxAnchor: { anchor: {}, quotedText: "" } },
+      { ...review, imagePin }, // loom:
     ].map((record, index) => ({ ...record, contextId: `ctx_${index}` }));
     const context = decodeContext({ version: 1, records });
     expect(context.records).toHaveLength(records.length);
@@ -204,6 +214,15 @@ describe("OrchestrationMessageContext", () => {
 });
 
 describe("ReviewCommentContextRecord", () => {
+  // loom:
+  it.each([{ x: 1.01 }, { y: -0.01 }, { number: 0 }, { target: { _tag: "project-favicon" } }])(
+    "rejects a pin with %o",
+    (change) => {
+      const record = { ...knownRecords["review-comment"], imagePin: { ...imagePin, ...change } };
+      expect(Option.isNone(decodeRecord(record))).toBe(true);
+    },
+  );
+
   it("accepts a section id derived from a maximum-length file path", () => {
     const filePath = `src/${"a".repeat(2_044)}`;
     const decoded = decodeRecord({

@@ -307,6 +307,19 @@ export function ComposerContextSheet(props: {
                     />
                     <ContextField label={gt`Quoted`} value={record.mdxAnchor.quotedText} />
                   </>
+                ) : record.imagePin ? (
+                  // loom: a pin on an image has no diff; show which image, which pin and the note.
+                  <>
+                    <ContextField label={gt`Image`} value={record.imagePin.imageName} />
+                    <ContextField
+                      label={gt({ context: "numbered marker on an image" })`Pin`}
+                      value={String(record.imagePin.number)}
+                    />
+                    <ContextField
+                      label={gt({ context: "noun, field label" })`Comment`}
+                      value={record.text}
+                    />
+                  </>
                 ) : !record.sectionId.startsWith("pull-request:") ? (
                   <>
                     <ReviewCommentCard

@@ -1,4 +1,5 @@
 import {
+  LoomImagePin, // loom: pins on images
   PlanCommentAnchor,
   PullRequestContextMetadata,
   ThreadId, // loom: query-thread link on promoted mdx-anchor comments
@@ -25,7 +26,8 @@ import { isLineInFileDiff } from "./components/pullRequest/pullRequestDiff.logic
 // loom: MDX plan-comment anchors alongside line/diff review comments.
 /**
  * loom: a union on `kind`: `line` is the source and diff review path; `mdx-anchor` is a
- * rendered-plan annotation carrying a {@link PlanCommentAnchor} plus the quoted passage.
+ * rendered-plan annotation carrying a {@link PlanCommentAnchor} plus the quoted passage;
+ * `image-pin` is a {@link LoomImagePin} on an image.
  */
 const ReviewCommentSelectionSchema = Schema.Struct({
   start: Schema.Number,
@@ -64,13 +66,22 @@ export const MdxAnchorReviewCommentContextSchema = Schema.Struct({
   promotionId: Schema.optionalKey(Schema.String),
 });
 
+// loom: `imagePinCommentFields` in shared builds everything but `kind`, `id` and `text`.
+export const ImagePinReviewCommentContextSchema = Schema.Struct({
+  kind: Schema.Literal("image-pin"),
+  ...reviewCommentBaseFields,
+  ...LoomImagePin.fields,
+});
+
 export const ReviewCommentContextSchema = Schema.Union([
   LineReviewCommentContextSchema,
   MdxAnchorReviewCommentContextSchema,
+  ImagePinReviewCommentContextSchema, // loom:
 ]);
 
 export type LineReviewCommentContext = typeof LineReviewCommentContextSchema.Type;
 export type MdxAnchorReviewCommentContext = typeof MdxAnchorReviewCommentContextSchema.Type;
+export type ImagePinReviewCommentContext = typeof ImagePinReviewCommentContextSchema.Type; // loom:
 export type ReviewCommentContext = typeof ReviewCommentContextSchema.Type;
 
 export function formatReviewCommentFence(language: string, contents: string): string {
