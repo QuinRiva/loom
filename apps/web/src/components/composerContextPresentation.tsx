@@ -508,8 +508,8 @@ function ComposerReviewCommentDetails({ comment }: { comment: ReviewCommentConte
           parseRawHtml={false}
           lineBreaks
           extensions={
-            // loom: a document comment is the user's own words
-            comment.kind === "mdx-anchor" || isUserAuthoredReviewComment(comment)
+            // loom: a document comment or a pin's note is the user's own words
+            comment.kind !== "line" || isUserAuthoredReviewComment(comment)
               ? USER_MESSAGE_MARKDOWN
               : undefined
           }

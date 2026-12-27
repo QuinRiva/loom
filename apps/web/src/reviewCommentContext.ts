@@ -67,7 +67,7 @@ export const MdxAnchorReviewCommentContextSchema = Schema.Struct({
 });
 
 // loom: `imagePinCommentFields` in shared builds everything but `kind`, `id` and `text`.
-export const ImagePinReviewCommentContextSchema = Schema.Struct({
+const ImagePinReviewCommentContextSchema = Schema.Struct({
   kind: Schema.Literal("image-pin"),
   ...reviewCommentBaseFields,
   ...LoomImagePin.fields,
