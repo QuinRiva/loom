@@ -10283,6 +10283,7 @@
   "aa136a6a72e0aa8b": ["Nouvelles tentatives auprès du fournisseur arrêtées (", ["progress"], ")"],
   "e30ed48a0b98a0ca": ["Nouvelle tentative dans ", ["delay"], " ms."],
   "6a566abbb26c0730": ["Nouvelle tentative dans ", ["delay"], " s."],
+  "ad2a2ee898d34102": "En attente d’un appel précédent",
   "dd4c9171aa1932db": "Contexte transféré",
   "93518930036bf744": "Fil dupliqué",
   "680804065f42e3a9": "Fil créé",

@@ -110,6 +110,7 @@ import {
   LoomMessageFields,
   LoomRuntimeRequestFields,
   LoomThreadShellFields,
+  LoomTurnItemFields,
   makeLoomDomainEventMembers,
   makeLoomInternalCommandMembers,
 } from "./orchestrationV2.loom.ts";
@@ -2066,6 +2067,7 @@ const OrchestrationV2TurnItemBaseFields = {
   toolSurface: Schema.optional(ToolActivitySurface),
   toolIcon: Schema.optional(ToolActivityIcon),
   toolSource: Schema.optional(ToolActivitySource),
+  loom: Schema.optional(LoomTurnItemFields), // loom: a call held for an earlier call of its message
   id: TurnItemId,
   threadId: ThreadId,
   runId: Schema.NullOr(RunId),

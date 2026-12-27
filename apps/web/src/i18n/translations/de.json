@@ -6237,6 +6237,7 @@
   "aa136a6a72e0aa8b": ["Wiederholung beim Anbieter gestoppt (", ["progress"], ")"],
   "e30ed48a0b98a0ca": ["Neuer Versuch in ", ["delay"], " ms."],
   "6a566abbb26c0730": ["Neuer Versuch in ", ["delay"], " s."],
+  "ad2a2ee898d34102": "Wartet auf einen früheren Aufruf",
   "47f95f4de9ad6ad4": "Thread erstellt",
   "087a8b438583ce99": "Denkt nach",
   "506b8c7398c3eba8": "Befehl",

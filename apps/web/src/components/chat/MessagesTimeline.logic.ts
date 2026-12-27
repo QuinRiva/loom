@@ -35,6 +35,7 @@ import {
   genericCommandStatusLabel,
   isCommandCompletion,
   liveActivityToolStatus,
+  heldCallLabel, // loom:
   normalizeCompactToolLabel,
   resolveWorkEntryToolPresentation,
   summarizeToolGroup,
@@ -170,6 +171,8 @@ export function workEntryDisplayLabel(
   workspaceRoot: string | undefined,
   resolve: MessageResolver = mSource,
 ) {
+  const held = heldCallLabel(entry, resolve); // loom:
+  if (held) return held; // loom:
   if (entry.itemType === "system_notice") return entry.label;
   if (entry.itemType === "reasoning" || entry.tone === "thinking") {
     const thought = entry.detail?.trim().replace(/\s+/g, " ");
@@ -272,6 +275,8 @@ export function liveWorkEntryLabel(
   resolve: MessageResolver = mSource,
   windowsHost = false,
 ) {
+  const held = heldCallLabel(entry, resolve); // loom:
+  if (held) return held; // loom:
   const status = liveActivityToolStatus(entry.toolLifecycleStatus, active);
   if (entry.itemType === "reasoning") {
     return (

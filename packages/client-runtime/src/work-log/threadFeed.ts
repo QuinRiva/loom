@@ -37,6 +37,7 @@ import {
   workEntryDisplayIndicatesToolFailure,
   workEntryIsFoldableTrailingActivity,
   liveActivityToolStatus,
+  heldCallLabel, // loom:
   toolGroupAction,
   workEntryFileAction,
   workEntryFileLabel,
@@ -353,6 +354,8 @@ export function workEntryRowLabel(
   expanded = false,
   resolve: M = mSource,
 ): string {
+  const held = heldCallLabel(entry, resolve); // loom:
+  if (held) return held; // loom:
   if (entry.itemType === "fork") return entry.label;
   // A retry's message outlives its outcome, so the collapsed row shows its lifecycle instead.
   if (entry.structuredPayload?.type === "error" && entry.structuredPayload.retry !== undefined) {
@@ -3284,6 +3287,8 @@ function liveToolActivitySummary(
   windowsHost: boolean,
   resolve: M,
 ): string {
+  const held = heldCallLabel(activity.workEntry, resolve); // loom:
+  if (held) return held; // loom:
   const status = liveActivityToolStatus(activity.lifecycleStatus, presentTense);
   if (activity.workEntry.itemType === "reasoning") {
     return compactWorkEntryText(

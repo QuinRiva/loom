@@ -75,6 +75,8 @@ const GROUPS = process.platform !== "win32";
 // id -> { id, pid, command, startedAt, minMinutes, maxMinutes, log, exit, reported, lostAt,
 //         dir, waiters, lastCheck, lost, woke }; the first ten fields are the on-disk record.
 const jobs = new Map();
+// bg_start call id -> the job it started, for a bg_wait in the same message (this turn's calls only).
+const startedBy = new Map();
 // Every in-flight bg_wait's wake; a steer calls it with "message".
 const waits = new Set();
 // A steer arrived since this turn began, so one may be queued behind the current tool batch.
@@ -267,7 +269,8 @@ pi.registerTool({
   name: "bg_start",
   label: "Background job",
   ...START,
-  async execute(_toolCallId, params, _signal, _onUpdate, ext) {
+  async execute(toolCallId, params, signal, onUpdate, ext) {
+    await ctx.toolOrdering?.enter(toolCallId, signal, onUpdate);
     const { command, min_minutes: minMinutes, max_minutes: maxMinutes } = params;
     if (minMinutes > maxMinutes) throw new Error("min_minutes (" + minMinutes + ") is above max_minutes (" + maxMinutes + ").");
     ui = ext?.ui ?? ui;
@@ -288,6 +291,7 @@ pi.registerTool({
     const job = { id, pid: child.pid, command, startedAt: Date.now(), minMinutes, maxMinutes, log, exit: null,
       reported: false, lostAt: null, dir, waiters: new Set(), lastCheck: null, lost: false };
     jobs.set(id, job);
+    startedBy.set(toolCallId, id);
     writeRecord(job);
     report();
     // A spawn failure (say, a deleted cwd) arrives as "error" with no "exit"; unhandled, it would
@@ -316,31 +320,42 @@ pi.registerTool({
   },
 });
 
+const waitOn = async (job, params, signal, ext) => {
+  if (job.lost) return lostText(job);
+  if (job.exit === null) {
+    const left = (job.startedAt + job.maxMinutes * 60000 - Date.now()) / 1000;
+    // A steer queued before this call (say, while you wrote it) is likewise held until it returns.
+    const why = steered && ext?.hasPendingMessages?.() ? "message"
+      : await waitFor(job, 1000 * Math.min(MAX_WAIT_S, params.timeout_s ?? Math.max(60, left)), signal);
+    if (why === "message" && job.exit === null) {
+      return progressText(job) + "\nReturned early because a message arrived for you; it follows this result. The job is untouched: bg_wait " +
+        job.id + " again to keep waiting.";
+    }
+  }
+  // An exit nobody was waiting for already went out as a message (mid-turn it lands after this
+  // result): say so rather than deliver the result twice.
+  if (job.woke) {
+    return "Background job " + job.id + " " + ending(job.exit) + " after " + exact(job.exit.at - job.startedAt) +
+      ", before this call; its exit report was sent to you as a message, which follows this result if you have not seen it yet.";
+  }
+  return job.exit !== null ? exitText(job) : progressText(job);
+};
+
 pi.registerTool({
   name: "bg_wait",
   label: "Wait for background job",
   ...WAIT,
-  async execute(_toolCallId, params, signal, _onUpdate, ext) {
-    const job = jobs.get(params.id);
-    if (job === undefined) throw new Error("No job " + params.id + " in this session.");
-    if (job.lost) return text(lostText(job));
-    if (job.exit === null) {
-      const left = (job.startedAt + job.maxMinutes * 60000 - Date.now()) / 1000;
-      // A steer queued before this call (say, while you wrote it) is likewise held until it returns.
-      const why = steered && ext?.hasPendingMessages?.() ? "message"
-        : await waitFor(job, 1000 * Math.min(MAX_WAIT_S, params.timeout_s ?? Math.max(60, left)), signal);
-      if (why === "message" && job.exit === null) {
-        return text(progressText(job) + "\nReturned early because a message arrived for you; it follows this result. The job is untouched: bg_wait " +
-          job.id + " again to keep waiting.");
-      }
-    }
-    // An exit nobody was waiting for already went out as a message (mid-turn it lands after this
-    // result): say so rather than deliver the result twice.
-    if (job.woke) {
-      return text("Background job " + job.id + " " + ending(job.exit) + " after " + exact(job.exit.at - job.startedAt) +
-        ", before this call; its exit report was sent to you as a message, which follows this result if you have not seen it yet.");
-    }
-    return text(job.exit !== null ? exitText(job) : progressText(job));
+  async execute(toolCallId, params, signal, onUpdate, ext) {
+    const named = jobs.get(params.id);
+    if (named !== undefined) return text(await waitOn(named, params, signal, ext));
+    // The real id exists only in bg_start's result, so an id that is no job's, after a bg_start in
+    // the same message, means the job that call started.
+    const start = await ctx.toolOrdering?.takeStart(toolCallId, signal, onUpdate);
+    if (start === undefined) throw new Error("No job " + params.id + " in this session.");
+    const job = jobs.get(startedBy.get(start));
+    if (job === undefined) throw new Error("No job " + params.id + " in this session, and the bg_start before this call in the same message started none.");
+    return text("No job " + params.id + " exists. This waited on " + job.id + ", the job the bg_start before this call in the same message started.\n" +
+      (await waitOn(job, params, signal, ext)));
   },
 });
 
@@ -359,6 +374,7 @@ pi.on("input", (event, ext) => {
 });
 pi.on("turn_start", () => {
   steered = false;
+  startedBy.clear();
 });
 
 pi.on("tool_call", (event) => {

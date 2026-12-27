@@ -10236,6 +10236,7 @@
   "aa136a6a72e0aa8b": ["Se detuvieron los reintentos con el proveedor (", ["progress"], ")"],
   "e30ed48a0b98a0ca": ["Reintentando en ", ["delay"], " ms."],
   "6a566abbb26c0730": ["Reintentando en ", ["delay"], " s."],
+  "ad2a2ee898d34102": "Esperando a una llamada anterior",
   "dd4c9171aa1932db": "Contexto traspasado",
   "93518930036bf744": "Hilo bifurcado",
   "680804065f42e3a9": "Hilo creado",

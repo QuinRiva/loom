@@ -10165,6 +10165,7 @@
   "aa136a6a72e0aa8b": ["Nya försök med leverantören stoppades (", ["progress"], ")"],
   "e30ed48a0b98a0ca": ["Försöker igen om ", ["delay"], " ms."],
   "6a566abbb26c0730": ["Försöker igen om ", ["delay"], " s."],
+  "ad2a2ee898d34102": "Väntar på ett tidigare anrop",
   "dd4c9171aa1932db": "Kontext överlämnad",
   "93518930036bf744": "Tråden forkades",
   "680804065f42e3a9": "Tråden skapades",

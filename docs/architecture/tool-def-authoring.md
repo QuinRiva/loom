@@ -41,6 +41,14 @@ The prose and the schema are separate files with separate authors.
   extension reads those two keys when it registers the tool in pi and falls
   back to its generic text for any tool without them. Every other MCP client
   ignores `_meta`.
+- **The read-only mark** (`readOnly` in `defs.ts`, `Tool.Readonly` elsewhere)
+  also decides order in a pi thread. When one message holds several calls, a tool
+  without the mark waits for the shell commands, file writes and state-changing
+  Loom calls written before it; a tool with the mark never waits and is never
+  waited for. So a tool that reads what another tool writes must not carry the
+  mark, or needs a row in the ordering part's table
+  (`apps/server/src/provider/Drivers/Pi/loomExtensionParts/toolOrdering.ts`), as
+  `html_preview` has.
 - **The name.** The server registers each tool without a prefix; upstream's
   bridge adds `mcp__t3-code__` when it registers the tool in pi, so the model
   sees and calls `mcp__t3-code__workstream_submit`. Every tool named _inside_ any text a

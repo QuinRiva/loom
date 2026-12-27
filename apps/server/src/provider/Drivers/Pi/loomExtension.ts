@@ -24,6 +24,7 @@ import { promptDebugPart } from "./loomExtensionParts/promptDebug.ts";
 import { queryGuardPart } from "./loomExtensionParts/queryGuard.ts";
 import { searchGuardPart } from "./loomExtensionParts/searchGuard.ts";
 import { systemHeadPart } from "./loomExtensionParts/systemHead.ts";
+import { toolOrderingPart } from "./loomExtensionParts/toolOrdering.ts";
 import { T3_MCP_BEARER_ENV, T3_MCP_URL_ENV } from "@t3tools/provider-pi/server/mcpExtensionSource";
 
 export interface LoomExtensionPart {
@@ -221,7 +222,8 @@ const askTool = {
   label: "Ask User Question",
   ...prose,
   parameters: ${json(ASK_USER_QUESTION_PARAMETERS)},
-  async execute(toolCallId, params, signal) {
+  async execute(toolCallId, params, signal, onUpdate) {
+    await ctx.toolOrdering?.enter(toolCallId, signal, onUpdate);
     if (ctx.humanInputRefused?.() !== false) throw new Error(REFUSAL);
     const { requestId, rendered } = await loomFetch(ctx, "POST", "/user-input/ask", { toolCallId, questions: params?.questions, blocking: params?.blocking }, signal);
     // An open question: the answer arrives later as a message.
@@ -246,7 +248,8 @@ const withdrawTool = {
   label: "Withdraw Question",
   ...${json(proseOf("withdraw_question"))},
   parameters: ${json(WITHDRAW_QUESTION_PARAMETERS)},
-  async execute(_toolCallId, params, signal) {
+  async execute(toolCallId, params, signal, onUpdate) {
+    await ctx.toolOrdering?.enter(toolCallId, signal, onUpdate);
     const { rendered } = await loomFetch(ctx, "POST", "/user-input/withdraw", { header: params?.header, reason: params?.reason }, signal);
     return { content: [{ type: "text", text: rendered }], details: undefined };
   },
@@ -266,6 +269,7 @@ export const LOOM_EXTENSION_PARTS: ReadonlyArray<LoomExtensionPart> = [
   consultGuardPart,
   queryGuardPart,
   systemHeadPart,
+  toolOrderingPart,
   backgroundJobsPart,
   mcpAppsPart,
 ];

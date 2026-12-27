@@ -152,6 +152,13 @@ export const LoomMessageFields = Schema.Struct({
 });
 export type LoomMessageFields = typeof LoomMessageFields.Type;
 
+/** A turn item's optional `loom` key, set only by pi's adapter. */
+export const LoomTurnItemFields = Schema.Struct({
+  /** The call has not begun: it waits for an earlier call of its message. `status` stays `running`. */
+  heldForEarlierCall: Schema.optional(Schema.Literal(true)),
+});
+export type LoomTurnItemFields = typeof LoomTurnItemFields.Type;
+
 /** Default loop-round cap for a review gate when the spawner sets none. */
 export const DEFAULT_GATE_MAX_ROUNDS = 2;
 /** Maximum accepted loop-round cap for a review gate. */

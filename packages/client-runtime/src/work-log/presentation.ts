@@ -189,6 +189,17 @@ export interface WorkLogPresentationEntry {
   readonly toolIcon?: ToolActivityIcon;
 }
 
+/** loom: the label of a call that has not begun, as it waits for an earlier call of its message. */
+export function heldCallLabel(
+  entry: Pick<WorkLogPresentationEntry, "structuredPayload" | "toolLifecycleStatus">,
+  resolve: M,
+): string | undefined {
+  return entry.structuredPayload?.loom?.heldForEarlierCall === true &&
+    entry.toolLifecycleStatus === "inProgress"
+    ? resolve(msg("Waiting for an earlier call"))
+    : undefined;
+}
+
 export type ToolGroupAction =
   | "link-pr"
   | "unlink-pr"
