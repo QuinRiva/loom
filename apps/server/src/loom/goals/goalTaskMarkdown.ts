@@ -266,8 +266,8 @@ export interface GoalTaskRewriteConflict {
 
 /**
  * What a rewrite would undo of others' writes: each task stamped after `readAt` (null = the thread
- * never read the tree, so every task counts) that `next` deletes, restores, re-ticks, renames or
- * re-parents. A sibling reorder is not stamped, so it is never one.
+ * never read the tree, so every task counts) that `next` deletes, restores, renames, re-parents
+ * or gives another tick. A sibling reorder is not stamped, so it is never one.
  */
 export const goalTaskRewriteConflicts = (input: {
   /** The tree the rewrite would write: `resolveGoalTaskRewrite`'s `tasks`. */
