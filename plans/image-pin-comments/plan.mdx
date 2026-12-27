@@ -4,7 +4,7 @@ reader:
   knows: the approved intent brief beside this plan; none of the code, the pin trial or the reasoning behind these choices
   after_first_screen: what is being built, what the agent receives for a pinned image, and the two bets the design makes
 kicker: "Implementation plan · pin comments on images · web and desktop · 27 Dec 2026"
-status: approved
+status: done
 intent: plans/image-pin-comments/intent.mdx
 ---
 
@@ -781,3 +781,51 @@ Nothing from the run is committed; the numbers go in the slice's report.
 />
 
 No open questions. The brief's two unknowns are settled. The trial settled the first (§3). The second is settled by making Save do no image work (§3), with the tailnet try in §9 as its proof. A reviewer may want to contest three behaviours, each written as a decision above. Plain scroll still pans (§4). A click still zooms where pins are off (§4). A removed pin leaves a gap in the numbers (§5).
+
+## As built
+
+Built on 27 and 28 Dec 2026 and shipped as PR #747. The design held: a pin is a review-comment variant, and the marked-up copy is drawn in the browser at send. Where the build departed from this plan, and why:
+
+**The record and the agent's text (§2, §3)**
+
+- `closeUp` on a pin means "this pin gets a close-up tile", not only "dropped while zoomed in". The code that builds the message cannot know the copy's size. So the send sets the flag on crowded pins, and the `close-up:` line follows the flag.
+- The entry gives `position:` when the copy's image record is missing from the message, even if the pin names one. It would otherwise cite a file that is not attached.
+- The entry lines live in `packages/shared/src/imagePinEntry.loom.ts`, a file the plan does not list, to avoid an import cycle. "Image N in a tool's output" counts from 1.
+- The key that says two pins are on the same image leaves out `hostOnly` and tidies the path. The same file opened from the agent's reply and from its tool row had counted as two images.
+- A pin's image name falls back to the file name when the agent gave no alt text, and tool-output images are numbered in the order they are pinned. Without this, two chips could both read "image pin 1".
+
+**Pins in the view (§4, §5, §6)**
+
+- The dialog hands Escape to the pop-up. Cancelling the key, as §5 says, left it dead when focus was outside the pop-up.
+- The pin head can also swing down-right or down-left. In a top corner none of the plan's six directions fit. The copy is drawn with the same helper, not the reference `drawPin` list.
+- Pins are off on a message that is still being sent, whose image id the server replaces.
+- A marked-up copy takes no new pins, however it is opened. Pins on a copy would be drawn over the earlier ones and numbered from 1 again.
+- The "Not sent yet" notice also shows when the composer refuses a send. It shows too when saving another pin cancels an earlier send that was still being prepared. The composer's own banner sits behind the full-screen view.
+- A typed note is also saved when navigation closes the view, and the pencil settles an open note before drawing starts. The pin host is passed as a prop only.
+
+**Chips (§5)**
+
+- Five more upstream files carry small marked edits: a new optional `expandPreview` composer action, and the ring on a sent pin's copy, which is separate from the pin layer because the copy takes no pins.
+- A sent chip opens the copy alone, not in a gallery with the message's other images.
+- Clicking a composer chip no longer selects it. Typing after closing the image had replaced the chip and lost the pin.
+
+**The copy at send (§3)**
+
+- A close-up tile is not clamped at the image's edge, so "centred on the spot" stays true; the part outside the image is white.
+- A kept picture is dropped when its image's last pin leaves the draft, not when the copy joins, so a send that stops can still use the picture you were looking at.
+- One placeholder per pinned image, not per file, because whether a close-ups sheet is needed is known only once the copy's size is.
+- Each send also filters old copies out of what it has already read, and revert uses two helper calls so old copies are neither downloaded nor counted.
+- A pasted pin already in the draft is skipped, and one whose number clashes takes the next free number. The plan had left pasting unsaid.
+- The retry key for a message sent to several models leaves out the copies' records, whose ids change with each send.
+- The measurement passed both marks on the shipped drawing code (68 of 70; 21 to 22 of 23), so the close-ups sheet stayed and the fallback was not built.
+
+**Mobile (§2)**
+
+- A third small change beyond the two display guards: editing a queued pinned message on the phone keeps the records a pin names as its copy and close-ups. Without it the agent was told no marked copy could be made.
+
+**Build and verification (§8, §9)**
+
+- Slices 3 and 4 ran one after the other, because the build host was short of memory.
+- The repository has no CI. The whole-repo check ran locally through `pnpm ship`; the full suites were not run as a whole, and the feature's 22 test files were run one at a time.
+- The "no slower to open" check compared pins on with pins off inside this build, not this branch with `main`.
+- The remote try used a throttled non-localhost address on the build host, because HTTPS shares from a dev instance failed there. The desktop app and a popped-out chat window were not tried.
