@@ -9,6 +9,12 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
+import {
+  imagePinCloseUpsImageId,
+  imagePinCommentFields,
+  imagePinCopyImageId,
+  imagePinTargetKey,
+} from "@t3tools/shared/imagePins.loom"; // loom: image-pin block
 import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references"; // loom:
 import { describe, expect, it } from "vite-plus/test";
 
@@ -460,6 +466,73 @@ describe("mdx-anchor review comments", () => {
       id: expect.any(String),
       ...textComment,
     });
+  });
+});
+
+// loom: a pin on an image is the third review-comment variant.
+describe("image-pin review comments", () => {
+  const target = {
+    _tag: "media-file" as const,
+    threadId: ThreadId.make("thread-1"),
+    path: "renders/render-front.png",
+  };
+  const pinComment = (number: number, closeUp?: true) => ({
+    kind: "image-pin" as const,
+    id: `image-pin-${number}`,
+    text: `Note ${number}`,
+    ...imagePinCommentFields({
+      target,
+      imageName: "render-front.png",
+      number,
+      x: 0.25,
+      y: 0.5,
+      ...(closeUp ? { closeUp } : {}),
+    }),
+  });
+  const image = (id: string, name: string) => ({
+    attachment: {
+      type: "image" as const,
+      id,
+      name,
+      mimeType: "image/jpeg",
+      sizeBytes: 1,
+      previewUrl: "",
+    },
+    attachmentId: `uploaded-${id}`,
+  });
+
+  it("names the copies sent with it, the close-ups only for a pin that has a tile", () => {
+    const key = imagePinTargetKey(target);
+    const comments = [pinComment(1, true), pinComment(2)];
+    const context = decodeMessageContext(
+      buildMessageContext({
+        terminalContexts: [],
+        reviewComments: comments,
+        previewAnnotations: [],
+        attachments: [
+          image(imagePinCopyImageId(key, "a1"), "render-front (pins).jpg"),
+          image(imagePinCloseUpsImageId(key, "a1"), "render-front (pin close-ups).jpg"),
+        ],
+      }),
+    );
+    const projected = projectComposerContextForProvider({
+      text: comments
+        .map((comment) => formatInlineContextReference(reviewCommentContextReference(comment)))
+        .join(" "),
+      records: context.records,
+    });
+    expect(projected).toContain("[Image pin: render-front.png pin 1; ref=");
+    expect(projected.match(/^marked copy: render-front \(pins\)\.jpg /gm)).toHaveLength(2);
+    expect(projected.match(/^close-up: .*/gm)).toEqual([
+      "close-up: render-front (pin close-ups).jpg (attached). The tile labelled 1 shows the original at full size, centred on the spot.",
+    ]);
+
+    // Back in a draft the pins are as they were: a copy's id stays with the message it was sent in.
+    expect(
+      context.records
+        .slice(0, 2)
+        .map((record) => reviewCommentFromRecord(decodeReviewCommentRecord(record))),
+    ).toEqual(comments);
   });
 });
 

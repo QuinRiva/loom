@@ -20,6 +20,7 @@ import { cn } from "~/lib/utils";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";
 import { isPressMove } from "~/lib/pressPointer";
+import { ImagePinRing, type ImagePinRingSpot } from "~/loom/imagePins/ImagePinRing"; // loom:
 
 const MAX_ZOOM = 8;
 
@@ -52,6 +53,19 @@ function subscribeViewerSize(view: Window, onChange: () => void) {
 /** The shown image's natural size, for an overlay drawn in its pixel space. */
 export const ZoomableImageNaturalSize = createContext({ width: 0, height: 0 });
 
+// loom: pins on images. A click drops one, and zoom moves to double-click.
+export interface ZoomableImagePins {
+  onPress: (press: {
+    clientX: number;
+    clientY: number;
+    image: HTMLImageElement;
+    zoomed: boolean;
+  }) => void;
+  /** The press before this one was the first half of a double-click. */
+  onDoublePress: () => void;
+  layer: (size: { width: number; height: number }) => ReactNode;
+}
+
 export interface ZoomableImageHandle {
   pan: (key: string) => boolean;
 }
@@ -62,6 +76,8 @@ export function ZoomableImage({
   mimeType,
   onError,
   overlay,
+  pins, // loom:
+  pinRing, // loom:
   ref,
 }: {
   src: string;
@@ -70,6 +86,8 @@ export function ZoomableImage({
   onError: () => void;
   /** Covers the image at its fitted size; zoom and pan are off while it is shown. */
   overlay?: ReactNode;
+  pins?: ZoomableImagePins | undefined; // loom:
+  pinRing?: ImagePinRingSpot | undefined; // loom:
   ref?: Ref<ZoomableImageHandle>;
 }) {
   const gt = useGT();
@@ -98,6 +116,7 @@ export function ZoomableImage({
     top: number;
   } | null>(null);
   const suppressClickRef = useRef(false);
+  const pressRef = useRef({ x: 0, y: 0 }); // loom: a drag at fit is not tracked, but must not pin
   const [dragging, setDragging] = useState(false);
   // In short windows, move the image down to make room for the toolbar without shrinking it as much.
   const toolbarSpace = overlay && viewerSize.width < 768 ? 128 : 0;
@@ -195,18 +214,40 @@ export function ZoomableImage({
         ref={attachViewport}
         role="region"
         aria-label={gt`${{ name }}, zoomable image`}
-        aria-description={gt`Click to zoom in or return to fit. Pinch or Ctrl+scroll to zoom, scroll or drag to pan. Use Enter to toggle zoom, plus or minus to zoom, and 0 to fit.`}
+        aria-description={
+          pins // loom:
+            ? gt`Click to pin a comment on a spot. Double-click to zoom in or return to fit. Pinch or Ctrl+scroll to zoom, scroll or drag to pan. Use Enter to toggle zoom, plus or minus to zoom, and 0 to fit.`
+            : gt`Click to zoom in or return to fit. Pinch or Ctrl+scroll to zoom, scroll or drag to pan. Use Enter to toggle zoom, plus or minus to zoom, and 0 to fit.`
+        }
         tabIndex={0}
-        className="max-w-[var(--media-width)] overflow-auto overscroll-contain rounded-lg bg-background shadow-2xl ring-1 ring-border/70 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className={cn(
+          "max-w-[var(--media-width)] overflow-auto overscroll-contain rounded-lg bg-background shadow-2xl ring-1 ring-border/70 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          (pins || pinRing) && "relative", // loom: the pin layer scrolls with the image
+        )}
         style={{
           width: width || undefined,
           height: height || undefined,
           maxHeight,
-          cursor: zoom > 1 ? (dragging ? "grabbing" : "grab") : "zoom-in",
+          cursor: dragging ? "grabbing" : pins ? "crosshair" : zoom > 1 ? "grab" : "zoom-in", // loom: crosshair
         }}
         onClick={(event) => {
           // Pointer capture emits a click after dragging; preserve zoom.
           if (suppressClickRef.current || event.detail > 1) return;
+          // loom: a click pins instead
+          if (pins) {
+            const image = event.currentTarget.querySelector("img");
+            const { clientX, clientY } = event;
+            const { x, y } = pressRef.current;
+            if (image && Math.hypot(clientX - x, clientY - y) <= 4)
+              pins.onPress({ clientX, clientY, image, zoomed: zoom > 1 });
+            return;
+          }
+          changeZoom(zoom > 1 ? 1 : 2, { x: event.clientX, y: event.clientY });
+        }}
+        // loom: with pins on, a double-click zooms
+        onDoubleClick={(event) => {
+          if (!pins) return;
+          pins.onDoublePress();
           changeZoom(zoom > 1 ? 1 : 2, { x: event.clientX, y: event.clientY });
         }}
         onKeyDown={(event) => {
@@ -228,6 +269,7 @@ export function ZoomableImage({
         onPointerDown={(event) => {
           if (dragRef.current) return;
           suppressClickRef.current = false;
+          pressRef.current = { x: event.clientX, y: event.clientY }; // loom:
           if (event.pointerType !== "mouse" || event.button !== 0 || zoom <= 1) return;
           const viewport = event.currentTarget;
           const bounds = viewport.getBoundingClientRect();
@@ -290,6 +332,12 @@ export function ZoomableImage({
           }}
           onError={onError}
         />
+        {/* loom: the pin markers */}
+        {naturalSize.width ? pins?.layer({ width, height }) : null}
+        {/* loom: the pin a sent chip opened */}
+        {naturalSize.width && pinRing ? (
+          <ImagePinRing spot={pinRing} natural={naturalSize} size={{ width, height }} />
+        ) : null}
       </div>
       <span className="sr-only" aria-live="polite">
         {gt`${{ percent: Math.round(zoom * 100) }}% zoom`}

@@ -20,7 +20,7 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render, stubGlobal } from "../../../test/render";
-import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { composerTargetKey, DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { rememberCopiedComposerAttachments } from "../../lib/copiedComposerAttachments";
 import {
@@ -31,6 +31,10 @@ import {
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentThreadDetails } from "../../state/threads";
 import { toastManager } from "../ui/toast";
+// loom: pins on images
+import { imagePinCommentFields } from "@t3tools/shared/imagePins.loom";
+import { reviewCommentContextRecord } from "../../lib/composerContextRecords";
+import { composerContextRecordsFromDraft } from "../composerContextPresentation";
 import { pendingDraftWork } from "./pendingDraftWork";
 import { useComposerContextImport } from "./useComposerContextImport";
 
@@ -548,3 +552,62 @@ it.each([
     ]);
   },
 );
+
+// loom: pins on images
+it("skips a pasted pin the draft still has, and numbers another past the ones on its image", async () => {
+  const thread = scopeThreadRef(EnvironmentId.make("pin-paste"), ThreadId.make("pin-paste"));
+  const store = useComposerDraftStore.getState();
+  using _draft = { [Symbol.dispose]: () => store.clearComposerContent(thread) };
+  const pin = (id: string) => ({
+    kind: "image-pin" as const,
+    id,
+    text: id,
+    ...imagePinCommentFields({
+      target: { _tag: "url", url: "https://example.com/front.png" },
+      imageName: "front.png",
+      number: 1,
+      x: 0.5,
+      y: 0.5,
+    }),
+  });
+  const held = pin("image-pin-held");
+  store.addReviewComment(thread, held);
+  let importer!: Importer;
+  await using _screen = await render(
+    <Harness
+      input={{
+        environmentId: thread.environmentId,
+        linkedEnvironments: new Map(),
+        activeThread: undefined,
+        activeThreadId: null,
+        composerDraftTarget: thread,
+        attachmentDraftTarget: thread,
+        attachmentTargetKey: composerTargetKey(thread),
+        questionAttachmentTarget: null,
+        pendingUserInputs: [],
+        composerContextRecords: composerContextRecordsFromDraft({
+          terminalContexts: [],
+          reviewComments: [held],
+        }),
+        composerImages: [],
+        pendingThreadImportsRef: { current: new Map() },
+        addComposerFilesToDraft: (files) => store.addFiles(thread, files),
+      }}
+      ready={(value) => {
+        importer = value;
+      }}
+    />,
+  );
+  const sent = (id: string) => {
+    const record = reviewCommentContextRecord(pin(id));
+    const copy = ComposerContextId.make("image_pin-copy");
+    return { ...record, imagePin: { ...record.imagePin!, markedImageContextId: copy } };
+  };
+  await act(() => {
+    importer.importContextRecords([sent(held.id), sent("image-pin-other")], thread.environmentId);
+  });
+  expect(store.getComposerDraft(thread)?.reviewComments).toMatchObject([
+    { id: "image-pin-held", number: 1 },
+    { id: "image-pin-other", number: 2, rangeLabel: "pin 2" },
+  ]);
+});

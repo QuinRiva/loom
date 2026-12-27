@@ -1,3 +1,5 @@
+import { RegistryContext } from "@effect/atom-react"; // loom:
+import { scopeThreadRef } from "@t3tools/client-runtime/environment"; // loom:
 import { type AssistantCitation, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import {
   serializeAssistantCitation,
@@ -5,6 +7,7 @@ import {
 } from "@t3tools/shared/assistantCitations";
 import { createRef, useState, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser"; // loom:
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -17,6 +20,11 @@ import {
 } from "../ComposerPromptEditorTiptap";
 import { ComposerContextActionsContext } from "../composerContextActions";
 import { chooseAudioDestination } from "../../speech/voiceConsent";
+// loom: a pin's pop-up in the full-screen view uses this editor
+import { useComposerDraftStore } from "../../composerDraftStore";
+import { agentImage, commentBox, imageRegion } from "../../loom/imagePins/imagePins.fixtures";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { ExpandedImageDialogHost, openExpandedImagePreview } from "./ExpandedImageDialog";
 import { HiddenThreadContext } from "./backgroundThread";
 import { GlobalVoiceInputIndicator } from "./GlobalVoiceInputIndicator";
 
@@ -418,6 +426,44 @@ describe("citation comment voice persistence across thread switches", () => {
       ),
     );
     expect(storedPrompts["thread-b"]).toBe("Thread B draft");
+  });
+
+  // loom: a pin's pop-up in the full-screen view uses this editor
+  it("keeps a pin's dictated note once and steps the gallery when Next is pressed mid-recording", async () => {
+    chooseAudioDestination({ environmentId: "environment", kind: "server" } as never);
+    const threadKey = "environment:pinned";
+    const draftTarget = scopeThreadRef(EnvironmentId.make("environment"), ThreadId.make("pinned"));
+    const store = useComposerDraftStore.getState();
+    using _draft = { [Symbol.dispose]: () => store.clearComposerContent(draftTarget) };
+    await using _screen = await render(
+      <RegistryContext value={appAtomRegistry}>
+        <ExpandedImageDialogHost
+          threadKey={threadKey}
+          pinHost={{
+            draftTarget,
+            environmentId: draftTarget.environmentId,
+            projectId: undefined,
+            composerRef: { current: null },
+            canSend: true,
+          }}
+        />
+      </RegistryContext>,
+    );
+    await act(() =>
+      openExpandedImagePreview(threadKey, {
+        images: [agentImage("front.png"), agentImage("side.png")],
+        index: 0,
+      }),
+    );
+    await userEvent.click(imageRegion("front.png"), { position: { x: 100, y: 120 } });
+    await expect.element(commentBox()).toHaveFocus();
+    mocks.transcript = null;
+    await startDictation();
+    await userEvent.click(page.getByRole("button", { name: "Next media" }));
+    await expect.element(imageRegion("side.png")).toBeVisible();
+    expect(store.getComposerDraft(draftTarget)?.reviewComments).toMatchObject([
+      { kind: "image-pin", imageName: "front.png", text: "dictated comment" },
+    ]);
   });
 
   it("saves typed text and keeps transcribing when a KeepAlive thread hides, while Cancel and Escape discard dictation", async () => {

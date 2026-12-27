@@ -170,6 +170,11 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
+// loom: pins on images
+import {
+  stageImagePinCopies,
+  withoutImagePinCopies,
+} from "../../loom/imagePins/stageImagePinCopies";
 import type { Dispatch } from "react";
 import type { ComposerThreadTarget } from "../../composerDraftStore";
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -635,6 +640,15 @@ export function useComposerSend(input: ComposerSendInput) {
         }),
       );
       return;
+    }
+    // loom: pins on images; clears copies an earlier send left and stages this one's
+    if (!answeringQuestion) {
+      void stageImagePinCopies({
+        draftTarget: composerDraftTarget,
+        environmentId,
+        direct: directAnnotation !== undefined,
+      });
+      if (sendCtx) sendCtx = { ...sendCtx, images: withoutImagePinCopies(sendCtx.images) };
     }
     const heldForImages = directAnnotation ? null : holdComposerSend(composerDraftTarget);
     if (heldForImages) {
@@ -1927,7 +1941,8 @@ export function useComposerSend(input: ComposerSendInput) {
         }
         const failedFiles = new Map<string, File>();
         const standaloneReferences: string[] = [];
-        for (const attachment of composerAttachmentsSnapshot) {
+        // loom: a pin's copies are drawn again by the send that follows the paste
+        for (const attachment of withoutImagePinCopies(composerAttachmentsSnapshot)) {
           const record = copyableAttachmentContextRecord(
             attachment,
             readAttachmentUpload(attachment.id),

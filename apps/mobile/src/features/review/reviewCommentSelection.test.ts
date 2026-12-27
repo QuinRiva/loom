@@ -102,6 +102,23 @@ describe("review comment serialization", () => {
     ).toEqual([]);
   });
 
+  // loom: a pin on an image rides on a review comment and belongs to no diff.
+  it("leaves out a pin on an image", () => {
+    const { text, records } = reviewCommentComposerDraft(makeTarget(), "Too thick");
+    const pinned = records.map((record) => ({
+      ...record,
+      imagePin: {
+        target: { _tag: "url" as const, url: "https://acme.test/a.png" },
+        imageName: "a.png",
+        number: 1,
+        x: 0.5,
+        y: 0.5,
+      },
+    }));
+    expect(parseReviewInlineComments(text, { version: 1, records })).toHaveLength(1);
+    expect(parseReviewInlineComments(text, { version: 1, records: pinned })).toEqual([]);
+  });
+
   it("splits chat text into review comment segments", () => {
     const serialized = `Before\n${formatReviewCommentContext(makeTarget(), "Please keep this configurable.")}\nAfter`;
     const segments = parseReviewCommentMessageSegments(serialized);

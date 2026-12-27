@@ -343,6 +343,7 @@ export function parseReviewInlineComments(
       "payload" in record ||
       record.sectionId.startsWith("pull-request:") ||
       record.mdxAnchor !== undefined || // loom: a document answer belongs to no diff
+      record.imagePin !== undefined || // loom: nor does a pin on an image
       !referencedIds.has(record.contextId)
     ) {
       continue;

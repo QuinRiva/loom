@@ -23,6 +23,7 @@ import type { MediaActionSource } from "../media/MediaActions";
 import { resolveProtocolRelativeMediaUrl } from "../media/mediaContent";
 import { isHeicImageFile } from "../../lib/imageCompression";
 import type { EditedImage, ImageAnnotationTarget } from "./ImageAnnotationOverlay";
+import type { ImagePinRingSpot } from "../../loom/imagePins/ImagePinRing"; // loom:
 
 export interface ExpandedImageItem {
   src: string | null;
@@ -39,6 +40,10 @@ export interface ExpandedImageItem {
   originalUrl?: string;
   srcFragment?: string;
   actionsSource?: MediaActionSource;
+  /** loom: the user's own attachment, which pins name by id; `draft` while it is unsent. Absent on a marked-up copy. */
+  attachment?: { id: string; draft: boolean };
+  /** loom: the pin to ring on a sent message's marked-up copy, which takes no new pins. */
+  pinRing?: ImagePinRingSpot;
 }
 
 export interface ExpandedImagePreview {
@@ -201,6 +206,8 @@ export function buildExpandedImagePreview(
             name: image.name,
             mimeType,
             source: "source" in image ? image.source : undefined,
+            draft: "file" in image, // loom:
+            pinCopy: "pinCopy" in image && image.pinCopy, // loom:
             file:
               "file" in image &&
               image.file instanceof File &&
@@ -223,6 +230,7 @@ export function buildExpandedImagePreview(
       src: image.src,
       name: image.name,
       mimeType: image.mimeType,
+      ...(image.pinCopy ? {} : { attachment: { id: image.id, draft: image.draft } }), // loom:
       ...(onSaveImageEdit && image.file
         ? {
             edit: {

@@ -22,6 +22,7 @@ import {
 import type { ComposerHandleRef } from "../../composerHandleContext";
 import { releaseDraftAttachments } from "../../lib/attachmentUploadQueue";
 import type { buildMessageContext } from "../../lib/composerContextRecords";
+import { withoutImagePinCopyRecords } from "../../loom/imagePins/sentImagePinCopies"; // loom:
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { threadEnvironment } from "../../state/threads";
 import { draftSendGroup } from "../../lib/draftThreadGroup";
@@ -174,7 +175,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
               target.selection.model,
               sendSnapshot.messageText,
               // Context IDs survive draft restoration and attachment re-uploads.
-              context?.records.map((record) => record.contextId) ?? [],
+              // loom: except the marked-up copies of pinned images, which every send makes anew.
+              withoutImagePinCopyRecords(context?.records ?? []).map((record) => record.contextId),
             ]),
             model: target.selection.model,
             uncertainSubmissions: uncertainSubmissionsRef.current,

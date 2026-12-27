@@ -485,10 +485,8 @@ describe("review comment context parsing", () => {
       { ...typedPrSelection, id: typedPrSelectionRecord.contextId },
       roundTrippedPrSelection,
     ]) {
-      // loom: only the mdx-anchor variant lacks a diff, and none here is one
-      expect(userAuthored.kind !== "mdx-anchor" && isUserAuthoredReviewComment(userAuthored)).toBe(
-        true,
-      );
+      // loom: only the line variant and its record carry a diff, and each here is one
+      expect("diff" in userAuthored && isUserAuthoredReviewComment(userAuthored)).toBe(true);
     }
 
     for (const generated of [
@@ -506,8 +504,8 @@ describe("review comment context parsing", () => {
       reviewCommentContextRecord(guideStop),
       { ...guideStop, id: reviewCommentContextRecord(guideStop).contextId },
     ]) {
-      // loom: only the mdx-anchor variant lacks a diff, and none here is one
-      expect(generated.kind !== "mdx-anchor" && isUserAuthoredReviewComment(generated)).toBe(false);
+      // loom: only the line variant and its record carry a diff, and each here is one
+      expect("diff" in generated && isUserAuthoredReviewComment(generated)).toBe(false);
     }
   });
 

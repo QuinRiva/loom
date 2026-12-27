@@ -79,6 +79,12 @@ Mobile keeps local copies of draft attachments so you can preview them and queue
 
 Quoted text and comments count toward the message length limit and are preserved across copy/paste and [stashed prompts](#prompt-stash).
 
+## Pin comments on an image
+
+On web and desktop, open an image in the chat and click the spot you want to talk about. Type a comment and choose **Save** to keep pinning, or **Send** to send it straight away. Double-click, pinch or `Ctrl`+scroll to zoom.
+
+Saved pins wait in the composer as numbered chips. Click a chip to go back to its spot and change the comment; delete the chip to remove the pin. When you send, the agent gets a copy of each image with your numbered pins drawn on it. Your original image is not changed.
+
 ## Recall a sent prompt
 
 On web and desktop, press `ArrowUp` in an empty composer to recall earlier prompts in the thread. Older prompts load as you reach them. Press `ArrowDown` to move forward. Recall restores prompt text along with thread and machine mentions. Editing a recalled prompt turns it into a normal draft.

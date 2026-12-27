@@ -44,6 +44,7 @@ export interface ThreadTerminalGroup {
 
 export interface ChatImageAttachment extends ContractChatImageAttachment {
   readonly previewUrl?: string;
+  readonly pinCopy?: boolean; // loom: a sent message's marked-up copy, which takes no new pins
 }
 
 export interface ChatFileAttachment extends ContractChatFileAttachment {

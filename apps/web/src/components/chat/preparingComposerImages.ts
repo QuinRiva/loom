@@ -180,6 +180,11 @@ export function useComposerSendHeld(targetKey: string): boolean {
   return useHeldSendStore((state) => state.targetKeys[targetKey] === true);
 }
 
+// loom: a pin's marked-up copy joins only while its send still waits.
+export function isComposerSendHeld(targetKey: string): boolean {
+  return heldSends.has(targetKey);
+}
+
 export function cancelHeldComposerSend(targetKey: string): void {
   heldSends.get(targetKey)?.({ status: "cancelled" });
 }

@@ -1,0 +1,113 @@
+---
+reader:
+  who: Carl, who asked for this and approves its intent before anything is built
+  knows: his own request, the full-screen image view and the cite pop-up on text; nothing of the code
+  after_first_screen: he can correct any line or say "go"
+kicker: "Intent brief · approved by Carl 27 Dec 2026 · shipped on his word 28 Dec 2026"
+status: done
+plan: plans/image-pin-comments/plan.mdx
+---
+
+# Comment on spots in an image without leaving the image
+
+**Goal.** "I have to click, open it, think about what I want to respond, close
+it, then write, then reopen it: rinse and repeat." Mark a spot on an image in
+the full-screen view and type the note right there, in the same pop-up that
+citing text uses. Then carry on to the next spot. The notes wait in the
+composer as numbered chips, so the image never has to close while you review
+it.
+
+**You'll know it works when.**
+
+- You open a render full-screen and mark a spot. The cite pop-up appears
+  beside it: optional comment, Cancel, Save, Send. Save leaves a numbered pin
+  on the image and a matching chip in the composer.
+- You mark five spots on one image, step to the next image with the arrows,
+  mark two more and close. The composer holds seven chips, each naming its
+  image and its number.
+- Send in the pop-up sends that one note straight away, as it does for cited
+  text.
+- Clicking a chip, in the composer or later in the sent message, reopens the
+  image at that pin. Removing a chip removes its pin, and a saved pin's note
+  can be edited from the pin.
+- You zoom in on a detail and mark it there; the pin stays on that detail
+  when you zoom back out.
+- The agent's reply shows it knew which image and which spot each note
+  meant: asked "what is under pin 3?", it names the right thing.
+- On a remote connection, saving a pin shows it at once. Nothing is copied
+  or uploaded until you send.
+- **Must not:** change the original image file; break zoom and pan, or the
+  draw-on-image markup for your own attachments; make opening an image you
+  never comment on any slower.
+
+**Approaches in play.**
+
+- Pins in the full-screen view, each with the cite pop-up. Wins if marking
+  and typing in one place removes the open-close-write loop on its own.
+  _Your pick._
+- Dropped: opening images beside the chat by default, and docking the
+  composer into the full-screen view. With the comment box on the pin,
+  neither is needed.
+
+**Decided.** "I like option 3, but could the number pins work similar to the
+cite function on text? That way we wouldn't need to do one or two."
+
+A click on the full-screen image zooms in today. Asked how a spot is marked,
+Carl chose: "A click drops a pin; zoom moves to double-click, scroll, pinch
+and the keys".
+
+Asked whether the phone is in the first cut, Carl chose: "No: web and desktop
+first, phone as a follow-up".
+
+On 28 Dec 2026 Carl was told what was built and what had not been tried.
+He was also told the four Assumed lines below that read his words: scroll,
+Send in the pop-up, sent chips and pin numbering. He answered: "Ship it".
+He had not tried it himself.
+
+_Assumed:_ it works on every image the full-screen view opens: the agent's
+images, images in tool output and ones you attached. Redirect if wrong.
+
+_Assumed:_ the agent receives a copy of the image with the numbered pins
+drawn on it, plus your notes by number. A trial on busy renders settled the
+pin as a teardrop whose tip touches the spot: it was read correctly 269
+times in 280. A disc centred on the spot scored 172 in 210, and positions in
+words with no pin drawn 40 in 70. A pin you place while zoomed in, or right
+beside another, also sends a close-up of that spot. There the copy alone
+scored 15 of 23 and a close-up 21. Redirect if wrong.
+
+_Assumed:_ scrolling zooms with Ctrl held or by pinching, as it does today,
+and a plain scroll still pans a zoomed image. A plain scroll that zoomed
+would take panning away from trackpads. Redirect if a plain scroll should
+zoom.
+
+_Assumed:_ where pins are off (the surfaces under Not doing), a click still
+zooms as it does today, because nothing replaces it there. Redirect if
+wrong.
+
+_Assumed:_ pins are part of the unsent draft, so they survive closing the
+image and reloading the page, as the rest of the draft does. Once sent they
+belong to that message; the image does not keep a permanent comment layer.
+
+_Assumed:_ Send in the pop-up sends everything waiting in the composer, not
+only that note, because that is what Send does for cited text. Redirect if
+it should send the one note alone.
+
+_Assumed:_ a chip in a sent message opens the marked-up copy the agent saw.
+That copy takes no new pins. Redirect if wrong.
+
+_Assumed:_ removing a pin leaves a gap in the numbers, so a number you
+already typed still points at the same spot. Redirect if wrong.
+
+**Not doing.** The mobile app, in this cut. Pins on video. Pins on images
+shown in the right-hand file panel or inside plan documents. Dragged boxes around an area, unless pins
+prove too imprecise in use.
+
+**Still unknown.** Nothing is left open.
+
+- How long Send takes with a large render was tried on 28 Dec 2026. The
+  message appears about 0.3 seconds after Send. The marked copy that is
+  uploaded is about 450 KB, even for a 10 MB 4K render.
+- The one slow case is Send straight after reloading the page. The original
+  is downloaded again first, which took 5.6 seconds for 10 MB at 2 MB/s.
+- The browser was on the same machine as the server, with the link slowed
+  artificially. The sizes carry to a real remote link; the times are a floor.

@@ -65,6 +65,7 @@ import {
 import { preloadChunk, trackRequiredChunkLoad } from "../../lib/chunkReloadGuard";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { useOpenDocumentLink } from "../../loom/openDocumentLink"; // loom: document links
+import { SentImagePinChip } from "../../loom/imagePins/ImagePinChips"; // loom: pins on images
 import { userMessageFileLabel } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -545,6 +546,17 @@ const userMessageContextPresentationRegistry = createContextPresentationRegistry
       render: (record, context) => {
         if (record.kind !== "review-comment") {
           return <UnavailableUserMessageContextChip {...context} />;
+        }
+        // loom: a pin opens the marked-up copy sent with it
+        if (record.imagePin) {
+          return (
+            <SentImagePinChip
+              record={record}
+              pin={record.imagePin}
+              copy={context.annotationImage}
+              copyMarkdown={context.copyMarkdown}
+            />
+          );
         }
         const isPullRequest = isPullRequestSummaryContext(record);
         const isFileQuote = !isPullRequest && isFileQuoteReviewComment(record);

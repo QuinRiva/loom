@@ -414,6 +414,10 @@
       "types": "./src/composerContextReferences.ts",
       "import": "./src/composerContextReferences.ts"
     },
+    "./imagePins.loom": {
+      "types": "./src/imagePins.loom.ts",
+      "import": "./src/imagePins.loom.ts"
+    },
     "./planCommentAnchor.loom": {
       "types": "./src/planCommentAnchor.loom.ts",
       "import": "./src/planCommentAnchor.loom.ts"

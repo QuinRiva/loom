@@ -36,6 +36,7 @@ import {
   type ScopedThreadRef,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { imagePinCommentFields } from "@t3tools/shared/imagePins.loom"; // loom: image pins
 import { createModelSelection } from "@t3tools/shared/model";
 
 const CODEX_INSTANCE = ProviderInstanceId.make("codex");
@@ -2079,6 +2080,35 @@ describe("composerDraftStore inline context references", () => {
     );
     store.removeReviewComment(threadRef, "rc-1");
     expect(draftFor(threadId, TEST_ENVIRONMENT_ID)?.prompt).toBe("```ts\nconst x = 1;\n```");
+  });
+
+  // loom: a pin on an image is held in the draft as a review comment.
+  it("keeps an image pin and its chip through a reload", () => {
+    const pin = {
+      kind: "image-pin" as const,
+      id: "image-pin-7f3a",
+      text: "",
+      ...imagePinCommentFields({
+        target: { _tag: "message-image", imageId: "img-1" },
+        imageName: "shot.png",
+        number: 1,
+        x: 0.25,
+        y: 0.5,
+        closeUp: true,
+      }),
+    };
+    useComposerDraftStore.getState().addReviewComment(threadRef, pin);
+    const { merge } = useComposerDraftStore.persist.getOptions();
+    const persisted: unknown = JSON.parse(
+      JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+    );
+    resetComposerDraftStore();
+    useComposerDraftStore.setState(merge!(persisted, useComposerDraftStore.getState()));
+    const draft = draftFor(threadId, TEST_ENVIRONMENT_ID);
+    expect(draft?.reviewComments).toEqual([pin]);
+    expect(draft?.prompt).toBe(
+      "[shot.png pin 1](t3-context://v1/review-comment/review-comment_image-pin-7f3a) ",
+    );
   });
 });
 

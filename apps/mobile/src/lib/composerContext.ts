@@ -230,6 +230,12 @@ export function referencedComposerContext(text: string, context?: OrchestrationM
     ) {
       ids.add(record.screenshotContextId);
     }
+    // loom: a pin names the marked-up copy and close-ups sent with it
+    if (ids.has(record.contextId) && record.kind === "review-comment" && "imagePin" in record) {
+      const { markedImageContextId, closeUpsImageContextId } = record.imagePin ?? {};
+      if (markedImageContextId) ids.add(markedImageContextId);
+      if (closeUpsImageContextId) ids.add(closeUpsImageContextId);
+    }
   }
   const records = context.records.filter((record) => ids.has(record.contextId));
   if (records.length === 0) return undefined;

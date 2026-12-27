@@ -16,6 +16,7 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 
 import { expandAssistantCitationsForProvider } from "./assistantCitations.ts";
+import { imagePinEntryLines } from "./imagePinEntry.loom.ts"; // loom: a pin on an image
 // loom: MDX-plan annotations anchor to a passage, and their anchor detail is
 // part of the payload the agent needs.
 import { DOCUMENT_COMMENTS_NOTE, planCommentAnchorDetails } from "./planCommentAnchor.loom.ts";
@@ -421,7 +422,10 @@ function formatElementDetails(element: ElementContextDetails): string[] {
   return lines;
 }
 
-function formatComposerContextProviderPayload(record: KnownComposerContextRecord): string {
+function formatComposerContextProviderPayload(
+  record: KnownComposerContextRecord,
+  recordsById: ReadonlyMap<string, ComposerContextRecord | undefined>, // loom: a pin names its copy
+): string {
   switch (record.kind) {
     case "image":
     case "file":
@@ -461,6 +465,12 @@ function formatComposerContextProviderPayload(record: KnownComposerContextRecord
       return lines.join("\n");
     }
     case "review-comment": {
+      // loom: a pin on an image has no file range or diff; its evidence is the marked-up copy.
+      if (record.imagePin) {
+        const lines = imagePinEntryLines(record.imagePin, recordsById);
+        if (record.text.trim()) lines.push("comment:", indent(record.text.trim()));
+        return lines.join("\n");
+      }
       // loom: the MDX-plan variant has no line range or diff; its evidence is the
       // quoted passage plus the resolvable anchor.
       const mdx = record.mdxAnchor;
@@ -527,14 +537,22 @@ function formatEnvelopeEntry(
   kind: ComposerContextKind,
   contextId: ComposerContextId,
   record: ComposerContextRecord | undefined,
+  recordsById: ReadonlyMap<string, ComposerContextRecord | undefined>, // loom: a pin names its copy
 ): string {
   const open = `<${CONTEXT_ENTRY_TAG} kind="${escapeAttribute(kind)}" id="${escapeAttribute(contextId)}"`;
   if (!record) return `${open} unavailable="true"/>`;
   const body =
     "payload" in record
       ? JSON.stringify(record.payload)
-      : formatComposerContextProviderPayload(record);
+      : formatComposerContextProviderPayload(record, recordsById); // loom: recordsById
   return `${open}>\n${escapeComposerContextPayloadText(body)}\n</${CONTEXT_ENTRY_TAG}>`;
+}
+
+// loom: a pin travels as a review comment, and the agent reads it as its own kind.
+function providerContextKind(
+  record: ComposerContextRecord | undefined,
+): ComposerContextKind | undefined {
+  return record && "imagePin" in record && record.imagePin ? "image-pin" : record?.kind;
 }
 
 export function projectComposerContextForProvider(input: {
@@ -571,7 +589,7 @@ export function projectComposerContextForProvider(input: {
           occurrence.label || record.threadId,
         );
       return formatComposerContextProviderMarker(
-        record?.kind ?? occurrence.kind,
+        providerContextKind(record) ?? occurrence.kind, // loom: image-pin
         occurrence.label,
         occurrence.contextId,
       );
@@ -592,9 +610,10 @@ export function projectComposerContextForProvider(input: {
       record.mdxAnchor !== undefined &&
       record.text.trim() !== "";
     const entry = formatEnvelopeEntry(
-      record?.kind ?? occurrence.kind,
+      providerContextKind(record) ?? occurrence.kind, // loom: image-pin
       occurrence.contextId,
       record,
+      recordsById, // loom: a pin names its copy
     );
     entries.push(entry);
   }

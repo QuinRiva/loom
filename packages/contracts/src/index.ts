@@ -2,6 +2,7 @@ export * from "./baseSchemas.ts";
 export * from "./canonicalDigest.ts";
 export * from "./assistantCitations.ts";
 export * from "./composerContext.ts";
+export * from "./composerContext.loom.ts"; // loom: MDX-plan and image-pin review payloads
 export * from "./composerContextClipboard.ts";
 export * from "./background.ts";
 export * from "./acpRegistry.ts";

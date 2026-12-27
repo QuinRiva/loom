@@ -67,6 +67,7 @@ import { ModelMentionChip } from "./ModelMentionChip";
 import { TimelineRowTimestamp } from "./TimelineRowParts";
 import { FoldedMessageHeader, useScheduledTaskTitle } from "./TimelineUserMessageRow";
 import { buildExpandedImagePreview, type ExpandedImagePreview } from "./ExpandedImagePreview";
+import { imagePinCopyAttachmentIds } from "../../loom/imagePins/sentImagePinCopies"; // loom:
 
 export interface EditQueuedRunRequest {
   readonly runId: RunId;
@@ -164,6 +165,8 @@ export function QueuedRunsControl({
   const optimisticQueued = props.optimisticMessages.filter(
     (message) => message.inputIntent === "queued_turn" && !acknowledgedMessageIds.has(message.id),
   );
+  // loom: the marked-up copies of pinned images
+  const pinCopies = imagePinCopyAttachmentIds(queued.flatMap((run) => run.context?.records ?? []));
   const items = [
     ...queued.map(({ run, text, attachments, context, message }, serverIndex) => ({
       key: run.id,
@@ -183,6 +186,7 @@ export function QueuedRunsControl({
           ...attachment,
           type: "image",
           ...(previewUrl ? { previewUrl } : {}),
+          pinCopy: pinCopies.has(attachment.id), // loom: takes no new pins
         };
       }),
       pending: false,

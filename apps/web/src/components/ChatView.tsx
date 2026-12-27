@@ -3868,6 +3868,17 @@ export default function ChatView(props: ChatViewProps) {
     supportsAttachmentUploads &&
     !isProviderSubagent &&
     activeThreadRef !== null;
+  // loom: pins on images. A queued message being edited keeps its own pins, so its draft takes none.
+  const imagePinHost =
+    canAttachPreviewFile && !queuedRunEdit.isEditing
+      ? {
+          draftTarget: composerDraftTarget,
+          environmentId,
+          projectId: activeProject?.id,
+          composerRef,
+          canSend: pendingUserInputs.length === 0,
+        }
+      : undefined;
   const onAttachPreviewFile = useStableCallback(async (readFile: () => Promise<File>) => {
     const composer = composerRef.current;
     if (!canAttachPreviewFile || !composer?.acceptsNewAttachments) return;
@@ -5125,6 +5136,7 @@ export default function ChatView(props: ChatViewProps) {
       <ExpandedImageDialogHost
         threadKey={routeThreadKey}
         onAttachFile={canAttachPreviewFile ? onAttachPreviewFile : undefined}
+        pinHost={imagePinHost} // loom:
       />
     </div>
   );
