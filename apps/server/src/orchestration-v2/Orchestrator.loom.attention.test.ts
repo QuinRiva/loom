@@ -453,30 +453,49 @@ it.layer(LoomOrchestratorTestLayer)("Loom attention holds", (it) => {
   );
 
   it.effect(
-    "a human stop raises needs_guidance on run.interrupt; a server: stop and upstream's thread.stop do not",
+    "a person's stop raises needs_guidance on run.interrupt and thread.stop; an agent's, a cascade's and one with nothing to stop do not",
     () =>
       Effect.gen(function* () {
-        // The web Stop button: run.interrupt with holdQueue on the running run.
-        const stopped = yield* child("stop-interrupt");
-        yield* seedRunningRun({ threadId: stopped, live: true });
+        // A stop that names its run (an older client).
+        const interrupted = yield* child("stop-interrupt");
+        yield* seedRunningRun({ threadId: interrupted, live: true });
         yield* dispatch({
           type: "run.interrupt",
           commandId: CommandId.make("stop-interrupt"),
-          threadId: stopped,
-          runId: seededRunIds(stopped).runId,
+          threadId: interrupted,
+          runId: seededRunIds(interrupted).runId,
           holdQueue: true,
         });
+        assert.deepEqual(yield* attentionOf(interrupted), ["needs_guidance"]);
+
+        const stop = (threadId: ThreadId, options: { readonly stopDelegatedTasks?: false } = {}) =>
+          dispatch({
+            type: "thread.stop",
+            commandId: CommandId.make(`stop:${threadId}`),
+            threadId,
+            ...options,
+          });
+        // The web and mobile Stop.
+        const stopped = yield* child("stop-thread");
+        yield* seedRunningRun({ threadId: stopped, live: true });
+        yield* stop(stopped);
         assert.deepEqual(yield* attentionOf(stopped), ["needs_guidance"]);
 
-        // upstream's thread.stop (the delegated-task cascade and MCP cancel_task; the web
-        // Stop is still run.interrupt) is not a human stop and raises nothing (DL-304).
+        // The MCP stops and the delegated-task cascade walk the tree themselves.
+        const walked = yield* child("stop-thread-walked");
+        yield* seedRunningRun({ threadId: walked, live: true });
+        const { storedEvents } = yield* stop(walked, { stopDelegatedTasks: false });
+        assert.isNotEmpty(storedEvents);
+        assert.deepEqual(yield* attentionOf(walked), []);
+
+        // Nothing to stop: a thread that never ran, and one whose turn has ended.
+        const unstarted = yield* child("stop-thread-unstarted");
+        assert.deepEqual((yield* stop(unstarted)).storedEvents, []);
+        assert.deepEqual(yield* attentionOf(unstarted), []);
         const idle = yield* child("stop-thread-idle");
-        const accepted = yield* dispatch({
-          type: "thread.stop",
-          commandId: CommandId.make("stop-thread-idle"),
-          threadId: idle,
-        });
-        assert.deepEqual(accepted.storedEvents, []);
+        yield* seedRunningRun({ threadId: idle, live: true });
+        yield* completeSeededRun({ threadId: idle });
+        yield* stop(idle);
         assert.deepEqual(yield* attentionOf(idle), []);
       }),
   );
