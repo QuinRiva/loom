@@ -91,6 +91,8 @@ export interface PiRpcSpawnOptions {
   readonly args: ReadonlyArray<string>;
   readonly cwd: string | undefined;
   readonly env: NodeJS.ProcessEnv;
+  /** loom: the shims' directory, first on PATH, ahead of the worktree's own binaries. */
+  readonly loomPathPrepend?: string | undefined;
   /** loom: claims a record before the events queue (true keeps it out), for replies the pump awaits. */
   readonly loomRouteRecord?: (record: PiRpcRecord) => Effect.Effect<boolean>;
   /** Puts the running Pi in its agent scope, where the platform can only do that after spawn. */
@@ -237,7 +239,7 @@ export const makePiRpcConnection = Effect.fnUntraced(function* (options: PiRpcSp
         env:
           options.cwd === undefined
             ? options.env
-            : withLocalNodeModulesBin(options.env, options.cwd, platform),
+            : withLocalNodeModulesBin(options.env, options.cwd, platform, options.loomPathPrepend),
         extendEnv: false,
         shell: spawnCommand.shell,
         detached: platform !== "win32",

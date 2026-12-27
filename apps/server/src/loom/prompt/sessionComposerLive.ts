@@ -42,9 +42,10 @@ import { LOOM_QUERY_FORK_ENV } from "../query/queryPosture.ts";
 import { ServerSettingsService } from "../../serverSettings.ts";
 import { RETRO_REVIEWER_OVERLAY_PROMPT, RETRO_REVIEWER_TOOLS } from "../handoff/retroDraft.ts";
 import { RETRO_REVIEWER_ROLE } from "../handoff/retroRole.ts";
-import { loomPaths } from "../loomPaths.ts";
+import { loomPaths, loomShimDir } from "../loomPaths.ts";
 import { joinedCheckoutOf } from "../orchestration/dispatcher/isolatedLaunch.ts";
 import { agentGitEnv, materializeGitShim } from "../workstream/agentGitIdentity.ts";
+import { materializeCheckoutTools } from "../workstream/checkoutTools.ts";
 import * as LoomStore from "../projection/LoomStore.ts";
 import {
   type LaunchIdentityRecord,
@@ -161,9 +162,9 @@ export const makeLoomSessionComposer = Effect.gen(function* () {
   const extensionPath = yield* LoomExtensionPath;
   const identityDir = loomPaths(config).workstreamLaunchIdentityDir;
   const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
-  const gitShimDir = yield* materializeGitShim(
-    (yield* Path.Path).join(config.providerStatusCacheDir, "loom-bin"),
-  );
+  const shimDir = loomShimDir(config);
+  yield* materializeGitShim(shimDir);
+  yield* materializeCheckoutTools(shimDir);
 
   /** Whose checkout the thread works in, when not its parent's; read only for an isolated row, a gate or a fork. */
   const checkoutOf = Effect.fn("sessionComposerLive.checkoutOf")(function* (
@@ -352,7 +353,7 @@ export const makeLoomSessionComposer = Effect.gen(function* () {
             PI_CACHE_WARMING_IDLE_MAX_MS: String(LOOM_CACHE_HORIZON_MS.long),
           }),
         },
-        pathPrepend: gitShimDir,
+        pathPrepend: shimDir,
         idleTimeoutMs: retention === "long" ? LONG_ROOT_IDLE_TIMEOUT_MS : SHORT_IDLE_TIMEOUT_MS,
       } satisfies LoomOpenSessionFields;
     },

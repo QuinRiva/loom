@@ -718,11 +718,13 @@ function readEnvPath(env: NodeJS.ProcessEnv): string | undefined {
  * Prepends `<cwd>/node_modules/.bin` to PATH so a worktree child resolves its own workspace
  * binaries (e.g. `vp`), not the server checkout's. Prepend-wins: drops only an inherited copy of
  * the local bin, keeps every other entry verbatim, and returns a fresh env; the input is never mutated.
+ * `shimDir` goes ahead of it: this entry stays put when the shell changes directory, its shims do not.
  */
 export function withLocalNodeModulesBin(
   env: NodeJS.ProcessEnv,
   cwd: string,
   platform: NodeJS.Platform,
+  shimDir?: string,
 ): NodeJS.ProcessEnv {
   const localBin = (platform === "win32" ? NodePath.win32 : NodePath.posix).join(
     cwd,
@@ -737,17 +739,20 @@ export function withLocalNodeModulesBin(
       : "PATH";
   // Inherited entries stay verbatim: an empty one means the child's cwd, which a merge would drop.
   const delimiter = pathDelimiterForPlatform(platform);
-  const localKey = normalizePathEntryForComparison(localBin, platform);
+  const leading = shimDir === undefined ? [localBin] : [shimDir, localBin];
+  const leadingKeys = leading.map((entry) => normalizePathEntryForComparison(entry, platform));
   const inherited = (env[pathKey] ?? readEnvPath(env) ?? "")
     .split(delimiter)
     .filter(
       (entry) =>
-        normalizePathEntryForComparison(
-          sanitizePathEntry(trimPathEntry(entry, platform), platform),
-          platform,
-        ) !== localKey,
+        !leadingKeys.includes(
+          normalizePathEntryForComparison(
+            sanitizePathEntry(trimPathEntry(entry, platform), platform),
+            platform,
+          ),
+        ),
     );
-  const merged = [localBin, ...(inherited.length === 1 && inherited[0] === "" ? [] : inherited)];
+  const merged = [...leading, ...(inherited.length === 1 && inherited[0] === "" ? [] : inherited)];
   return { ...env, [pathKey]: merged.join(delimiter) };
 }
 
