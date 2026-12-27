@@ -11,15 +11,8 @@ import {
   parseGoalTaskMarkdown,
   resolveGoalTaskRewrite,
 } from "../../apps/server/src/loom/goals/goalTaskMarkdown.ts";
-import {
-  renderGoalTaskEcho,
-  renderGoalTaskRewriteRefusal,
-  renderTasks,
-} from "../../apps/server/src/loom/goals/goalTaskRender.ts";
-import {
-  buildGoalTaskTree,
-  flattenGoalTasks,
-} from "../../apps/server/src/loom/goals/goalTaskTree.ts";
+import { renderGoalTaskRewriteRefusal } from "../../apps/server/src/loom/goals/goalTaskRender.ts";
+import { flattenGoalTasks } from "../../apps/server/src/loom/goals/goalTaskTree.ts";
 import { buildHeldHandbackMessage } from "../../apps/server/src/loom/orchestration/dispatcher/wakes.ts";
 import { LOOM_QUERY_FORK_ENV } from "../../apps/server/src/loom/query/queryPosture.ts";
 import { repeatsReport } from "../../apps/server/src/loom/workstream/report.ts";
@@ -79,69 +72,30 @@ export const linkedNotifyResult = (target: string, machine: string): string =>
     machine,
   });
 
-/** A goal's task tree when its owner rewrites it. */
-export interface GoalTreeWorld {
-  /** The live tree as stored, what others wrote since the owner's read included. */
-  readonly tasks: ReadonlyArray<LoomGoalTask>;
-  /** When the owner last read the tree. */
-  readonly readAt: IsoDateTime;
-  /** When it rewrites. */
-  readonly at: IsoDateTime;
-}
-
 /**
- * The owner's `goal_tasks_rewrite` as `goalTasksRewrite` answers it, and the tree a
- * `goal_task_list` returns afterwards.
+ * What `goalTasksRewrite` answers the owner's rewrite with when `tasks`, the tree as stored, holds
+ * changes others made after the owner's read at `readAt` that the rewrite would undo.
  */
-export const goalRewrite = (
-  world: GoalTreeWorld,
+export const staleRewriteRefusal = (
+  tasks: ReadonlyArray<LoomGoalTask>,
+  readAt: IsoDateTime,
   markdown: string,
-): { readonly reply: string; readonly tree: string } => {
-  const current = flattenGoalTasks(world.tasks);
+): string => {
+  const current = flattenGoalTasks(tasks);
   const parsed = parseGoalTaskMarkdown(markdown, new Set(current.map((task) => task.id)));
-  if ("error" in parsed) return { reply: parsed.error, tree: renderTasks(world.tasks) };
-  let mintedCount = 0;
-  const { tasks, summary, minted, touched } = resolveGoalTaskRewrite({
+  if ("error" in parsed) throw new Error(parsed.error);
+  let minted = 0;
+  const { tasks: next } = resolveGoalTaskRewrite({
     lines: parsed.lines,
     current,
     mintTaskId: () =>
-      GoalTaskId.make(`7c1e0000-0000-4000-8000-${String(++mintedCount).padStart(12, "0")}`),
+      GoalTaskId.make(`7c1e0000-0000-4000-8000-${String(++minted).padStart(12, "0")}`),
   });
-  const conflicts = goalTaskRewriteConflicts({
-    next: tasks,
-    current,
-    deleted: [],
-    readAt: world.readAt,
+  return renderGoalTaskRewriteRefusal({
+    conflicts: goalTaskRewriteConflicts({ next, current, deleted: [], readAt }),
+    next,
+    tasks,
+    anchor: null,
+    readAt,
   });
-  if (conflicts.length > 0)
-    return {
-      reply: renderGoalTaskRewriteRefusal({
-        conflicts,
-        next: tasks,
-        tasks: world.tasks,
-        anchor: null,
-        readAt: world.readAt,
-      }),
-      tree: renderTasks(world.tasks),
-    };
-  const stored = new Map<string, (typeof current)[number]>(current.map((task) => [task.id, task]));
-  const written = buildGoalTaskTree(
-    tasks.map((task) => ({
-      ...task,
-      goalId: current[0]!.goalId,
-      createdAt: stored.get(task.id)?.createdAt ?? world.at,
-      updatedAt: touched.has(task.id) ? world.at : stored.get(task.id)!.updatedAt,
-    })),
-  );
-  return {
-    reply: renderGoalTaskEcho({
-      summary,
-      tasks: written,
-      deleted: [],
-      anchorTaskId: null,
-      readAt: world.readAt,
-      write: { kind: "rewrite", minted, touched },
-    }),
-    tree: renderTasks(written),
-  };
 };

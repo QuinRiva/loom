@@ -421,10 +421,16 @@ it.layer(HandlerTestLayer)("goal task tools", (it) => {
           assert.lengthOf(yield* published, 0);
           assert.deepEqual(yield* storedTree(goalId), ["[ ] One", "[ ] Two", "[ ] From the panel"]);
 
-          // A child ticks its task; the rewrite still has it open, under a new parent.
+          // A child ticks its task; the rewrite still has it open, under a new parent. A consult
+          // fork of the owner lists the tree as the owner meanwhile, which is not the owner's read.
           yield* TestClock.adjust("1 second");
           yield* callAs(child, "goal_task_update", { taskId: two, done: true });
           yield* published;
+          yield* TestClock.adjust("1 second");
+          assert.include(
+            (yield* callAs(root, "goal_task_list", {}, true)).text,
+            `- [x] Two (${two})`,
+          );
           const unticking = yield* callAs(root, "goal_tasks_rewrite", {
             markdown: `- [ ] One (${one})\n  - [ ] Two (${two})\n- [ ] From the panel (${panel})`,
           });

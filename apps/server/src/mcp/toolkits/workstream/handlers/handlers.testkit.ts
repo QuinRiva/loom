@@ -85,11 +85,12 @@ export const makeHandlerTestLayer = <E, R, LE = never, LR = never>(
 
 export const HandlerTestLayer = makeHandlerTestLayer(DefaultServiceStubs);
 
-/** One tool call as `threadId`: the rendered text and whether it failed. */
+/** One tool call as `threadId`, or as a consult fork of it: the rendered text and whether it failed. */
 export const callAs = Effect.fn("loom.testkit.callAs")(function* (
   threadId: ThreadId,
   name: LoomMcpToolName,
   payload: unknown,
+  consultFork = false,
 ) {
   const handlers = yield* makeLoomToolHandlers;
   const result = yield* callLoomTool(
@@ -105,7 +106,9 @@ export const callAs = Effect.fn("loom.testkit.callAs")(function* (
         providerSessionId: `session-${threadId}`,
         providerInstanceId: ProviderInstanceId.make("codex"),
       },
-      client: undefined,
+      client: consultFork
+        ? { sessionId: "consult", label: `consult fork of ${threadId}`, access: "read-only" }
+        : undefined,
       capabilities: new Set(["workstream"] as const),
       issuedAt: 1,
     }),

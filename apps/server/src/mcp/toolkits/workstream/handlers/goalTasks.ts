@@ -39,7 +39,7 @@ import {
   resolveThreadAnchor,
 } from "../../../../loom/goals/goalTaskTree.ts";
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";
-import type { WorkstreamCaller } from "../authorisation.ts";
+import { isReadOnlyCaller, type WorkstreamCaller } from "../authorisation.ts";
 import type { LoomToolInput } from "../defs.ts";
 import { agentToolName as t } from "../families.ts";
 import { createdUuid } from "../idempotency.ts";
@@ -96,9 +96,11 @@ export const goalTaskList = Effect.fn("LoomToolkit.goalTaskList")(function* (
 ) {
   const at = DateTime.formatIso(yield* DateTime.now);
   const { goal, row } = yield* requireActiveGoal(caller.threadId);
-  yield* asToolError(
-    Effect.flatMap(LoomStore.LoomStoreV2, (store) => store.goalTreeReads.mark(row.threadId, at)),
-  );
+  // A consult fork calls as its target thread, which sees nothing of what the fork reads.
+  if (!isReadOnlyCaller(caller.scope))
+    yield* asToolError(
+      Effect.flatMap(LoomStore.LoomStoreV2, (store) => store.goalTreeReads.mark(row.threadId, at)),
+    );
   const anchor = input.scope === "tree" ? null : resolveThreadAnchor(goal.tasks, row.anchorTaskId);
   return anchor === null
     ? renderTasks(goal.tasks)

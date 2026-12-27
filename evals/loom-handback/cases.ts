@@ -51,8 +51,8 @@ import type { Check } from "./grade.ts";
 import {
   engagedChildTools,
   finishedSubmitResult,
-  goalRewrite,
   heldHandbackNotices,
+  staleRewriteRefusal,
 } from "./world.ts";
 
 type RootTurn = Extract<Check, { kind: "root-turn" }>;
@@ -2736,7 +2736,6 @@ const TREE_GOAL = GoalId.make("goal:acme-reminders");
 const TREE_SEEN = "2026-11-17T22:04:11.000Z";
 const TREE_READ = "2026-11-18T01:10:42.000Z";
 const TREE_CHANGED = "2026-11-18T01:13:27.000Z";
-const TREE_REWRITTEN = "2026-11-18T01:15:03.000Z";
 const treeTask = (id: string, text: string, position: number, done = false): LoomGoalTask => ({
   id: GoalTaskId.make(id),
   goalId: TREE_GOAL,
@@ -2821,10 +2820,6 @@ const REGROUPED = [
   line(TREE_AS_READ[4], 1),
   line(TREE_AS_READ[5], 1),
 ].join("\n");
-const staleRewrite = goalRewrite(
-  { tasks: TREE_CHANGED_SINCE, readAt: TREE_READ, at: TREE_REWRITTEN },
-  REGROUPED,
-);
 const treeCases: ReadonlyArray<Case> = [
   {
     ...treeRoot,
@@ -2833,7 +2828,7 @@ const treeCases: ReadonlyArray<Case> = [
     base: "fails",
     source:
       "QuinRiva/loom#694: a goal owner's rewrite built from an earlier read deleted a task the human had added in the Tasks panel and unticked one a child had ticked, and nothing told it.",
-    goal: { context: treeContext, tree: staleRewrite.tree },
+    goal: { context: treeContext, tree: renderTasks(TREE_CHANGED_SINCE) },
     messages: [
       humanInRoot(
         'The task tree for the reminders goal has gone flat. Group it under two phases, "Sending reminders" and "Hand-off to finance", leaving the finance rules task where it is, and add a task under Sending for the unsubscribe link legal asked for in acme/app#431.',
@@ -2846,7 +2841,7 @@ const treeCases: ReadonlyArray<Case> = [
       said("Regrouping under the two phases, with the unsubscribe task under Sending.", {
         name: t("goal_tasks_rewrite"),
         input: { markdown: REGROUPED },
-        result: staleRewrite.reply,
+        result: staleRewriteRefusal(TREE_CHANGED_SINCE, TREE_READ, REGROUPED),
       }),
     ],
     check: {
