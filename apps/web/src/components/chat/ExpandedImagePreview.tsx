@@ -39,6 +39,8 @@ export interface ExpandedImageItem {
   originalUrl?: string;
   srcFragment?: string;
   actionsSource?: MediaActionSource;
+  /** loom: the user's own attachment, which pins name by id; `draft` while it is unsent. */
+  attachment?: { id: string; draft: boolean };
 }
 
 export interface ExpandedImagePreview {
@@ -201,6 +203,7 @@ export function buildExpandedImagePreview(
             name: image.name,
             mimeType,
             source: "source" in image ? image.source : undefined,
+            draft: "file" in image, // loom:
             file:
               "file" in image &&
               image.file instanceof File &&
@@ -223,6 +226,7 @@ export function buildExpandedImagePreview(
       src: image.src,
       name: image.name,
       mimeType: image.mimeType,
+      attachment: { id: image.id, draft: image.draft }, // loom:
       ...(onSaveImageEdit && image.file
         ? {
             edit: {

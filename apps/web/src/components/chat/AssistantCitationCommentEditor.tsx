@@ -45,6 +45,7 @@ export type AssistantCitationSpeechTarget = {
 
 export function AssistantCitationCommentEditor({
   citation,
+  labels, // loom:
   inputRef,
   speechTarget,
   onSubmit,
@@ -54,7 +55,9 @@ export function AssistantCitationCommentEditor({
   onVoiceSetupOpenChange,
   editorRef,
 }: {
-  citation: AssistantCitation;
+  // loom: only the fields read here, so a pin on an image can use the editor
+  citation: Pick<AssistantCitation, "environmentId" | "comment"> & Partial<AssistantCitation>;
+  labels?: { comment: string; description: string }; // loom:
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   speechTarget?: AssistantCitationSpeechTarget | undefined;
   onSubmit: (comment: string) => boolean;
@@ -176,8 +179,11 @@ export function AssistantCitationCommentEditor({
         <textarea
           ref={textareaRef}
           readOnly={speech.freezesEditor}
-          aria-label={gt`Comment on selected text`}
-          aria-description={gt`Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.`}
+          aria-label={labels?.comment ?? gt`Comment on selected text`} // loom: labels
+          aria-description={
+            labels?.description ?? // loom:
+            gt`Enter to save the citation comment; Command/Ctrl+Enter to save and send; Shift+Enter for a new line.`
+          }
           aria-invalid={commentTooLong || undefined}
           placeholder={gt`Add an optional comment...`}
           rows={2}

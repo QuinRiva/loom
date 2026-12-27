@@ -1,0 +1,68 @@
+import { EnvironmentId, ThreadId, TurnItemId, type AssetResource } from "@t3tools/contracts";
+import { expect, it } from "vite-plus/test";
+
+import { imagePinTarget } from "./imagePinTarget";
+
+const threadId = ThreadId.make("thread:agent");
+const item = (resource: AssetResource) => ({
+  src: "https://host/api/assets/token/front.png",
+  name: "front.png",
+  actionsSource: {
+    kind: "image" as const,
+    name: "front.png",
+    src: null,
+    asset: { environmentId: EnvironmentId.make("environment:agent"), resource },
+  },
+});
+
+it("keeps only the identity of an asset, so the same image gives the same target", () => {
+  expect(
+    imagePinTarget(
+      item({
+        _tag: "media-file",
+        threadId,
+        path: "/a.png",
+        hostOnly: true,
+        disposition: "attachment",
+      }),
+    ),
+  ).toEqual({ _tag: "media-file", threadId, path: "/a.png", hostOnly: true });
+  expect(
+    imagePinTarget(item({ _tag: "attachment", attachmentId: "a", fileName: "a.png" })),
+  ).toEqual({ _tag: "attachment", attachmentId: "a" });
+  const output = {
+    _tag: "tool-output-image" as const,
+    threadId,
+    itemId: TurnItemId.make("item:1"),
+    index: 2,
+  };
+  expect(imagePinTarget(item(output))).toEqual(output);
+});
+
+it("names your own attachment by id, except while its message is still being sent", () => {
+  const own = (src: string, draft: boolean) =>
+    imagePinTarget({ src, name: "shot.png", attachment: { id: "shot", draft } });
+  expect(own("blob:local", true)).toEqual({ _tag: "message-image", imageId: "shot" });
+  expect(own("https://host/api/assets/token/shot.png", false)).toEqual({
+    _tag: "attachment",
+    attachmentId: "shot",
+  });
+  expect(own("blob:local", false)).toBeNull();
+});
+
+it("names a web image by URL and gives an image with no lasting identity no target", () => {
+  const web = (originalUrl: string) => ({ src: originalUrl, name: "image", originalUrl });
+  expect(imagePinTarget(web("https://example.com/a.png"))).toEqual({
+    _tag: "url",
+    url: "https://example.com/a.png",
+  });
+  expect(imagePinTarget(web(`https://example.com/${"a".repeat(2_048)}`))).toBeNull();
+  expect(imagePinTarget({ src: "data:image/png;base64,AAAA", name: "image" })).toBeNull();
+  expect(imagePinTarget({ ...web("https://example.com/a.mp4"), type: "video" })).toBeNull();
+  expect(
+    imagePinTarget({
+      ...item({ _tag: "draft-workspace-file", cwd: "/repo", path: "/a.png" }),
+      originalUrl: "https://example.com/a.png",
+    }),
+  ).toBeNull();
+});

@@ -1,0 +1,46 @@
+import type { AssetResource, LoomImagePinTarget } from "@t3tools/contracts";
+
+import type { ExpandedImageItem } from "../../components/chat/ExpandedImagePreview";
+
+const URL_MAX_CHARS = 2_048;
+
+// Field by field: the target's key covers every field, and a resource can carry others.
+function assetPinTarget(resource: AssetResource): LoomImagePinTarget | null {
+  switch (resource._tag) {
+    case "attachment":
+      return { _tag: "attachment", attachmentId: resource.attachmentId };
+    case "media-file":
+      return {
+        _tag: "media-file",
+        threadId: resource.threadId,
+        path: resource.path,
+        ...(resource.hostOnly ? { hostOnly: true } : {}),
+      };
+    case "workspace-file":
+      return { _tag: "workspace-file", threadId: resource.threadId, path: resource.path };
+    case "tool-output-image":
+      return {
+        _tag: "tool-output-image",
+        threadId: resource.threadId,
+        itemId: resource.itemId,
+        index: resource.index,
+      };
+    default:
+      return null;
+  }
+}
+
+/** Which image a pin on `item` is on, or null for one with no lasting identity. */
+export function imagePinTarget(item: ExpandedImageItem): LoomImagePinTarget | null {
+  if (item.type === "video" || item.src === null) return null;
+  if (item.attachment) {
+    if (item.attachment.draft) return { _tag: "message-image", imageId: item.attachment.id };
+    // A message still being sent shows its local copy, whose id the server replaces.
+    if (item.src.startsWith("blob:")) return null;
+    return { _tag: "attachment", attachmentId: item.attachment.id };
+  }
+  const resource = item.actionsSource?.asset?.resource;
+  if (resource) return assetPinTarget(resource);
+  const url = item.originalUrl?.trim();
+  return url && url.length <= URL_MAX_CHARS && /^https?:/i.test(url) ? { _tag: "url", url } : null;
+}

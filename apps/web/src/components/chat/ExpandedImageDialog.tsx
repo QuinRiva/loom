@@ -42,11 +42,14 @@ import { registerChatOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import type { ImagePinHost } from "~/loom/imagePins/imagePinHost"; // loom:
+import { useExpandedImagePins } from "~/loom/imagePins/useExpandedImagePins"; // loom:
 
 interface ExpandedImageDialogProps {
   preview: ExpandedImagePreview;
   onClose: () => void;
   onAttachFile?: AttachPreviewFile | undefined;
+  pinHost?: ImagePinHost | undefined; // loom:
 }
 
 function AttachPreviewFileButton(props: {
@@ -132,6 +135,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   preview,
   onClose,
   onAttachFile,
+  pinHost, // loom:
 }: ExpandedImageDialogProps) {
   const gt = useGT();
   const [imageOffset, setImageOffset] = useState(0);
@@ -155,6 +159,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   // this, focus stays on the removed dialog, and the composer that owned the opener
   // reads that as a blur and rests. Preserve mouse focus when Escape closes it.
   const close = () => {
+    if (!pins.settle(close)) return; // loom:
     flushSync(onClose);
     const { target, focusVisible } = returnFocus;
     if (target?.isConnected) target.focus({ preventScroll: true, focusVisible });
@@ -186,6 +191,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             : {}),
         }
       : previewItem;
+  const pins = useExpandedImagePins(pinHost, item); // loom:
   const source: MediaActionSource = item?.actionsSource ?? {
     kind: item?.type === "video" ? "video" : "image",
     name: item?.name ?? gt`Media`,
@@ -215,6 +221,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   };
 
   const navigateImage = (direction: -1 | 1) => {
+    if (!pins.settle(() => navigateImage(direction))) return; // loom:
     if (editing) {
       if (editStatus.dirty) return;
       exitEdit();
@@ -270,6 +277,12 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           eventDetails.cancel();
           return;
         }
+        // loom: an open pin pop-up settles first; a press outside it already has.
+        if (pins.popupOpen) {
+          eventDetails.cancel();
+          if (eventDetails.reason === "escape-key") pins.escapePopup();
+          return;
+        }
         // While drawing, Escape cancels the drawing and nothing else closes the preview.
         if (editing) {
           eventDetails.cancel();
@@ -290,7 +303,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus.target}
         onPointerDown={(event) => {
-          emptyAreaPressRef.current = event.target === event.currentTarget;
+          // loom: a press that settles a pin pop-up does not also close the view
+          emptyAreaPressRef.current = event.target === event.currentTarget && !pins.popupOpen;
         }}
         // A press released on the image still clicks the popup, their common ancestor.
         onPointerUp={(event) => {
@@ -389,7 +403,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                       ref={editButtonRef}
                       aria-label={gt`Draw on image`}
                       disabled={showingAccessibilityDetails || imageUnavailable}
-                      onClick={() => setEditing(true)}
+                      onClick={() => {
+                        // loom: drawing hides the pins, so an open note settles first
+                        if (pins.settle(() => setEditing(true))) setEditing(true);
+                      }}
                       size="icon"
                       variant="media-action"
                     />
@@ -440,6 +457,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                   setEditing(false);
                   setEditStatus({ dirty: false, saving: false });
                 }}
+                pins={editTarget ? undefined : pins.zoomable} // loom:
                 overlay={
                   editTarget ? (
                     <ImageAnnotationOverlay
@@ -470,6 +488,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             <ChevronRightIcon className="size-5" />
           </Button>
         )}
+        {pins.popup /* loom: */}
       </DialogPopup>
     </Dialog>
   );
@@ -520,9 +539,11 @@ registerChatOverlay((shown) => {
 export function ExpandedImageDialogHost({
   threadKey,
   onAttachFile,
+  pinHost, // loom:
 }: {
   readonly threadKey: string;
   readonly onAttachFile?: AttachPreviewFile | undefined;
+  readonly pinHost?: ImagePinHost | undefined; // loom:
 }) {
   const state = useAtomValue(expandedImagePreviewAtom);
   if (state?.threadKey !== threadKey) return null;
@@ -533,6 +554,7 @@ export function ExpandedImageDialogHost({
       preview={preview}
       onClose={closeExpandedImagePreview}
       onAttachFile={fromTimeline ? onAttachFile : undefined}
+      pinHost={pinHost} // loom:
     />
   );
 }
