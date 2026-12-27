@@ -113,6 +113,7 @@ import {
 import { ControlBubbleAttribution } from "../../loom/ControlDigestCard"; // loom: 3d-3
 import type { ControlBubble } from "@t3tools/client-runtime/state/loom/controlBubble"; // loom: 3d-3
 import { imagePinCopy } from "../../loom/imagePins/openImagePin"; // loom: pins on images
+import { markImagePinCopies } from "../../loom/imagePins/sentImagePinCopies"; // loom:
 import { RowFigure } from "../../loom/context-viz/timeline/RowFigure"; // loom: context-viz
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -681,7 +682,11 @@ function UserTimelineRow({
   const messageWithPreviews = projectPreviews(row.message, (attachment) =>
     previewUrlsById.get(attachment.id),
   );
-  const userImages = (messageWithPreviews.attachments ?? []).filter(isImageAttachment);
+  // loom: a pin's marked-up copy takes no new pins
+  const userImages = markImagePinCopies(
+    (messageWithPreviews.attachments ?? []).filter(isImageAttachment),
+    row.message.context?.records,
+  );
   const userFiles = (row.message.attachments ?? []).filter(isFileAttachment);
   const userVideos = userFiles.filter(isVideoAttachment);
   const userAudio = userFiles.filter(

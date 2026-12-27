@@ -4,28 +4,14 @@ import {
   toKindScopedComposerContextId,
 } from "@t3tools/shared/composerContextReferences";
 
-import { asKnownContextRecord } from "../../lib/composerContextRecords";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import type { ChatMessage } from "../../types";
 import { numberArrivingPin } from "./imagePinDraft";
+import { imagePinCopyAttachmentIds } from "./sentImagePinCopies";
 
 /** The message without its pins' copies: a revert must not fetch them or put them back. */
 export function withoutSentImagePinCopies(message: ChatMessage): ChatMessage {
-  const records = (message.context?.records ?? []).flatMap(
-    (record) => asKnownContextRecord(record) ?? [],
-  );
-  const copies = new Set(
-    records.flatMap((record) =>
-      record.kind === "review-comment" && record.imagePin
-        ? [record.imagePin.markedImageContextId, record.imagePin.closeUpsImageContextId]
-        : [],
-    ),
-  );
-  const attachmentIds = new Set(
-    records.flatMap((record) =>
-      record.kind === "image" && copies.has(record.contextId) ? [record.attachmentId] : [],
-    ),
-  );
+  const attachmentIds = imagePinCopyAttachmentIds(message.context?.records ?? []);
   if (attachmentIds.size === 0) return message;
   return {
     ...message,

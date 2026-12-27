@@ -60,6 +60,7 @@ import { wordsHast } from "~/markdown/wordsHast";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { collectThreadFindRanges } from "./threadFindHighlights";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
+import { imagePinTarget } from "../../loom/imagePins/imagePinTarget"; // loom:
 import { rememberTimelinePosition } from "./timelineScrollAnchoring";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 // loom: pins on images
@@ -2108,6 +2109,10 @@ describe("MessagesTimeline attachments", () => {
         expect.objectContaining({ src: previewUrl, pinRing: { number: 2, x: 0.25, y: 0.75 } }),
       ],
     });
+    await click(screen.button("Preview front (pins).jpg"));
+    const fromThumbnail = onImageExpand.mock.lastCall![0].images[0]!;
+    expect(fromThumbnail.src).toBe(previewUrl);
+    expect(imagePinTarget(fromThumbnail)).toBeNull();
     await click(screen.button("Image pin, side.png pin 1. Show details"));
     await expect.element(page.getByRole("dialog").getByText("note 1")).toBeVisible();
   });
