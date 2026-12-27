@@ -4,7 +4,7 @@ reader:
   knows: Loom's codebase in general; not pi's tool loop, not the measurement, not the conversation that produced the brief
   after_first_screen: where the rule is built, what the spike decides and by when, that it is one pull request for one coder, and which number in the brief moved
 kicker: "Implementation plan · 27 Dec 2026 · under the approved intent brief · Loom issue #740"
-status: approved
+status: done
 intent: plans/tool-call-ordering/intent.mdx
 ---
 
@@ -350,3 +350,16 @@ The brief, this plan and `measure.py` are untracked in the main checkout today. 
 - **Other code may decide on a tool being a "builtin".** The bridge's permission check is the one found, and step 2 handles it. Spike checks 2, 3, 6, 8 and 9 exist to meet any other before the route is chosen. A second one that needs a hunk outside this plan's list sends the build to the patch route.
 - **`[bg_start, workstream_submit]` in one message** still passes the guard that refuses a submit while a job runs, because the guard looks before any call starts. That is today's behaviour and is not changed here.
 - **Upstream pulls.** Six upstream files gain `// loom:` hunks: the bridge, the adapter, the turn item contract, `session-logic.ts` and the two label files. Each is a few lines and stands down when Loom's part is absent.
+
+## As built
+
+Built on the extension route: all nine spike checks passed, so there is no patch on pi's loop. Where the build departs from the plan:
+
+- **A built-in that another extension has already replaced is left alone.** pi keeps the first extension's registration, so registering Loom's copy would have silently overridden a user's own `bash` or `read`. An extension that replaces a built-in during `session_start`, after Loom's part has run, is still overridden by Loom's copy.
+- **The work entry carries no separate flag.** It already holds the turn item, so the label helper reads the held field there, and `apps/web/src/session-logic.ts` is unchanged.
+- **The label shows only on a row that is in progress**, so a row left behind by a dead server does not claim to be waiting.
+- **`takeStart` is on the session's own object, not the shared one**, since only Loom's extension calls it.
+- **The overlap and Stop tests read no clock**, which lint forbids. The two overlapping commands each wait for the other to begin, and Stop is checked against pi's own durations at under 5 s where the plan says 2 s.
+- **A `bg_wait` after a `bg_start` that never reached the ordering part** (invalid arguments, or refused by Loom's consult guard) returns the plain `No job <id> in this session.` instead of the plan's "started none" text. The `bg_start` error sits beside it.
+- **The translation catalogs gained only this feature's string.** The catalogs on `main` were already out of date, and a full regeneration would have added about 1,775 unrelated lines.
+- **The whole-repo `vp run check` did not run during the build or its review.** The build machine could not hold the type checker in memory beside its other agent sessions. Lint and the type check passed on the changed directories, and the ship gate runs the whole-repo check before the merge.

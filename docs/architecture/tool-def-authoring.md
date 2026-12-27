@@ -45,10 +45,13 @@ The prose and the schema are separate files with separate authors.
   also decides order in a pi thread. When one message holds several calls, a tool
   without the mark waits for the shell commands, file writes and state-changing
   Loom calls written before it; a tool with the mark never waits and is never
-  waited for. So a tool that reads what another tool writes must not carry the
-  mark, or needs a row in the ordering part's table
-  (`apps/server/src/provider/Drivers/Pi/loomExtensionParts/toolOrdering.ts`), as
-  `html_preview` has.
+  waited for. The exceptions are ordered by name, whatever their mark:
+  `preview_*` and `device_*` tools wait for earlier shell commands, file writes
+  and calls to the same browser or device, and `html_preview` and `html_render`
+  wait for earlier shell commands and file writes. So a tool that reads what
+  another tool writes must not carry the mark, or needs a row in the ordering
+  part's table
+  (`apps/server/src/provider/Drivers/Pi/loomExtensionParts/toolOrdering.ts`).
 - **The name.** The server registers each tool without a prefix; upstream's
   bridge adds `mcp__t3-code__` when it registers the tool in pi, so the model
   sees and calls `mcp__t3-code__workstream_submit`. Every tool named _inside_ any text a
