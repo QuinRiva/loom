@@ -1,0 +1,366 @@
+---
+reader:
+  who: the reviewer who holds this plan against the approved intent brief, and the coder who builds from it having read nothing else
+  knows: Loom's codebase in general; not pi's tool loop, not the measurement, not the conversation that produced the brief
+  after_first_screen: where the rule is built, what the spike decides and by when, that it is one pull request for one coder, and which number in the brief moved
+kicker: "Implementation plan · 27 Dec 2026 · under the approved intent brief · Loom issue #740"
+status: done
+intent: plans/tool-call-ordering/intent.mdx
+---
+
+# Build plan: calls wait their turn inside Loom's pi extension, with a patch on pi's loop as the fallback
+
+Build the approved rule as **one new part of Loom's pi extension**. The part records each message's tool calls in the order written. Every tool Loom can reach then waits, at the top of its own run, until the earlier calls it depends on have ended. pi's own `read`, `write`, `edit` and `bash` are registered again through pi's documented override so that they can wait too.
+
+**A spike capped at six hours comes first** and chooses between this and a small patch on pi's loop. Everything else in the plan is the same on both routes. One coder, one pull request, every changed file inside this repository.
+
+<Stats
+  items={[
+    {
+      value: "551 of 590",
+      label: "failed calls prevented",
+      tone: "success",
+      detail: "the rule exactly as built, replayed over the brief's 33 days; 507 by waiting, 44 by the `bg_wait` change",
+    },
+    {
+      value: "9.5 min",
+      label: "waiting added in 33 days",
+      tone: "success",
+      detail: "worst message +17 s. The brief said 7 min and +15 s; section 1 says why it moved",
+    },
+    {
+      value: "6 h",
+      label: "spike cap",
+      tone: "info",
+      detail: "eight scripted checks against the bundled pi and one live thread; anything still red at the cap sends the build to the patch route",
+    },
+    {
+      value: "1 PR",
+      label: "one coder",
+      tone: "neutral",
+      detail: "the `bg_wait` change is separable but small, so it rides along",
+    },
+  ]}
+/>
+
+<Callout tone="decision" title="What it means" focus>
+  **In scope:** the waiting rule, the `bg_wait` change Carl chose, and a truthful "waiting" label in the thread. Also a test that fails at a pi bump when ordering is lost, and the script for the measurement a week after shipping.
+
+  **Not in scope, from the brief:** any change to agent instructions or tool descriptions, bash waiting for bash, other providers, pi run from a terminal.
+
+  **Done means:** every line of section 5 passes, the pull request is merged, and the release has reached the machine whose sessions were measured.
+
+  **One thing is raised with Carl, not settled here.** Under the brief's wording Loom's own tools wait for earlier bash. That sends 31 `notify_thread` calls a month over a minute later than today. It is built as the brief states.
+</Callout>
+
+## 1. The rule, as tables a reviewer can check
+
+A **class** is the one property the rule looks at. A call's class comes from its tool name, never from its arguments, with two exceptions that read one argument each: `notify_thread` (its `threadId`) and `bg_wait` (its `id`).
+
+<Table
+  density="compact"
+  columns={["Class", "Tools", "How a tool lands here"]}
+  rows={[
+    ["**shell**", "`bash`", "by name"],
+    ["**file write**", "`write`, `edit`", "by name"],
+    ["**job start**", "`bg_start`", "by name"],
+    ["**file look**", "`read`, `html_preview`, `html_render`", "by name. The two html tools carry the server's read-only mark, but they open a file an earlier call may be writing"],
+    ["**browser**", "every `preview_*` and `t3_preview_*` tool", "by name prefix, whatever its read-only mark: they drive one tab"],
+    ["**device**", "every `device_*` tool", "by name prefix, for the same reason"],
+    ["**Loom action**", "`workstream_spawn`, `workstream_scaffold`, `workstream_brief`, `workstream_prompt`, `workstream_set_outcome`, `workstream_set_dependencies`, `workstream_stop`, `workstream_submit`, `workstream_request_attention`, `notify_thread`, `goal_task_add`, `goal_task_update`, `goal_tasks_rewrite`, `goal_update`, `goal_handoff`, `goal_continue`, `set_thread_title`, `snooze_thread`, `ask_user_question`, `withdraw_question`, `schedule_task`, `link_pull_request` and the rest", "the default for any `mcp__t3-code__` tool the server does **not** mark read-only"],
+    ["**free**", "`bg_wait`, `tool_search`, `codemode`; `consult_thread`, `thread_search`, `goal_task_list`, `workstream_list`, `list_scheduled_tasks`, `linked_consult_thread`, `linked_thread_search` and the rest", "by name, or any `mcp__t3-code__` tool the server marks read-only (`annotations.readOnlyHint`, which the bridge already receives), or **any tool nobody classified**"]
+  ]}
+/>
+
+The bridge also registers every Loom tool under a second name, `mcp__t3_code__…` with an underscore. A call under that name gets the class of the tool it stands for.
+
+**A tool nobody classified** is a tool from another pi extension, or a pi built-in outside the table. It runs exactly as today: it starts at once and nothing waits for it. A new `mcp__t3-code__` tool is never unclassified, because the read-only mark decides. A new tool registered by Loom's own extension parts fails a unit test until it is given a row (step 7).
+
+pi's `grep`, `find` and `ls` are not active in Loom threads and appear nowhere in the month's sessions. They are left as pi registers them, because registering an inactive tool again could switch it on and change what the model is sent.
+
+<Table
+  density="compact"
+  columns={["A later call of class", "waits for every earlier call in the same message of class"]}
+  rows={[
+    ["shell", "file write"],
+    ["file write", "shell, file write, job start"],
+    ["job start", "shell, file write, job start"],
+    ["file look", "shell, file write, job start"],
+    ["browser", "shell, file write, job start, browser"],
+    ["device", "shell, file write, job start, device"],
+    ["Loom action", "shell, file write, job start, Loom action. A `notify_thread` does not wait for an earlier `notify_thread` whose `threadId` differs"],
+    ["free", "nothing, and nothing waits for it. The one exception is the `bg_wait` of step 4"]
+  ]}
+/>
+
+The brief names bash and file writes as what a later call waits for. This table adds `bg_start` to them. It returns in milliseconds, so the wait is free, and a `read` of a job's log then finds the log created.
+
+For example, in `[bash, read, bash, notify_thread, goal_task_list]` the two bash calls start together, `read` starts when the first bash ends, `notify_thread` starts when both have ended, and `goal_task_list` starts at once.
+
+**Why the brief's 7 minutes is 9.5 here.** The brief's replay let Loom actions start beside an earlier bash; its text says they wait. This plan follows the text. Replayed that way the rule adds 9.5 minutes in the 33 days. It slows 164 messages (1.9%) by over a second and 2 by over ten seconds, and the worst message gains 17 s. The count prevented is unchanged. The brief's figures are corrected in place.
+
+<Callout tone="warning" title="Raised with Carl: Loom actions behind a long bash">
+  Waiting does not only delay a result; it delays the action. In the month, 31 `notify_thread` calls, 2 `workstream_prompt` calls, 6 goal-task calls and 20 `bg_start` calls would have run more than a minute later than they did. The brief already accepts the `bg_start` delay as an Assumed line. No failure in the measured month needed a Loom action to wait for bash. If Carl redirects, the change is one cell of the second table: drop "shell" from the Loom action row.
+</Callout>
+
+## 2. What pi gives the build to work with
+
+Read in pi 1.11.0's loop (`executeToolCallsParallel`, `pi-agent-core/dist/agent-loop.js`), which is byte-identical in 1.12.0:
+
+1. For each call of a message, in the order written, pi emits `tool_execution_start` and runs every extension's `tool_call` handler. **No call's `execute` starts until every call has been through this.** So when any tool begins, an extension has already seen the whole message.
+2. A call's `tool_execution_end` is emitted when the call is finalized. That includes a call a handler refused and a call ended by Stop.
+3. A call made from inside another tool, such as from a `codemode` script, carries `parentToolCallId` on its events.
+4. A tool's `execute(toolCallId, params, signal, onUpdate, ctx)` receives its call id and the abort signal, and each `onUpdate(partial)` becomes a `tool_execution_update` event.
+
+So an extension cannot reorder calls, but a tool can wait at the top of its own `execute`. That wait is the **gate**. Results are still reported in the order written, because pi sorts them after the last call ends.
+
+Loom reaches a tool's `execute` in three places. Its own extension parts register `bg_start`, `bg_wait`, `ask_user_question` and `withdraw_question`. The **bridge**, the extension in `packages/provider-pi/src/server/mcpExtension.ts`, registers every `mcp__t3-code__` tool. pi's built-ins can be registered again under the same name: pi's `docs/extensions.md` documents the override, and `createReadToolDefinition`, `createWriteToolDefinition`, `createEditToolDefinition` and `createBashToolDefinition` are exported for it.
+
+## 3. Step 0: the spike, and its exit
+
+The spike builds a throwaway version of steps 1 to 3 and the skeleton of the contract test of step 6. It then runs eight scripted checks against the bundled pi, and one live thread. A **contract test** here means a test that starts the real bundled `pi` binary in RPC mode with a scripted fake model, as `apps/server/src/provider/Drivers/Pi/PiMcpApps.contract.test.ts` does. Copy that file's harness, and load the bridge beside Loom's extension.
+
+<Table
+  density="compact"
+  columns={["Check", "What must be seen", "If it cannot be made to pass"]}
+  rows={[
+    ["1. Order", "One message `[bash: sleep 0.5 then write NEW to f.txt, read f.txt]` returns NEW, both when f.txt was absent and when it held OLD", "a bug in the prototype: fix it inside the cap"],
+    ["2. The model is sent the same thing", "The system prompt and the tool declarations the fake model receives, order included, are byte-identical with the part loaded and without it", { badge: { label: "patch route", tone: "warning" }, md: "" }],
+    ["3. Built-ins behave the same", "With the part and without it, the results of `read` (a text file, an image over the resize limit), `write`, `edit` and `bash` (60 KB of output, a non-zero exit, a `timeout`, a `shellCommandPrefix` and a `shellPath` in settings) are identical apart from timings and ids", { badge: { label: "patch route", tone: "warning" }, md: "" }],
+    ["4. The end event arrives", "The part receives `tool_execution_end` for a call that completed, a call another extension's `tool_call` handler refused, and a call ended by abort", { badge: { label: "patch route", tone: "warning" }, md: "" }],
+    ["5. Stop", "An RPC `abort` while `read` is held behind `sleep 30` ends both calls within 2 s, and the next prompt runs", "a bug in the prototype"],
+    ["6. Permission prompts are unchanged", "With the bridge loaded and the four built-ins registered again: in approval-required mode a `read` is **not** prompted and a `write` **is**; in auto-accept-edits mode a `write` and an `edit` inside the workspace are **not** prompted and one outside it **is**. Loom's command guards still refuse a guarded `bash`, and the search guard still adds its timeout", { badge: { label: "patch route", tone: "warning" }, md: "" }],
+    ["7. The waiting notice travels", "An `onUpdate` sent from inside the gate arrives on RPC as `tool_execution_update` with the marker of step 5 in `partialResult.details`", "a bug in the prototype"],
+    ["8. Steer", "A steer is sent while `read` is held behind a bash that sleeps 10 s and then writes the file. The steer does not release or cancel the held `read`, which returns the file the bash made. Both tool results come back in the order written. The steer message is delivered once, at the same place relative to those two results and the next assistant message as in a run without the part. Nothing else is compared between the two runs: the part changes when the `read` ends and adds the waiting notice, by design", { badge: { label: "patch route", tone: "warning" }, md: "" }],
+    ["9. One live thread", "In a dev instance, a real pi thread on the cheapest model, in a permission mode other than full access. It makes an image with bash and reads it in one message; edits a workspace file; is stopped once while a call is held; is steered once while a call is held. The rows render as before, no prompt appears that did not before, and Stop and the steer behave as before", { badge: { label: "patch route", tone: "warning" }, md: "" }]
+  ]}
+/>
+
+<Callout tone="decision" title="The exit">
+  **The extension route is built if all nine pass within six hours of work on the spike.** Otherwise the build takes the patch route of section 4.8. That happens when check 2, 3, 4, 6, 8 or 9 cannot pass through pi's public extension API and the hunks this plan names. It also happens when anything is still red at six hours. The coder says which check decided it.
+
+  The spike also settles the brief's two open unknowns. Checks 2, 3, 6, 8 and 9 answer "do re-registered built-ins behave identically", Stop and steer included. Check 7, with step 5, answers "how is a waiting call shown truthfully".
+</Callout>
+
+Check 9 is the brief's "one live thread". It runs before the route is chosen, because drift that only a real Loom thread shows is cheapest to meet there. The spike code is thrown away or kept at the coder's judgement; checks 1 to 8 become the permanent contract test.
+
+## 4. The build
+
+Steps 1 to 7 are the extension route. A **part** is one piece of Loom's pi extension: a string of JavaScript in `apps/server/src/provider/Drivers/Pi/loomExtensionParts/`, assembled by `loomExtension.ts` and run inside pi as `(pi, ctx) => { … }`.
+
+### 4.1 Step 1: the ordering part
+
+New file `apps/server/src/provider/Drivers/Pi/loomExtensionParts/toolOrdering.ts`, exporting `toolOrderingPart`. In `loomExtension.ts` it is listed in `LOOM_EXTENSION_PARTS` before `backgroundJobsPart`. It reuses the part pattern and the `ctx` object the other parts share; what is new is below.
+
+- **The message's calls.** On `turn_start`, start an empty list. On each `tool_call` event without `parentToolCallId`, append the call's id, tool name and input, with a promise that resolves when the call ends. On `tool_execution_end`, resolve that promise.
+- **The rule.** A pure function takes the list and an index and returns the earlier indices that call waits for, from the two tables of section 1. The tables are constants in the part; the read-only marks arrive at run time through `markLookup`.
+- **The gate.** `enter` finds the call in the list, awaits the promises of the calls it waits for, and rejects with the abort reason if the signal fires first. A call id it has never seen resolves at once, which covers nested calls and any session running calls one at a time.
+- **One shared object per pi process**, because the bridge is a separate extension and one pi process can host several sessions:
+
+<Code
+  language="ts"
+  caption="The shared object. It routes by tool-call id to the session that saw the call."
+  code={"// globalThis[Symbol.for(\"loom.toolOrdering\")], created by the first session that loads the part\ninterface LoomToolOrdering {\n  /** Resolves when every earlier call this one waits for has ended. Rejects with the abort reason. */\n  enter(toolCallId: string, signal?: AbortSignal, onUpdate?: (partial: unknown) => void): Promise<void>;\n  /** The bridge reports each t3-code tool the server marks read-only. */\n  markLookup(toolName: string): void;\n  /** For bg_wait: the id of the earlier bg_start call this wait takes, once that call has ended. Sends the same waiting notice as enter. */\n  takeStart(toolCallId: string, signal?: AbortSignal, onUpdate?: (partial: unknown) => void): Promise<string | undefined>;\n  /** True when `name` is a pi built-in this part registered again and `sourcePath` is the path pi reports for that registration. */\n  wrapsBuiltin(name: string, sourcePath: string): boolean;\n}\n"}
+/>
+
+### 4.2 Step 2: pi's built-ins wait too
+
+In the same part, on `session_start`, register `read`, `write`, `edit` and `bash` again. Each is the definition pi's own factory returns for the session's working directory, spread unchanged, with `execute` wrapped to await `enter` first. The factories take the options pi itself passes in `_buildRuntime`. <Sidenote>`dist/core/agent-session.js` in the bundled package.</Sidenote> `read` gets `autoResizeImages` from the `images.autoResize` setting. `bash` gets `commandPrefix` from `shellCommandPrefix` and `shellPath` from `shellPath`. Read them with `pi.getSettings()`.
+
+Spreading the factory's definition keeps the description, the prompt snippet and the prompt guidelines, which pi does not inherit for an override. Spike check 2 proves it.
+
+**A tool registered again is no longer a "builtin" to pi.** pi replaces its source record with the extension's. <Sidenote>`_refreshToolRegistry`, `dist/core/agent-session.js` in the bundled package.</Sidenote> The bridge decides permission prompts on exactly that record, in `isBuiltinTool` in `mcpExtension.ts`. It skips the prompt for `read`, and for workspace `write` and `edit` in auto-accept-edits mode, only when the tool's source is `builtin`. Left alone, every `read` would ask for approval in approval-required mode, and every workspace edit in auto-accept-edits mode.
+
+So the part records, for each built-in it registers again, the source path pi then reports for it in `pi.getAllTools()`, and answers `wrapsBuiltin(name, sourcePath)`. Step 3 makes the bridge accept that answer. A tool that some other extension registers over Loom's has a different path and is prompted, as today. Spike check 6 is the proof, and it stays in the contract test.
+
+### 4.3 Step 3: Loom's own tools wait
+
+- `backgroundJobs.ts`: `bg_start`'s `execute` awaits `ctx.toolOrdering.enter(toolCallId, signal, onUpdate)` first.
+- `loomExtension.ts`: the same line in `ask_user_question` and `withdraw_question`.
+- `packages/provider-pi/src/server/mcpExtension.ts`, three hunks marked `// loom:`. Where the bridge already records a read-only tool, at `readOnlyMcpTools.add(toolName)`, also call `markLookup(toolName)` on the shared object. At the top of each registered tool's `execute`, await `enter(toolCallId, signal, onUpdate)` on the shared object when it exists. In `isBuiltinTool`, also return true when the shared object's `wrapsBuiltin(name, tool.sourceInfo.path)` does. Without Loom's extension the object is absent and the bridge behaves as upstream's.
+
+### 4.4 Step 4: `bg_wait` after `bg_start`
+
+Carl's decision: "Yes: an id that is no job's, after a `bg_start` in the same message, means that job". In `backgroundJobs.ts`, `bg_start` records which job its call started, and `bg_wait` changes only on the path that throws today.
+
+<Table
+  density="compact"
+  columns={["Situation", "What happens", "What the agent sees"]}
+  rows={[
+    ["The `id` is a job of this session, running, finished or lost", "Unchanged. It does not wait for any `bg_start`", "Unchanged"],
+    ["The `id` is no job of this session, and no `bg_start` is written before this call in the same message", "Unchanged", "`No job <id> in this session.`"],
+    [{ tone: "success", md: "The `id` is no job of this session, and at least one `bg_start` is written before it in the same message" }, "It takes the **nearest earlier `bg_start` that no other `bg_wait` in the message has taken**; if all are taken, the nearest earlier one. It waits for that `bg_start` call to end, then behaves as `bg_wait` on the job it started, `timeout_s` and the early return on a steer included", "One new first line, then the usual text: `No job <id> exists. This waited on <real id>, the job the bg_start before this call in the same message started.`"],
+    ["The same, but the taken `bg_start` started no job: it threw, was refused, or was stopped", "It fails", "`No job <id> in this session, and the bg_start before this call in the same message started none.`"]
+  ]}
+/>
+
+"No job's" means exactly: not a key of the session's `jobs` map when `bg_wait` begins. No list of placeholder words is kept. The month's invented ids include `PLACEHOLDER`, `latest`, `job-1` and job-shaped strings such as `j2c8t`, and all are treated alike.
+
+With two starts: `[bg_start A, bg_start B, bg_wait x]` waits on B. `[bg_start A, bg_wait x, bg_start B, bg_wait y]` waits on A, then B. `[bg_start A, bg_start B, bg_wait x, bg_wait y]` waits on B, then A.
+
+The new first line is the only new text a model can see in this build. It is a tool result that the decision requires, not an instruction, and no description or schema changes.
+
+### 4.5 Step 5: the thread says "waiting"
+
+The brief's check: "While a call is waiting, the thread says it is waiting for the earlier call, not that it is running".
+
+- **The notice.** When a call has been held for 250 ms, in `enter` or in `takeStart`, the gate sends one `onUpdate`. Its `details` is `{ loomWaiting: true }` and its text is `Waiting for an earlier call in this message.` When the wait ends it sends one more with `{ loomWaiting: false }`. A shorter wait sends nothing, so a bash held for milliseconds behind a `write` never flickers.
+- **The contract.** One optional field on a turn item, set only by pi's adapter: `loom: { heldForEarlierCall: true }`. It follows the sidecar pattern messages already use: a `LoomTurnItemFields` struct in `packages/contracts/src/orchestrationV2.loom.ts`, spliced into the turn item's base fields in `orchestrationV2.ts` as `loom: Schema.optional(…)` with a `// loom:` comment. The item's `status` stays `running`. A status cannot carry this: other providers already give tool items the status `waiting` when they wait for a person, and those rows must keep their label.
+- **The adapter.** A `// loom:` hunk in `emitToolItem` in `packages/provider-pi/src/server/adapter.ts`, with its helper in a new `toolOrdering.loom.ts` beside it. An update carrying `loomWaiting: true` emits the item with the field set. The notice is kept out of three places: the item's output, `emitCommandOutputDelta`, and `turn.openTools`. The last matters when pi dies while a call is held: the row must not end with the notice as its output. The next update or the end emits the item without the field.
+- **The label.** One helper in `packages/client-runtime/src/work-log/presentation.ts` returns `Waiting for an earlier call` for a work entry whose item carries the field, and nothing otherwise. Four label functions call it first, before any other rule, because they return early for commands and for Loom's own tools. Two are in `packages/client-runtime/src/work-log/threadFeed.ts`: `workEntryRowLabel` and `liveToolActivitySummary`. Two are in `apps/web/src/components/chat/MessagesTimeline.logic.ts`: `workEntryDisplayLabel` and `liveWorkEntryLabel`. The work entry gains the flag where it is built, in `threadFeed.ts` and in `apps/web/src/session-logic.ts`. Mark the string with `msg()` and run `vp run i18n:generate` in `apps/web` and `apps/mobile`, per `docs/internals/14_i18n.md`.
+
+The coder confirms two things about the field. The projection replaces a turn item on each update, so the field clears when the next update omits it. Turn items are stored as JSON, so no migration is expected; if one is needed it is a Loom migration, numbered 1001 or above.
+
+Web and desktop get the label through the web file, and both mobile clients through `threadFeed.ts`. The contract change is one optional field, so server, web, desktop and mobile all decode old and new items. Each client file is an upstream file, so each hunk carries `// loom:`.
+
+### 4.6 Step 6: the contract test, and its place in a pi bump
+
+New file `apps/server/src/provider/Drivers/Pi/PiToolOrdering.contract.test.ts`, on the harness of `PiMcpApps.contract.test.ts`. That harness is the bundled `pi --mode rpc --offline`, the assembled Loom extension, and a fake model that answers a keyword in the prompt with a scripted message of several tool calls. It never skips. Its cases are the spike's checks 1 to 8 plus the rows of section 5 marked "contract test". The permission cases of check 6 need no Loom server. The bridge registers its approval handler before it looks for an endpoint, and the prompt is an RPC request the test answers.
+
+It also pins two facts about the bundled pi. A bump that adds a built-in or an option then fails, with a message that says what to mirror in step 2:
+
+- the names `createAllToolDefinitions` returns, which today are `read`, `bash`, `powershell`, `edit`, `write`, `grep`, `find`, `ls`;
+- the options pi passes them in `_buildRuntime`, which today are `read: { autoResizeImages }` and `bash: { commandPrefix, shellPath }`.
+
+`docs/operations/platform-update.md`, section 7 "Verification", gains an entry beside the MCP Apps one: the command `vp test run apps/server/src/provider/Drivers/Pi/PiToolOrdering.contract.test.ts`, the pass count, and one line per failure kind saying where to look. This is the brief's "The bump's checks fail if ordering is lost": the test runs in the ordinary suite and is named in the bump procedure.
+
+### 4.7 Step 7: unit tests and docs
+
+- `loomExtensionParts.test.ts` loads parts against a stub pi; add the ordering part's cases there. They drive the gate with promises the test resolves by hand, never with sleeps. Cases: every row of both tables of section 1; the `notify_thread` exception; a nested call passes; abort rejects a held call. One more case asserts that every tool name a part in `LOOM_EXTENSION_PARTS` registers has a row in the class table.
+- The bridge hunks: `packages/provider-pi/src/server/mcpExtensionSource.loom.test.ts`, on `mcpBridge.testkit.ts`, which runs the shipped bridge in a VM. A tool's `callTool` begins only after `enter` resolves; a read-only tool is reported through `markLookup`.
+- The bridge's `isBuiltinTool` hunk, on the same testkit: a tool the shared object says it wraps counts as built-in; the same name from any other path does not.
+- The adapter hunk: a case beside the adapter's existing tests on `fakePi.testkit.ts`. A marker update yields the item with the field set, `status: "running"` and no output, and leaves `turn.openTools` without the notice. The next update or the end yields the item without the field.
+- The label: for each of the four label functions, an item with the field reads `Waiting for an earlier call`, for a `read`, a bash command, an `html_preview` and a `bg_wait`. An item with `status: "waiting"` and no field, as another provider emits, keeps today's label.
+- `docs/architecture/tool-def-authoring.md`: one paragraph. A tool marked read-only never waits for an earlier call in the same message and is never waited for. So a tool that reads what another tool writes must not carry the mark, or needs a row in the ordering part's table.
+
+### 4.8 What changes on the patch route
+
+Only step 2 and where the gate sits. The rule, the `bg_wait` change, the label, the tests and the bump entry are the same.
+
+- No built-in is registered again. Instead a fourth patch on the bundle, `0005`, added to `infra/pi-patches/patch-bundle.mjs` and regenerated into `patches/@earendil-works__pi-coding-agent@1.11.0.patch` by the procedure in `infra/pi-patches/README.md`. In `executeToolCallsParallel` it replaces the single `Promise.all` that starts every call with a helper that starts each call after the calls the shared object's plan names for it. With no shared object the helper is the original `Promise.all`.
+- The ordering part exposes `plan(toolCalls)` on the shared object, from the same pure function, and the helper emits the waiting notice.
+- `infra/pi-patches/README.md` gains the patch's section and its retirement check: drop it when pi ships a way to order a message's calls. The contract test is unchanged and proves the patched bundle.
+- The patch reaches a running thread the same way as everything else, through `pnpm install` at build. It does not reach pi run from a terminal unless a maintainer also runs `infra/pi-patches/apply.sh` on the global install, which is outside any worktree and not the coder's to do.
+
+## 5. Verification: every line of the brief
+
+<Table
+  density="compact"
+  columns={["The brief says", "The coder verifies it by"]}
+  rows={[
+    ["A command makes an image, a `read` in the same message returns it first time", "**Contract test:** spike check 1. **Live:** one real thread, cheapest model, asked to make and read an image in one message"],
+    ["bash writes a script, `bg_start` runs it, no exit 127", "**Contract test:** `[bash: sleep 0.5 then write s.sh, bg_start ./s.sh]`; the job's log holds the script's output and the exit is 0"],
+    ["Reopen and prompt a child in one message; scaffold and attach briefs in one message", "**Unit, on the real bridge in a VM:** two Loom actions, the second's `callTool` starts only after the first's result. **Unit:** the Loom action row of the table"],
+    ["Two slow unrelated bash commands still overlap; five reads still run together", "**Contract test:** `[bash sleep 2, bash sleep 2]` ends in under 3.5 s. **Unit:** five reads wait for nothing"],
+    ["A waiting call says it is waiting, and Stop ends it at once", "**Contract test:** spike checks 5 and 7, and a `bg_wait` with a made-up id sends the notice. **Unit:** the adapter and label cases. **Live, web:** a `read` and an `html_preview`, each held behind `sleep 20`, show `Waiting for an earlier call` in the live row and the settled row; then Stop ends the rows"],
+    ["A `bg_wait` with a made-up id after a `bg_start` waits on that job", "**Contract test:** `[bg_start, bg_wait id PLACEHOLDER]` returns the new first line and the job's exit. **Unit:** the four rows and three two-start examples of step 4"],
+    ["A week after it ships, the same measurement shows these shapes at or near zero", "Section 6: `measure.py`, run by the thread that owns that task"],
+    ["Must not add more than seconds to a message with no dependency", "The replay in `measure.py`: 2 messages over 10 s, worst +17 s. The overlap case above"],
+    ["Must not change the order of results, or other providers", "**Contract test:** with a held call, the tool results arrive in the order written. **Unit:** another provider's `waiting` tool item keeps its label. Only pi's adapter sets the new field"],
+    ["Built-ins behave exactly as today, from the brief's first approach", "**Contract test:** spike checks 2, 3, 6 and 8, kept permanently. **Live:** spike check 9"],
+    ["Must not stop working silently at a pi bump", "The contract test never skips, pins pi's built-in list and options, and is named in `platform-update.md` section 7"],
+    ["Not doing: agent instructions in this build", "**Contract test:** spike check 2, kept permanently. `loom-handback --requests-only` on the base and the branch shows no request changed, so no eval case is reached"]
+  ]}
+/>
+
+The live checks need a real pi thread, since the free replay provider runs no pi extension. The spike's live thread serves for the first; the label check is run again on the finished build. Use the dev-verify recipe in `docs/dev-site-testing.md`, from the coder's own worktree, with the cheapest model. Before pushing: `vp run check`, `vp run check:changed`, and the tests above by path.
+
+## 6. A week after shipping: the re-measurement
+
+`plans/tool-call-ordering/measure.py` is committed beside this plan. It is the brief's analysis in one file, Python standard library only, and it reproduces the brief's baseline: 590 failed calls in 483 of 8,533 messages. It needs no other home: the scratch copies it was assembled from are deleted.
+
+Run it on the machine whose sessions were measured, from any checkout of `main`, a week after that machine starts running the release:
+
+<Code
+  language="bash"
+  code={"python3 plans/tool-call-ordering/measure.py --since <UTC time the release went live there> --new-sessions --list\n"}
+/>
+
+`--new-sessions` counts only sessions created after that time, because a thread that was already running keeps its old pi process until it restarts.
+
+For a new period every shape is counted by a rule in the script; the hand-read lists it carries apply only to the baseline. A `bg_start` counts when its job exits 126 or 127 within two seconds after an earlier bash or write. It also counts when the job's output names a missing path that both it and an earlier call name. Bash-then-bash is the one shape that still wants a human read, and the script lists every such call under the counts.
+
+After the change, read the shape counts and the sleep count; the replay at the end assumes calls start together and no longer means anything.
+
+<Table
+  density="compact"
+  columns={["Number", "Before, 23 to 27 Dec", "A week after, it should be"]}
+  align={["left", "right", "left"]}
+  rows={[
+    ["bash makes a file, `read` opens it, per 100 messages with several calls", "6.5", "0. Read any that remain: a `read` of a background job's output is not fixed by design"],
+    ["bash then `bg_start`, bash then `html_preview`, Loom tool then Loom tool, `bg_wait` with a made-up id", "0.7 together", "0. Each is counted from the result's own text, so a new failure shows"],
+    ["bash, then a bash using its output", "0.6", "reported to Carl; not expected to fall"],
+    ["Later calls that open with `sleep N`", "5.3, and 71 min of sleeps in 4.3 days", "reported to Carl"]
+  ]}
+/>
+
+The thread that runs it reports the last two rows to Carl either way, since his answer was to "look at the sleeps a week later". It recommends reopening the instructions question if the sleeps are still above half their earlier rate, 2.6 per 100, or bash-then-bash is still above 0.3 per 100. Fewer than 1,000 messages with several calls in the week is too few to read; wait another week.
+
+## 7. Where the files live, and how the change reaches a running thread
+
+Every changed file is in this repository. Nothing is edited in a global pi install, in `~/.pi/agent`, or in any installed copy. Loom's server writes both extensions into its own cache directory when it starts and passes them to every pi process it spawns.
+
+So the change reaches a thread when two things are true: the server is a release that contains it, and the thread's pi process started after that. On the cockpit that is after `loom-deploy deploy`, which a human starts. On sloth, the machine measured, it is when sloth next follows the cockpit's release. A thread already running keeps the old behaviour until its pi process restarts.
+
+The brief, this plan and `measure.py` are untracked in the main checkout today. They are committed on the build's branch with the work.
+
+<Details summary="All touched files">
+
+<FileTree
+  title="Extension route"
+  entries={[
+    { path: "apps/server/src/provider/Drivers/Pi/loomExtensionParts/toolOrdering.ts", change: "added", note: "the part: class tables, the message's calls, the gate, the shared object, the four built-ins registered again" },
+    { path: "apps/server/src/provider/Drivers/Pi/loomExtension.ts", change: "modified", note: "list the part before backgroundJobsPart; ask and withdraw enter the gate" },
+    { path: "apps/server/src/provider/Drivers/Pi/loomExtensionParts/backgroundJobs.ts", change: "modified", note: "bg_start enters the gate and records its job; bg_wait takes an earlier bg_start" },
+    { path: "packages/provider-pi/src/server/mcpExtension.ts", change: "modified", note: "three // loom: hunks: markLookup, enter at the top of execute, isBuiltinTool" },
+    { path: "packages/contracts/src/orchestrationV2.loom.ts", change: "modified", note: "LoomTurnItemFields: heldForEarlierCall" },
+    { path: "packages/contracts/src/orchestrationV2.ts", change: "modified", note: "// loom: the optional sidecar field on the turn item base" },
+    { path: "packages/provider-pi/src/server/toolOrdering.loom.ts", change: "added", note: "the waiting marker and its reader, exported through loom.ts" },
+    { path: "packages/provider-pi/src/server/adapter.ts", change: "modified", note: "// loom: hunk in emitToolItem: marker to the item's sidecar field" },
+    { path: "packages/client-runtime/src/work-log/presentation.ts", change: "modified", note: "the flag on the work entry and the label helper" },
+    { path: "packages/client-runtime/src/work-log/threadFeed.ts", change: "modified", note: "set the flag; workEntryRowLabel and liveToolActivitySummary" },
+    { path: "apps/web/src/session-logic.ts", change: "modified", note: "set the flag" },
+    { path: "apps/web/src/components/chat/MessagesTimeline.logic.ts", change: "modified", note: "workEntryDisplayLabel and liveWorkEntryLabel" },
+    { path: "apps/web/ and apps/mobile/ translation catalogs", change: "modified", note: "regenerated by vp run i18n:generate" },
+    { path: "apps/server/src/provider/Drivers/Pi/PiToolOrdering.contract.test.ts", change: "added", note: "the bundled pi, driven over RPC" },
+    { path: "apps/server/src/provider/Drivers/Pi/loomExtensionParts/loomExtensionParts.test.ts", change: "modified", note: "the part's unit cases" },
+    { path: "packages/provider-pi/src/server/mcpExtensionSource.loom.test.ts", change: "modified", note: "the three bridge hunks" },
+    { path: "docs/operations/platform-update.md", change: "modified", note: "section 7: the contract test" },
+    { path: "docs/architecture/tool-def-authoring.md", change: "modified", note: "what the read-only mark now also means" },
+    { path: "plans/tool-call-ordering/", change: "added", note: "intent.mdx, plan.mdx, measure.py" }
+  ]}
+/>
+
+<FileTree
+  title="Patch route only, in place of the built-in registrations"
+  entries={[
+    { path: "infra/pi-patches/patch-bundle.mjs", change: "modified", note: "patch 0005 on the chunk that holds executeToolCallsParallel" },
+    { path: "infra/pi-patches/README.md", change: "modified", note: "the patch's section and retirement check" },
+    { path: "patches/@earendil-works__pi-coding-agent@1.11.0.patch", change: "modified", note: "regenerated" }
+  ]}
+/>
+
+</Details>
+
+## 8. Risks
+
+- **A lost end event would hang a held call.** The gate releases on `tool_execution_end` and on abort, nothing else, because a timeout would let a long bash's dependents run early. Spike check 4 and the contract test are the guard; Stop always frees it.
+- **A held call's recorded duration includes its wait** on the extension route, since the gate sits inside `execute`. Anything that reads tool durations sees a long `read` behind a long bash. The item's held field is there for such a reader to use; none is changed here.
+- **Loom's copies of the built-ins can drift** when pi adds an option. The parity check and the two pins of step 6 fail at the bump.
+- **Other code may decide on a tool being a "builtin".** The bridge's permission check is the one found, and step 2 handles it. Spike checks 2, 3, 6, 8 and 9 exist to meet any other before the route is chosen. A second one that needs a hunk outside this plan's list sends the build to the patch route.
+- **`[bg_start, workstream_submit]` in one message** still passes the guard that refuses a submit while a job runs, because the guard looks before any call starts. That is today's behaviour and is not changed here.
+- **Upstream pulls.** Six upstream files gain `// loom:` hunks: the bridge, the adapter, the turn item contract, `session-logic.ts` and the two label files. Each is a few lines and stands down when Loom's part is absent.
+
+## As built
+
+Built on the extension route: all nine spike checks passed, so there is no patch on pi's loop. Where the build departs from the plan:
+
+- **Loom actions do not wait for bash.** After the plan was approved Carl chose "Loom's tools do not wait for bash". A Loom action waits for earlier file writes, job starts and Loom actions, but not for an earlier shell call. The figures on the plan's first screen and in section 1 (9.5 minutes, +17 s, the 31 delayed `notify_thread` calls) describe the rule before that choice. Replayed as built, the rule still prevents 551 of the 590, adds 7.1 minutes in the 33 days, slows 118 messages by over a second and 2 by over ten, and the worst message still gains 17 s. No Loom action starts more than a minute late.
+- **A built-in that another extension has already replaced is left alone.** pi keeps the first extension's registration, so registering Loom's copy would have silently overridden a user's own `bash` or `read`. An extension that replaces a built-in during `session_start`, after Loom's part has run, is still overridden by Loom's copy.
+- **The work entry carries no separate flag.** It already holds the turn item, so the label helper reads the held field there, and `apps/web/src/session-logic.ts` is unchanged.
+- **The label shows only on a row that is in progress**, so a row left behind by a dead server does not claim to be waiting.
+- **`takeStart` is on the session's own object, not the shared one**, since only Loom's extension calls it.
+- **The overlap and Stop tests read no clock**, which lint forbids. The two overlapping commands each wait for the other to begin, and Stop is checked against pi's own durations at under 5 s where the plan says 2 s.
+- **A `bg_wait` after a `bg_start` that never reached the ordering part** (invalid arguments, or refused by Loom's consult guard) returns the plain `No job <id> in this session.` instead of the plan's "started none" text. The `bg_start` error sits beside it.
+- **The translation catalogs gained only this feature's string.** The catalogs on `main` were already out of date, and a full regeneration would have added about 1,775 unrelated lines.
+- **The whole-repo `vp run check` did not run during the build or its review.** The build machine could not hold the type checker in memory beside its other agent sessions. Lint and the type check passed on the changed directories, and the ship gate runs the whole-repo check before the merge.

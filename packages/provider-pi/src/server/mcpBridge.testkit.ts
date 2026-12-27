@@ -58,6 +58,17 @@ function activatesOnRegistration(tool: RegisteredTool) {
   );
 }
 
+// loom: what Loom's extension shares under Symbol.for("loom.toolOrdering")
+export interface LoomToolOrderingStub {
+  readonly enter: (
+    toolCallId: string,
+    signal?: AbortSignal,
+    onUpdate?: unknown,
+  ) => Promise<void> | undefined;
+  readonly markLookup: (toolName: string) => void;
+  readonly wrapsBuiltin: (name: string, sourcePath: string | undefined) => boolean;
+}
+
 export async function loadMcpBridge(
   options: {
     readonly modern?: boolean;
@@ -71,6 +82,8 @@ export async function loadMcpBridge(
     readonly runtimeMode?: string;
     readonly inputSchema?: Record<string, unknown>;
     readonly loomHiddenTools?: ReadonlyArray<string>; // loom:
+    readonly loomToolOrdering?: LoomToolOrderingStub; // loom:
+    readonly registeredElsewhere?: ReadonlyArray<{ name: string; sourceInfo: { path: string } }>; // loom:
   } = {},
 ) {
   const handlers = new Map<string, AgentStartHook>();
@@ -160,6 +173,7 @@ export async function loadMcpBridge(
     };
   };
   await mcpExtensionScript.runInNewContext({
+    [Symbol.for("loom.toolOrdering")]: options.loomToolOrdering, // loom:
     process: {
       env: {
         T3_MCP_BROWSER_TOOLS: options.browserToolsAvailable ? "1" : "0",
@@ -200,6 +214,7 @@ export async function loadMcpBridge(
       },
       getAllTools: () => [
         ...tools.map((tool) => ({ name: tool.name, sourceInfo: { path: bridgeSourcePath } })),
+        ...(options.registeredElsewhere ?? []), // loom:
         ...(options.toolSearchAvailable &&
         !options.toolSearchDisabled &&
         (options.allowsTool?.("tool_search") ?? true)

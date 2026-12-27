@@ -42,6 +42,17 @@ type McpTool = {
   readonly _meta?: Record<string, unknown>; // loom: Loom's prose (P3-2)
 };
 
+// loom: the message-ordering object Loom's extension shares (toolOrdering.ts); absent without it.
+type LoomToolOrdering = {
+  enter(toolCallId: string, signal?: AbortSignal, onUpdate?: unknown): Promise<void>;
+  markLookup(toolName: string): void;
+  wrapsBuiltin(name: string, sourcePath: string | undefined): boolean;
+};
+const loomToolOrdering = () =>
+  (globalThis as { [key: symbol]: unknown })[Symbol.for("loom.toolOrdering")] as
+    | LoomToolOrdering
+    | undefined;
+
 function env(name: string): string | undefined {
   const value = process.env[name];
   return value && value.length > 0 ? value : undefined;
@@ -627,9 +638,11 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     (pi.getAllTools?.() ?? []).some(
       (tool) =>
         tool.name === name &&
-        tool.sourceInfo?.source === "builtin" &&
-        (tool.sourceInfo.path === "builtin:" + name ||
-          tool.sourceInfo.path === "<builtin:" + name + ">"),
+        ((tool.sourceInfo?.source === "builtin" &&
+          (tool.sourceInfo.path === "builtin:" + name ||
+            tool.sourceInfo.path === "<builtin:" + name + ">")) ||
+          // loom: pi's own tool, registered again by Loom's extension so its calls can wait their turn
+          loomToolOrdering()?.wrapsBuiltin(name, tool.sourceInfo?.path) === true),
     );
 
   const readOnlyMcpTools = new Set<string>();
@@ -725,7 +738,10 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
       const name = tool.name;
       for (const prefix of prefixes) {
         const toolName = `${prefix}${name}`;
-        if (tool.annotations?.readOnlyHint === true) readOnlyMcpTools.add(toolName);
+        if (tool.annotations?.readOnlyHint === true) {
+          readOnlyMcpTools.add(toolName);
+          loomToolOrdering()?.markLookup(toolName); // loom: a look-up never waits for an earlier call
+        }
         const isAlias = prefix === ALIAS_PREFIX;
         // loom: withheld tools unreachable under both names, even by tool_search; checked before the alias
         const exposure = loomHiddenTools.has(name)
@@ -756,7 +772,8 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
           ...(supportsExposure
             ? { exposure, prepareLoadout: () => ({ hiddenDeclarations: [ALIAS_PREFIX + name] }) }
             : {}),
-          async execute(_toolCallId, params, signal): Promise<AgentToolResult<unknown>> {
+          async execute(toolCallId, params, signal, onUpdate): Promise<AgentToolResult<unknown>> {
+            await loomToolOrdering()?.enter(toolCallId, signal, onUpdate); // loom: wait for the earlier calls of the message this one depends on
             // Another extension may switch the public tool off after reconciliation.
             if (
               isAlias &&

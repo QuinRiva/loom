@@ -16,6 +16,7 @@ import { commandGuardsPart } from "./commandGuards.ts";
 import { pgrepSelfMatchPart } from "./pgrepSelfMatch.ts";
 import { promptDebugPart } from "./promptDebug.ts";
 import { SEARCH_GUARD_TIMEOUT_SECONDS, searchGuardPart } from "./searchGuard.ts";
+import { TOOL_CLASSES, toolOrderingPart, WAITS_FOR } from "./toolOrdering.ts";
 
 type Handler = (event: Record<string, unknown>, ctx: { cwd: string }) => unknown;
 
@@ -1232,5 +1233,286 @@ describe("background-jobs part", () => {
 
   it("refuses an unknown id", async () => {
     await expect(load().wait("jzzzz", 1)).rejects.toThrow("No job jzzzz in this session.");
+  });
+});
+
+describe("tool-ordering part", () => {
+  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "pi-ordering-test-"));
+  const shutdowns: Array<() => void> = [];
+  afterEach(() => shutdowns.splice(0).forEach((shutdown) => shutdown()));
+  afterAll(() => NodeFS.rmSync(root, { recursive: true, force: true }));
+
+  const T3 = "mcp__t3-code__";
+  interface Tool {
+    readonly name: string;
+    readonly execute: (...args: ReadonlyArray<unknown>) => Promise<{
+      readonly content: ReadonlyArray<{ readonly text: string }>;
+    }>;
+  }
+  interface Ordering {
+    readonly enter: (id: string, signal?: AbortSignal) => Promise<void>;
+  }
+  type Call = readonly [toolName: string, input?: Record<string, unknown>];
+
+  /** One session of the ordering and background-jobs parts; `message` announces calls as pi does. */
+  const load = () => {
+    const handlers = new Map<string, Array<(event: unknown, ext?: unknown) => unknown>>();
+    const tools = new Map<string, Tool>();
+    const pi = {
+      on: (name: string, handler: (event: unknown, ext?: unknown) => unknown) =>
+        handlers.set(name, [...(handlers.get(name) ?? []), handler]),
+      registerTool: (tool: Tool) => tools.set(tool.name, tool),
+      getAllTools: () => [],
+      sendMessage: () => undefined,
+    };
+    const ctx = {} as { toolOrdering: Ordering };
+    for (const part of [toolOrderingPart, backgroundJobsPart])
+      new Function("pi", "ctx", part.source)(pi, ctx);
+    const ext = {
+      cwd: root,
+      sessionManager: { getSessionDir: () => root, getSessionId: () => `s${counter++}` },
+    };
+    const emit = (name: string, event: object = {}) =>
+      (handlers.get(name) ?? []).forEach((handler) => handler(event, ext));
+    emit("session_start");
+    const shutdown = () => emit("session_shutdown");
+    shutdowns.push(shutdown);
+    return {
+      shutdown,
+      ordering: ctx.toolOrdering,
+      message: (calls: ReadonlyArray<Call>) => {
+        emit("turn_start");
+        return calls.map(([toolName, input = {}]) => {
+          const toolCallId = `o-${counter++}`;
+          emit("tool_call", { toolName, toolCallId, input });
+          return toolCallId;
+        });
+      },
+      announce: (event: object) => emit("tool_call", event),
+      end: (toolCallId: string) => emit("tool_execution_end", { toolCallId }),
+      /** Runs a background-job tool as pi does, its end event included. */
+      run: (name: string, toolCallId: string, params: object) =>
+        tools
+          .get(name)!
+          .execute(toolCallId, params, undefined, undefined, ext)
+          .finally(() => emit("tool_execution_end", { toolCallId }))
+          .then(
+            (result) => result.content[0]!.text,
+            (error: Error) => error.message,
+          ),
+    };
+  };
+  const shared = () =>
+    (globalThis as { [key: symbol]: unknown })[Symbol.for("loom.toolOrdering")] as Ordering & {
+      readonly markLookup: (toolName: string) => void;
+    };
+  /** Whether a promise is still open once everything already queued has run. */
+  const isOpen = async (promise: Promise<unknown>) => {
+    let open = true;
+    void promise.then(
+      () => (open = false),
+      () => (open = false),
+    );
+    // oxlint-disable-next-line t3code/no-real-time-wait-in-tests -- no clock: it runs once the microtasks already queued are done
+    await new Promise((resolve) => setImmediate(resolve));
+    return open;
+  };
+  /** Whether `later` waits for `earlier` in one message, and starts once it has ended. */
+  const waits = async (earlier: Call, later: Call) => {
+    const session = load();
+    const [first, second] = session.message([earlier, later]);
+    const entered = session.ordering.enter(second!);
+    const held = await isOpen(entered);
+    session.end(first!);
+    await entered;
+    session.shutdown();
+    return held;
+  };
+
+  // Every tool the plan's class table names, under the class it belongs to.
+  const CLASS_EXAMPLES: Readonly<Record<keyof typeof WAITS_FOR, ReadonlyArray<string>>> = {
+    shell: ["bash"],
+    fileWrite: ["write", "edit"],
+    jobStart: ["bg_start"],
+    fileLook: ["read", `${T3}html_preview`, `${T3}html_render`],
+    browser: [`${T3}preview_act`, `${T3}preview_snapshot`, `${T3}t3_preview_list`],
+    device: [`${T3}device_screenshot`],
+    loomAction: [
+      `${T3}workstream_prompt`,
+      `${T3}notify_thread`,
+      `${T3}ask_user_question`,
+      "mcp__t3_code__goal_task_add",
+    ],
+    free: [
+      "bg_wait",
+      "tool_search",
+      "codemode",
+      "grep",
+      "mcp__other__write",
+      "toString",
+      `${T3}consult_thread`,
+      "mcp__t3_code__consult_thread",
+    ],
+  };
+  // What a later class waits for, written out: the table under test is not its own expectation.
+  const base = ["shell", "fileWrite", "jobStart"];
+  const EXPECTED: Readonly<Record<string, ReadonlyArray<string>>> = {
+    shell: ["fileWrite"],
+    fileWrite: base,
+    jobStart: base,
+    fileLook: base,
+    browser: [...base, "browser"],
+    device: [...base, "device"],
+    loomAction: ["fileWrite", "jobStart", "loomAction"],
+    free: [],
+  };
+
+  it("holds a later call for exactly the earlier classes the rule names", async () => {
+    load();
+    // The bridge reports the server's read-only tools; the mark never frees a file look or a tab.
+    for (const name of ["consult_thread", "html_preview", "preview_snapshot", "t3_preview_list"])
+      for (const prefix of [T3, "mcp__t3_code__"]) shared().markLookup(prefix + name);
+    for (const [laterClass, laterTools] of Object.entries(CLASS_EXAMPLES))
+      for (const later of laterTools)
+        for (const [earlierClass, earlierTools] of Object.entries(CLASS_EXAMPLES))
+          for (const earlier of earlierTools)
+            expect(
+              await waits([earlier], [later]),
+              `${later} (${laterClass}) after ${earlier} (${earlierClass})`,
+            ).toBe(EXPECTED[laterClass]!.includes(earlierClass));
+  });
+
+  it("sends messages to different threads together, and to one thread in order", async () => {
+    const notify = (input: Record<string, unknown>): Call => [`${T3}notify_thread`, input];
+    expect(await waits(notify({ threadId: "a" }), notify({ threadId: "b" }))).toBe(false);
+    expect(await waits(notify({ threadId: "a" }), notify({ threadId: "a" }))).toBe(true);
+    // A target given by name could be the same thread.
+    expect(await waits(notify({ threadId: "a" }), notify({ name: "a" }))).toBe(true);
+    expect(await waits([`${T3}goal_update`], notify({ threadId: "a" }))).toBe(true);
+  });
+
+  it("waits for every earlier call it depends on, and for no later one", async () => {
+    const session = load();
+    const [bashA, read, bashB, preview, notify] = session.message([
+      ["bash"],
+      ["read"],
+      ["bash"],
+      [`${T3}html_preview`],
+      [`${T3}notify_thread`],
+    ]);
+    const [reading, previewing] = [session.ordering.enter(read!), session.ordering.enter(preview!)];
+    // A Loom action goes out at once beside both commands.
+    await session.ordering.enter(notify!);
+    session.end(bashA!);
+    await reading;
+    expect(await isOpen(previewing)).toBe(true);
+    session.end(bashB!);
+    await previewing;
+  });
+
+  it("lets five reads, a nested call and a call it never saw start at once", async () => {
+    const session = load();
+    const reads = session.message(Array.from({ length: 5 }, () => ["read"] as const));
+    await Promise.all(reads.map((id) => session.ordering.enter(id)));
+    session.message([["bash"]]);
+    session.announce({
+      toolName: "read",
+      toolCallId: "nested",
+      input: {},
+      parentToolCallId: "script",
+    });
+    await session.ordering.enter("nested");
+    await shared().enter("nobody's");
+  });
+
+  it("routes the bridge's call to the session that saw it, and frees it on abort", async () => {
+    const [one, other] = [load(), load()];
+    const [write, action] = one.message([["write"], [`${T3}goal_update`]]);
+    other.message([["write"]]);
+    const stop = new AbortController();
+    const stopped = shared().enter(action!, stop.signal);
+    const held = shared().enter(action!);
+    expect(await isOpen(stopped)).toBe(true);
+    stop.abort(new Error("stopped"));
+    await expect(stopped).rejects.toThrow("stopped");
+    await expect(shared().enter(action!, stop.signal)).rejects.toThrow("stopped");
+    expect(await isOpen(held)).toBe(true);
+    one.end(write!);
+    await held;
+  });
+
+  it("gives every tool Loom's extension registers a class", () => {
+    const names = new Set<string>();
+    const pi = {
+      on: () => undefined,
+      registerTool: (tool: Tool) => names.add(tool.name),
+      registerCommand: () => undefined,
+      getAllTools: () => [],
+      getActiveTools: () => [],
+    };
+    for (const part of LOOM_EXTENSION_PARTS)
+      new Function("pi", "ctx", "PiCodingAgent", part.source)(pi, {}, {});
+    expect([...names]).toContain("bg_start");
+    expect(
+      [...names].filter((name) => !Object.hasOwn(TOOL_CLASSES, name) && !name.startsWith(T3)),
+      "give the tool a row in TOOL_CLASSES (toolOrdering.ts)",
+    ).toEqual([]);
+  });
+
+  describe("bg_wait after a bg_start in the same message", () => {
+    const start = { command: "sleep 0.2", min_minutes: 0, max_minutes: 1 };
+    /** Runs one message of job tools side by side, as pi does; each result, and each start's job id. */
+    const runMessage = async (calls: ReadonlyArray<Call>) => {
+      const session = load();
+      const ids = session.message(calls);
+      const texts = await Promise.all(
+        calls.map(([name, input], index) => session.run(name, ids[index]!, input!)),
+      );
+      const jobs = texts.map((text) => /^Started job (\w+)/.exec(text)?.[1]);
+      return { session, texts, jobs };
+    };
+    const waitedOn = (text: string) =>
+      /^No job \w+ exists\. This waited on (\w+), the job the bg_start before this call in the same message started\.\nBackground job \1 finished \(exit 0\)/.exec(
+        text,
+      )?.[1];
+    const wait = (id: string): Call => ["bg_wait", { id }];
+    const begin: Call = ["bg_start", start];
+
+    it("an id that is a job's is waited on as before, whatever the message starts", async () => {
+      const { session, jobs } = await runMessage([begin]);
+      const ids = session.message([["bash"], begin, wait(jobs[0]!)]);
+      // Neither the bash nor the bg_start has ended.
+      expect(await session.run("bg_wait", ids[2]!, { id: jobs[0] })).toMatch(
+        new RegExp(`^Background job ${jobs[0]} finished \\(exit 0\\)`),
+      );
+    });
+
+    it("an id that is no job's still fails with no bg_start before it", async () => {
+      const { texts } = await runMessage([wait("latest"), begin]);
+      expect(texts[0]).toBe("No job latest in this session.");
+    });
+
+    it("means the nearest earlier bg_start no other bg_wait has taken", async () => {
+      const last = await runMessage([begin, begin, wait("x")]);
+      expect(waitedOn(last.texts[2]!)).toBe(last.jobs[1]);
+      const paired = await runMessage([begin, wait("x"), begin, wait("y")]);
+      expect(waitedOn(paired.texts[1]!)).toBe(paired.jobs[0]);
+      expect(waitedOn(paired.texts[3]!)).toBe(paired.jobs[2]);
+      const both = await runMessage([begin, begin, wait("x"), wait("y"), wait("z")]);
+      expect(waitedOn(both.texts[2]!)).toBe(both.jobs[1]);
+      expect(waitedOn(both.texts[3]!)).toBe(both.jobs[0]);
+      // All taken: the nearest again.
+      expect(waitedOn(both.texts[4]!)).toBe(both.jobs[1]);
+    });
+
+    it("fails when that bg_start started no job", async () => {
+      const { texts } = await runMessage([
+        ["bg_start", { ...start, min_minutes: 2 }],
+        wait("PLACEHOLDER"),
+      ]);
+      expect(texts[1]).toBe(
+        "No job PLACEHOLDER in this session, and the bg_start before this call in the same message started none.",
+      );
+    });
   });
 });

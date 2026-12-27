@@ -144,6 +144,64 @@ describe("PiAdapterV2 (loom)", () => {
     }),
   );
 
+  // toolOrdering.loom.ts: the notice marks the row and is never the call's output.
+  piEach(
+    [
+      { toolName: "read", args: { path: "a.png" }, type: "dynamic_tool" },
+      { toolName: "bash", args: { command: "./made.sh" }, type: "command_execution" },
+    ] as const,
+    "marks a held $toolName until its wait ends",
+    ({ toolName, args, type }) =>
+      Effect.gen(function* () {
+        const { fake, harness, thread } = yield* openPi();
+        const turn = yield* thread.startTurn("Hello pi");
+        yield* fake.takeRequest("prompt");
+        yield* fake.emit(pi.agentStart);
+        const notice = (loomWaiting: boolean) =>
+          pi.toolUpdate(
+            "held",
+            toolName,
+            { content: [{ type: "text", text: "Waiting" }], details: { loomWaiting } },
+            { args },
+          );
+        const nextItem = Effect.fn("PiLoomTest.nextItem")(function* (
+          event: Parameters<typeof fake.emit>[0],
+        ) {
+          const fresh = after(harness);
+          yield* fake.emit(event);
+          const { turnItem } = yield* harness.awaitEventOf(
+            "turn_item.updated",
+            (update) => fresh(update) && update.turnItem.type === type,
+          );
+          assert.isTrue(turnItem.type === "dynamic_tool" || turnItem.type === "command_execution");
+          return turnItem as Extract<
+            typeof turnItem,
+            { type: "dynamic_tool" | "command_execution" }
+          >;
+        });
+        assert.notProperty(yield* nextItem(pi.toolStart("held", toolName, args)), "loom");
+        const held = yield* nextItem(notice(true));
+        assert.deepEqual(held.loom, { heldForEarlierCall: true });
+        assert.equal(held.status, "running");
+        assert.notProperty(held, "output");
+        const released = yield* nextItem(notice(false));
+        assert.notProperty(released, "loom");
+        assert.equal(released.status, "running");
+        yield* nextItem(notice(true));
+        // Pi dies while the call is held: the row ends without the mark or the notice as output.
+        yield* fake.closeStdout;
+        const ended = yield* harness.awaitEventOf(
+          "turn_item.updated",
+          (event) => event.turnItem.type === type && event.turnItem.status !== "running",
+        );
+        assert.equal(ended.turnItem.status, "failed");
+        assert.notProperty(ended.turnItem, "loom");
+        assert.notProperty(ended.turnItem, "output");
+        assert.isFalse(harness.events().some((event) => event.type === "command_output.delta"));
+        yield* turn.awaitTerminal();
+      }),
+  );
+
   // pi refusing a Compact (nothing to compact, already compacted) ends the turn completed.
   piEach(
     [

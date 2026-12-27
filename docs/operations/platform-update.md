@@ -228,6 +228,29 @@ If it fails because pi moved its default MCP transport (`createDefaultTransport`
 in `dist/extensions/mcp/runtime.js`), update `PI_MCP_RUNTIME_PATH` in
 `apps/server/src/provider/Drivers/Pi/loomExtensionParts/mcpApps.ts`.
 
+**Contract test (bundle, tool-call ordering)**
+
+```bash
+vp test run apps/server/src/provider/Drivers/Pi/PiToolOrdering.contract.test.ts   # 10 passed
+```
+
+The fix is almost always in
+`apps/server/src/provider/Drivers/Pi/loomExtensionParts/toolOrdering.ts`. By
+what fails:
+
+- **an order, `bg_start` or Stop case:** pi's loop changed. Read
+  `executeToolCallsParallel` in pi-agent-core's `dist/agent-loop.js`: every
+  call's `tool_call` handlers must still run before the first `execute`, and
+  every call must still get a `tool_execution_end`. If either is gone, take the
+  patch route of `plans/tool-call-ordering/plan.mdx`, section 4.8.
+- **the steer case:** pi delivers a steer at another point; compare the two runs
+  the test makes.
+- **"behave as they do without it":** pi's tool definitions or their options
+  changed; the part must build them the way `_buildRuntime` does.
+- **the permission case:** pi reports a different source for a tool an extension
+  registers again; see `wrapsBuiltin` and the bridge's `isBuiltinTool`.
+- **"what the part mirrors of pi":** the message says what to mirror.
+
 **Atomic write (auth patch)** — readers must be **separate processes**;
 in-process readers are serialised against the writer by Node's sync I/O and
 report clean on stock.

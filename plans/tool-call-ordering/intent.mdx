@@ -1,0 +1,308 @@
+---
+reader:
+  who: Carl, Loom's maintainer, who asked for this and approves its intent before anything is built
+  knows: pi and Loom as a daily user and maintainer, and the failures as he sees them in threads; has not read pi's scheduler or any of the measurement behind this brief
+  after_first_screen: which calls will wait and which stay parallel, what that costs on his real sessions, what happens with bash, and that three questions at the end are his
+kicker: "Intent brief · approved by Carl 27 Dec 2026 · Loom issue #740"
+status: approved
+plan: plans/tool-call-ordering/plan.mdx
+---
+
+# Calls that depend on an earlier call in the same message wait for it; bash commands and look-ups stay parallel
+
+**Goal.** "I don't want to run all tools serially, but is there a way that we can detect the sort of scenarios where a tool has a dependency chain and run those particular tools serially?" A pi agent often puts several tool calls in one message. A call that uses what an earlier call makes should run after it. Everything else should stay as fast as today.
+
+**The rule proposed.** In a message with several tool calls, **a file read, a write or edit, a `bg_start` or a page preview waits for the bash commands and file writes written before it**. A Loom tool that changes something, such as a notice, a prompt or a spawn, waits for earlier file writes and for other such tools, but not for bash. **Bash commands keep running beside each other, and so do reads and look-ups.** A bash command waits only for a `write` or `edit` before it, which takes milliseconds.
+
+Replayed over 33 days of this machine's pi sessions, the rule removes **507 of 590** ordering failures. It adds **7.1 minutes** of waiting in total, across every thread.
+
+<Stats
+  items={[
+    {
+      value: "483",
+      label: "messages with an ordering failure",
+      tone: "risk",
+      detail: "5.7% of the 8,533 messages that carried two or more calls; about 90 a day since 23 Dec",
+    },
+    {
+      value: "78%",
+      label: "of the failed calls are one shape",
+      tone: "warning",
+      detail: "a bash command makes a file, almost always an image, and a `read` in the same message opens it",
+    },
+    {
+      value: "507 of 590",
+      label: "failed calls the rule prevents",
+      tone: "success",
+      detail: "86%; 551 of 590 (93%) with the `bg_wait` fix, which Carl chose",
+    },
+    {
+      value: "7.1 min",
+      label: "waiting added in 33 days",
+      tone: "success",
+      detail: "all threads together; the worst single message gains 17 s. Running everything in order adds 139 min",
+    },
+  ]}
+/>
+
+<Callout tone="decision" title="What happens with bash, and why this is cheap" focus>
+  Nothing has to read a shell command to guess what it touches. The agent gets a message's results back only when the slowest call has finished, so holding a 10 ms `read` behind a 30 s command costs 10 ms.
+
+  Waiting costs real time only when **two slow calls** that could have overlapped run one after the other. In these sessions that is almost always bash beside bash, so bash never waits for bash.
+
+  What that gives up is the bash-then-bash failure: 36 in the month, 29 of them an `ls` an agent added to check its file had landed. Carl chose to leave those: catching them costs 4 to 8 times the waiting.
+</Callout>
+
+**You'll know it works when.**
+
+- An agent sends one message that runs a command producing an image and reads that image, and the image comes back first time, with no `ENOENT` and no second read.
+- An agent writes a script with bash and starts it with `bg_start` in the same message, and the job runs the script. Today it exits with code 127 after 0 seconds.
+- An orchestrator reopens a child and prompts it in one message, or scaffolds children and attaches their briefs in one message, and both calls succeed.
+- Two slow, unrelated bash commands in one message still finish in about the time of the slower one, and five reads in one message still run together.
+- While a call is waiting, the thread says it is waiting for the earlier call, not that it is running, and Stop ends it at once.
+- A week after it ships, the same measurement run again shows these shapes at or near zero.
+- **Must not:** add more than seconds to a message whose calls do not depend on each other.
+- **Must not:** change the order results are reported in, or anything for threads on other providers.
+- **Must not:** stop working silently at a pi bump. The bump's checks fail if ordering is lost.
+
+**Approaches in play.** The measurement decides the rule; these are the ways to build it, compared in section 3.
+
+- Loom's own pi extension holds each call until its turn. No patch to pi. Wins if a spike shows pi's built-in `read`, `write`, `edit` and `bash`, re-registered through pi's documented override, behave exactly as today in a live thread. _Tried first._
+- A patch to the loop in pi's bundle, beside the three Loom already carries. Wins if the spike shows the re-registered built-ins drift or render differently. Costs a re-derivation at every pi bump.
+- A per-call ordering hook in pi itself. Wins in the long run if upstream takes it; not something to wait for.
+- Dropped: ordering from pi's per-call hook, `tool_call`. Every call's hook runs before any call in the message starts, so a hook cannot wait for an earlier call; it can only refuse one.
+- Dropped: issue #740's fix, marking `bash` and `bg_start` as sequential. In pi one such tool makes the whole message run in order, which is 78% of these messages and 102 minutes, and it still misses the Loom-tool failures.
+- Dropped: telling agents and changing nothing else. The earlier diagnosis found two thirds of these attempts came in sessions that had already failed the same way.
+
+**Decided.** "I don't want to run all tools serially". Only calls with a dependency on an earlier call in the same message are ordered.
+
+- Bash after bash: Carl chose "Never: bash commands always run side by side". The 36 bash-then-bash failures a month stay.
+- `bg_wait` after `bg_start`: Carl chose "Yes: an id that is no job's, after a `bg_start` in the same message, means that job".
+- Agent instructions: Carl chose "Ship the ordering alone, and look at the sleeps a week later". No model-facing text changes in this build; a week after it ships the measurement is run again and the sleeps looked at.
+- Loom's own tools after bash: Carl chose "Loom's tools do not wait for bash". They still wait for earlier file writes and for each other.
+
+- _Assumed:_ calls that only wait, or only look something up in Loom, never wait and never hold anything up. These are `bg_wait`, `consult_thread`, `thread_search`, `goal_task_list`, `workstream_list` and `tool_search`. A `bg_wait` runs 2.5 minutes at the median. Redirect if wrong.
+- _Assumed:_ Loom's tools that change something run in the order written. Several `notify_thread` calls to different threads stay together. Redirect if wrong.
+- _Assumed:_ a `bg_start` written after a long bash command starts when that command ends. In the month, 20 jobs would have started more than a minute later than they did. That is the price of fixing what you reported earlier, "the job started before the script was written". Redirect if a job should wait only when it names a file the command names.
+
+**Not doing.** Changing Loom's agent instructions, in this build. Other providers' agents. pi run from a terminal outside Loom, unless the patch route is the one built. Anything that makes a later call wait for a background job's output. Changing the order of results.
+
+## 1. What fails today, by shape
+
+The 963 session files from 25 Nov to 27 Dec 2026 hold 51,958 assistant messages with tool calls, and **8,533 of them (16%) carry two or more**. A failure here is a later call whose result is an error that an earlier call in the same message would have prevented, had it finished first.
+
+It became regular on 23 Dec. Opus 5.6 puts several calls in 42% of its tool messages, where Opus 5.5 does in 6%. Such messages went from about 300 a day to about 1,400.
+
+<Table
+  density="compact"
+  columns={["Shape", "Failed calls", "One literal example", "Ordering fixes it"]}
+  align={["left", "right", "left", "left"]}
+  rows={[
+    {
+      tone: "risk",
+      cells: [
+        "**bash makes a file, `read` opens it**",
+        "460",
+        "bash ends `s.save('tz.jpg')` (161 ms); `read /tmp/alf/tz.jpg` (32 ms) returns `ENOENT: no such file or directory, access '/tmp/alf/tz.jpg'`. 24 Dec, Opus 5.6. 429 of the 460 worked when read again a few messages later.",
+        { badge: { label: "yes", tone: "success" }, md: "" }
+      ]
+    },
+    [
+      "**A call needs a value only the earlier result holds**",
+      "47",
+      "`bg_start` then `bg_wait {\"id\": \"job-1\"}` returns `No job job-1 in this session.` 44 of the 47 are a `bg_wait` with an invented job id.",
+      { badge: { label: "no", tone: "risk" }, md: "second question" }
+    ],
+    [
+      "**bash, then a bash that uses its output**",
+      "36",
+      "bash saves `/tmp/web/try.jpg`; a second bash runs `ls -la /tmp/web/try.jpg` and gets `ls: cannot access '/tmp/web/try.jpg': No such file or directory`. 29 of the 36 are this `ls` check.",
+      { badge: { label: "partly", tone: "warning" }, md: "first question" }
+    ],
+    [
+      "**Loom tool, then a Loom tool that needs it**",
+      "28",
+      "`workstream_set_outcome` to reopen a child and `workstream_prompt` to the same child: `Thread … is done; … Reopen it with workstream_set_outcome 'none' first`. All 22 such pairs failed, as did all 4 of scaffold then `workstream_brief`.",
+      { badge: { label: "yes", tone: "success" }, md: "" }
+    ],
+    [
+      "**bash writes a page, `html_preview` opens it**",
+      "9",
+      "bash ends `> /tmp/mh-mini.html && echo ok`; `html_preview` returns `/tmp/mh-mini.html is not a readable HTML document.`",
+      { badge: { label: "yes", tone: "success" }, md: "" }
+    ],
+    [
+      "**bash writes a script, `bg_start` runs it**",
+      "7",
+      "bash ends `chmod +x /tmp/snap.sh`; the job's first line is `bash: line 1: /tmp/snap.sh: No such file or directory`.",
+      { badge: { label: "yes", tone: "success" }, md: "" }
+    ],
+    [
+      "**write or edit, then bash**",
+      "3",
+      "`edit plan.mdx` and `git commit` of it: `nothing to commit, working tree clean`. `write account` and `./account`: `Text file busy`.",
+      { badge: { label: "yes", tone: "success" }, md: "" }
+    ]
+  ]}
+/>
+
+**Shapes that never occur.** A `write` then a `read` of the same path: no agent sent that pair. Two edits of one file: pi already queues writes and edits per file, and no later `edit` or `write` failed for any reason. `git add` and `git commit` as two calls: agents chain them in one command.
+
+**What the count misses.** 63 reads returned without an error before the command that names their file had finished, 61 of them images, so some showed the agent the previous version of the picture. Nothing in the record can confirm which. Agents are also guessing at the wait themselves. 323 later calls, 316 of them from Opus 5.6, open with `sleep N`: 81 minutes of sleeps in the month.
+
+**What the messages are made of.** 71% hold two calls. By tools: bash only 27%, bash with `read` 22%, `read` only 13%, bash with `bg_start` 6%, bash with `bg_wait` 4%, and the rest Loom tools with or without bash. Every tool that appears is either one of pi's built-ins or one Loom registers itself.
+
+## 2. What each rule would catch and cost
+
+Each rule was replayed over all 8,533 messages with the recorded duration of every call. "Held" means at least one call in the message waits for an earlier one. Time added is how much later the agent would have had the message's results.
+
+<Table
+  density="compact"
+  columns={["", "Rule", "Failed calls prevented, of 590", "Messages with a held call", "Slowed by over 10 s", "Time added in 33 days", "Worst message"]}
+  align={["left", "left", "right", "right", "right", "right", "right"]}
+  rows={[
+    [{ badge: { label: "ruled out", tone: "neutral" }, md: "" }, "Every call in order", "543", "100%", "118", "139 min", "+5.4 min"],
+    [{ badge: { label: "dropped", tone: "neutral" }, md: "" }, "Issue #740: `bash` and `bg_start` marked sequential", "517", "78%", "86", "102 min", "+4.2 min"],
+    {
+      tone: "success",
+      cells: [
+        { badge: { label: "recommended", tone: "success" }, md: "" },
+        "**Everything but bash and Loom's own actions waits for earlier bash and writes; bash never waits for bash**",
+        "**507**",
+        "29%",
+        "**2**",
+        "**7.1 min**",
+        "+17 s"
+      ]
+    },
+    ["", "The same, and bash waits for an earlier bash that names the same file", "538", "32%", "17", "29 min", "+3.6 min"],
+    ["", "The same, and bash waits for every earlier bash that could change something", "543", "45%", "50", "59 min", "+3.6 min"]
+  ]}
+/>
+
+The recommended row is the rule as built, in which Loom's tools do not wait for earlier bash. The question form at the end shows 7 minutes and a worst message of 15 s, from an earlier replay.
+
+**Why reading shell commands buys little.** A classifier that recognises read-only commands such as `ls`, `grep`, `git status` or a `curl` GET passes 46% of the bash calls in these messages. Those are the fast ones, 27 ms at the median. The slow ones are opaque: 2,500 of them run Python, inline or from a file. Letting reads skip the wait behind a read-only command saves one minute in the month, so the recommended rule has no classifier at all.
+
+**Where the last two rows' time goes.** Two slow commands that share a script name, such as two renders through `render_outside.sh` of 215 s each, are run one after the other: 3.6 minutes becomes 7.2. Matching file names cannot tell those from a real dependency.
+
+<Details summary="How this was measured, and where it can be wrong">
+
+- Sessions were streamed one line at a time; a message copied into a forked session was counted once.
+- A failed `read` counts when it returned `ENOENT` after an earlier bash in the message. That bash must name the file or its folder, or the same read must have succeeded within the next eight tool messages. 429 of 460 have the successful re-read.
+- A failed bash counts when its error names a missing path that an earlier call in the message names, and that call is not read-only. Each of the 37 found was read by hand and 3 were removed. A hand-read sample of 45 of the other 111 failed later bash calls found 3 more, which are included. The true bash-then-bash count is therefore nearer 40 to 45 than 36.
+- A failed `bg_start` counts when its job's first output is a missing script that the earlier bash wrote. A job that ran an old version of a script it should have waited for cannot be seen.
+- The replay assumes each call takes as long as it did, that calls today start together, and that a `bg_wait` returns when its job ends however late it starts. It does not credit the retries and extra model turns the failures cost today.
+- The analysis is one script, `plans/tool-call-ordering/measure.py`, committed beside this brief. Run with `--until 2026-12-27T07:17:30` it reproduces these counts.
+
+</Details>
+
+## 3. Where the change lives and what it costs at a pi bump
+
+The pi that Loom threads run is the bundled binary of pi 1.11.0. The loop that runs a message's calls is inlined in a bundle file that Loom's patch already edits. <Sidenote>`dist/bundle/chunks/chunk-MQWENWES.js`; the separate `pi-agent-core` package under `node_modules` is not what runs.</Sidenote> The loop gives each call its checks one at a time, then starts them all at once. pi 1.12.0, published 25 Dec, has the identical loop and no way for an extension to order calls.
+
+<Table
+  density="compact"
+  columns={["", "Where", "What it covers", "Cost at each pi bump"]}
+  rows={[
+    {
+      tone: "success",
+      cells: [
+        { badge: { label: "tried first", tone: "success" }, md: "" },
+        "**Loom's pi extension.** Loom wraps the tools it registers itself (`bg_start`, `bg_wait`, every Loom tool). It re-registers pi's `read`, `write`, `edit` and `bash` through pi's documented override, so each waits its turn before it runs.",
+        "Every tool that appears in these messages. Not tools from other extensions, and not pi run outside Loom.",
+        "Nothing to re-derive. The risk is silent: when pi adds an option to a built-in tool, Loom's copy lacks it until someone notices. Today there are three: image resizing, shell prefix, shell path. A test in the bump's checks has to catch it."
+      ]
+    },
+    [
+      { badge: { label: "fallback", tone: "info" }, md: "" },
+      "**A patch to pi's loop.** A fourth patch on the bundle, in a file the others touch.",
+      "Every tool, including other extensions' tools, and terminal pi once the global install is patched.",
+      "Re-derived against the bundle at every bump, as the three existing patches are. It fails loudly when the loop moves. The loop changed 8 lines between 1.6.1 (25 Nov) and 1.11.0, and none in 1.12.0."
+    ],
+    [
+      { badge: { label: "long run", tone: "neutral" }, md: "" },
+      "**A hook in pi itself.** Ask upstream for a way to order the calls of one message.",
+      "Whatever upstream ships.",
+      "None once shipped; it retires whichever of the two above was built. No date can be planned on."
+    ]
+  ]}
+/>
+
+## Questions for you
+
+<QuestionForm
+  questions={[
+    {
+      id: "bash-after-bash",
+      title: "When should a bash command wait for an earlier bash command in the same message?",
+      subtitle: "Every other kind of call waits for earlier bash either way. This decides only bash beside bash, where waiting costs real time because both can be slow. 36 known failures in the month; 29 are an `ls` that checks a file the earlier command makes.",
+      refs: [{ label: "2. What each rule would catch and cost", anchor: "2-what-each-rule-would-catch-and-cost" }],
+      mode: "single",
+      options: [
+        {
+          id: "never",
+          label: "Never: bash commands always run side by side",
+          recommended: true,
+          detail: "7 min added in the month, worst message +15 s. The 36 bash-then-bash failures stay; the read that follows such an `ls` check now works, and the instructions can tell agents to chain dependent shell steps in one command."
+        },
+        {
+          id: "same-file",
+          label: "When it names a file the earlier command names",
+          detail: "Catches 31 of the 36. 29 min added, 17 messages slowed by over 10 s, and two unrelated commands that share a script name run one after the other (worst: 3.6 min becomes 7.2)."
+        },
+        {
+          id: "any-changer",
+          label: "Whenever the earlier command is not recognisably read-only",
+          detail: "Catches all 36. 59 min added, 50 messages slowed by over 10 s, and Loom has to keep a list of read-only commands current."
+        }
+      ]
+    },
+    {
+      id: "bg-wait-after-start",
+      title: "Should a `bg_wait` written straight after a `bg_start`, with a job id the agent made up, wait on that job?",
+      subtitle: "Agents write both in one message 124 times in the month and 44 fail, because the real id only exists in the `bg_start` result: they pass `job-1`, `latest`, `PLACEHOLDER`. Ordering alone cannot fix it.",
+      refs: [{ label: "1. What fails today, by shape", anchor: "1-what-fails-today-by-shape" }],
+      mode: "single",
+      options: [
+        {
+          id: "yes",
+          label: "Yes: an id that is no job's, after a `bg_start` in the same message, means that job",
+          recommended: true,
+          detail: "Takes the rule from 86% to 93% of the failures. A small change to Loom's own tool."
+        },
+        {
+          id: "no",
+          label: "No: leave it failing, so the agent learns to wait for the id",
+          detail: "44 failed calls a month stay, each costing one more model turn."
+        }
+      ]
+    },
+    {
+      id: "tell-agents",
+      title: "Should Loom's agent instructions also state the rule?",
+      subtitle: "Agents work around today's race with `sleep`: 323 calls and 81 minutes of sleeps in the month. Once calls wait their turn those sleeps are pure delay, and nothing tells an agent to stop writing them. Changing model-facing text means an eval case first, per `evals/README.md`.",
+      mode: "single",
+      options: [
+        {
+          id: "yes",
+          label: "Yes: two sentences, with an eval case that fails on today's text",
+          recommended: true,
+          detail: "Says that a later call waits for earlier commands and writes, that bash commands run together so dependent shell steps belong in one command, and that no `sleep` is needed."
+        },
+        {
+          id: "later",
+          label: "Ship the ordering alone, and look at the sleeps a week later",
+          detail: "Smaller first change; the sleeps and the bash-then-bash checks continue until then."
+        }
+      ]
+    }
+  ]}
+/>
+
+**Still unknown.**
+
+- Do pi's built-in tools behave identically when Loom re-registers them: image resizing, the shell prefix, Loom's command guards, output rendering, Stop and steer? A spike with a stub model and one live thread settles which of the first two approaches is built.
+- What is the cheapest truthful way to show a call as waiting when pi has already announced it as started? The plan's step 5 builds it: the held call sends a notice, the adapter marks its row as held, and the row's label says so. The spike confirms the notice arrives.
+- How many of the 63 early reads showed an agent a stale image? The record cannot say; after the change the number is zero by construction.
+- Would upstream pi take an ordering hook? Asking settles it, and nothing here waits on the answer.

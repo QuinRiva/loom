@@ -76,6 +76,7 @@ import {
 } from "./loomAdapterHooks.loom.ts"; // loom: 3c adapter hooks
 import { labelledForModel } from "./provenance.loom.ts"; // loom: author labels
 import { LOOM_JOBS_STATUS_KEY, NO_LOOM_JOBS, parseLoomJobsStatus } from "./backgroundJobs.loom.ts"; // loom: background jobs pin the session and label their wake
+import { loomWaitingNotice } from "./toolOrdering.loom.ts"; // loom: a held call's row
 import { makePiMcpAppBridge, makePiMcpAppNotes } from "./mcpApps.loom.ts"; // loom: MCP App panels
 import {
   ProviderAdapterDriverCreateError,
@@ -1542,9 +1543,12 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
 
       const emitToolItem = Effect.fnUntraced(function* (
         turn: ActivePiTurn,
-        event: PiRpcRecord,
+        piEvent: PiRpcRecord, // loom: event below drops a waiting notice
         phase: "stream" | "start" | "update" | "end",
       ) {
+        // loom: a call waiting for an earlier one of its message; the notice marks the row and is never output
+        const held = phase === "update" ? loomWaitingNotice(piEvent["partialResult"]) : undefined;
+        const event = held === undefined ? piEvent : { ...piEvent, partialResult: undefined }; // loom:
         const toolCallId = recordString(event, "toolCallId");
         const toolName = recordString(event, "toolName") ?? "tool";
         // Pi tags every phase of a call made through ctx.executeTool, such as from a codemode script.
@@ -1568,7 +1572,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             openTools.set(toolCallId, turn);
           }
         }
-        if (phase === "update" && (toolName === "bash" || toolName === "powershell")) {
+        if (
+          phase === "update" &&
+          held === undefined && // loom: a notice re-emits a shell's row too
+          (toolName === "bash" || toolName === "powershell")
+        ) {
           yield* emitCommandOutputDelta(turn, toolCallId, event["partialResult"]);
           return;
         }
@@ -1604,6 +1612,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           ...base,
           status,
           completedAt: completed ? emittedAt : null,
+          ...(held === true ? { loom: { heldForEarlierCall: true as const } } : {}), // loom:
         } as const;
         if (toolName === "bash" || toolName === "powershell") {
           const exitCode =
