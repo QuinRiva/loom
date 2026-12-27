@@ -6,6 +6,8 @@
  */
 import type { GoalTaskId, IsoDateTime, LoomGoalTask } from "@t3tools/contracts";
 
+import type { LoomGoalTaskInput } from "../projection/LoomStore.ts";
+import type { GoalTaskRewriteConflict } from "./goalTaskMarkdown.ts";
 import {
   findGoalTask,
   flattenGoalTasks,
@@ -217,16 +219,77 @@ const renderOthersChanged = (
 };
 
 /**
+ * A refused rewrite's answer: each change by another writer it would have undone, then the caller's
+ * whole scope (the tree, or its branch) as the input its next rewrite takes.
+ */
+export const renderGoalTaskRewriteRefusal = (input: {
+  readonly conflicts: ReadonlyArray<GoalTaskRewriteConflict>;
+  /** The tree the rewrite would have written. */
+  readonly next: ReadonlyArray<LoomGoalTaskInput>;
+  readonly tasks: ReadonlyArray<LoomGoalTask>;
+  readonly anchor: LoomGoalTask | null;
+  /** When the thread last saw the tree; null = never. */
+  readonly readAt: IsoDateTime | null;
+}): string => {
+  const { readAt, anchor } = input;
+  const textOf = new Map<string, string>(
+    [...flattenGoalTasks(input.tasks), ...input.next].map((task) => [task.id, task.text]),
+  );
+  const lines = input.conflicts.map(({ task, deleted, next }) => {
+    const change =
+      readAt === null
+        ? ""
+        : (deleted
+            ? "removed"
+            : task.createdAt > readAt
+              ? "added"
+              : task.done
+                ? "ticked"
+                : "edited"
+          ).padEnd(9);
+    const effect = deleted
+      ? "restores it"
+      : next === null
+        ? "deletes it"
+        : [
+            ...(next.done === task.done ? [] : [next.done ? "ticks it" : "reopens it"]),
+            ...(next.text === task.text ? [] : [`renames it "${next.text}"`]),
+            ...(next.parentTaskId === task.parentTaskId
+              ? []
+              : [
+                  next.parentTaskId === null
+                    ? "moves it to the top level"
+                    : `moves it under "${textOf.get(next.parentTaskId)}"`,
+                ]),
+          ].join(" and ");
+    return `  ${change}${task.text} (${task.id}): your rewrite ${effect}`;
+  });
+  const scope = anchor === null ? "tree" : "branch";
+  return [
+    `Nothing was written. ${
+      readAt === null
+        ? "This thread has not read the tree, and its rewrite would change tasks it has not seen"
+        : "This rewrite would undo what others changed after you last read the tree"
+    }:\n${lines.join("\n")}`,
+    anchor === null
+      ? `The tree as it stands, the complete source your next rewrite takes:\n${renderTasks(input.tasks)}`
+      : renderGoalTaskBranch(anchor, goalTaskSpine(input.tasks, anchor.id)),
+    `Make your own changes to this ${scope} and submit it again. This reply is your read of it: the next rewrite is applied as you submit it, so carry each change listed above into it unless you mean to undo that change.`,
+  ].join("\n\n");
+};
+
+/**
  * A goal_task_* mutation's answer. A bound thread gets its whole branch and the pulse (plus where an
  * add outside it landed); an unscoped thread the write under its ancestors (a rewrite: the tasks it
  * created), others' changes since `readAt`, and the pulse, all bullet-less so none is rewrite input.
+ * An unscoped thread that never read the tree gets all of it with its first add or update.
  */
 export const renderGoalTaskEcho = (input: {
   readonly summary: string;
   readonly tasks: ReadonlyArray<LoomGoalTask>;
   readonly deleted: ReadonlyArray<FlatGoalTask>;
   readonly anchorTaskId: GoalTaskId | null;
-  /** When the thread last saw the tree; null = never recorded, so nothing reads as changed. */
+  /** When the thread last saw the tree; null = never. */
   readonly readAt: IsoDateTime | null;
   readonly write: GoalTaskWrite;
 }): string => {
@@ -257,12 +320,15 @@ export const renderGoalTaskEcho = (input: {
           write.kind === "add" ? "+ " : `[${written.done ? "x" : " "}] `
         }${written.text} (${written.id})`,
     added.length === 0 ? "" : `Added, with the ids the server assigned:\n${added}`,
-    renderOthersChanged(
-      tasks,
-      input.deleted,
-      input.readAt,
-      write.kind === "rewrite" ? write.touched : new Set([write.taskId]),
-    ),
+    // A rewrite that landed already agrees with every task it had not seen.
+    input.readAt === null && write.kind !== "rewrite" && flattenGoalTasks(tasks).length > 1
+      ? `The tree as it stands, which this thread had not read:\n${renderTasks(tasks)}`
+      : renderOthersChanged(
+          tasks,
+          input.deleted,
+          input.readAt,
+          write.kind === "rewrite" ? write.touched : new Set([write.taskId]),
+        ),
     renderGoalPulse(tasks, null),
   ]
     .filter((part) => part.length > 0)

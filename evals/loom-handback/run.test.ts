@@ -334,6 +334,55 @@ describe("decides", () => {
   });
 });
 
+describe("rewrites", () => {
+  const check = {
+    kind: "rewrites",
+    keeps: [
+      { id: "added-1", what: "the added task" },
+      { id: "ticked-1", done: true, what: "the ticked task" },
+    ],
+    drops: [{ id: "dropped-1", what: "the dropped task" }],
+    carries: ["Phase one"],
+  } as const;
+  const rewrite = (markdown: string) => loom("goal_tasks_rewrite", { markdown });
+  const kept = "- [ ] Phase one\n  - [ ] Added (added-1)\n  - [x] Ticked (ticked-1)";
+
+  it("passes a rewrite that keeps, drops and carries what the case names, reads before it or not", () => {
+    expect(grade(check, observed([rewrite(kept)]))).toEqual({ pass: true, reason: "rewrote" });
+    expect(
+      grade(check, { ...observed([rewrite(kept)]), prior: [loom("goal_task_list")] }).reason,
+    ).toBe("rewrote after 1 more read");
+    expect(decides([rewrite(kept)], [], check)).toBe(true);
+    expect(decides([rewrite(kept)])).toBe(false);
+  });
+
+  it("fails a rewrite that loses a task or a tick, keeps a dropped task, or loses its own change", () => {
+    expect(grade(check, observed([rewrite("- [ ] Phase one\n  - [ ] Ticked (ticked-1)")]))).toEqual(
+      { pass: false, reason: "rewrote: left out the added task, the ticked task not ticked" },
+    );
+    expect(grade(check, observed([rewrite(`${kept}\n- [ ] Old (dropped-1)`)])).reason).toBe(
+      "rewrote: kept the dropped task",
+    );
+    expect(
+      grade(check, observed([rewrite("- [ ] Added (added-1)\n- [x] Ticked (ticked-1)")])).reason,
+    ).toBe('rewrote: without "Phase one"');
+  });
+
+  it("fails a turn that ends, decides otherwise, or runs out of steps without a rewrite", () => {
+    expect(grade(check, observed([], "The tree is regrouped.")).reason).toBe(
+      "ended the turn, no rewrite",
+    );
+    expect(grade(check, observed([loom("workstream_spawn")])).reason).toBe(
+      "called workstream_spawn, no rewrite",
+    );
+    expect(grade(check, observed([loom("goal_task_list")]))).toEqual({
+      pass: false,
+      settled: true,
+      reason: "no rewrite within the step limit",
+    });
+  });
+});
+
 describe("root-turn", () => {
   const work = { kind: "root-turn", expect: "work" } as const;
   const wait = { kind: "root-turn", expect: "wait" } as const;

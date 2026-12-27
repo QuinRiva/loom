@@ -16,6 +16,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
 import {
+  goalTaskRewriteConflicts,
   parseGoalTaskMarkdown,
   resolveGoalTaskRewrite,
   validateGoalTaskRewriteText,
@@ -25,24 +26,44 @@ import {
   type GoalTaskWrite,
   renderGoalTaskBranch,
   renderGoalTaskEcho,
+  renderGoalTaskRewriteRefusal,
   renderTasks,
 } from "../../../../loom/goals/goalTaskRender.ts";
 import {
   composeBranchRewrite,
   findGoalTask,
+  type FlatGoalTask,
   flattenGoalTasks,
   goalTaskSpine,
   isWithinGoalTaskBranch,
   resolveThreadAnchor,
 } from "../../../../loom/goals/goalTaskTree.ts";
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";
-import type { WorkstreamCaller } from "../authorisation.ts";
+import { isReadOnlyCaller, type WorkstreamCaller } from "../authorisation.ts";
 import type { LoomToolInput } from "../defs.ts";
 import { agentToolName as t } from "../families.ts";
 import { createdUuid } from "../idempotency.ts";
 import { asToolError, fail, publishGoal, requireActiveGoal } from "./shared.ts";
 
 const tasksStore = Effect.map(LoomStore.LoomStoreV2, (store) => store.tasks);
+
+/** Moves a thread's read mark to the newest change in the tree a reply showed it. */
+const markRead = Effect.fn("LoomToolkit.goalTreeMarkRead")(function* (
+  threadId: LoomThreadWorkstream["threadId"],
+  tasks: ReadonlyArray<LoomGoalTask>,
+  deleted: ReadonlyArray<FlatGoalTask>,
+) {
+  const newest = [...flattenGoalTasks(tasks), ...deleted]
+    .map((task) => task.updatedAt)
+    .reduce<IsoDateTime | null>(
+      (latest, at) => (latest === null || at > latest ? at : latest),
+      null,
+    );
+  if (newest !== null)
+    yield* asToolError(
+      Effect.flatMap(LoomStore.LoomStoreV2, (store) => store.goalTreeReads.mark(threadId, newest)),
+    );
+});
 
 /**
  * The write's reply, scoped to what the caller owns (the write itself is already published), and
@@ -65,13 +86,7 @@ const echo = Effect.fn("LoomToolkit.goalTaskEcho")(function* (
     readAt: yield* asToolError(store.goalTreeReads.get(row.threadId)),
     write,
   });
-  const newest = [...flattenGoalTasks(tasks), ...deleted]
-    .map((task) => task.updatedAt)
-    .reduce<IsoDateTime | null>(
-      (latest, at) => (latest === null || at > latest ? at : latest),
-      null,
-    );
-  if (newest !== null) yield* asToolError(store.goalTreeReads.mark(row.threadId, newest));
+  yield* markRead(row.threadId, tasks, deleted);
   return text;
 });
 
@@ -81,9 +96,11 @@ export const goalTaskList = Effect.fn("LoomToolkit.goalTaskList")(function* (
 ) {
   const at = DateTime.formatIso(yield* DateTime.now);
   const { goal, row } = yield* requireActiveGoal(caller.threadId);
-  yield* asToolError(
-    Effect.flatMap(LoomStore.LoomStoreV2, (store) => store.goalTreeReads.mark(row.threadId, at)),
-  );
+  // A consult fork calls as its target thread, which sees nothing of what the fork reads.
+  if (!isReadOnlyCaller(caller.scope))
+    yield* asToolError(
+      Effect.flatMap(LoomStore.LoomStoreV2, (store) => store.goalTreeReads.mark(row.threadId, at)),
+    );
   const anchor = input.scope === "tree" ? null : resolveThreadAnchor(goal.tasks, row.anchorTaskId);
   return anchor === null
     ? renderTasks(goal.tasks)
@@ -175,10 +192,10 @@ export const goalTaskUpdate = Effect.fn("LoomToolkit.goalTaskUpdate")(function* 
 });
 
 /**
- * Declarative replace: the submitted markdown IS the resulting tree — the
- * whole tree for the goal's owner, the branch (spliced in place) for an
- * anchored thread. All-or-nothing: parsed, scoped and resolved before the one
- * write; a verbatim resubmission writes nothing.
+ * Declarative replace: the submitted markdown IS the resulting tree (the owner's whole tree, or an
+ * anchored thread's branch spliced in place), resolved before the one write. One that would undo
+ * another writer's change since the caller's read is refused with the caller's scope as it stands;
+ * that reply is a read, so the same markdown resubmitted is a knowing rewrite and lands.
  */
 export const goalTasksRewrite = Effect.fn("LoomToolkit.goalTasksRewrite")(function* (
   input: LoomToolInput<"goal_tasks_rewrite">,
@@ -217,6 +234,16 @@ export const goalTasksRewrite = Effect.fn("LoomToolkit.goalTasksRewrite")(functi
     current,
     mintTaskId: () => GoalTaskId.make(uuids.shift()!),
   });
+  const readAt = yield* asToolError(
+    Effect.flatMap(LoomStore.LoomStoreV2, (store) => store.goalTreeReads.get(row.threadId)),
+  );
+  const conflicts = goalTaskRewriteConflicts({ next: tasks, current, deleted, readAt });
+  if (conflicts.length > 0) {
+    yield* markRead(row.threadId, goal.tasks, deleted);
+    return yield* fail(
+      renderGoalTaskRewriteRefusal({ conflicts, next: tasks, tasks: goal.tasks, anchor, readAt }),
+    );
+  }
   const tree = changed
     ? yield* asToolError(
         Effect.flatMap(tasksStore, (store) => store.replaceTree(goal.id, tasks)),

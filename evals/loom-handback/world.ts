@@ -1,8 +1,18 @@
 /**
  * What this checkout's control plane sends where a change under test altered it: the human-in-child
  * notices and tools, a query thread's guard refusal, and the cross-machine notify result and
- * safety net (each plan's §5 or §7.2). An arm before a change runs with `world.ts` from its base.
+ * safety net (each plan's §5 or §7.2), and a goal's owner's rewrite of a tree others have written to
+ * (QuinRiva/loom#694). An arm before a change runs with `world.ts` from its base.
  */
+import { GoalTaskId, type IsoDateTime, type LoomGoalTask } from "@t3tools/contracts";
+
+import {
+  goalTaskRewriteConflicts,
+  parseGoalTaskMarkdown,
+  resolveGoalTaskRewrite,
+} from "../../apps/server/src/loom/goals/goalTaskMarkdown.ts";
+import { renderGoalTaskRewriteRefusal } from "../../apps/server/src/loom/goals/goalTaskRender.ts";
+import { flattenGoalTasks } from "../../apps/server/src/loom/goals/goalTaskTree.ts";
 import { buildHeldHandbackMessage } from "../../apps/server/src/loom/orchestration/dispatcher/wakes.ts";
 import { LOOM_QUERY_FORK_ENV } from "../../apps/server/src/loom/query/queryPosture.ts";
 import { repeatsReport } from "../../apps/server/src/loom/workstream/report.ts";
@@ -61,3 +71,31 @@ export const linkedNotifyResult = (target: string, machine: string): string =>
     targetTitle: target,
     machine,
   });
+
+/**
+ * What `goalTasksRewrite` answers the owner's rewrite with when `tasks`, the tree as stored, holds
+ * changes others made after the owner's read at `readAt` that the rewrite would undo.
+ */
+export const staleRewriteRefusal = (
+  tasks: ReadonlyArray<LoomGoalTask>,
+  readAt: IsoDateTime,
+  markdown: string,
+): string => {
+  const current = flattenGoalTasks(tasks);
+  const parsed = parseGoalTaskMarkdown(markdown, new Set(current.map((task) => task.id)));
+  if ("error" in parsed) throw new Error(parsed.error);
+  let minted = 0;
+  const { tasks: next } = resolveGoalTaskRewrite({
+    lines: parsed.lines,
+    current,
+    mintTaskId: () =>
+      GoalTaskId.make(`7c1e0000-0000-4000-8000-${String(++minted).padStart(12, "0")}`),
+  });
+  return renderGoalTaskRewriteRefusal({
+    conflicts: goalTaskRewriteConflicts({ next, current, deleted: [], readAt }),
+    next,
+    tasks,
+    anchor: null,
+    readAt,
+  });
+};
