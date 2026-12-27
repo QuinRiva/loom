@@ -68,7 +68,7 @@ import {
   imagePinCopyImageId,
   imagePinTargetKey,
 } from "@t3tools/shared/imagePins.loom";
-import { buildMessageContext, reviewCommentContextReference } from "~/lib/composerContextRecords";
+import { buildMessageContext } from "~/lib/composerContextRecords";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
 const environmentQuery = vi.hoisted(() => ({
@@ -2069,37 +2069,34 @@ describe("MessagesTimeline attachments", () => {
     };
     const previewUrl = "data:image/png;base64,iVBORw0KGgo=";
     const onImageExpand = vi.fn<ComponentProps<typeof MessagesTimeline>["onImageExpand"]>();
+    const context = buildMessageContext({
+      terminalContexts: [],
+      previewAnnotations: [],
+      reviewComments: [copied, uncopied],
+      attachments: [
+        {
+          attachment: {
+            ...copy,
+            id: imagePinCopyImageId(
+              imagePinTargetKey({ _tag: "url", url: "https://example.com/front.png" }),
+              "attempt",
+            ),
+            previewUrl,
+            file: new File([], copy.name),
+          },
+          // The server gives the uploaded copy its own id; only the record keeps the pin's.
+          attachmentId: "uploaded",
+        },
+      ],
+    })!;
     await using screen = await renderTimeline(
       [
         message(
-          [copied, uncopied]
-            .map((comment) =>
-              formatComposerContextReference(reviewCommentContextReference(comment)),
-            )
+          context.records
+            .filter((record) => record.kind === "review-comment")
+            .map(formatComposerContextReference)
             .join(" "),
-          {
-            // The server gives the uploaded copy its own id; only the record keeps the pin's.
-            attachments: [{ ...copy, id: "uploaded", previewUrl }],
-            context: buildMessageContext({
-              terminalContexts: [],
-              previewAnnotations: [],
-              reviewComments: [copied, uncopied],
-              attachments: [
-                {
-                  attachment: {
-                    ...copy,
-                    id: imagePinCopyImageId(
-                      imagePinTargetKey({ _tag: "url", url: "https://example.com/front.png" }),
-                      "attempt",
-                    ),
-                    previewUrl,
-                    file: new File([], copy.name),
-                  },
-                  attachmentId: "uploaded",
-                },
-              ],
-            })!,
-          },
+          { attachments: [{ ...copy, id: "uploaded", previewUrl }], context },
         ),
       ],
       { onImageExpand },

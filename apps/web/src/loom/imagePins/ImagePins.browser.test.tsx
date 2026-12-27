@@ -5,6 +5,7 @@ import { collectComposerContextReferences } from "@t3tools/shared/composerContex
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
+import appIconUrl from "../../../../../assets/prod/t3-black-web-apple-touch-180.png";
 import "~/index.css";
 import { act, render } from "../../../test/render";
 import {
@@ -28,12 +29,6 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { requestImagePinFocus } from "./imagePinFocus";
 import type { ImagePinHost } from "./imagePinHost";
 import { agentImage, commentBox, imageRegion, pinMarker } from "./imagePins.fixtures";
-
-// A chip mints its image's URL again; no environment is connected here.
-vi.mock(import("../../assets/assetUrls"), async (original) => ({
-  ...(await original()),
-  useAssetUrlRefresh: () => async () => agentImage("front.png").src,
-}));
 
 const THREAD_KEY = "environment:pins:thread:pins";
 const threadRef = scopeThreadRef(
@@ -313,13 +308,14 @@ describe("saving pins", () => {
   });
 
   it("a composer chip reopens its image at its pin", async () => {
-    await using _view = await openImages([agentImage("front.png")]);
-    await savePin("front.png", 40, 60, "first");
-    await savePin("front.png", 200, 60, "second");
+    const src = new URL(appIconUrl, location.href).href;
+    await using _view = await openImages([{ src, name: "icon.png", originalUrl: src }]);
+    await savePin("icon.png", 40, 60, "first");
+    await savePin("icon.png", 120, 60, "second");
     await userEvent.keyboard("{Escape}");
-    await expect.element(imageRegion("front.png")).not.toBeInTheDocument();
+    await expect.element(imageRegion("icon.png")).not.toBeInTheDocument();
 
-    await userEvent.click(page.getByRole("button", { name: "Image pin, front.png pin 2" }));
+    await userEvent.click(page.getByRole("button", { name: "Image pin, icon.png pin 2" }));
     await expect.element(commentBox()).toHaveValue("second");
     await expect.element(pinMarker(1)).toBeVisible();
   });

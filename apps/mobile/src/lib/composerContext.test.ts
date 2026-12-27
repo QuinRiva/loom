@@ -200,6 +200,7 @@ describe("mobile composer context", () => {
     expect(referencedComposerContext("plain text", context)).toBeUndefined();
   });
 
+  // loom: pins on images
   it("keeps a pin's marked-up copy and close-ups when the text around it changes", () => {
     const closeUps = { ...image, contextId: ComposerContextId.make("image-2") };
     const pin = {
