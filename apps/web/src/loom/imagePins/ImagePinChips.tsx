@@ -60,6 +60,13 @@ function ImagePinChip(props: {
           render={<button type="button" />}
           aria-label={accessibleLabel}
           data-markdown-copy={props.copyMarkdown}
+          onMouseDownCapture={(event) => {
+            const editor = event.currentTarget.closest<HTMLElement>('[contenteditable="true"]');
+            if (!editor || event.button !== 0) return;
+            // The composer would select the chip, and the next thing typed would replace the pin.
+            event.preventDefault();
+            editor.focus({ preventScroll: true });
+          }}
           onClick={onOpen}
         >
           <MapPinIcon />

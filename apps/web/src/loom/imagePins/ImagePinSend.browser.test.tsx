@@ -282,3 +282,17 @@ it("offers no Send while the agent has a question open, and Save leaves the answ
   expect(answer!.textContent).not.toContain("pin 1");
   expect(view.onSend).not.toHaveBeenCalled();
 });
+
+it("keeps a pin whose chip was clicked when you type next", async () => {
+  await using _view = await openPinPopup();
+  await userEvent.keyboard("Too thick{Enter}");
+  await expect.element(commentBox()).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(imageRegion("front.png")).not.toBeInTheDocument();
+
+  await userEvent.click(page.getByRole("button", { name: "Image pin, front.png pin 1" }));
+  await userEvent.keyboard("thanks");
+
+  await expect.poll(() => draft()?.prompt).toContain("thanks");
+  expect(draft()?.reviewComments).toMatchObject([{ kind: "image-pin", text: "Too thick" }]);
+});
