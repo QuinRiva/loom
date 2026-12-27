@@ -41,6 +41,7 @@ export function drawMarkedCopy(
     const teardrop = (grow: number, colour: string) => {
       surface.fillStyle = colour;
       const path = new Path2D(pinPath({ x: -head.x, y: -head.y }, diameter, grow));
+      // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- a canvas path, not an array
       surface.fill(path);
     };
     surface.save();
