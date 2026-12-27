@@ -1,4 +1,4 @@
-import type { LoomImagePinTarget } from "@t3tools/contracts";
+import type { ComposerContextId, LoomImagePinTarget } from "@t3tools/contracts";
 import {
   imagePinCloseUpsImageId,
   imagePinCopyImageId,
@@ -24,7 +24,7 @@ interface KeptPicture {
 interface WatchedDraft {
   readonly draftTarget: ComposerThreadTarget;
   /** By target key: the picture that was on screen at the latest save of a pin on that image. */
-  readonly pictures: Map<string, KeptPicture>;
+  readonly pictures: Map<ComposerContextId, KeptPicture>;
   reviewComments: ComposerThreadDraftState["reviewComments"] | undefined;
 }
 
@@ -128,7 +128,7 @@ export function keepImagePinPicture(
 
 export async function keptImagePinPicture(
   draftTarget: ComposerThreadTarget,
-  targetKey: string,
+  targetKey: ComposerContextId,
 ): Promise<ImageBitmap | null> {
   const watched = watchedDrafts.get(composerTargetKey(draftTarget));
   return (await watched?.pictures.get(targetKey)?.bitmap) ?? null;

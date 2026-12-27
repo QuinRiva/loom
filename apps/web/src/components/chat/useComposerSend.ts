@@ -170,7 +170,10 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/shell";
-import { stageImagePinCopies, withoutImagePinCopies } from "../../loom/imagePins/stageImagePinCopies"; // loom:
+import {
+  stageImagePinCopies,
+  withoutImagePinCopies,
+} from "../../loom/imagePins/stageImagePinCopies"; // loom:
 import type { Dispatch } from "react";
 import type { ComposerThreadTarget } from "../../composerDraftStore";
 import type { ProviderInstanceEntry } from "../../providerInstances";

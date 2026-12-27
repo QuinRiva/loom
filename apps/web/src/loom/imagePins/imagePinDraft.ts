@@ -14,7 +14,10 @@ import {
 } from "../../composerDraftStore";
 import { reviewCommentContextId } from "../../lib/composerContextRecords";
 import { randomUUID } from "../../lib/utils";
-import type { ImagePinReviewCommentContext, ReviewCommentContext } from "../../reviewCommentContext";
+import type {
+  ImagePinReviewCommentContext,
+  ReviewCommentContext,
+} from "../../reviewCommentContext";
 
 const NO_PINS: ReadonlyArray<ImagePinReviewCommentContext> = [];
 

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { ComposerContextId, EnvironmentId } from "@t3tools/contracts";
 import {
   imagePinCloseUpsFileName,
   imagePinCloseUpsImageId,
@@ -7,6 +7,7 @@ import {
   imagePinTargetKey,
   isImagePinCopyImageId,
 } from "@t3tools/shared/imagePins.loom";
+import * as Arr from "effect/Array";
 import { getMessages, msg } from "gt-react";
 
 import {
@@ -23,13 +24,16 @@ import {
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { randomUUID } from "../../lib/utils";
-import type { ImagePinReviewCommentContext, ReviewCommentContext } from "../../reviewCommentContext";
+import type {
+  ImagePinReviewCommentContext,
+  ReviewCommentContext,
+} from "../../reviewCommentContext";
 import type { ImagePinCopy } from "./copy/makeImagePinCopy";
 import { dropImagePinCopies, watchImagePins } from "./imagePinPictures";
 
 export interface PinnedImage {
-  readonly key: string;
-  readonly pins: readonly [ImagePinReviewCommentContext, ...ImagePinReviewCommentContext[]];
+  readonly key: ComposerContextId;
+  readonly pins: Arr.NonEmptyReadonlyArray<ImagePinReviewCommentContext>;
 }
 
 interface StageInput {
@@ -50,9 +54,10 @@ function pinnedImages(comments: ReadonlyArray<ReviewCommentContext>): PinnedImag
   const pins = comments
     .filter((comment) => comment.kind === "image-pin")
     .toSorted((left, right) => left.number - right.number);
-  return [...Map.groupBy(pins, (pin) => imagePinTargetKey(pin.target))].flatMap(
-    ([key, [first, ...rest]]) => (first ? [{ key, pins: [first, ...rest] as const }] : []),
-  );
+  return Object.values(Arr.groupBy(pins, (pin) => imagePinTargetKey(pin.target))).map((group) => ({
+    key: imagePinTargetKey(group[0].target),
+    pins: group,
+  }));
 }
 
 /**

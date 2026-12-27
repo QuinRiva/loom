@@ -40,7 +40,8 @@ export function drawMarkedCopy(
     const head = pinHeadOffset(size, spot, diameter);
     const teardrop = (grow: number, colour: string) => {
       surface.fillStyle = colour;
-      surface.fill(new Path2D(pinPath({ x: -head.x, y: -head.y }, diameter, grow)));
+      const path = new Path2D(pinPath({ x: -head.x, y: -head.y }, diameter, grow));
+      surface.fill(path);
     };
     surface.save();
     surface.translate(spot.x + head.x, spot.y + head.y);
