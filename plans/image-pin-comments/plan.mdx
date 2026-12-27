@@ -59,7 +59,7 @@ The eight moments below are the whole feature. Each later section takes one or t
   <Step at="3" title="Save writes one review comment into the composer draft" aside="§2 the record">
     `addReviewComment` on the composer draft store. The draft is the only place pins live: the markers on the image are drawn from it.
   </Step>
-  <Step at="4" title="A chip appears in the prompt" aside="§5 chips">
+  <Step at="4" title="A chip appears at the end of the prompt" aside="§5 chips">
     Labelled `render-front.png pin 2`. Deleting the chip deletes the review comment, so the marker goes too.
   </Step>
   <Step at="5" title="Close, reload, reopen" aside="§2 identity">
@@ -212,9 +212,9 @@ A variant inherits the draft's machinery, and four paths put a sent or failed me
     ],
     [
       "Pasting a copied message",
-      "`useComposerContextImport` brings the selected chips' records. A pin's copy is not among them",
+      "`useComposerContextImport` brings the selected chips' records. A pin's copy is not among them, with one exception that slice 4 closes: the \"Copy message\" button on a failed send lists every attachment, so a marked filter in its loop in `useComposerSend.ts` leaves the copies out",
       "A pin on the agent's image, a tool-output image or a web image works as before. A `message-image` pin **does not follow**: its image did not come with it, or came under a new id. It keeps its chip and note, and is sent with `position:` and the toast of §3",
-      "No code; stated here",
+      "Slice 4 for the filter; the rest is stated here",
     ],
   ]}
 />
@@ -252,7 +252,7 @@ The server has no image library and gains none. The browser already has the pict
     For an image that is not your own draft attachment, the pin layer calls `createImageBitmap` on the image element on screen and keeps the result with that element's `src`. Save does not wait for it. A later Save on the same image replaces the entry when the `src` on screen has changed. If the picture came from another origin and would taint a canvas, the entry is dropped and the bytes are read at send instead.
   </Step>
   <Step at="Send" title="Clear leftovers, stage placeholders, then draw" tone="accent">
-    One marked line in `onSend` of `apps/web/src/components/chat/useComposerSend.ts`, straight before `holdComposerSend`, calls `stageImagePinCopies(composerDraftTarget)`. With no pins in the draft it returns at once. Otherwise it mints the attempt id and registers one hidden placeholder per file through `addPreparingComposerImages`. The existing hold then waits, and the existing banner reads "Sending once 2 images are ready".
+    One marked line in `onSend` of `apps/web/src/components/chat/useComposerSend.ts`, straight before `holdComposerSend`, calls `stageImagePinCopies(composerDraftTarget)`. It clears what an earlier attempt left (the lifecycle below), and with no pins in the draft returns. Otherwise it mints the attempt id and registers one hidden placeholder per file through `addPreparingComposerImages`. The existing hold then waits, and the existing banner reads "Sending once 2 images are ready".
   </Step>
   <Step at="while held" title="Source, scale, draw, encode">
     The source depends on the target, in the table below. The copy is the source fitted to 2000 px on its long side, on a white ground, then the pins, then JPEG.
@@ -276,15 +276,20 @@ The server has no image library and gains none. The browser already has the pict
 
 ### The copy's lifecycle
 
-The rule: **a copy exists in a draft only between the moment its attempt joins and the send that attempt was made for.** Five places keep it.
+The rule has two halves. **A copy exists in a draft only between the moment its attempt joins and the send that attempt was made for. An attempt belongs to the hold it was staged for.** Six places keep it.
 
-1. **Stage start.** Before anything else, `stageImagePinCopies` removes every draft image for which `isImagePinCopyImageId` is true and calls `releaseAttachmentUpload` on each, as the draw markup does before it replaces bytes. This runs before the hold subscribes, so it does not count as an edit.
-2. **One attempt per draft.** The staging module keeps the current attempt id for each draft. Staging while an attempt is in flight is a no-op, so a second press adds no placeholders. A second press of Send is in any case refused by the composer's own `composerSendHeld` check in `submitComposer`.
-3. **Join only while held.** When the drawing finishes, the attempt joins only if it is still the draft's current attempt and the send is still held. Otherwise it discards its files and removes its placeholders. A cancelled hold therefore leaves no copy behind. Reading "still held" needs one exported getter, `isComposerSendHeld(targetKey)`, added to `preparingComposerImages.ts`.
+1. **Every staging begins a new attempt.** `stageImagePinCopies` runs only when a send is about to be held, so each call first retires the draft's previous attempt: that attempt is marked superseded and its placeholders are removed. It then removes every draft image for which `isImagePinCopyImageId` is true and calls `releaseAttachmentUpload` on each, as the draw markup does before it replaces bytes. All of this happens before the hold subscribes, so it does not count as an edit, and it happens whether or not the draft holds pins. Only then, with no pins, does it return.
+2. **Join only if current and held.** When the drawing finishes, the attempt joins only if it has not been superseded and the send is still held. Otherwise it discards its files and removes its placeholders. Reading "still held" needs one exported getter, `isComposerSendHeld(targetKey)`, added to `preparingComposerImages.ts`.
+3. **A second press during a live hold** never reaches staging: the composer's own `composerSendHeld` check in `submitComposer` refuses it.
 4. **Failed send.** `restoreComposerDraft` drops the copies from the snapshot it restores (the table in §2).
 5. **Revert.** `restoreImagePins` drops them by the records that name them (the same table).
+6. **The last pin on an image leaves the draft.** The staging module watches the draft store from the first capture or staging on. When an image no longer has a pin in the draft, its kept picture and any copy of it still in the draft are dropped.
 
-Three consequences. A send with no pins runs one array filter and nothing else. A draft edited while the send is held cancels the send, by the hold's existing rule, and by point 3 no copy is left in the draft. A cancelled or failed send followed by a new pin and a second send carries a newly drawn copy under a new id.
+Point 6 covers a send that stopped after its copy had joined, for instance at "Choose a project first". Remove every pin and the copy goes with them, at once, so it is not sent as a plain image. Clearing at the next send would be too late there: a send with no pins is not held and has already read its images.
+
+The case points 1 and 2 exist for: you press Send with pins 1 and 2, and add pin 3 while the first drawing is still running. The edit cancels the hold. Pressing Send again stages a new attempt from all three pins and retires the first, which then discards its two-pin picture when it finishes.
+
+Three consequences. A send with no pins and no leftover copy runs two array filters and nothing else. A draft edited while the send is held cancels the send, by the hold's existing rule, and by point 2 no copy is left in the draft. A cancelled or failed send followed by a new pin and a second send carries a newly drawn copy under a new id.
 
 **A browser-panel annotation sent directly** skips the hold: `onSend` sets `heldForImages` to null when it is given a `directAnnotation`. Staging is skipped there too. If the draft holds pins at that moment they go with that message without a copy, each with its `position:` line, and the toast of the fallback below says so. Holding that send would change upstream's same-tick rule for annotation sends, for a case that needs unsent pins and a direct annotation send at once.
 
@@ -445,7 +450,7 @@ The editor reads its environment and project for dictation from `ComposerContext
     [
       "Send, Ctrl or Cmd + Enter",
       "Saves, then calls the composer's `submitComposer` with the dispatch mode a plain send would get. **Everything in the draft is sent**, not the one citation",
-      "The same call, through a new `submitDraft` method on the composer handle that runs the function the citation uses, **once the composer's editor holds the pin's chip** (below). Earlier saved pins and typed text go with it, as they do for a citation",
+      "The same call, through a new `submitDraft` method on the composer handle that runs the function the citation uses, **once the composer holds the pin** (below). Earlier saved pins and typed text go with it, as they do for a citation",
     ],
     ["Cancel, Escape", "Removes a citation just inserted; for an edited comment asks \"Discard your comment?\" when it changed", "Removes a provisional pin; for a saved pin the same question"],
     ["Click outside", "Commits a changed comment; otherwise just closes", "Commits a typed note. An untouched provisional pin is dropped, because the brief says Save is what leaves a pin"],
@@ -453,11 +458,13 @@ The editor reads its environment and project for dictation from `ComposerContext
   ]}
 />
 
-**Send must find the pin in the composer, not only in the store.** A citation is in the editor before its Send runs. A pin is written to the draft store, and `submitComposer` reads the composer's own `promptRef`. With a stale `promptRef` on an interrupted thread, an empty composer would take the Resume branch and resume the agent without the note. So the pin is saved through `addReviewComment`'s default path, which calls the composer's registered insertion handler. That handler inserts the chip in the editor and sets `promptRef` in the same call.
+**Send must find the pin in the composer, not only in the store.** A citation is in the editor before its Send runs. A pin is written to the draft store, and `submitComposer` reads the composer's own `promptRef`, which an effect syncs from the draft after a render. With a stale `promptRef` on an interrupted thread, an empty composer would take the Resume branch and resume the agent without the note.
 
-Send then checks that the handle's `readSnapshot().contextIds` includes the pin's context id before it calls `submitDraft`. If it does not, because no composer is mounted for the draft, Send acts as Save and a toast says the note is waiting in the composer.
+So Send does three things in order. It saves the pin inside `flushSync`, which renders the composer and runs that effect before it returns. It then reads the handle's `getSendContext()`, the values `submitComposer` will use, and checks that the prompt holds the pin's reference and the review comments hold the pin. Only then does it call `submitDraft`. If the check fails, because no composer is mounted for the draft, Send has acted as Save and a toast says the note is waiting in the composer.
 
-**While the agent has a question open**, the pop-up offers Save and Cancel only. A send there answers the question from the question's own draft and returns before the thread draft is read, so it would submit the answer and leave the pin behind. The editor already hides Send when it is given no send handler.
+**Saving never goes through the composer's caret.** The pin is written with `insertAtCaret: false`, so the store appends its chip to the thread draft's prompt. The composer's insertion handler is not used, for two reasons found in `ChatComposer.tsx`. It focuses the composer's editor on the next frame, which would take the keyboard out of the full-screen view after every Save: the arrow keys would stop stepping the gallery. And while an agent question is open it writes into the question's answer, not the thread's prompt.
+
+**While the agent has a question open**, the pop-up offers Save and Cancel only. A send there answers the question from the question's own draft and returns before the thread draft is read, so it would submit the answer and leave the pin behind. The editor already hides Send when it is given no send handler. Save works as always: the chip goes into the thread draft's prompt and the answer is not touched.
 
 After Send the full-screen view stays open and that draft's pins leave the image, since they now belong to the sent message. A click outside that lands on the image commits the open note and starts the next pin there, so marking five spots is click, type, click, type.
 
@@ -482,7 +489,7 @@ Numbers are per image and start at 1 in each draft. A new pin takes the highest 
   }
 />
 
-- **In the composer.** The chip goes in through the composer's insertion handler, at the composer's caret, as every other chip does. That is the end of the prompt unless you moved the caret, so chips line up in the order the pins were saved. A marked branch in the review-comment handler of `apps/web/src/components/composerContextPresentation.tsx` renders a pin chip: a pin icon, the label, the note in its tooltip.
+- **In the composer.** `addReviewComment` is called with `insertAtCaret: false`, so chips line up at the end of the prompt in the order the pins were saved. A marked branch in the review-comment handler of `apps/web/src/components/composerContextPresentation.tsx` renders a pin chip: a pin icon, the label, the note in its tooltip.
 - **Clicking a composer chip** opens the image with that pin's pop-up open. Your own attachment opens through the existing `expandImage` action, so the pencil is still there. Any other target is rebuilt from the record: an asset target gets a fresh asset URL, a web target its URL, and the view opens through `openExpandedImagePreview`. The pin to open travels as a one-shot value that the pin layer reads once on mount.
 - **In the sent message.** A marked branch in the review-comment handler of `UserMessageContextChips.tsx` renders the same chip. Clicking it opens the **marked-up copy** from that message with the pin ringed. The copy is the right thing to open: it is what the agent saw, and the file at the original path may have been re-rendered since. A pin sent without a copy opens a small popover with the image name, the number and the note.
 
@@ -622,10 +629,10 @@ Slice 1 also narrows any place the type checker reports once the union has a thi
 <FileTree
   title="Slice 4 · the copy at send"
   entries={[
-    { path: "apps/web/src/components/chat/useComposerSend.ts", change: "modified", note: "one import and one call before holdComposerSend" },
+    { path: "apps/web/src/components/chat/useComposerSend.ts", change: "modified", note: "one import and one call before holdComposerSend; one filter in the failed send's Copy message loop" },
     { path: "apps/web/src/components/chat/chatViewSend.ts", change: "modified", note: "restoreComposerDraft filters out copies; the revert path calls restoreImagePins" },
     { path: "apps/web/src/components/chat/preparingComposerImages.ts", change: "modified", note: "one exported getter, isComposerSendHeld" },
-    { path: "apps/web/src/loom/imagePins/stageImagePinCopies.ts", change: "added", note: "the synchronous part: clear leftover copies and release their uploads, mint the attempt, register placeholders, start the work; a no-op while an attempt is in flight" },
+    { path: "apps/web/src/loom/imagePins/stageImagePinCopies.ts", change: "added", note: "the synchronous part: retire the previous attempt, clear leftover copies and release their uploads, mint the attempt, register placeholders, start the work; and the draft watcher that drops a kept picture and a leftover copy when an image's last pin leaves" },
     { path: "apps/web/src/loom/imagePins/restoreImagePins.ts", change: "added", note: "for revert: drop the attachments pin records name as copies; point message-image pins at their image's new id" },
     { path: "apps/web/src/loom/imagePins/copy/", change: "added", note: "drawImagePins.ts (canvas context only, no DOM), closeUps.ts, imagePinSources.ts (kept pictures by draft and target key, with the src they came from; replace on a changed src, drop at join and when a target has no pins; reading bytes), makeImagePinCopies.ts (source by target, scale, white ground, draw, encode, join only while held)" },
     { path: "apps/web/src/loom/imagePins/useExpandedImagePins.tsx", change: "modified", note: "one call on each Save to keep or replace the on-screen picture" },
@@ -654,7 +661,7 @@ Each line of the brief, with the probe that shows it passed. "Browser test" mean
     ],
     [
       "Send in the pop-up sends that note straight away",
-      "Browser test through the real composer, on a resumable thread with an empty composer: drop a pin, press Send, and a message is sent with the pin; the thread is not resumed. Browser test: with an agent question open, the pop-up shows no Send. Live: the message appears with its chip and the marked copy; the view stays open with no pins",
+      "Browser test through the real composer, on a resumable thread with an empty composer: drop a pin, press Send, and a message is sent with the pin; the thread is not resumed. Browser tests: after Save, focus is still in the full-screen view and an arrow key steps the gallery; with an agent question open, the pop-up shows no Send, and Save leaves the answer unchanged and puts the chip in the thread draft's prompt. Live: the message appears with its chip and the marked copy; the view stays open with no pins",
       "2, 5",
     ],
     [
@@ -679,7 +686,7 @@ Each line of the brief, with the probe that shows it passed. "Browser test" mean
     ],
     [
       "(from §3) The agent gets the picture that matches its notes, after a failed, cancelled or repeated send",
-      "Browser tests in slice 4. A send fails or its hold is cancelled, a pin is added, the send is repeated: the bytes uploaded are the new copy, with every pin, and no earlier copy is in the message. Pin your own attachment, draw on it, send: the copy shows the drawing. Pin an image, replace the on-screen picture under the same target, pin again, send: the copy is the new picture. Revert a pinned message: its old copy is not among the restored attachments and a `message-image` pin points at the restored image",
+      "Browser tests in slice 4. A send fails, a pin is added, the send is repeated: the bytes uploaded are the new copy, with every pin, and no earlier copy is in the message. The same with a cancelled hold, where the test holds the first drawing open, adds the pin, presses Send again and only then lets the first drawing finish: the first attempt never joins. A copy joins and the send then stops; every pin is removed: the copy leaves the draft. Pin your own attachment, draw on it, send: the copy shows the drawing. Pin an image, replace the on-screen picture under the same target, pin again, send: the copy is the new picture. Revert a pinned message: its old copy is not among the restored attachments and a `message-image` pin points at the restored image",
       "4",
     ],
     [
