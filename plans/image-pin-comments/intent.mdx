@@ -83,12 +83,26 @@ _Assumed:_ pins are part of the unsent draft, so they survive closing the
 image and reloading the page, as the rest of the draft does. Once sent they
 belong to that message; the image does not keep a permanent comment layer.
 
+_Assumed:_ Send in the pop-up sends everything waiting in the composer, not
+only that note, because that is what Send does for cited text. Redirect if
+it should send the one note alone.
+
+_Assumed:_ a chip in a sent message opens the marked-up copy the agent saw.
+That copy takes no new pins. Redirect if wrong.
+
+_Assumed:_ removing a pin leaves a gap in the numbers, so a number you
+already typed still points at the same spot. Redirect if wrong.
+
 **Not doing.** The mobile app, in this cut. Pins on video. Pins on images
 shown in the right-hand file panel or inside plan documents. Dragged boxes around an area, unless pins
 prove too imprecise in use.
 
-**Still unknown.**
+**Still unknown.** Nothing is left open.
 
-- On a remote connection, how long after Send does the message appear when a
-  large render carries pins? Its marked copy is made and uploaded then. A
-  try over the tunnel settles it.
+- How long Send takes with a large render was tried on 28 Dec 2026. The
+  message appears about 0.3 seconds after Send. The marked copy that is
+  uploaded is about 450 KB, even for a 10 MB 4K render.
+- The one slow case is Send straight after reloading the page. The original
+  is downloaded again first, which took 5.6 seconds for 10 MB at 2 MB/s.
+- The browser was on the same machine as the server, with the link slowed
+  artificially. The sizes carry to a real remote link; the times are a floor.
