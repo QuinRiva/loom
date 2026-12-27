@@ -6,17 +6,34 @@ import type {
 } from "@t3tools/contracts";
 
 import { toComposerContextId, toKindScopedComposerContextId } from "./composerContextReferences.ts";
+import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "./path.ts";
 
 const COPY_ID_PREFIX = "pin-copy-";
 const CLOSE_UPS_ID_PREFIX = "pin-closeups-";
 const IMAGE_NAME_MAX_CHARS = 255;
 
+/** A reply's `./a.png` reaches us joined to the thread's folder as written: `/repo/./a.png`. */
+function collapsedPath(path: string): string {
+  const separator = isWindowsAbsolutePath(path) ? "\\" : "/";
+  const segments: string[] = [];
+  for (const segment of normalizeProjectPathForComparison(path).split(separator)) {
+    if (segment === ".." && (segments.at(-1) ?? "..") !== "..") segments.pop();
+    else if (segment !== "" && segment !== ".") segments.push(segment);
+  }
+  return `${path.startsWith("/") ? "/" : ""}${segments.join("/")}`;
+}
+
 /**
  * Groups pins by image. It covers every key present, so a target made from an `AssetResource`
  * must copy only the target's own fields: a stray `disposition` would make it another image.
+ * A file is keyed by its path alone: `hostOnly` says how it was opened, not which file it is.
  */
 export function imagePinTargetKey(target: LoomImagePinTarget): ComposerContextId {
-  return toComposerContextId(JSON.stringify(target, Object.keys(target).sort()));
+  const image =
+    target._tag === "media-file"
+      ? { ...target, path: collapsedPath(target.path), hostOnly: undefined }
+      : target;
+  return toComposerContextId(JSON.stringify(image, Object.keys(image).sort()));
 }
 
 /** `attempt` is minted by each send that stages copies, so an old copy never stands in for a new one. */

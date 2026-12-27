@@ -147,9 +147,19 @@ describe("the ids and names of a pinned image's copies", () => {
     } as const;
     expect(imagePinTargetKey(reordered)).toBe(key);
     expect(imagePinTargetKey({ ...file, path: "renders/render-side.png" })).not.toBe(key);
-    expect(imagePinTargetKey({ _tag: "media-file", threadId, path: "a.png" })).not.toBe(
-      imagePinTargetKey({ _tag: "media-file", threadId, path: "a.png", hostOnly: true }),
-    );
+  });
+
+  it("keys a file by where it is, not by how its path was written or opened", () => {
+    const fileKey = (path: string, hostOnly?: true) =>
+      imagePinTargetKey({ _tag: "media-file", threadId, path, ...(hostOnly ? { hostOnly } : {}) });
+    const written = fileKey("/repo/renders/a.png");
+    expect(fileKey("/repo/renders/a.png", true)).toBe(written);
+    expect(fileKey("/repo/./renders//a.png", true)).toBe(written);
+    expect(fileKey("/repo/docs/../renders/a.png", true)).toBe(written);
+    expect(fileKey("C:\\repo\\.\\renders\\a.png", true)).toBe(fileKey("c:/repo/renders/a.png"));
+    for (const other of ["/repo/a.png", "/repo/renders/A.png", "repo/renders/a.png"]) {
+      expect(fileKey(other)).not.toBe(written);
+    }
   });
 
   it("gives a pin only its own image's copies, and close-ups only when it has a tile", () => {

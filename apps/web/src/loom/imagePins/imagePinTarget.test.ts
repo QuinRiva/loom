@@ -1,4 +1,7 @@
+import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
+import { resolveViewedImageAsset } from "@t3tools/client-runtime/work-log/presentation";
 import { EnvironmentId, ThreadId, TurnItemId, type AssetResource } from "@t3tools/contracts";
+import { imagePinTargetKey } from "@t3tools/shared/imagePins.loom";
 import { expect, it } from "vite-plus/test";
 
 import { imagePinTarget } from "./imagePinTarget";
@@ -38,6 +41,20 @@ it("keeps only the identity of an asset, so the same image gives the same target
   };
   expect(imagePinTarget(item(output))).toEqual(output);
 });
+
+it.each(["renders/front.png", "./renders/front.png", "/repo/renders/front.png"])(
+  "gives a reply's %s and the tool row that read the file one key",
+  (source) => {
+    const from = { threadId, workspaceRoot: "/repo" };
+    const reply = resolveMediaSource(source, from);
+    const toolRow = resolveViewedImageAsset("/repo/renders/front.png", from);
+    if (reply?.access !== "environment" || !toolRow) throw new Error("The file did not resolve.");
+    const [inReply, inToolRow] = [reply.resource, toolRow.resource].map((resource) =>
+      imagePinTarget(item(resource))!,
+    );
+    expect(imagePinTargetKey(inReply!)).toBe(imagePinTargetKey(inToolRow!));
+  },
+);
 
 it("names your own attachment by id, except while its message is still being sent", () => {
   const own = (src: string, draft: boolean) =>
