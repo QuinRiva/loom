@@ -79,11 +79,23 @@ export function useExpandedImagePins(
     typedRef.current = null;
     setOpen(null);
   };
-  const save = (pin: ImagePinReviewCommentContext, comment: string) => {
-    if (!host) return;
+  const sayNotSent = (description: string) => {
+    toastManager.add({ type: "info", title: gt`Not sent yet`, description });
+  };
+  // The composer's own notice of a stopped send is behind the view.
+  const sayStopped = () =>
+    sayNotSent(
+      gt`Your last message was still being prepared. It is waiting in the composer, with this change.`,
+    );
+  /** True if an earlier send was still held, which the change stopped. */
+  const write = (pin: ImagePinReviewCommentContext, comment: string): boolean => {
+    if (!host) return false;
     const image = marker?.closest('[role="region"]')?.querySelector("img");
     if (image) keepImagePinPicture(host.draftTarget, pin.target, image);
-    saveImagePin(host.draftTarget, pin, comment);
+    return saveImagePin(host.draftTarget, pin, comment);
+  };
+  const save = (pin: ImagePinReviewCommentContext, comment: string) => {
+    if (write(pin, comment)) sayStopped();
   };
   const settleTyped = (reason: string): boolean => {
     if (!host || !open) return true;
@@ -177,16 +189,14 @@ export function useExpandedImagePins(
   };
   const send = (pin: ImagePinReviewCommentContext, comment: string) => {
     // The composer must hold the pin before it is asked to send.
-    flushSync(() => {
-      save(pin, comment);
+    const stopped = flushSync(() => {
       close();
+      return write(pin, comment);
     });
+    // This send takes the stopped message with it.
     if (sendImagePin(host.composerRef.current, pin.id)) return;
-    toastManager.add({
-      type: "info",
-      title: gt`Not sent yet`,
-      description: gt`The note is waiting in the composer.`,
-    });
+    if (stopped) sayStopped();
+    else sayNotSent(gt`The note is waiting in the composer.`);
   };
   const popupOpen = open?.popup === true && marker !== null;
   return {
@@ -217,7 +227,7 @@ export function useExpandedImagePins(
           onRemove={
             open.saved
               ? () => {
-                  removeImagePin(host.draftTarget, open.pin.id);
+                  if (removeImagePin(host.draftTarget, open.pin.id)) sayStopped();
                   close();
                 }
               : undefined

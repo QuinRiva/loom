@@ -8,6 +8,7 @@ import { cdp, page, userEvent } from "vite-plus/test/browser";
 import appIconUrl from "../../../../../assets/prod/t3-black-web-apple-touch-180.png";
 import "~/index.css";
 import { act, render } from "../../../test/render";
+import type { ChatComposerHandle } from "../../components/chat/ChatComposer";
 import {
   ExpandedImageDialogHost,
   openExpandedImagePreview,
@@ -23,8 +24,13 @@ import {
   ComposerContextReferenceChip,
   composerContextRecordsFromDraft,
 } from "../../components/composerContextPresentation";
+import {
+  addPreparingComposerImages,
+  cancelPreparingComposerImages,
+  holdComposerSend,
+} from "../../components/chat/preparingComposerImages";
 import { toastManager } from "../../components/ui/toast";
-import { useComposerDraftStore } from "../../composerDraftStore";
+import { composerTargetKey, useComposerDraftStore } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { requestImagePinFocus } from "./imagePinFocus";
 import type { ImagePinHost } from "./imagePinHost";
@@ -340,6 +346,74 @@ describe("saving pins", () => {
       expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Not sent yet" })),
     );
     expect(pins()).toMatchObject([{ text: "unsent" }]);
+  });
+});
+
+describe("a pin changed while an earlier send is held", () => {
+  const draftKey = composerTargetKey(threadRef);
+  const stopped = expect.objectContaining({
+    title: "Not sent yet",
+    description: expect.stringContaining("Your last message"),
+  });
+  /** A send waiting on its marked-up copy, as `stageImagePinCopies` leaves it. */
+  function holdSend() {
+    addPreparingComposerImages(draftKey, [
+      { id: "copy", name: "copy", file: new File([], "copy"), hidden: true },
+    ]);
+    const held = holdComposerSend(threadRef);
+    return { held, [Symbol.dispose]: () => cancelPreparingComposerImages(draftKey) };
+  }
+
+  it("says the earlier message is waiting, once, and nothing when no send was held", async () => {
+    await using _view = await openImages([agentImage("front.png")]);
+    using toast = vi.spyOn(toastManager, "add");
+    await savePin("front.png", 40, 60, "first");
+    expect(toast).not.toHaveBeenCalled();
+    using send = holdSend();
+    await savePin("front.png", 100, 60, "second");
+    await expect(send.held).resolves.toEqual({ status: "cancelled" });
+    expect(toast.mock.calls).toEqual([[stopped]]);
+    await savePin("front.png", 160, 60, "third");
+    expect(toast).toHaveBeenCalledOnce();
+  });
+
+  it("says so for a removed pin only while the message still has something in it", async () => {
+    await using _view = await openImages([agentImage("front.png")]);
+    using toast = vi.spyOn(toastManager, "add");
+    const removePin = async (number: number) => {
+      await userEvent.click(pinMarker(number));
+      await userEvent.click(page.getByRole("button", { name: "Remove pin" }));
+      await expect.element(pinMarker(number)).not.toBeInTheDocument();
+    };
+    await savePin("front.png", 40, 60, "first");
+    await savePin("front.png", 100, 60, "second");
+    using _send = holdSend();
+    await removePin(2);
+    expect(toast.mock.calls).toEqual([[stopped]]);
+    using repeated = holdSend();
+    await removePin(1);
+    await expect(repeated.held).resolves.toEqual({ status: "cancelled" });
+    expect(toast).toHaveBeenCalledOnce();
+  });
+
+  it.each([true, false])("a Send that goes (%s) takes the earlier message along", async (goes) => {
+    const composer = {
+      getSendContext: () => ({ prompt: draft()!.prompt, reviewComments: pins() }),
+      submitDraft: () => goes,
+    } as unknown as ChatComposerHandle;
+    await using _view = await openImages([agentImage("front.png")], {
+      ...host,
+      composerRef: { current: composer },
+    });
+    using toast = vi.spyOn(toastManager, "add");
+    await savePin("front.png", 40, 60, "first");
+    using send = holdSend();
+    await press("front.png", 100, 60);
+    await writeNote("second");
+    await userEvent.click(page.getByRole("button", { name: /^Send/ }));
+    await expect(send.held).resolves.toEqual({ status: "cancelled" });
+    await expect.element(commentBox()).not.toBeInTheDocument();
+    expect(toast.mock.calls).toEqual(goes ? [] : [[stopped]]);
   });
 });
 

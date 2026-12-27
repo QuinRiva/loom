@@ -7,7 +7,10 @@ import {
 } from "@t3tools/shared/imagePins.loom";
 
 import type { ChatComposerHandle } from "../../components/chat/ChatComposer";
+import { isComposerSendHeld } from "../../components/chat/preparingComposerImages";
 import {
+  composerDraftHasUserContent,
+  composerTargetKey,
   type ComposerThreadDraftState,
   type ComposerThreadTarget,
   useComposerDraftStore,
@@ -76,22 +79,41 @@ export function numberArrivingPin(
   return { ...comment, ...imagePinCommentFields({ ...comment, number }) };
 }
 
-/** Adds the pin and its chip, or replaces the note of a pin that is already in the draft. */
+/** The composer drops a held send when its draft changes. True if `edit` did that to a message. */
+function stopsHeldSend(draftTarget: ComposerThreadTarget, edit: () => void): boolean {
+  const draftKey = composerTargetKey(draftTarget);
+  const held = isComposerSendHeld(draftKey);
+  edit();
+  return (
+    held &&
+    !isComposerSendHeld(draftKey) &&
+    composerDraftHasUserContent(useComposerDraftStore.getState().getComposerDraft(draftTarget))
+  );
+}
+
+/**
+ * Adds the pin and its chip, or replaces the note of a pin that is already in the draft. True if
+ * that left an earlier message unsent, as for `removeImagePin`.
+ */
 export function saveImagePin(
   draftTarget: ComposerThreadTarget,
   pin: ImagePinReviewCommentContext,
   text: string,
-): void {
-  useComposerDraftStore.getState().addReviewComment(
-    draftTarget,
-    { ...pin, text: text.trim() },
-    // The caret handler would focus the composer behind the view, and an open question owns it.
-    { insertAtCaret: false },
+): boolean {
+  return stopsHeldSend(draftTarget, () =>
+    useComposerDraftStore.getState().addReviewComment(
+      draftTarget,
+      { ...pin, text: text.trim() },
+      // The caret handler would focus the composer behind the view, and an open question owns it.
+      { insertAtCaret: false },
+    ),
   );
 }
 
-export function removeImagePin(draftTarget: ComposerThreadTarget, pinId: string): void {
-  useComposerDraftStore.getState().removeReviewComment(draftTarget, pinId);
+export function removeImagePin(draftTarget: ComposerThreadTarget, pinId: string): boolean {
+  return stopsHeldSend(draftTarget, () =>
+    useComposerDraftStore.getState().removeReviewComment(draftTarget, pinId),
+  );
 }
 
 /**
