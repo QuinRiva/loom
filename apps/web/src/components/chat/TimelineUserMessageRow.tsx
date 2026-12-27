@@ -112,6 +112,7 @@ import {
 } from "./TimelineUserMessageRow.logic";
 import { ControlBubbleAttribution } from "../../loom/ControlDigestCard"; // loom: 3d-3
 import type { ControlBubble } from "@t3tools/client-runtime/state/loom/controlBubble"; // loom: 3d-3
+import { imagePinCopy } from "../../loom/imagePins/openImagePin"; // loom: pins on images
 import { RowFigure } from "../../loom/context-viz/timeline/RowFigure"; // loom: context-viz
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -920,7 +921,9 @@ function UserTimelineRow({
     const annotationImage =
       record?.kind === "preview-annotation"
         ? (annotationImages.get(record.contextId) ?? null)
-        : null;
+        : record?.kind === "review-comment"
+          ? imagePinCopy(record, resolvedContext.recordsById, userImages) // loom: a pin's marked-up copy
+          : null;
     const attachment =
       record?.kind === "image"
         ? (userImages.find((image) => image.id === record.attachmentId) ?? null)

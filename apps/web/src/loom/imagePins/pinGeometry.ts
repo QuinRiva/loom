@@ -17,6 +17,11 @@ export function imageFraction(
   return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
 }
 
+/** A drawn pin's head on a marked-up copy of this size. The ring on a sent pin relies on it too. */
+export function imagePinHeadDiameter(copy: { readonly width: number; readonly height: number }) {
+  return Math.max(24, 0.04 * Math.min(copy.width, copy.height));
+}
+
 const HEAD_DIRECTIONS = [
   [0, -1],
   [0.7, -0.7],

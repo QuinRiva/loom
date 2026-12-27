@@ -56,6 +56,7 @@ import { ComposerPendingTerminalContextChip } from "./chat/ComposerPendingTermin
 import { EnvironmentContextChip } from "./EnvironmentContextChip";
 import { ThreadContextChip } from "./ThreadContextChip";
 import { PromotedFromQuery } from "~/loom/PromotedFromQuery"; // loom: query threads
+import { ComposerImagePinChip } from "~/loom/imagePins/ImagePinChips"; // loom: pins on images
 import { useLinkedEnvironments } from "~/state/peerLinks";
 import {
   createContextPresentationRegistry,
@@ -607,6 +608,7 @@ function UnresolvedContextChip(props: { label: string }) {
 interface ComposerContextRenderContext {
   label: string;
   onRemove: (() => void) | undefined;
+  records: ComposerDraftContextRecords; // loom: a pin's chip looks up its image
 }
 
 const composerContextPresentationRegistry = createContextPresentationRegistry<
@@ -667,6 +669,10 @@ const composerContextPresentationRegistry = createContextPresentationRegistry<
       render: (entry, context, definition) => {
         if (entry.kind !== "review-comment") {
           return <UnresolvedContextChip label={context.label} />;
+        }
+        // loom: a pin reopens its image
+        if (entry.record.kind === "image-pin") {
+          return <ComposerImagePinChip pin={entry.record} records={context.records} />;
         }
         const isPullRequest = isPullRequestSummaryContext(entry.record);
         const pullRequestState = pullRequestContextDisplayState(entry.record) ?? "unknown";
@@ -740,5 +746,6 @@ export function ComposerContextReferenceChip(props: {
   return composerContextPresentationRegistry.render(props.kind, records.get(props.contextId), {
     label: props.label,
     onRemove: props.onRemove,
+    records, // loom:
   });
 }

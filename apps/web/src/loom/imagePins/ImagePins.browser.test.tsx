@@ -14,13 +14,26 @@ import {
 import {
   buildExpandedImagePreview,
   type ExpandedImageItem,
+  type ExpandedImagePreview,
 } from "../../components/chat/ExpandedImagePreview";
+import {
+  ComposerContextActionsContext,
+  ComposerContextRecordsContext,
+  ComposerContextReferenceChip,
+  composerContextRecordsFromDraft,
+} from "../../components/composerContextPresentation";
 import { toastManager } from "../../components/ui/toast";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { requestImagePinFocus } from "./imagePinFocus";
 import type { ImagePinHost } from "./imagePinHost";
 import { agentImage, commentBox, imageRegion, pinMarker } from "./imagePins.fixtures";
+
+// A chip mints its image's URL again; no environment is connected here.
+vi.mock(import("../../assets/assetUrls"), async (original) => ({
+  ...(await original()),
+  useAssetUrlRefresh: () => async () => agentImage("front.png").src,
+}));
 
 const THREAD_KEY = "environment:pins:thread:pins";
 const threadRef = scopeThreadRef(
@@ -45,6 +58,42 @@ const chipLabels = () =>
 const showImages = (images: ExpandedImageItem[]) =>
   act(() => openExpandedImagePreview(THREAD_KEY, { images, index: 0 }));
 
+/** The draft's review-comment chips, as the composer renders them. */
+function ComposerChips() {
+  const current = useComposerDraftStore((state) => state.getComposerDraft(threadRef));
+  const images = current?.images ?? [];
+  const records = composerContextRecordsFromDraft({
+    terminalContexts: [],
+    reviewComments: current?.reviewComments ?? [],
+    images,
+  });
+  const none = () => {};
+  const expandPreview = (preview: ExpandedImagePreview | null) => {
+    if (preview) openExpandedImagePreview(THREAD_KEY, preview);
+  };
+  return (
+    <ComposerContextActionsContext
+      value={{
+        environmentId: threadRef.environmentId,
+        expandImage: (id) => expandPreview(buildExpandedImagePreview(images, id)),
+        expandPreview,
+        expandVideo: none,
+        openFile: none,
+        openMention: none,
+        openPullRequest: none,
+      }}
+    >
+      <ComposerContextRecordsContext value={records}>
+        {collectComposerContextReferences(current?.prompt ?? "")
+          .filter((chip) => chip.kind === "review-comment")
+          .map((chip) => (
+            <ComposerContextReferenceChip key={chip.contextId} {...chip} />
+          ))}
+      </ComposerContextRecordsContext>
+    </ComposerContextActionsContext>
+  );
+}
+
 async function openImages(images: ExpandedImageItem[], pinHost: ImagePinHost | null = host) {
   await page.viewport(1200, 800);
   await using stack = new AsyncDisposableStack();
@@ -53,6 +102,7 @@ async function openImages(images: ExpandedImageItem[], pinHost: ImagePinHost | n
     await render(
       <RegistryContext value={appAtomRegistry}>
         <ExpandedImageDialogHost threadKey={THREAD_KEY} pinHost={pinHost ?? undefined} />
+        <ComposerChips />
       </RegistryContext>,
       // The dialog renders no links and reads no route.
       { router: false },
@@ -262,6 +312,18 @@ describe("saving pins", () => {
     expect(commentBox().query()).toBeNull();
   });
 
+  it("a composer chip reopens its image at its pin", async () => {
+    await using _view = await openImages([agentImage("front.png")]);
+    await savePin("front.png", 40, 60, "first");
+    await savePin("front.png", 200, 60, "second");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(imageRegion("front.png")).not.toBeInTheDocument();
+
+    await userEvent.click(page.getByRole("button", { name: "Image pin, front.png pin 2" }));
+    await expect.element(commentBox()).toHaveValue("second");
+    await expect.element(pinMarker(1)).toBeVisible();
+  });
+
   it("says the note is waiting when Send finds no composer to send it", async () => {
     await using _view = await openImages([agentImage("front.png")]);
     using toast = vi.spyOn(toastManager, "add");
@@ -347,6 +409,11 @@ describe("gestures", () => {
   it.each([
     ["without a host", agentImage, null],
     ["on an image with no identity", (name: string) => ({ src: agentImage(name).src, name }), host],
+    [
+      "on the marked-up copy a sent chip opened",
+      (name: string) => ({ ...agentImage(name), pinRing: { number: 3, x: 0.2, y: 0.3 } }),
+      host,
+    ],
   ] as const)("a click zooms %s", async (_case, image, pinHost) => {
     await using stack = new AsyncDisposableStack();
     stack.use(await openImages([image("front.png")], pinHost));
@@ -385,6 +452,19 @@ it("keeps your attachment's pins through a drawing, which replaces its bytes", a
   await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
   await expect.element(pinMarker(1)).toBeVisible();
   expect(pins()).toHaveLength(1);
+
+  await userEvent.keyboard("{Escape}");
+  await expect.element(imageRegion("shot.png")).not.toBeInTheDocument();
+  const chip = page.getByRole("button", { name: "Image pin, shot.png pin 1" });
+  await userEvent.click(chip);
+  await expect.element(commentBox()).toHaveValue("mine");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(commentBox()).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  // With the image gone from the draft, the chip still shows the note.
+  await act(() => store().removeImage(threadRef, image.id));
+  await userEvent.click(chip);
+  await expect.element(page.getByRole("dialog").getByText("mine")).toBeVisible();
 });
 
 it("does no image work and makes no request for an image that is never commented on", async () => {

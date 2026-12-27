@@ -62,6 +62,14 @@ import { collectThreadFindRanges } from "./threadFindHighlights";
 import { __setClientSettingsForTests } from "../../hooks/useSettings";
 import { rememberTimelinePosition } from "./timelineScrollAnchoring";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
+// loom: pins on images
+import {
+  imagePinCommentFields,
+  imagePinCopyImageId,
+  imagePinTargetKey,
+} from "@t3tools/shared/imagePins.loom";
+import { buildMessageContext, reviewCommentContextReference } from "~/lib/composerContextRecords";
+import type { ReviewCommentContext } from "~/reviewCommentContext";
 
 const environmentQuery = vi.hoisted(() => ({
   error: "Pull request not found" as string | null,
@@ -2036,6 +2044,75 @@ describe("MessagesTimeline attachments", () => {
     );
     await click(screen.button(/^File attachment, photo\.jfif,/));
     expect(onFileOpen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "photo" }));
+  });
+
+  // loom:
+  it("opens a sent pin's marked-up copy at the pin, or its note when no copy was sent", async () => {
+    const pin = (name: string, number: number): ReviewCommentContext => ({
+      kind: "image-pin",
+      id: `image-pin-${name}-${number}`,
+      text: `note ${number}`,
+      ...imagePinCommentFields({
+        target: { _tag: "url", url: `https://example.com/${name}` },
+        imageName: name,
+        number,
+        x: 0.25,
+        y: 0.75,
+      }),
+    });
+    const [copied, uncopied] = [pin("front.png", 2), pin("side.png", 1)];
+    const copy = {
+      type: "image" as const,
+      name: "front (pins).jpg",
+      mimeType: "image/jpeg",
+      sizeBytes: 70,
+    };
+    const previewUrl = "data:image/png;base64,iVBORw0KGgo=";
+    const onImageExpand = vi.fn<ComponentProps<typeof MessagesTimeline>["onImageExpand"]>();
+    await using screen = await renderTimeline(
+      [
+        message(
+          [copied, uncopied]
+            .map((comment) =>
+              formatComposerContextReference(reviewCommentContextReference(comment)),
+            )
+            .join(" "),
+          {
+            // The server gives the uploaded copy its own id; only the record keeps the pin's.
+            attachments: [{ ...copy, id: "uploaded", previewUrl }],
+            context: buildMessageContext({
+              terminalContexts: [],
+              previewAnnotations: [],
+              reviewComments: [copied, uncopied],
+              attachments: [
+                {
+                  attachment: {
+                    ...copy,
+                    id: imagePinCopyImageId(
+                      imagePinTargetKey({ _tag: "url", url: "https://example.com/front.png" }),
+                      "attempt",
+                    ),
+                    previewUrl,
+                    file: new File([], copy.name),
+                  },
+                  attachmentId: "uploaded",
+                },
+              ],
+            })!,
+          },
+        ),
+      ],
+      { onImageExpand },
+    );
+    await click(screen.button("Image pin, front.png pin 2"));
+    expect(onImageExpand).toHaveBeenCalledExactlyOnceWith({
+      index: 0,
+      images: [
+        expect.objectContaining({ src: previewUrl, pinRing: { number: 2, x: 0.25, y: 0.75 } }),
+      ],
+    });
+    await click(screen.button("Image pin, side.png pin 1. Show details"));
+    await expect.element(page.getByRole("dialog").getByText("note 1")).toBeVisible();
   });
 
   it("expands a photo sent as a generic file beside an image attachment", async () => {

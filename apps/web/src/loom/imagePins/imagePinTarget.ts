@@ -33,6 +33,8 @@ function assetPinTarget(resource: AssetResource): LoomImagePinTarget | null {
 /** Which image a pin on `item` is on, or null for one with no lasting identity. */
 export function imagePinTarget(item: ExpandedImageItem): LoomImagePinTarget | null {
   if (item.type === "video" || item.src === null) return null;
+  // A sent message's marked-up copy is a record of what the agent saw, with pins already on it.
+  if (item.pinRing) return null;
   if (item.attachment) {
     if (item.attachment.draft) return { _tag: "message-image", imageId: item.attachment.id };
     // A message still being sent shows its local copy, whose id the server replaces.

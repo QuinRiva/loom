@@ -458,6 +458,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                   setEditStatus({ dirty: false, saving: false });
                 }}
                 pins={editTarget ? undefined : pins.zoomable} // loom:
+                pinRing={item.pinRing} // loom:
                 overlay={
                   editTarget ? (
                     <ImageAnnotationOverlay

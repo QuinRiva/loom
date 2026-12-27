@@ -200,6 +200,40 @@ describe("mobile composer context", () => {
     expect(referencedComposerContext("plain text", context)).toBeUndefined();
   });
 
+  it("keeps a pin's marked-up copy and close-ups when the text around it changes", () => {
+    const closeUps = { ...image, contextId: ComposerContextId.make("image-2") };
+    const pin = {
+      version: 1 as const,
+      kind: "review-comment" as const,
+      contextId: ComposerContextId.make("review-comment_image-pin-1"),
+      label: "front.png pin 1",
+      sectionId: "image-pin:front",
+      sectionTitle: "Image pin",
+      filePath: "front.png",
+      startIndex: 0,
+      endIndex: 0,
+      rangeLabel: "pin 1",
+      text: "Too thick",
+      diff: "",
+      imagePin: {
+        target: { _tag: "url" as const, url: "https://example.com/front.png" },
+        imageName: "front.png",
+        number: 1,
+        x: 0.5,
+        y: 0.5,
+        closeUp: true as const,
+        markedImageContextId: image.contextId,
+        closeUpsImageContextId: closeUps.contextId,
+      },
+    };
+    expect(
+      referencedComposerContext(`Look: ${formatComposerContextReference(pin)}`, {
+        version: 1,
+        records: [terminal, pin, image, closeUps],
+      })?.records,
+    ).toEqual([pin, image, closeUps]);
+  });
+
   it("binds uploaded files to their wire ids and preserves terminal payloads for every provider", () => {
     const context = uploadedComposerContext(
       { version: 1, records: [terminal, image] },

@@ -20,6 +20,7 @@ import { cn } from "~/lib/utils";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";
 import { isPressMove } from "~/lib/pressPointer";
+import { ImagePinRing, type ImagePinRingSpot } from "~/loom/imagePins/ImagePinRing"; // loom:
 
 const MAX_ZOOM = 8;
 
@@ -76,6 +77,7 @@ export function ZoomableImage({
   onError,
   overlay,
   pins, // loom:
+  pinRing, // loom:
   ref,
 }: {
   src: string;
@@ -85,6 +87,7 @@ export function ZoomableImage({
   /** Covers the image at its fitted size; zoom and pan are off while it is shown. */
   overlay?: ReactNode;
   pins?: ZoomableImagePins | undefined; // loom:
+  pinRing?: ImagePinRingSpot | undefined; // loom:
   ref?: Ref<ZoomableImageHandle>;
 }) {
   const gt = useGT();
@@ -219,7 +222,7 @@ export function ZoomableImage({
         tabIndex={0}
         className={cn(
           "max-w-[var(--media-width)] overflow-auto overscroll-contain rounded-lg bg-background shadow-2xl ring-1 ring-border/70 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
-          pins && "relative", // loom: the pin layer scrolls with the image
+          (pins || pinRing) && "relative", // loom: the pin layer scrolls with the image
         )}
         style={{
           width: width || undefined,
@@ -331,6 +334,10 @@ export function ZoomableImage({
         />
         {/* loom: the pin markers */}
         {naturalSize.width ? pins?.layer({ width, height }) : null}
+        {/* loom: the pin a sent chip opened */}
+        {naturalSize.width && pinRing ? (
+          <ImagePinRing spot={pinRing} natural={naturalSize} size={{ width, height }} />
+        ) : null}
       </div>
       <span className="sr-only" aria-live="polite">
         {gt`${{ percent: Math.round(zoom * 100) }}% zoom`}
