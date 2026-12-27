@@ -451,15 +451,16 @@ it("keeps your attachment's pins through a drawing, which replaces its bytes", a
 
   await userEvent.keyboard("{Escape}");
   await expect.element(imageRegion("shot.png")).not.toBeInTheDocument();
-  const chip = page.getByRole("button", { name: "Image pin, shot.png pin 1" });
-  await userEvent.click(chip);
+  await userEvent.click(page.getByRole("button", { name: "Image pin, shot.png pin 1" }));
   await expect.element(commentBox()).toHaveValue("mine");
   await userEvent.keyboard("{Escape}");
   await expect.element(commentBox()).not.toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
   // With the image gone from the draft, the chip still shows the note.
   await act(() => store().removeImage(threadRef, image.id));
-  await userEvent.click(chip);
+  await userEvent.click(
+    page.getByRole("button", { name: "Image pin, shot.png pin 1. Show details" }),
+  );
   await expect.element(page.getByRole("dialog").getByText("mine")).toBeVisible();
 });
 
