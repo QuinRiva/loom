@@ -1,0 +1,81 @@
+---
+reader:
+  who: Carl, who asked for this and approves its intent before anything is built
+  knows: his own request, the full-screen image view and the cite pop-up on text; nothing of the code
+  after_first_screen: he can correct any line or say "go"
+kicker: "Intent brief · approved by Carl · 27 Dec 2026"
+status: approved
+---
+
+# Comment on spots in an image without leaving the image
+
+**Goal.** "I have to click, open it, think about what I want to respond, close
+it, then write, then reopen it: rinse and repeat." Mark a spot on an image in
+the full-screen view and type the note right there, in the same pop-up that
+citing text uses. Then carry on to the next spot. The notes wait in the
+composer as numbered chips, so the image never has to close while you review
+it.
+
+**You'll know it works when.**
+
+- You open a render full-screen and mark a spot. The cite pop-up appears
+  beside it: optional comment, Cancel, Save, Send. Save leaves a numbered pin
+  on the image and a matching chip in the composer.
+- You mark five spots on one image, step to the next image with the arrows,
+  mark two more and close. The composer holds seven chips, each naming its
+  image and its number.
+- Send in the pop-up sends that one note straight away, as it does for cited
+  text.
+- Clicking a chip, in the composer or later in the sent message, reopens the
+  image at that pin. Removing a chip removes its pin, and a saved pin's note
+  can be edited from the pin.
+- You zoom in on a detail and mark it there; the pin stays on that detail
+  when you zoom back out.
+- The agent's reply shows it knew which image and which spot each note
+  meant: asked "what is under pin 3?", it names the right thing.
+- **Must not:** change the original image file; break zoom and pan, or the
+  draw-on-image markup for your own attachments; make opening an image you
+  never comment on any slower.
+
+**Approaches in play.**
+
+- Pins in the full-screen view, each with the cite pop-up. Wins if marking
+  and typing in one place removes the open-close-write loop on its own.
+  _Your pick._
+- Dropped: opening images beside the chat by default, and docking the
+  composer into the full-screen view. With the comment box on the pin,
+  neither is needed.
+
+**Decided.** "I like option 3, but could the number pins work similar to the
+cite function on text? That way we wouldn't need to do one or two."
+
+A click on the full-screen image zooms in today. Asked how a spot is marked,
+Carl chose: "A click drops a pin; zoom moves to double-click, scroll, pinch
+and the keys".
+
+Asked whether the phone is in the first cut, Carl chose: "No: web and desktop
+first, phone as a follow-up".
+
+_Assumed:_ it works on every image the full-screen view opens: the agent's
+images, images in tool output and ones you attached. Redirect if wrong.
+
+_Assumed:_ the agent receives a copy of the image with the numbered pins
+drawn on it, plus your notes by number. A model finds a visible marker more
+reliably than coordinates. Redirect if wrong.
+
+_Assumed:_ pins are part of the unsent draft, so they survive closing the
+image and reloading the page, as the rest of the draft does. Once sent they
+belong to that message; the image does not keep a permanent comment layer.
+
+**Not doing.** The mobile app, in this cut. Pins on video. Pins on images
+shown in the right-hand file panel or inside plan documents. Dragged boxes around an area, unless pins
+prove too imprecise in use.
+
+**Still unknown.**
+
+- Does a model reliably read numbered pins drawn on a busy 3D render, and at
+  what pin size and colour? A spike settles it: a handful of pinned renders,
+  each with the question "what is under each pin?".
+- On a remote connection, can the image be copied and marked in the browser
+  without a noticeable wait when you save the first pin? A try over the
+  tunnel settles it.
