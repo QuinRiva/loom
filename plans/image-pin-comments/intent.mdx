@@ -5,6 +5,7 @@ reader:
   after_first_screen: he can correct any line or say "go"
 kicker: "Intent brief · approved by Carl · 27 Dec 2026"
 status: approved
+plan: plans/image-pin-comments/plan.mdx
 ---
 
 # Comment on spots in an image without leaving the image
@@ -33,6 +34,8 @@ it.
   when you zoom back out.
 - The agent's reply shows it knew which image and which spot each note
   meant: asked "what is under pin 3?", it names the right thing.
+- On a remote connection, saving a pin shows it at once. Nothing is copied
+  or uploaded until you send.
 - **Must not:** change the original image file; break zoom and pan, or the
   draw-on-image markup for your own attachments; make opening an image you
   never comment on any slower.
@@ -60,8 +63,21 @@ _Assumed:_ it works on every image the full-screen view opens: the agent's
 images, images in tool output and ones you attached. Redirect if wrong.
 
 _Assumed:_ the agent receives a copy of the image with the numbered pins
-drawn on it, plus your notes by number. A model finds a visible marker more
-reliably than coordinates. Redirect if wrong.
+drawn on it, plus your notes by number. A trial on busy renders settled the
+pin as a teardrop whose tip touches the spot: it was read correctly 269
+times in 280. A disc centred on the spot scored 172 in 210, and positions in
+words with no pin drawn 40 in 70. A pin you place while zoomed in, or right
+beside another, also sends a close-up of that spot. There the copy alone
+scored 15 of 23 and a close-up 21. Redirect if wrong.
+
+_Assumed:_ scrolling zooms with Ctrl held or by pinching, as it does today,
+and a plain scroll still pans a zoomed image. A plain scroll that zoomed
+would take panning away from trackpads. Redirect if a plain scroll should
+zoom.
+
+_Assumed:_ where pins are off (the surfaces under Not doing), a click still
+zooms as it does today, because nothing replaces it there. Redirect if
+wrong.
 
 _Assumed:_ pins are part of the unsent draft, so they survive closing the
 image and reloading the page, as the rest of the draft does. Once sent they
@@ -73,9 +89,6 @@ prove too imprecise in use.
 
 **Still unknown.**
 
-- Does a model reliably read numbered pins drawn on a busy 3D render, and at
-  what pin size and colour? A spike settles it: a handful of pinned renders,
-  each with the question "what is under each pin?".
-- On a remote connection, can the image be copied and marked in the browser
-  without a noticeable wait when you save the first pin? A try over the
-  tunnel settles it.
+- On a remote connection, how long after Send does the message appear when a
+  large render carries pins? Its marked copy is made and uploaded then. A
+  try over the tunnel settles it.
