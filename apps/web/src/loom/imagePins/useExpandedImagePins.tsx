@@ -20,6 +20,7 @@ import {
 import { clearImagePinFocus, readImagePinFocus } from "./imagePinFocus";
 import type { ImagePinHost } from "./imagePinHost";
 import { ImagePinLayer } from "./ImagePinLayer";
+import { keepImagePinPicture } from "./imagePinPictures";
 import { imagePinTarget } from "./imagePinTarget";
 import { IMAGE_PIN_POPUP_DELAY_MS, imageFraction } from "./pinGeometry";
 
@@ -78,6 +79,12 @@ export function useExpandedImagePins(
     typedRef.current = null;
     setOpen(null);
   };
+  const save = (pin: ImagePinReviewCommentContext, comment: string) => {
+    if (!host) return;
+    const image = marker?.closest('[role="region"]')?.querySelector("img");
+    if (image) keepImagePinPicture(host.draftTarget, pin.target, image);
+    saveImagePin(host.draftTarget, pin, comment);
+  };
   const settleTyped = (reason: string): boolean => {
     if (!host || !open) return true;
     const dismissal = resolveAssistantCitationCommentDismissal({
@@ -86,7 +93,7 @@ export function useExpandedImagePins(
       savedComment: open.pin.text,
     });
     if (dismissal.kind === "keep-open") return false;
-    if (dismissal.kind === "commit") saveImagePin(host.draftTarget, open.pin, dismissal.comment);
+    if (dismissal.kind === "commit") save(open.pin, dismissal.comment);
     close();
     return true;
   };
@@ -100,7 +107,8 @@ export function useExpandedImagePins(
     // Closing unmounts the editor, which would discard its dictation, so it waits for that to land.
     const dictating = editorRef.current?.finish((comment) => {
       typedRef.current = comment;
-      if (settleTyped(reason)) retry?.();
+      // The retry must find the editor gone, or it would wait for this dictation again.
+      if (flushSync(() => settleTyped(reason))) retry?.();
     });
     return !dictating && settleTyped(reason);
   };
@@ -170,7 +178,7 @@ export function useExpandedImagePins(
   const send = (pin: ImagePinReviewCommentContext, comment: string) => {
     // The composer must hold the pin before it is asked to send.
     flushSync(() => {
-      saveImagePin(host.draftTarget, pin, comment);
+      save(pin, comment);
       close();
     });
     if (sendImagePin(host.composerRef.current, pin.id)) return;
@@ -201,7 +209,7 @@ export function useExpandedImagePins(
           }}
           onDismiss={(reason) => settle(reason)}
           onSave={(comment) => {
-            saveImagePin(host.draftTarget, open.pin, comment);
+            save(open.pin, comment);
             close();
           }}
           onSend={host.canSend ? (comment) => send(open.pin, comment) : undefined}

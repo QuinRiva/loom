@@ -14,7 +14,7 @@ import {
 } from "../../composerDraftStore";
 import { reviewCommentContextId } from "../../lib/composerContextRecords";
 import { randomUUID } from "../../lib/utils";
-import type { ImagePinReviewCommentContext } from "../../reviewCommentContext";
+import type { ImagePinReviewCommentContext, ReviewCommentContext } from "../../reviewCommentContext";
 
 const NO_PINS: ReadonlyArray<ImagePinReviewCommentContext> = [];
 
@@ -52,6 +52,25 @@ export function createImagePin(
       number: nextImagePinNumber(selectImagePins(draft, pin.target) ?? NO_PINS),
     }),
   };
+}
+
+/**
+ * A comment from a message as it joins a draft. A pin whose number another pin on its image already
+ * has takes the next free one, or the marked-up copy would show that number twice.
+ */
+export function numberArrivingPin(
+  comment: ReviewCommentContext,
+  held: ReadonlyArray<ReviewCommentContext>,
+): ReviewCommentContext {
+  if (comment.kind !== "image-pin") return comment;
+  const key = imagePinTargetKey(comment.target);
+  const others = held
+    .filter((other) => other.kind === "image-pin")
+    .filter((other) => other.id !== comment.id && imagePinTargetKey(other.target) === key);
+  const number = others.some((other) => other.number === comment.number)
+    ? nextImagePinNumber(others)
+    : comment.number;
+  return { ...comment, ...imagePinCommentFields({ ...comment, number }) };
 }
 
 /** Adds the pin and its chip, or replaces the note of a pin that is already in the draft. */

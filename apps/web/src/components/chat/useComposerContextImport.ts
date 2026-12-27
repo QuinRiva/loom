@@ -80,6 +80,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { countPreparingComposerImages, invalidatePendingSubmit } from "./preparingComposerImages";
 import type { QueuedAttachmentContextBinding } from "./composerContextUndo";
 import { matchRestorableQueuedAttachment } from "./queuedMessageEdit";
+import { numberArrivingPin } from "../../loom/imagePins/imagePinDraft"; // loom:
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "~/state/threads";
 
@@ -426,6 +427,13 @@ export function useComposerContextImport(input: {
           copiedComposerAttachmentFile(sourceEnvironmentId, record.attachmentId)
       )
         continue;
+      // loom: the same pin; a sent one also names its copies, so the records never match
+      if (
+        existing?.kind === "review-comment" &&
+        existing.record.kind === "image-pin" &&
+        record.kind === "review-comment"
+      )
+        continue;
       const existingRecord =
         existing?.kind === "terminal"
           ? terminalContextRecord(existing.record)
@@ -473,7 +481,11 @@ export function useComposerContextImport(input: {
           break;
         }
         case "review-comment": {
-          const imported = reviewCommentFromRecord(record);
+          // loom: a pin's number stays its own on its image
+          const imported = numberArrivingPin(
+            reviewCommentFromRecord(record),
+            getComposerDraft(composerDraftTarget)?.reviewComments ?? [],
+          );
           const comment = conflicts ? { ...imported, id: randomUUID() } : imported;
           addComposerDraftReviewComment(composerDraftTarget, comment, {
             appendReference: false,

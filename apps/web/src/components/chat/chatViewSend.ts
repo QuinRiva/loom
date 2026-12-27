@@ -62,6 +62,9 @@ import {
 import type { TerminalContextDraft } from "../../lib/terminalContext";
 import type { ReviewCommentContext } from "../../reviewCommentContext";
 import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+// loom: pins on images
+import { restoreImagePin, withoutSentImagePinCopies } from "../../loom/imagePins/restoreImagePins";
+import { withoutImagePinCopies } from "../../loom/imagePins/stageImagePinCopies";
 
 // Kept per route so a send in flight, and the multiple-model selections, survive
 // ChatView remounting while the user navigates.
@@ -208,7 +211,8 @@ export async function rewindToMessage(input: {
   | { readonly error: null; readonly prompt: string }
 > {
   const m = await getMessages();
-  const { message, environmentId, draftTarget } = input;
+  const { environmentId, draftTarget } = input;
+  const message = withoutSentImagePinCopies(input.message); // loom: pins on images
   try {
     if (input.composerHasPendingAttachments) {
       throw new Error(m(msg("Wait for attachments to finish preparing before rewinding.")));
@@ -333,7 +337,11 @@ export async function rewindToMessage(input: {
     for (const candidate of message.context?.records ?? []) {
       const record = asKnownContextRecord(candidate);
       if (record?.kind !== "review-comment") continue;
-      const imported = reviewCommentFromRecord(record);
+      // loom: a pin follows its image to the restored copy's id
+      const imported = restoreImagePin(reviewCommentFromRecord(record), attachmentChips, [
+        ...heldReviewComments,
+        ...reviewComments,
+      ]);
       const restored = [...heldReviewComments, ...reviewComments].some(
         (entry) => entry.id === imported.id,
       )
@@ -401,7 +409,8 @@ export function restoreComposerDraft(
 ): ComposerImageAttachment[] {
   const store = useComposerDraftStore.getState();
   const current = store.getComposerDraft(draftTarget);
-  const images = snapshot.images.map(cloneComposerImageForRetry);
+  // loom: the next send draws its pins' copies again
+  const images = withoutImagePinCopies(snapshot.images).map(cloneComposerImageForRetry);
   store.setPrompt(
     draftTarget,
     current?.prompt.trim() ? `${current.prompt}\n\n${snapshot.draftText}` : snapshot.draftText,

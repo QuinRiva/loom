@@ -1,4 +1,5 @@
 import type { AssetResource, LoomImagePinTarget } from "@t3tools/contracts";
+import { isImagePinCopyImageId } from "@t3tools/shared/imagePins.loom";
 
 import type { ExpandedImageItem } from "../../components/chat/ExpandedImagePreview";
 
@@ -36,7 +37,12 @@ export function imagePinTarget(item: ExpandedImageItem): LoomImagePinTarget | nu
   // A sent message's marked-up copy is a record of what the agent saw, with pins already on it.
   if (item.pinRing) return null;
   if (item.attachment) {
-    if (item.attachment.draft) return { _tag: "message-image", imageId: item.attachment.id };
+    if (item.attachment.draft) {
+      // A copy left by a send that stopped goes at the next one, and its pins would go with it.
+      return isImagePinCopyImageId(item.attachment.id)
+        ? null
+        : { _tag: "message-image", imageId: item.attachment.id };
+    }
     // A message still being sent shows its local copy, whose id the server replaces.
     if (item.src.startsWith("blob:")) return null;
     return { _tag: "attachment", attachmentId: item.attachment.id };
