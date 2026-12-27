@@ -58,9 +58,10 @@ it.effect("a shell started in one checkout runs the tools of the checkout it mov
     assert.deepEqual(yield* agentShell("vp -C ../b test"), ["b vp -C ../b test"]);
 
     // With no install there, the starting checkout's still runs (`vp install` needs it), and says so.
-    const [notice, ran] = yield* agentShell("cd ../bare && vp install");
+    // `--version`, not `install`: under a TMPDIR inside a real checkout this reaches a real vp.
+    const [notice, ran] = yield* agentShell("cd ../bare && vp --version");
     assert.include(notice, `${root}/bare has no vp of its own`);
     assert.include(notice, "run `vp install` there first");
-    assert.equal(ran, "a vp install");
+    assert.equal(ran, "a vp --version");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
