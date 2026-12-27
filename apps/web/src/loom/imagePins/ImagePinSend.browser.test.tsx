@@ -30,6 +30,7 @@ import {
 import { holdComposerSend } from "../../components/chat/preparingComposerImages";
 import { toastManager } from "../../components/ui/toast";
 import { type ComposerImageAttachment, useComposerDraftStore } from "../../composerDraftStore";
+import { randomUUID } from "../../lib/utils";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentSession } from "../../state/session";
 import { agentImage, commentBox, imageRegion } from "./imagePins.fixtures";
@@ -37,7 +38,6 @@ import { stageImagePinCopies } from "./stageImagePinCopies";
 
 const environmentId = EnvironmentId.make("environment:pin-send");
 const threadRef = scopeThreadRef(environmentId, ThreadId.make("thread:pin-send"));
-const THREAD_KEY = "environment:pin-send:thread:pin-send";
 const instanceId = ProviderInstanceId.make("pi");
 const provider: ServerProvider = {
   instanceId,
@@ -85,6 +85,7 @@ const draft = () => useComposerDraftStore.getState().getComposerDraft(threadRef)
 
 /** The composer and the view as ChatView mounts them, on an interrupted thread. */
 function InterruptedChat(props: {
+  threadKey: string;
   onSend: (context: ReturnType<ChatComposerHandle["getSendContext"]>) => unknown;
   onResume: () => void;
   pendingUserInputs: ChatComposerProps["pendingUserInputs"];
@@ -186,7 +187,7 @@ function InterruptedChat(props: {
         onRemoveEditingQueuedAttachment={none}
       />
       <ExpandedImageDialogHost
-        threadKey={THREAD_KEY}
+        threadKey={props.threadKey}
         pinHost={{
           draftTarget: threadRef,
           environmentId,
@@ -205,16 +206,23 @@ async function openPinPopup(pendingUserInputs: ChatComposerProps["pendingUserInp
   stack.use(vi.spyOn(environmentSession, "sessionStateAtom").mockReturnValue(session as never));
   const onSend = vi.fn();
   const onResume = vi.fn();
+  // The view one test leaves open would otherwise cover the next test's composer.
+  const threadKey = `pin-send:${randomUUID()}`;
   stack.use(
     await render(
-      <InterruptedChat onSend={onSend} onResume={onResume} pendingUserInputs={pendingUserInputs} />,
+      <InterruptedChat
+        threadKey={threadKey}
+        onSend={onSend}
+        onResume={onResume}
+        pendingUserInputs={pendingUserInputs}
+      />,
     ),
   );
   if (pendingUserInputs.length === 0) {
     await expect.element(page.getByRole("button", { name: "Resume thread" })).toBeVisible();
   }
   await act(() =>
-    openExpandedImagePreview(THREAD_KEY, { images: [agentImage("front.png")], index: 0 }),
+    openExpandedImagePreview(threadKey, { images: [agentImage("front.png")], index: 0 }),
   );
   await userEvent.click(imageRegion("front.png"), { position: { x: 100, y: 120 } });
   await expect.element(commentBox()).toHaveFocus();
