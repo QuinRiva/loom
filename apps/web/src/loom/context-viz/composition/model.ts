@@ -1,6 +1,6 @@
-// loom: the composition's tree (plan §5): what the latest call's window holds, fixed part and
-// conversation, category → tool → item; and Group repeats (Carl's rule: same tool, tokens within
-// 15% of that tool's median, at least three).
+// loom: the composition's tree (plan §5): what the latest call's window holds, fixed part,
+// superseded copies of it and conversation, category → tool → item; and Group repeats (Carl's rule:
+// same tool, tokens within 15% of that tool's median, at least three).
 import type { LoomContextItem, LoomContextReport } from "@t3tools/contracts";
 
 import { formatContextTokens } from "../format";
@@ -24,11 +24,13 @@ export interface Node {
 
 export interface RepeatGroup {
   readonly id: string;
+  /** `alike`: one tool's similar replies. `superseded`: older copies of one prompt section. */
+  readonly kind: "alike" | "superseded";
   readonly tool: string;
   readonly items: ReadonlyArray<LoomContextItem>;
   readonly tokens: number;
   readonly cost: number;
-  /** The total less the newest copy. */
+  /** The total less the newest reply; all of it for copies whose current one is not among them. */
   readonly superseded: number;
   readonly latest: LoomContextItem;
 }
@@ -36,6 +38,7 @@ export interface RepeatGroup {
 export const COLORS = {
   fixed: "#8a93b8",
   defs: "#7b86c4",
+  superseded: "#a8577e",
   compaction: "#64748b",
   tools: "#e0a24e",
   args: "#46b5a2",
@@ -147,6 +150,8 @@ export interface Composition {
   readonly window: ReadonlyArray<LoomContextItem>;
   readonly used: number;
   readonly fixed: Node;
+  /** Replaced or removed by a later system entry, but still sent; empty when nothing changed. */
+  readonly superseded: Node;
   readonly conversation: Node;
   /** Times each tool was called in the session, by name. */
   readonly calledByTool: ReadonlyMap<string, number>;
@@ -164,12 +169,15 @@ export function buildComposition(report: LoomContextReport): Composition {
       ),
     ].map(([tool, items]) => [tool, items.length]),
   );
-  const schemas = window.filter((item) => item.kind === "tool_schema");
+  const [stale, current] = [true, false].map((superseded) =>
+    window.filter((item) => (item.superseded ?? false) === superseded),
+  ) as [LoomContextItem[], LoomContextItem[]];
+  const schemas = current.filter((item) => item.kind === "tool_schema");
   const unused = report.findings.find((finding) => finding.rule === "unused_tool_schemas");
   const sections = [
     ...groupBy(
-      window.filter((item) => item.kind === "system_section"),
-      (item) => SECTION_LABEL[item.label] ?? item.label,
+      current.filter((item) => item.kind === "system_section"),
+      itemLabel,
     ),
   ];
   const fixedRows = [
@@ -192,6 +200,18 @@ export function buildComposition(report: LoomContextReport): Composition {
     fixedRows.flatMap((row) => row.items),
     fixedRows,
     { hatch: true },
+  );
+
+  const superseded = node(
+    "s",
+    "Superseded copies",
+    COLORS.superseded,
+    stale,
+    [
+      ...groupBy(stale, (item) =>
+        item.kind === "tool_schema" ? "Tool definitions" : itemLabel(item),
+      ),
+    ].map(([label, items]) => node(`s/${label}`, label, COLORS.superseded, items)),
   );
 
   const isImage = (item: LoomContextItem) => item.images > 0;
@@ -247,6 +267,7 @@ export function buildComposition(report: LoomContextReport): Composition {
     window,
     used,
     fixed,
+    superseded,
     conversation: node(
       "c",
       "Conversation",
@@ -263,25 +284,50 @@ const median = (values: ReadonlyArray<number>) => {
   return sorted[Math.floor(sorted.length / 2)] ?? 0;
 };
 
-/** Carl's Group repeats: per tool (results and arguments apart), the items within 15% of its median. */
+/**
+ * Carl's Group repeats: per tool (results and arguments apart), the items within 15% of its median;
+ * and per system section its superseded copies, whatever their sizes.
+ */
 export function repeatGroups(window: ReadonlyArray<LoomContextItem>): RepeatGroup[] {
   const candidates = window.filter((item) => item.tool !== null && item.kind === "tool_result");
-  return [...groupBy(candidates, (item) => item.tool)].flatMap(([key, items]) => {
-    const middle = median(items.map((item) => item.tokens));
-    const members = items.filter((item) => Math.abs(item.tokens - middle) <= 0.15 * middle);
-    if (members.length < 3) return [];
-    const latest = members.reduce((a, b) => (b.firstSeenCall >= a.firstSeenCall ? b : a));
-    const tokens = members.reduce((sum, item) => sum + item.tokens, 0);
+  const copies = window.filter((item) => item.superseded && item.kind === "system_section");
+  const superseded = [...groupBy(copies, itemLabel)].flatMap(([label, items]): RepeatGroup[] => {
+    if (items.length < 3) return [];
+    const { tokens, cost } = node("", label, COLORS.superseded, items);
+    const latest = items.at(-1)!;
     return [
       {
-        id: `g/${key}`,
-        tool: shortTool(members[0]!.tool ?? ""),
-        items: members,
+        id: `g/s/${label}`,
+        kind: "superseded",
+        tool: label,
+        items,
         tokens,
-        cost: members.reduce((sum, item) => sum + itemCost(item), 0),
-        superseded: tokens - latest.tokens,
+        cost,
+        superseded: tokens,
         latest,
       },
     ];
   });
+  const alike = [...groupBy(candidates, (item) => item.tool)].flatMap(
+    ([key, items]): RepeatGroup[] => {
+      const middle = median(items.map((item) => item.tokens));
+      const members = items.filter((item) => Math.abs(item.tokens - middle) <= 0.15 * middle);
+      if (members.length < 3) return [];
+      const latest = members.reduce((a, b) => (b.firstSeenCall >= a.firstSeenCall ? b : a));
+      const tokens = members.reduce((sum, item) => sum + item.tokens, 0);
+      return [
+        {
+          id: `g/${key}`,
+          kind: "alike",
+          tool: shortTool(members[0]!.tool ?? ""),
+          items: members,
+          tokens,
+          cost: members.reduce((sum, item) => sum + itemCost(item), 0),
+          superseded: tokens - latest.tokens,
+          latest,
+        },
+      ];
+    },
+  );
+  return [...superseded, ...alike];
 }

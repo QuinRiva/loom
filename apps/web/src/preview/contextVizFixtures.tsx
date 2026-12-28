@@ -18,6 +18,38 @@ import { TIMELINE_PREVIEW_FIXTURES } from "../loom/context-viz/timeline/timeline
 import type { PreviewGroup } from "./fixtures";
 
 const contextVizPreviewReport = Schema.decodeUnknownSync(LoomContextReport)(reportJson);
+/** The same session had its AGENTS.md changed before 17 of its calls, each copy a little larger. */
+const supersededPreviewReport = ((report: LoomContextReport): LoomContextReport => {
+  const original = report.items.find((item) => item.label === "project_context")!;
+  const copies = Array.from({ length: 18 }, (_, index) => {
+    const call = report.calls[index * 13]!;
+    const growth = 1 + index * 0.07;
+    return {
+      ...original,
+      id: index === 0 ? original.id : `copy${index}:project_context`,
+      at: call.at,
+      tokens: Math.round(original.tokens * growth),
+      chars: Math.round(original.chars * growth),
+      firstSeenCall: call.index,
+      carriedCalls: report.calls.length - call.index,
+      ...(index < 17 ? { superseded: true } : {}),
+    };
+  });
+  const added = (at: number) =>
+    copies.slice(1).reduce((sum, copy) => sum + (copy.firstSeenCall <= at ? copy.tokens : 0), 0);
+  const calls = report.calls.map((call) => ({
+    ...call,
+    ctx: call.ctx + added(call.index),
+    cacheRead: call.cacheRead + added(call.index),
+  }));
+  const latestCtx = calls.at(-1)!.ctx;
+  return {
+    ...report,
+    calls,
+    items: [...report.items.filter((item) => item !== original), ...copies],
+    totals: { ...report.totals, latestCtx, peakCtx: latestCtx },
+  };
+})(contextVizPreviewReport);
 const contextVizPreviewThreadRef = scopeThreadRef(
   "preview-env" as EnvironmentId,
   ThreadId.make("preview-context-viz"),
@@ -165,6 +197,41 @@ export const CONTEXT_VIZ_PREVIEW_GROUP: PreviewGroup = {
       title: "Composition: cost to keep, each item",
       description: "The cost lens with Group repeats off.",
       render: () => <Composition initialLens="cost" initialGrouped={false} />,
+    },
+    {
+      id: "loom-context-viz-superseded",
+      title: "Context tab: superseded copies of a prompt section",
+      description:
+        "AGENTS.md changed 17 times in a running thread: the older copies have their own card, bar segment and rows, apart from the one in effect.",
+      render: () => (
+        <div className="flex flex-wrap items-start gap-4">
+          {([true, false] as const).map((composition) => (
+            <div
+              key={String(composition)}
+              className="flex w-[480px] flex-col rounded-lg border border-border bg-background"
+            >
+              <ContextPanelView
+                threadRef={contextVizPreviewThreadRef}
+                entry={{ status: "ready", report: supersededPreviewReport, refreshKey: "preview" }}
+                piThread
+                composition={composition}
+                growth={!composition}
+                turns={58}
+                contextWindow={1_000_000}
+                onRefresh={() => undefined}
+              />
+            </div>
+          ))}
+          <div className="w-[480px] rounded-lg border border-border bg-background p-4">
+            <CompositionView
+              report={supersededPreviewReport}
+              threadRef={contextVizPreviewThreadRef}
+              contextWindow={1_000_000}
+              initialGrouped={false}
+            />
+          </div>
+        </div>
+      ),
     },
     ...GROWTH_PREVIEW_FIXTURES,
     ...TIMELINE_PREVIEW_FIXTURES,

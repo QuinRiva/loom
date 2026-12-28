@@ -1,5 +1,6 @@
 // loom: the Composition sub-view (plan §5): what the latest call's window holds, fixed part first,
-// in tokens or in what each thing has cost to keep. A call row parks a conversation jump.
+// then the older copies it superseded, in tokens or in what each thing has cost to keep. A call row
+// parks a conversation jump.
 import type { LoomContextItem, RunId } from "@t3tools/contracts";
 import { type ReactNode, useState } from "react";
 
@@ -7,7 +8,7 @@ import { Toggle, ToggleGroup } from "../../../components/ui/toggle-group";
 import { useQuietThreadProjection } from "../../../state/entities";
 import { useConversationJumpStore } from "../../conversationJump";
 import type { ContextViewProps } from "../contextUsageStore";
-import { formatContextTokens, paletteInk } from "../format";
+import { formatContextTokens, paletteInk, plural } from "../format";
 import { contextJoin } from "../join";
 import {
   CacheSection,
@@ -74,8 +75,8 @@ export function CompositionView({
     const tools = composition.conversation.children?.find((node) => node.id === "c/tools");
     return new Set(["c/tools", tools?.children?.[0]?.id ?? ""]);
   });
-  const { fixed, conversation, used, calledByTool } = composition;
-  const total = lens === "tokens" ? used : fixed.cost + conversation.cost;
+  const { fixed, superseded, conversation, used, calledByTool } = composition;
+  const total = lens === "tokens" ? used : fixed.cost + superseded.cost + conversation.cost;
   const ctx: RowContext = {
     lens,
     total,
@@ -98,9 +99,11 @@ export function CompositionView({
   const toolResults = conversation.children?.find((node) => node.id === "c/tools");
   const cold = coldCacheUsd(report, prices);
   const scale = lens === "tokens" ? (contextWindow ?? used) : total;
-  // The bar: each fixed part hatched, tool results by tool, the other categories whole.
+  // The bar: each fixed part hatched, superseded copies by section, tool results by tool, the other
+  // categories whole.
   const segments: ReadonlyArray<{ node: Node; crumb: string }> = [
     ...(fixed.children ?? []).map((node) => ({ node, crumb: `Fixed › ${node.label}` })),
+    ...(superseded.children ?? []).map((node) => ({ node, crumb: `Superseded › ${node.label}` })),
     ...(conversation.children ?? []).flatMap((node) =>
       node.id === "c/tools"
         ? (node.children ?? []).map((tool) => ({
@@ -114,6 +117,7 @@ export function CompositionView({
     lit !== null && (lit === id || lit.startsWith(`${id}/`) || id.startsWith(`${lit}/`));
   const toolsStart =
     fixed.tokens +
+    superseded.tokens +
     (conversation.children?.[0]?.id === "c/compaction" ? conversation.children[0].tokens : 0);
 
   return (
@@ -219,8 +223,8 @@ export function CompositionView({
             </div>
             <div className="mt-0.5 text-xs leading-snug text-muted-foreground">
               {lens === "tokens"
-                ? `System prompt and ${schemas?.items.length ?? 0} tool schemas. Identical on every call, and set by Loom.`
-                : `Small, but re-read on all ${report.calls.filter((call) => call.valid).length} calls.`}
+                ? `The system prompt and ${schemas?.items.length ?? 0} tool schemas in effect now, sent on every call.`
+                : "The system prompt and tool schemas in effect now, re-read on every call since each arrived."}
             </div>
           </div>
           <div className="rounded-lg border border-border bg-muted/30 px-2.5 py-2">
@@ -237,17 +241,36 @@ export function CompositionView({
               </small>
             </div>
             <div className="mt-0.5 text-xs leading-snug text-muted-foreground">
-              Everything that arrived since the first call.
+              Everything else: messages, replies and tool results.
               {toolResults
                 ? ` Tool results are ${formatPct(value(toolResults, lens), value(conversation, lens))} of it.`
                 : ""}
             </div>
           </div>
+          {superseded.items.length > 0 ? (
+            <div className="col-span-2 rounded-lg border border-border bg-muted/30 px-2.5 py-2">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Swatch color={COLORS.superseded} />
+                {plural(superseded.items.length, "superseded copy", "superseded copies")}
+              </div>
+              <div className="mt-px text-base font-semibold tabular-nums">
+                {superseded.measured ? "" : "≈"}
+                {formatValue(value(superseded, lens), lens)}
+                <small className="ml-1 text-xs font-medium text-muted-foreground">
+                  {formatPct(value(superseded, lens), total)}
+                </small>
+              </div>
+              <div className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                Older versions of prompt sections and tools that changed or were removed during the
+                thread. They stay in the context beside the current ones until it is compacted.
+              </div>
+            </div>
+          ) : null}
         </div>
       </section>
 
       <Section
-        title="Fixed: sent on every call, before any work"
+        title="Fixed: the system prompt and tools in effect now"
         aside={`${formatValue(value(fixed, lens), lens)} · ${formatPct(value(fixed, lens), total)}`}
       >
         <div className="-mx-1.5">
@@ -263,8 +286,27 @@ export function CompositionView({
         </div>
       </Section>
 
+      {superseded.items.length > 0 ? (
+        <Section
+          title="Superseded: older copies still in the context"
+          aside={`${superseded.measured ? "" : "≈"}${formatValue(value(superseded, lens), lens)} · ${formatPct(value(superseded, lens), total)}`}
+        >
+          <div className="-mx-1.5">
+            <TreeRows
+              nodes={superseded.children ?? []}
+              level={1}
+              parentValue={value(superseded, lens)}
+              crumb="Superseded"
+              ctx={ctx}
+              open={open}
+              onToggle={toggle}
+            />
+          </div>
+        </Section>
+      ) : null}
+
       <Section
-        title="Conversation: what arrived since"
+        title="Conversation: everything else"
         aside={`bar: share of parent · %: of ${lens === "tokens" ? "window" : "total cost to keep"}`}
       >
         <div className="-mx-1.5">

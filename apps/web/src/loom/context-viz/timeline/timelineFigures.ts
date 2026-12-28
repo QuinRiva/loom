@@ -61,9 +61,9 @@ export function byCategory(
 /** An item's name in a list: its tool call's label, or what kind of system text it is. */
 export const itemTitle = (item: LoomContextItem) =>
   item.kind === "system_section"
-    ? `System prompt section: ${item.label}`
+    ? `${item.superseded ? "Superseded system" : "System"} prompt section: ${item.label}`
     : item.kind === "tool_schema"
-      ? `Tool definition: ${item.label.replace(/^mcp__.+?__/, "")}`
+      ? `${item.superseded ? "Superseded tool" : "Tool"} definition: ${item.label.replace(/^mcp__.+?__/, "")}`
       : item.label;
 
 export interface TimelineFigures {

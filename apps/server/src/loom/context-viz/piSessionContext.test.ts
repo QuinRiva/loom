@@ -120,9 +120,10 @@ describe("readPiSessionContext", () => {
     it("keeps what it re-sends when the gap shows it appended", async () => {
       const item = await withUpdate("a shorter addendum");
       for (const id of ["e001:addendum", "e001:demo_schedule_task"]) {
-        expect(item(id)).toMatchObject({ inWindow: true });
+        expect(item(id)).toMatchObject({ inWindow: true, superseded: true });
       }
       expect(item("sys2:addendum")).toMatchObject({ inWindow: true, firstSeenCall: 6 });
+      expect(item("sys2:addendum").superseded).toBeUndefined();
     });
 
     it("retires what it replaces or removes when the gap shows a rewritten head", async () => {
@@ -131,9 +132,148 @@ describe("readPiSessionContext", () => {
       // Sized so that the 600-token gap is this addendum less what it and the removal retire.
       const item = await withUpdate("x".repeat(Math.round((600 + freed) * 2.8)));
       for (const id of ["e001:addendum", "e001:demo_schedule_task"]) {
-        expect(item(id)).toMatchObject({ inWindow: false, carriedCalls: 5 });
+        expect(item(id)).toMatchObject({ inWindow: false, superseded: true, carriedCalls: 5 });
       }
       expect(item("sys2:addendum")).toMatchObject({ inWindow: true, firstSeenCall: 6 });
+    });
+  });
+
+  describe("a section that keeps changing", () => {
+    // 2,800 characters weigh 1,000 tokens; the head's other section weighs 100.
+    const V = (letter: string) => letter.repeat(2800);
+    const at = "2026-10-28T01:02:00.000Z";
+    const system = (id: string, sections: Record<string, string>) => ({
+      type: "message",
+      id,
+      timestamp: at,
+      message: { role: "system", content: "", sections },
+    });
+    const user = (id: string) => ({
+      type: "message",
+      id,
+      timestamp: at,
+      message: { role: "user", content: "x".repeat(28) },
+    });
+    const call = (id: string, ctx: number, model = "demo-model-1") => ({
+      type: "message",
+      id,
+      timestamp: at,
+      message: {
+        role: "assistant",
+        model,
+        content: [{ type: "text", text: "ok" }],
+        stopReason: "stop",
+        usage: {
+          input: 0,
+          output: 10,
+          cacheRead: 0,
+          cacheWrite: ctx,
+          cost: { cacheRead: 0, cacheWrite: 0, total: 0 },
+        },
+      },
+    });
+    const copies = async (entries: ReadonlyArray<object>) => {
+      const path = NodePath.join(
+        NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "context-viz-")),
+        "s.jsonl",
+      );
+      NodeFS.writeFileSync(path, entries.map((entry) => JSON.stringify(entry)).join("\n"));
+      const session = await read(path);
+      const inWindow = session.items.filter((entry) => entry.inWindow);
+      expect(inWindow.reduce((sum, entry) => sum + entry.tokens, 0)).toBe(session.totals.latestCtx);
+      const contexts = inWindow.filter((entry) => entry.label === "project_context");
+      return {
+        superseded: contexts.filter((entry) => entry.superseded).map((entry) => entry.id),
+        current: contexts.filter((entry) => !entry.superseded),
+        base: inWindow.find((entry) => entry.kind === "compaction_base"),
+      };
+    };
+    const twoChanges = [
+      system("s1", { addendum: "a".repeat(280), project_context: V("1") }),
+      user("u1"),
+      call("a1", 1110),
+      system("s2", { project_context: V("2") }),
+      user("u2"),
+      call("a2", 2130),
+      system("s3", { project_context: V("3") }),
+      user("u3"),
+      call("a3", 3150),
+    ];
+
+    it("counts every older copy the window still carries", async () => {
+      const { superseded, current } = await copies(twoChanges);
+      expect(superseded).toEqual(["s1:project_context", "s2:project_context"]);
+      expect(current).toMatchObject([{ id: "s3:project_context", tokens: 1000 }]);
+    });
+
+    it("counts a copy sent only by a call that failed", async () => {
+      const { superseded, current } = await copies([
+        ...twoChanges,
+        system("s4", { project_context: V("4") }),
+        call("a4", 0),
+        system("s5", { project_context: V("5") }),
+        user("u5"),
+        call("a5", 5170),
+      ]);
+      expect(superseded).toEqual([
+        "s1:project_context",
+        "s2:project_context",
+        "s3:project_context",
+        "s4:project_context",
+      ]);
+      expect(current.map((entry) => entry.id)).toEqual(["s5:project_context"]);
+    });
+
+    it("drops all of them when a model that takes one head reads the thread", async () => {
+      // The two older copies (2,000) leave as one of 1,000 and a short message arrive.
+      const { superseded, current } = await copies([
+        ...twoChanges,
+        system("s4", { project_context: V("4") }),
+        user("u4"),
+        call("a4", 3160 - 3000 + 1010, "demo-model-2"),
+      ]);
+      expect(superseded).toEqual([]);
+      expect(current.map((entry) => entry.id)).toEqual(["s4:project_context"]);
+    });
+
+    it("keeps them, at a sane size, when the prompt shrinks for another reason", async () => {
+      const { superseded, current } = await copies([
+        ...twoChanges.slice(0, 2),
+        { ...user("big"), message: { role: "user", content: "x".repeat(28_000) } },
+        call("a0", 11_110),
+        ...twoChanges.slice(3, 5),
+        call("a2", 3000),
+      ]);
+      expect(superseded).toEqual(["s1:project_context"]);
+      expect(current).toMatchObject([{ tokens: 1000, measured: false }]);
+    });
+
+    it("starts again at a compaction, whose checkpoint is the copy a later change supersedes", async () => {
+      const compacted = [
+        ...twoChanges,
+        {
+          type: "compaction",
+          id: "cmp",
+          timestamp: at,
+          summary: "s".repeat(280),
+          systemMessage: { role: "system", content: "" },
+        },
+        user("u4"),
+        call("a4", 1500),
+      ];
+      expect(await copies(compacted)).toMatchObject({
+        superseded: [],
+        current: [{ id: "cmp:project_context", tokens: 1000, measured: false }],
+        base: { tokens: 400, measured: false },
+      });
+      const { superseded, current } = await copies([
+        ...compacted,
+        system("s5", { project_context: V("5") }),
+        user("u5"),
+        call("a5", 2520),
+      ]);
+      expect(superseded).toEqual(["cmp:project_context"]);
+      expect(current.map((entry) => entry.id)).toEqual(["s5:project_context"]);
     });
   });
 

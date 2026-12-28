@@ -8,10 +8,11 @@ import type {
   LoomContextReport,
 } from "@t3tools/contracts";
 
-export type GrowthClass = "fixed" | "loom_tooling" | "agent_guidance" | "task";
+export type GrowthClass = "fixed" | "superseded" | "loom_tooling" | "agent_guidance" | "task";
 
 export const CLASS_META: Record<GrowthClass, { readonly name: string; readonly color: string }> = {
   fixed: { name: "System prompt and used schemas", color: "#71717a" },
+  superseded: { name: "Superseded prompt copies", color: "#a8577e" },
   loom_tooling: { name: "Loom tooling", color: "#f97316" },
   agent_guidance: { name: "Agent guidance", color: "#ec4899" },
   task: { name: "Task size", color: "#94a3b8" },
@@ -104,6 +105,7 @@ const userCause = (item: LoomContextItem): Cause =>
       : BASE_CAUSES.brief!;
 
 const itemLabel = (item: LoomContextItem): string => {
+  const superseded = item.superseded ? "superseded " : "";
   const tool = item.tool ? shortToolName(item.tool) : null;
   switch (item.kind) {
     case "tool_result":
@@ -117,9 +119,9 @@ const itemLabel = (item: LoomContextItem): string => {
     case "assistant_text":
       return "assistant text";
     case "tool_schema":
-      return `schema: ${shortToolName(item.tool ?? item.label)}`;
+      return `${superseded}schema: ${shortToolName(item.tool ?? item.label)}`;
     case "system_section":
-      return `system: ${item.label}`;
+      return `${superseded}system: ${item.label}`;
     default:
       return item.label;
   }
@@ -185,7 +187,11 @@ export function buildGrowthModel(report: LoomContextReport): GrowthModel {
     cause: causeOf(item),
     cls:
       classOf.get(item.id) ??
-      (item.kind === "system_section" || item.kind === "tool_schema" ? "fixed" : "task"),
+      (item.superseded
+        ? "superseded"
+        : item.kind === "system_section" || item.kind === "tool_schema"
+          ? "fixed"
+          : "task"),
   }));
   const itemsByCall = new Map<number, StepItem[]>();
   for (const entry of stepItems) {
@@ -234,6 +240,7 @@ export function buildGrowthModel(report: LoomContextReport): GrowthModel {
 
   const classTotals: Record<GrowthClass, number> = {
     fixed: 0,
+    superseded: 0,
     loom_tooling: 0,
     agent_guidance: 0,
     task: 0,

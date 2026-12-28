@@ -48,19 +48,24 @@ const KIND_COLOR: Record<LoomContextItem["kind"], string> = {
   compaction_base: COLORS.compaction,
 };
 
+const itemColor = (item: LoomContextItem) =>
+  item.superseded ? COLORS.superseded : KIND_COLOR[item.kind];
+
 const kindLabel = (item: LoomContextItem) =>
-  item.kind === "tool_result"
-    ? shortTool(item.tool ?? "tool")
-    : item.kind === "tool_call_args"
-      ? `${shortTool(item.tool ?? "tool")} args`
-      : {
-          system_section: "system prompt",
-          tool_schema: "tool schema",
-          user_message: "message",
-          assistant_thinking: "thinking",
-          assistant_text: "reply",
-          compaction_base: "compaction",
-        }[item.kind];
+  item.superseded
+    ? "superseded"
+    : item.kind === "tool_result"
+      ? shortTool(item.tool ?? "tool")
+      : item.kind === "tool_call_args"
+        ? `${shortTool(item.tool ?? "tool")} args`
+        : {
+            system_section: "system prompt",
+            tool_schema: "tool schema",
+            user_message: "message",
+            assistant_thinking: "thinking",
+            assistant_text: "reply",
+            compaction_base: "compaction",
+          }[item.kind];
 
 export const formatValue = (amount: number, lens: Lens) =>
   lens === "tokens" ? formatContextTokens(amount) : formatUsd(amount);
@@ -447,23 +452,27 @@ export function LargestRows({
         ? `T${firstTurn}–T${turn}`
         : turn !== null
           ? `T${turn}`
-          : item.kind === "system_section"
+          : item.kind === "system_section" && !item.superseded
             ? "fixed"
             : "";
     const tip =
       row.kind === "group" ? (
         <div className="flex flex-col gap-0.5">
           <div className="font-medium text-foreground">
-            {row.group.items.length} {row.group.tool} replies within 15% of one size
+            {row.group.kind === "superseded"
+              ? `${row.group.items.length} superseded copies of ${row.group.tool}`
+              : `${row.group.items.length} ${row.group.tool} replies within 15% of one size`}
           </div>
           <div>
-            {row.group.tokens.toLocaleString()} tokens · superseded ≈
-            {formatContextTokens(row.group.superseded)}: all but the newest copy
+            {row.group.tokens.toLocaleString()} tokens ·{" "}
+            {row.group.kind === "superseded"
+              ? "each replaced by a newer one, all still sent"
+              : `superseded ≈${formatContextTokens(row.group.superseded)}: all but the newest copy`}
           </div>
           <div className="text-muted-foreground">
             Cost to keep so far {formatUsd(row.group.cost)}
           </div>
-          {turn !== null ? (
+          {turn !== null && jumps ? (
             <div className="text-muted-foreground">
               Click to open the newest, turn {turn}, in the chat
             </div>
@@ -487,8 +496,18 @@ export function LargestRows({
             {index + 1}
           </span>
           <span className="flex min-w-0 items-center gap-1.5">
-            <Swatch color={KIND_COLOR[item.kind]} hatch={item.kind === "system_section"} />
-            {row.kind === "group" ? (
+            <Swatch
+              color={itemColor(item)}
+              hatch={item.kind === "system_section" && !item.superseded}
+            />
+            {row.kind === "group" && row.group.kind === "superseded" ? (
+              <>
+                <Tag tone="muted">×{row.group.items.length} superseded</Tag>
+                <span className="min-w-0 text-xs font-medium text-foreground">
+                  {row.group.tool}
+                </span>
+              </>
+            ) : row.kind === "group" ? (
               <>
                 <span className="rounded border border-warning/45 bg-warning/8 px-1.5 text-2xs leading-4 whitespace-nowrap text-warning-foreground">
                   ×{row.group.items.length} alike
@@ -517,7 +536,9 @@ export function LargestRows({
           </span>
           <Figure
             amount={amount(row)}
-            measured={row.kind === "group" || row.item.measured}
+            measured={(row.kind === "group" ? row.group.items : [row.item]).every(
+              (member) => member.measured,
+            )}
             lens={ctx.lens}
           />
         </div>

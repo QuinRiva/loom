@@ -74,6 +74,8 @@ interface Entry {
   readonly timestamp: string;
   readonly cwd?: string;
   readonly summary?: string;
+  /** Compactions only: the prompt and tools in effect, which lead the compacted context. */
+  readonly systemMessage?: unknown;
   readonly kind?: string;
   readonly usage?: Usage;
   readonly content?: Content;
@@ -83,7 +85,7 @@ interface Entry {
     readonly model?: string;
     readonly usage?: Usage;
     readonly stopReason?: string;
-    readonly sections?: Record<string, string>;
+    readonly sections?: Record<string, string | null>;
     readonly toolsAdded?: ReadonlyArray<{ name: string; description: string; parameters: unknown }>;
     readonly toolsRemoved?: ReadonlyArray<{ name: string }>;
     readonly toolCallId?: string;
@@ -257,6 +259,15 @@ const assistantItems = (
 const weightOf = (item: Pending) =>
   item.chars / (item.kind === "tool_schema" ? 2.4 : item.kind === "tool_result" ? 2.6 : 2.8);
 
+const isSystem = (item: Pending) => item.kind === "system_section" || item.kind === "tool_schema";
+
+/** What a later system entry takes out of the window, by model: nothing, old schemas, or old both. */
+const REWRITES: ReadonlyArray<(item: Pending) => boolean> = [
+  () => false,
+  (item) => item.kind === "tool_schema",
+  () => true,
+];
+
 /** The gap's budget over its items: exact for one; else images reserved, then chars by weight. */
 const attribute = (
   pending: ReadonlyArray<Pending>,
@@ -297,18 +308,31 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
   let pending: Pending[] = [];
   let compaction: { id: string; at: string; chars: number } | null = null;
   let prev: Call | null = null;
-  // A later system entry replaces sections and adds or removes tools; what it retires leaves the
-  // window only when the measured gap shows a rewritten head (see onCall).
-  const live = new Map<string, string>();
+  // The sections and tools in effect, and the older copies the window still carries.
+  const live = new Map<string, Pending>();
+  let superseded: Pending[] = [];
+  const supersededIds = new Set<string>();
+  let rewrites = REWRITES[0]!;
+  let headChanged = false;
   const tokensById = new Map<string, number>();
   const lastCall = new Map<string, number>();
-  let retired: string[] = [];
   let series = 0;
   let cwd: string | null = null;
   let malformedLines = 0;
   let negativeGaps = 0;
   let cacheWarmCount = 0;
   let cacheWarmCostUsd = 0;
+
+  const add = (added: ReadonlyArray<LoomContextItem>) => {
+    for (const item of added) tokensById.set(item.id, item.tokens);
+    items.push(...added);
+  };
+  /** Sizes the prompt and tools from their characters alone; returns what that leaves of `total`. */
+  const addGuessed = (head: ReadonlyArray<Pending>, total: number, call: Call) => {
+    const tokens = Math.round(sum(head.map(weightOf)));
+    add(attribute(head, tokens, call).map((item) => ({ ...item, measured: false })));
+    return total - tokens;
+  };
 
   const onCall = (entry: Entry, message: NonNullable<Entry["message"]>, usage: Usage) => {
     const blocks = typeof message.content === "string" ? [] : message.content;
@@ -342,16 +366,22 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
       return;
     }
     if (compaction !== null) {
-      // The summary and the kept messages are one block whose size only this call measures.
+      // The summary and the kept messages are one block: this call's size less the prompt and tools
+      // that lead it, which are guessed from their characters.
       calls.push(call);
+      const head = pending.filter(
+        (item) => isSystem(item) && !(supersededIds.has(item.id) && rewrites(item)),
+      );
+      superseded = superseded.filter((item) => head.includes(item));
+      const rest = addGuessed(head, ctx, call);
       items.push({
         id: compaction.id,
         kind: "compaction_base",
         tool: null,
         label: "Compacted: summary and kept messages",
         at: compaction.at,
-        tokens: ctx,
-        measured: true,
+        tokens: rest,
+        measured: head.length === 0,
         chars: compaction.chars,
         images: 0,
         isError: false,
@@ -364,27 +394,42 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
         wholeFile: false,
       });
       compaction = null;
-      live.clear();
     } else {
       const budget = prev === null ? ctx : ctx - prev.ctx - prev.output;
       calls.push(call);
       if (prev !== null) items.push(...assistantItems(prev, call, labels));
       // A model that takes mid-conversation system messages gets a changed section or tool appended
-      // in full and keeps the old one; any other gets its head rewritten. The measured gap says which.
-      const freed = sum(retired.map((id) => tokensById.get(id) ?? 0));
-      const expected =
-        sum(pending.map(weightOf)) + IMAGE_TOKENS * sum(pending.map((item) => item.images));
-      const replaced = Math.abs(budget + freed - expected) < Math.abs(budget - expected);
-      if (replaced) for (const id of retired) lastCall.set(id, prev!.index);
-      const gap = replaced ? budget + freed : budget;
+      // in full and keeps the old one; any other gets its head rewritten, some for tools alone. A
+      // rewrite is read from the measured gap, and only when what it frees explains the gap closely:
+      // a prompt also shrinks for reasons the file does not record.
+      const under = (rule: (item: Pending) => boolean) => {
+        const out = superseded.filter(rule);
+        const kept = pending.filter((item) => !out.includes(item));
+        const freed = sum(out.map((item) => tokensById.get(item.id) ?? 0));
+        const gap = budget + freed;
+        const expected =
+          sum(kept.map(weightOf)) + IMAGE_TOKENS * sum(kept.map((item) => item.images));
+        return { rule, out, kept, gap, freed, error: Math.abs(gap - expected) };
+      };
+      const fits = (headChanged || call.model !== prev?.model ? REWRITES : [REWRITES[0]!]).map(
+        under,
+      );
+      const best = fits.reduce((a, b, index) =>
+        b.error < Math.min(a.error, (b.freed - fits[index - 1]!.freed) / 3) ? b : a,
+      );
+      if (superseded.length > 0 && fits.length > 1) rewrites = best.rule;
+      for (const { id } of best.out) if (tokensById.has(id)) lastCall.set(id, prev!.index);
+      superseded = superseded.filter((item) => !best.out.includes(item));
+      const { gap, kept } = best;
       if (gap < 0) negativeGaps += 1;
-      for (const added of attribute(pending, gap, call)) {
-        tokensById.set(added.id, added.tokens);
-        items.push(added);
-      }
+      // Something else left the window here, so the gap says nothing of the prompt's own size.
+      const others = kept.filter((item) => !isSystem(item));
+      if (gap < 0 && others.length > 0)
+        add(attribute(others, addGuessed(kept.filter(isSystem), gap, call), call));
+      else add(attribute(kept, gap, call));
     }
     pending = [];
-    retired = [];
+    headChanged = false;
     prev = call;
   };
 
@@ -412,50 +457,57 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
     } else if (entry.type === "compaction") {
       compaction = { id: entry.id, at: entry.timestamp, chars: entry.summary?.length ?? 0 };
       series += 1;
+      // Its checkpoint folds every earlier system entry into one, so older copies end here.
+      superseded = [];
+      pending = [];
+      if (entry.systemMessage === undefined) live.clear();
+      for (const [key, old] of live) {
+        const copy = { ...old, id: `${entry.id}:${old.label}`, at: entry.timestamp };
+        live.set(key, copy);
+        pending.push(copy);
+      }
     } else if (entry.type === "custom_message") userItem(entry.content ?? "", () => "extension");
     else if (message === undefined) return;
     else if (message.role === "user") userItem(message.content, userKindOf);
     else if (message.role === "system") {
-      const retire = (key: string, id: string | null) => {
+      headChanged = true;
+      const replace = (key: string, next: Pending | null) => {
         const old = live.get(key);
-        if (id === null) live.delete(key);
-        else live.set(key, id);
-        if (old === undefined) return;
-        const before = pending.length;
-        pending = pending.filter((entry) => entry.id !== old);
-        if (pending.length === before) retired.push(old);
+        if (old !== undefined) {
+          superseded.push(old);
+          supersededIds.add(old.id);
+        }
+        if (next === null) live.delete(key);
+        else {
+          live.set(key, next);
+          pending.push(next);
+        }
       };
+      const copy = { ...item, userKind: null, message: null };
       for (const [section, text] of Object.entries(message.sections ?? {})) {
-        const id = `${entry.id}:${section}`;
-        retire(`section:${section}`, text ? id : null);
-        if (!text) continue;
-        const kind = "system_section";
-        pending.push({
-          ...item,
-          id,
-          kind,
+        const next: Pending = {
+          ...copy,
+          id: `${entry.id}:${section}`,
+          kind: "system_section",
           label: section,
-          chars: text.length,
-          userKind: null,
-          message: null,
-        });
+          chars: text?.length ?? 0,
+        };
+        replace(`section:${section}`, text ? next : null);
       }
-      for (const { name } of message.toolsRemoved ?? []) retire(`tool:${name}`, null);
-      for (const { name, description, parameters } of message.toolsAdded ?? []) {
+      const added = (message.toolsAdded ?? []).filter(
         // pi records T3's hidden aliases (provider-pi's ALIAS_PREFIX) but never sends them to the model.
-        if (name.startsWith("mcp__t3_code__")) continue;
-        retire(`tool:${name}`, `${entry.id}:${name}`);
-        pending.push({
-          ...item,
+        ({ name }) => !name.startsWith("mcp__t3_code__"),
+      );
+      for (const { name } of message.toolsRemoved ?? []) replace(`tool:${name}`, null);
+      for (const { name, description, parameters } of added)
+        replace(`tool:${name}`, {
+          ...copy,
           id: `${entry.id}:${name}`,
           kind: "tool_schema",
           tool: name,
           label: name,
           chars: JSON.stringify({ name, description, parameters }).length,
-          userKind: null,
-          message: null,
         });
-      }
     } else if (message.role === "toolResult") {
       const { text, images } = contentOf(message.content);
       const id = message.toolCallId ?? entry.id;
@@ -523,6 +575,7 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
         ...item,
         carriedCalls: to - from + 1,
         inWindow: to === validCalls.length - 1,
+        ...(supersededIds.has(item.id) ? { superseded: true } : {}),
         costToKeepUsd:
           first.writeUnitUsd === null ? null : usd(item.tokens * (first.writeUnitUsd + reads)),
       };

@@ -71,6 +71,11 @@ export const LoomContextItem = Schema.Struct({
   carriedCalls: NonNegativeInt,
   /** Held by the latest valid call: not compacted away, nor replaced by a later system entry. */
   inWindow: Schema.Boolean,
+  /**
+   * Set on a system section or tool schema a later system entry replaced or removed. With `inWindow`
+   * the model is still sent it beside the current one; without, the change rewrote it away.
+   */
+  superseded: Schema.optionalKey(Schema.Boolean),
   costToKeepUsd: Schema.NullOr(Schema.Number),
   userKind: Schema.NullOr(LoomContextUserKind),
   /** Assistant items only: the call that wrote it and its content index, the client's ordinal join. */
