@@ -32,6 +32,7 @@ import {
 import {
   addExpected,
   claudeProxy,
+  DEFAULT_MODEL,
   drawnUsd,
   expectedUsd,
   MessagePart,
@@ -60,7 +61,7 @@ import {
 const { values } = NodeUtil.parseArgs({
   options: {
     out: { type: "string" },
-    model: { type: "string", default: "claude-opus-5-5" },
+    model: { type: "string", default: DEFAULT_MODEL },
     samples: { type: "string" },
     case: { type: "string", multiple: true },
     baseline: { type: "string" },

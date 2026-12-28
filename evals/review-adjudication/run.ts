@@ -9,6 +9,7 @@ import { ThreadId } from "@t3tools/contracts";
 
 import { LOOM_PREAMBLE, workstreamChildPrompt } from "../../apps/server/src/loom/prompt/prose.ts";
 import { buildGateReworkMessage } from "../../apps/server/src/loom/orchestration/dispatcher/gateLegs.ts";
+import { DEFAULT_MODEL } from "../shared/claude.loom.ts";
 import { proxyConfig } from "../shared/proxy.ts";
 import { type Case, cases, type ReviewCase, reviewCases } from "./cases.ts";
 
@@ -16,7 +17,7 @@ const { values } = NodeUtil.parseArgs({
   options: {
     out: { type: "string" },
     side: { type: "string", default: "coder" },
-    model: { type: "string", default: "claude-opus-5-5" },
+    model: { type: "string", default: DEFAULT_MODEL },
     "grader-model": { type: "string", default: "claude-sonnet-5-5" },
     effort: { type: "string", default: "high" },
     samples: { type: "string", default: "3" },

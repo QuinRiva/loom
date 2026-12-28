@@ -8,6 +8,7 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { DEFAULT_MODEL } from "../shared/claude.loom.ts"; // loom: tests the default model
 import { AGENT_DEVICE_SHELL, deviceFailure, makeDeviceTools, type ShellCall } from "./devices.ts";
 import {
   buildBase,
@@ -57,7 +58,8 @@ const capture = JSON.parse(
     NodeFS.readFileSync(new URL("./templates/claude.json.gz", import.meta.url)),
   ).toString(),
 ).request.provider_native;
-const model = "claude-opus-5-5";
+// loom: a rollover to a default that MODELS lacks fails the type check here
+const model = DEFAULT_MODEL;
 const base = buildBase(capture, { model, keepUserInstructions: false });
 const json = (text: string) => JSON.parse(text);
 

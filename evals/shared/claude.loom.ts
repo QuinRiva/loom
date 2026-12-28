@@ -6,6 +6,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
+import { PI_DEFAULT_MODEL } from "@t3tools/contracts";
 import { scriptUsageTag } from "@t3tools/shared/scriptUsageTag";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
@@ -17,6 +18,11 @@ import { proxyConfig } from "./proxy.ts";
 
 const LOCAL_KEY = NodePath.join(NodeOS.homedir(), "cli-proxy/.apikey");
 const PROXY_LOG = NodePath.join(NodeOS.homedir(), "cli-proxy/routing/router.sqlite");
+
+const poolModel = <Id extends string>(slug: `cliproxy/${Id}`) =>
+  slug.slice("cliproxy/".length) as Id;
+/** What Loom's pi threads run on, so a model rollover moves the evals with it. */
+export const DEFAULT_MODEL = poolModel(PI_DEFAULT_MODEL);
 
 export interface ClaudeProxy {
   readonly url: string;
