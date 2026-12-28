@@ -313,6 +313,9 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
   let superseded: Pending[] = [];
   const supersededIds = new Set<string>();
   let rewrites = REWRITES[0]!;
+  const keepsSections = new Set<string | null>();
+  // Tokens per unit of weight: the weights fit Claude, and other tokenizers run well under them.
+  let density = 1;
   let headChanged = false;
   const tokensById = new Map<string, number>();
   const lastCall = new Map<string, number>();
@@ -329,7 +332,7 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
   };
   /** Sizes the prompt and tools from their characters alone; returns what that leaves of `total`. */
   const addGuessed = (head: ReadonlyArray<Pending>, total: number, call: Call) => {
-    const tokens = Math.round(sum(head.map(weightOf)));
+    const tokens = Math.round(density * sum(head.map(weightOf)));
     add(attribute(head, tokens, call).map((item) => ({ ...item, measured: false })));
     return total - tokens;
   };
@@ -365,6 +368,7 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
       calls.push(call);
       return;
     }
+    for (const { id } of superseded) supersededIds.add(id);
     if (compaction !== null) {
       // The summary and the kept messages are one block: this call's size less the prompt and tools
       // that lead it, which are guessed from their characters.
@@ -398,26 +402,42 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
       const budget = prev === null ? ctx : ctx - prev.ctx - prev.output;
       calls.push(call);
       if (prev !== null) items.push(...assistantItems(prev, call, labels));
+      else if (pending.some(isSystem)) {
+        const images = IMAGE_TOKENS * sum(pending.map((item) => item.images));
+        density = Math.max(ctx - images, 0) / sum(pending.map(weightOf)) || 1;
+      }
       // A model that takes mid-conversation system messages gets a changed section or tool appended
-      // in full and keeps the old one; any other gets its head rewritten, some for tools alone. A
-      // rewrite is read from the measured gap, and only when what it frees explains the gap closely:
-      // a prompt also shrinks for reasons the file does not record.
+      // in full and keeps the old one; any other gets its head rewritten, some for tools alone. The
+      // file does not say which, so an old copy counts as kept unless the measured gap rules it out.
       const under = (rule: (item: Pending) => boolean) => {
         const out = superseded.filter(rule);
         const kept = pending.filter((item) => !out.includes(item));
         const freed = sum(out.map((item) => tokensById.get(item.id) ?? 0));
         const gap = budget + freed;
         const expected =
-          sum(kept.map(weightOf)) + IMAGE_TOKENS * sum(kept.map((item) => item.images));
-        return { rule, out, kept, gap, freed, error: Math.abs(gap - expected) };
+          density * sum(kept.map(weightOf)) + IMAGE_TOKENS * sum(kept.map((item) => item.images));
+        return { rule, out, kept, gap, freed, expected, error: Math.abs(gap - expected) };
       };
-      const fits = (headChanged || call.model !== prev?.model ? REWRITES : [REWRITES[0]!]).map(
-        under,
-      );
-      const best = fits.reduce((a, b, index) =>
-        b.error < Math.min(a.error, (b.freed - fits[index - 1]!.freed) / 3) ? b : a,
-      );
-      if (superseded.length > 0 && fits.length > 1) rewrites = best.rule;
+      const appended = under(REWRITES[0]!);
+      const tools = under(REWRITES[1]!);
+      const all = under(REWRITES[2]!);
+      const sectionsFreed = all.freed - tools.freed;
+      // A cache read longer than the prompt and tools means none of them was rewritten.
+      const head = sum([...live.values(), ...superseded].map(({ id }) => tokensById.get(id) ?? 0));
+      const settled =
+        (!headChanged && call.model === prev?.model) ||
+        call.cacheRead > head ||
+        appended.error <= appended.expected / 3;
+      const best = settled
+        ? appended
+        : all.error < Math.min(tools.error, sectionsFreed / 4) && !keepsSections.has(call.model)
+          ? all
+          : tools.error < Math.min(appended.error, tools.freed / 4)
+            ? tools
+            : appended;
+      if (headChanged && best !== all && best.error < sectionsFreed / 4)
+        keepsSections.add(call.model);
+      if (headChanged && superseded.length > 0) rewrites = best.rule;
       for (const { id } of best.out) if (tokensById.has(id)) lastCall.set(id, prev!.index);
       superseded = superseded.filter((item) => !best.out.includes(item));
       const { gap, kept } = best;
@@ -470,13 +490,11 @@ export const readPiSessionContext = async (path: string): Promise<PiSessionConte
     else if (message === undefined) return;
     else if (message.role === "user") userItem(message.content, userKindOf);
     else if (message.role === "system") {
-      headChanged = true;
       const replace = (key: string, next: Pending | null) => {
         const old = live.get(key);
-        if (old !== undefined) {
-          superseded.push(old);
-          supersededIds.add(old.id);
-        }
+        if (old === undefined && next === null) return;
+        headChanged = true;
+        if (old !== undefined) superseded.push(old);
         if (next === null) live.delete(key);
         else {
           live.set(key, next);

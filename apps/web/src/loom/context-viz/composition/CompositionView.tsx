@@ -89,6 +89,8 @@ export function CompositionView({
     onJump: (item) =>
       useConversationJumpStore.getState().setRequest({ threadId: threadRef.threadId, at: item.at }),
   };
+  const amountOf = (node: Node) =>
+    `${node.measured ? "" : "≈"}${formatValue(value(node, lens), lens)}`;
   const toggle = (id: string) =>
     setOpen((current) => {
       const next = new Set(current);
@@ -190,13 +192,13 @@ export function CompositionView({
                 </span>
               ) : null}
               <span className="absolute top-3.5 left-0" style={{ color: paletteInk(COLORS.defs) }}>
-                ▴ fixed {formatContextTokens(fixed.tokens)}, hatched
+                ▴ fixed {amountOf(fixed)}, hatched
               </span>
             </>
           ) : (
             <>
               <span className="absolute top-0 left-0" style={{ color: paletteInk(COLORS.defs) }}>
-                ▴ fixed {formatUsd(fixed.cost)}
+                ▴ fixed {amountOf(fixed)}
               </span>
               <span className="absolute top-0 right-0">
                 whole window, cost to keep so far ≈ {formatUsd(total)}
@@ -216,7 +218,7 @@ export function CompositionView({
               Fixed overhead
             </div>
             <div className="mt-px text-base font-semibold tabular-nums">
-              {formatValue(value(fixed, lens), lens)}
+              {amountOf(fixed)}
               <small className="ml-1 text-xs font-medium text-muted-foreground">
                 {formatPct(value(fixed, lens), total)}
               </small>
@@ -235,7 +237,7 @@ export function CompositionView({
               Conversation
             </div>
             <div className="mt-px text-base font-semibold tabular-nums">
-              {formatValue(value(conversation, lens), lens)}
+              {amountOf(conversation)}
               <small className="ml-1 text-xs font-medium text-muted-foreground">
                 {formatPct(value(conversation, lens), total)}
               </small>
@@ -254,8 +256,7 @@ export function CompositionView({
                 {plural(superseded.items.length, "superseded copy", "superseded copies")}
               </div>
               <div className="mt-px text-base font-semibold tabular-nums">
-                {superseded.measured ? "" : "≈"}
-                {formatValue(value(superseded, lens), lens)}
+                {amountOf(superseded)}
                 <small className="ml-1 text-xs font-medium text-muted-foreground">
                   {formatPct(value(superseded, lens), total)}
                 </small>
@@ -271,7 +272,7 @@ export function CompositionView({
 
       <Section
         title="Fixed: the system prompt and tools in effect now"
-        aside={`${formatValue(value(fixed, lens), lens)} · ${formatPct(value(fixed, lens), total)}`}
+        aside={`${amountOf(fixed)} · ${formatPct(value(fixed, lens), total)}`}
       >
         <div className="-mx-1.5">
           <TreeRows
@@ -289,7 +290,7 @@ export function CompositionView({
       {superseded.items.length > 0 ? (
         <Section
           title="Superseded: older copies still in the context"
-          aside={`${superseded.measured ? "" : "≈"}${formatValue(value(superseded, lens), lens)} · ${formatPct(value(superseded, lens), total)}`}
+          aside={`${amountOf(superseded)} · ${formatPct(value(superseded, lens), total)}`}
         >
           <div className="-mx-1.5">
             <TreeRows

@@ -386,6 +386,7 @@ function LeafRows({
           </span>
           <span />
           <span className="text-right text-xs text-muted-foreground tabular-nums">
+            {all || rest.every((item) => item.measured) ? null : <Est />}
             {all ? "" : formatValue(restValue, ctx.lens)}
           </span>
           <Pct>{all ? "" : formatPct(restValue, ctx.total)}</Pct>
