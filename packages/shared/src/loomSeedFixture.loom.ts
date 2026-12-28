@@ -27,6 +27,7 @@ export const LOOM_SEED = {
     cancelledLead: ThreadId.make("seed-thread-cancelled-lead"),
     cancelledGrandchild: ThreadId.make("seed-thread-cancelled-grandchild"),
     needsGuidanceRoot: ThreadId.make("seed-thread-needs-guidance-root"),
+    finishedRoot: ThreadId.make("seed-thread-finished-root"),
     stagedRoot: ThreadId.make("seed-thread-staged-root"),
     heldPlanner: ThreadId.make("seed-thread-held-planner"),
   },

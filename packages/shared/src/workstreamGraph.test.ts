@@ -178,7 +178,10 @@ describe("isTerminalForJoin", () => {
 
 // Review gates (docs/design/workstream-review-gates.md §4–§6)
 
-const gnode = (overrides: Omit<Partial<GateNode>, "id"> & { readonly id: string }): GateNode => ({
+const gnode = (
+  overrides: Omit<Partial<GateNode>, "id"> & { readonly id: string },
+): GateNode & Pick<GraphThread, "parentThreadId"> => ({
+  parentThreadId: tid("parent"),
   outcome: null,
   routes: [],
   gateRounds: 0,

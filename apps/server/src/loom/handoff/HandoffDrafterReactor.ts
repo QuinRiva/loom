@@ -26,6 +26,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import { CommandReceiptStoreV2 } from "../../orchestration-v2/CommandReceiptStore.ts";
+import { loomStandingWorkstream } from "../../orchestration-v2/Orchestrator.loom.ts";
 import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
 import { forkParked } from "../../serverActivation.ts";
 import { dispatchServerCommand } from "../orchestration/redrive.ts";
@@ -190,7 +191,7 @@ const make = Effect.gen(function* () {
         const source =
           row.forkFromThreadId === null
             ? null
-            : yield* loomStore.getWorkstream(row.forkFromThreadId);
+            : yield* loomStandingWorkstream(loomStore, row.forkFromThreadId);
         const target =
           !query &&
           source !== null &&

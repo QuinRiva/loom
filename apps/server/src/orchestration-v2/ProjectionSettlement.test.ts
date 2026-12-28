@@ -339,6 +339,7 @@ it.effect(
             thread: {
               ...expected,
               latestResumingMessageAt: candidate.latestResumingMessageAt,
+              presentedRunCompletedAt: candidate.presentedRunCompletedAt, // loom:
             },
           }),
         );

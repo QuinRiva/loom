@@ -814,6 +814,73 @@ it.layer(StashTestLayer)("Loom restart recovery: stashed steers (seam 20)", (it)
       }),
   );
 
+  it.effect("a finished root is resumed and redelivered to only once a later turn has begun", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const finishedRoot = Effect.fn("test.finishedRoot")(function* (name: string) {
+        const threadId = ThreadId.make(`finished-root-${name}`);
+        yield* seedThread({ threadId, role: "orchestrator" });
+        yield* dispatch({
+          type: "thread.outcome.set",
+          commandId: CommandId.make(`finish:${threadId}`),
+          threadId,
+          createdAt,
+          outcome: "done",
+        });
+        return threadId;
+      });
+      const steer = (threadId: ThreadId) => `Also bump the version (${threadId}).`;
+      const messagesOf = (threadId: ThreadId) =>
+        Effect.map(orchestrator.getThreadProjection(threadId), ({ messages }) => messages);
+
+      // Cut in the turn it was marked in, and cut in a later one.
+      const marking = yield* finishedRoot("marking");
+      yield* seedRunningRun({ threadId: marking, live: true });
+      const later = yield* finishedRoot("later");
+      yield* TestClock.adjust("1 minute");
+      yield* seedRunningRun({ threadId: later, live: true });
+      for (const threadId of [marking, later]) yield* stash(threadId, steer(threadId));
+      yield* (yield* ProviderRuntimeRecoveryService).reconcile("startup");
+      yield* loomStartupRecovery.pipe(Effect.provide(ServerSettings.layerTest()));
+      yield* (yield* OrchestrationEffectWorkerV2).drain();
+
+      assert.include((yield* messagesOf(later)).at(-1)!.text, steer(later));
+      assert.isFalse(yield* stashed(later));
+      assert.lengthOf(yield* messagesOf(marking), 1);
+      assert.isTrue(yield* stashed(marking));
+
+      // The human's next turn makes the other one live, and carries the steer it never read.
+      yield* TestClock.adjust("1 minute");
+      yield* dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("finished-root-human"),
+        threadId: marking,
+        messageId: MessageId.make("message:finished-root-human"),
+        text: "One more thing.",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+      const run = (yield* orchestrator.getThreadProjection(marking)).runs.at(-1)!;
+      const at = yield* DateTime.now;
+      yield* writeEvents([
+        {
+          id: EventId.make("event:finished-root-running"),
+          type: "run.updated",
+          threadId: marking,
+          runId: run.id,
+          providerInstanceId: run.providerInstanceId,
+          occurredAt: at,
+          payload: { ...run, status: "running", startedAt: at },
+        },
+      ]);
+      yield* (yield* WorkstreamDispatcher).runPass;
+      assert.include((yield* messagesOf(marking)).at(-1)!.text, steer(marking));
+      assert.isFalse(yield* stashed(marking));
+    }),
+  );
+
   it.effect("rule 0 vetoes upstream's limit-resume on a cancelled Loom thread (seam 13b)", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -860,6 +927,21 @@ it.layer(StashTestLayer)("Loom restart recovery: stashed steers (seam 20)", (it)
       assert.isFalse(
         after.messages.some((message) => message.id === `message:veto-resume:${cancelled}`),
       );
+
+      // A finished root whose later turn hit the limit is resumed like any unfinished thread.
+      const reopened = ThreadId.make("veto-later-turn");
+      yield* seedThread({ threadId: reopened, role: "orchestrator" });
+      yield* dispatch({
+        type: "thread.outcome.set",
+        commandId: CommandId.make("veto-later-turn-done"),
+        threadId: reopened,
+        createdAt,
+        outcome: "done",
+      });
+      yield* TestClock.adjust("1 minute");
+      const reopenedRun = yield* seedUsageLimitedRun({ threadId: reopened });
+      yield* resume(reopened, reopenedRun.runId);
+      assert.lengthOf((yield* orchestrator.getThreadProjection(reopened)).runs, 2);
     }),
   );
 });

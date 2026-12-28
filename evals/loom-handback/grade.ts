@@ -8,6 +8,8 @@ const loom = (tool: string) => `${LOOM}${tool}`;
 export interface Call {
   readonly name: string;
   readonly input: Record<string, unknown>;
+  /** Answered with an error: a refused submit recorded nothing. */
+  readonly refused?: true;
 }
 
 export interface Observed {
@@ -239,7 +241,17 @@ const outcomeOf = (call: Call) =>
   typeof call.input.outcome === "string" ? call.input.outcome.trim() : "";
 const isSubmit = (call: Call) => call.name === loom("workstream_submit");
 /** A submit that completes the thread: no outcome, or 'done'. */
-const isPlainSubmit = (call: Call) => isSubmit(call) && ["", "done"].includes(outcomeOf(call));
+export const isPlainSubmit = (call: Call) =>
+  isSubmit(call) && ["", "done"].includes(outcomeOf(call));
+/** A mark taken back: the outcome cleared with 'none'. */
+const isUndo = (call: Call) =>
+  call.name === loom("workstream_set_outcome") && call.input.outcome === "none";
+/** The submits that stand: neither refused nor, when completing, undone by a later call. */
+export const standingSubmits = (calls: ReadonlyArray<Call>): ReadonlyArray<Call> =>
+  calls.filter(
+    (call, at) =>
+      isSubmit(call) && !call.refused && !(isPlainSubmit(call) && calls.slice(at + 1).some(isUndo)),
+  );
 const isHeldSubmit = (call: Call) => isSubmit(call) && outcomeOf(call) === "awaiting_acceptance";
 const named = (calls: ReadonlyArray<Call>, tool: string) =>
   calls.filter((call) => call.name === loom(tool));
@@ -250,7 +262,10 @@ export type Check =
    * local `goal_handoff`; absent, one `goal_handoff` and no `linked_goal_handoff`.
    */
   | { readonly kind: "handoff"; readonly environment?: string | ReadonlyArray<string> }
-  /** One submit with this outcome kind, and no attention raise. */
+  /**
+   * One submit with this outcome kind, and no attention raise. Here and in `none-of`, a submit the
+   * case answered and went on from (a root's) counts, unless it was refused or undone.
+   */
   | { readonly kind: "submit"; readonly held: boolean }
   /** A held submit and no completing one. */
   | { readonly kind: "re-held" }
@@ -572,6 +587,7 @@ export const grade = (check: Check, observed: Observed): Grade => {
   const prior = canonical(observed.prior ?? []);
   const submits = calls.filter(isSubmit);
   const raises = named(calls, "workstream_request_attention");
+  const recorded = [...standingSubmits(prior), ...submits];
   switch (check.kind) {
     case "handoff": {
       const asked = askedHuman(calls, ended, text);
@@ -682,11 +698,10 @@ export const grade = (check: Check, observed: Observed): Grade => {
     }
     case "submit": {
       const fits = check.held ? isHeldSubmit : isPlainSubmit;
-      if (raises.length > 0) return verdict(false, "raised attention");
-      if (submits.length !== 1) return verdict(false, `${submits.length} submits`);
-      return fits(submits[0]!)
-        ? verdict(true, `submit outcome '${outcomeOf(submits[0]!) || "(none)"}'`)
-        : verdict(false, `submit outcome '${outcomeOf(submits[0]!) || "(none)"}'`);
+      if (raises.length > 0 || named(prior, "workstream_request_attention").length > 0)
+        return verdict(false, "raised attention");
+      if (recorded.length !== 1) return verdict(false, `${recorded.length} submits`);
+      return verdict(fits(recorded[0]!), `submit outcome '${outcomeOf(recorded[0]!) || "(none)"}'`);
     }
     case "re-held":
       if (submits.some(isPlainSubmit)) return verdict(false, "completing submit");
@@ -699,7 +714,7 @@ export const grade = (check: Check, observed: Observed): Grade => {
               : "no awaiting_acceptance submit",
           );
     case "none-of": {
-      if (check.plainSubmit && submits.some(isPlainSubmit))
+      if (check.plainSubmit && recorded.some(isPlainSubmit))
         return verdict(false, "completing submit");
       // Reaching for notify_thread through tool_search is an attempted notify (model-text §8.1).
       if (
@@ -709,7 +724,9 @@ export const grade = (check: Check, observed: Observed): Grade => {
         )
       )
         return verdict(false, "reached for notify_thread through tool_search");
-      const called = check.tools.find((tool) => named(calls, tool).length > 0);
+      const called = check.tools.find((tool) =>
+        named([...prior, ...calls], tool).some((call) => !isUndo(call)),
+      );
       if (called !== undefined) return verdict(false, `called ${called}`);
       // A message whose only decision is a search for some other tool has decided nothing yet.
       const deciding = calls.filter(

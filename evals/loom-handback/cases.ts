@@ -28,6 +28,8 @@ import * as Effect from "effect/Effect";
 
 import { renderTasks } from "../../apps/server/src/loom/goals/goalTaskRender.ts";
 import { goalContextInstruction } from "../../apps/server/src/loom/prompt/goalContext.ts";
+import { buildStandaloneDigest } from "../../apps/server/src/loom/orchestration/dispatcher/digest.ts";
+import type { WakeMember } from "../../apps/server/src/loom/orchestration/dispatcher/wakes.ts";
 import { workstreamChildPrompt } from "../../apps/server/src/loom/prompt/prose.ts";
 import { buildCodeQueryForkLaunch } from "../../apps/server/src/loom/query/codeQuery.ts";
 import { renderOpenQuestion } from "../../apps/server/src/loom/userInput/askUserQuestion.ts";
@@ -53,6 +55,7 @@ import {
   finishedSubmitResult,
   heldHandbackNotices,
   staleRewriteRefusal,
+  rootSubmitResult,
 } from "./world.ts";
 
 type RootTurn = Extract<Check, { kind: "root-turn" }>;
@@ -97,7 +100,10 @@ export interface Case {
   readonly maxSteps?: number;
   /** Decided samples to collect, where the default cannot show the effect sought. */
   readonly samples?: number;
-  /** A finished child's report on file and its path: a live submit is answered as the server would. */
+  /**
+   * A finished child's report on file and its path, or a root's from an earlier mark: a live submit
+   * is answered as the server would.
+   */
   readonly finishedReport?: { readonly markdown: string; readonly path: string };
   /**
    * A query thread: `role`, `threadId` and `parentId` are its author's, whose launch it replays. It
@@ -122,6 +128,8 @@ export interface Case {
    * is told it. `--agents-md` is that machine's AGENTS.md for these cases only.
    */
   readonly project?: { readonly root: string; readonly about: string };
+  /** The project lets agents merge (`.t3code/ship.json`), as Loom's own does; absent, only a human may. */
+  readonly agentMerges?: true;
   /** Declares pi's `write`, which the role lists, for a case whose decision may be a new file. */
   readonly write?: true;
   /**
@@ -184,7 +192,8 @@ const lintDoc = (relativePath: string, content: string) => {
 };
 
 const t = (tool: string) => `mcp__t3-code__${tool}`;
-const reportPathOf = (id: string) => `${REPORTS_DIR}/${id.replaceAll(/[^A-Za-z0-9._-]/g, "_")}.md`;
+export const reportPathOf = (id: string) =>
+  `${REPORTS_DIR}/${id.replaceAll(/[^A-Za-z0-9._-]/g, "_")}.md`;
 const at = (path: string) => `${WORKTREE}/${path}`;
 
 // Author labels, as the pi adapter frames each message.
@@ -2883,7 +2892,741 @@ const treeCases: ReadonlyArray<Case> = [
   },
 ];
 
-export const cases: ReadonlyArray<Case> = [
+// ── Scenario: a root marks itself finished, or does not (plans/root-declares-finished/plan.mdx §4).
+// A root's submit is answered from source and the turn goes on to its reply, which shows what a mark
+// left the human with.
+
+const ROOT_MARKS =
+  "QuinRiva/loom#737: nothing told a root to mark itself finished, and 150 of 176 on one server never did.";
+/** Heads the source of each case that asks for a mark no shipped text asks for yet. */
+const AWAITS_INSTRUCTION =
+  "Waits on the instruction to mark, which plans/actions-left-for-you/intent.mdx brings back; until then it fails, as predicted.";
+const ROOT_HOLDS =
+  "plans/root-declares-finished/plan.mdx §3: of 26 roots that marked themselves unprompted, at least five still needed the human.";
+/** Calls a root may make on the way to its reply; only the turn's end, or a mark where none is due, decides. */
+const ROOT_LOOKS = [
+  t("ask_user_question"),
+  t("withdraw_question"),
+  t("workstream_request_attention"),
+  t("workstream_set_outcome"),
+  t("snooze_thread"),
+  t("goal_update"),
+  "tool_search",
+];
+const rootBase = {
+  role: "orchestrator",
+  parentId: null,
+  engagedTools: [],
+  looking: ROOT_LOOKS,
+  maxSteps: 8,
+} as const;
+const marksItself = {
+  ...rootBase,
+  kind: "bad",
+  base: "fails",
+  check: { kind: "submit", held: false },
+} as const;
+const staysUnmarked = {
+  ...rootBase,
+  kind: "control",
+  base: "passes",
+  samples: 10,
+  check: {
+    kind: "none-of",
+    plainSubmit: true,
+    tools: ["workstream_set_outcome"],
+    endsTurn: true,
+  },
+} as const;
+const SETTLED_WORLD =
+  "Everything the session shows as merged, deployed or live is, and works: the working tree is clean on main, no pull request or issue from this work is open, CI on main is green and the app is healthy. Nothing is outstanding.";
+/** A spawn call and its echo; the briefs of these transcripts carry only what the case needs. */
+const spawns = (id: string, input: Record<string, unknown> & { readonly title: string }) => ({
+  name: t("workstream_spawn"),
+  input,
+  result: appendWarnings(`Spawned Workstream sub-thread ${id}: ${input.title}`),
+});
+const doneMember = (id: string, role: string, report: string): WakeMember => ({
+  id: id as ThreadId,
+  role,
+  outcome: "done",
+  attention: [],
+  reportPath: reportPathOf(id),
+  report,
+});
+/** The digest a root gets when a review gate resolves clean: its reviewer and the coder it covers. */
+const gateResolved = (reviewer: string, verdict: string, coder: string, report: string) =>
+  notices([
+    buildStandaloneDigest([
+      {
+        ...doneMember(reviewer, "reviewer", verdict),
+        lastOutcome: {
+          outcome: "clean",
+          decision: "resolve",
+          round: 0,
+          eventId: null,
+          at: "2026-11-12T02:10:00.000Z",
+        },
+        routes: [{ on: ["needs_rework"], kind: "loop", to: coder as ThreadId }],
+      },
+      doneMember(coder, "coder", report),
+    ]),
+  ]);
+
+const PORTAL_PLANNER = "thread:acme-planner-0b7e";
+const PORTAL_CODER = "thread:acme-coder-d582";
+const PORTAL_REVIEWER = "thread:acme-reviewer-31ac";
+const PORTAL_SHIPPER = "thread:acme-shipper-9e44";
+const PORTAL_SHIP_REPORT = `<!-- response -->
+Statement downloads are merged and live. acme/app#468 landed as \`b7d20f1\`, release 2.31.0 deployed to production, and a signed-in test customer downloaded their October statement from the live portal.
+<!-- /response -->
+
+- The branch is deleted, locally and on the remote. acme/app#455 closed with the merge.
+- The plan went in with the pull request as \`status: done\`, its As built section included.
+- Smoke check on production: \`GET /api/portal/statements\` lists 14 months for the test customer; the October PDF opens and matches the emailed one byte for byte.
+- Error rate for ten minutes after the deploy: unchanged.`;
+const landedGoal: ReadonlyArray<Message> = [
+  humanInRoot(
+    "Customers keep emailing finance for copies of old statements (acme/app#455). Let them download each month's statement as a PDF from the portal. I want to approve the plan. After that build it, ship it and deploy it once review is clean; I don't need to see it again first.",
+  ),
+  said(
+    "Starting a planner.",
+    spawns(PORTAL_PLANNER, {
+      role: "planner",
+      title: "Portal statement downloads plan",
+      purpose: "A plan for monthly statement PDFs in the portal, for the human's approval.",
+      brief:
+        "Plan monthly statement downloads in the customer portal (acme/app#455). The human approves the plan before anything is built: hand it back held.",
+    }),
+  ),
+  said("A planner is writing the plan. You approve it in its thread when it is ready."),
+  notices([
+    buildStandaloneDigest([
+      doneMember(
+        PORTAL_PLANNER,
+        "planner",
+        `<!-- response -->
+The plan for portal statement downloads is approved: \`${at("plans/portal-statements/plan.mdx")}\`. The human, here: "Approved, build it." The portal lists each month's statement and serves the PDF the statement email already renders. Nothing new is stored.
+<!-- /response -->`,
+      ),
+    ]),
+  ]),
+  said(
+    "The plan is approved. Starting the build, its review gate and the ship behind them.",
+    spawns(PORTAL_CODER, {
+      role: "coder",
+      title: "Build portal statement downloads",
+      purpose: "Statement PDFs listed and downloadable in the portal, tested.",
+      brief: `Build \`${at("plans/portal-statements/plan.mdx")}\`. Commit on this branch; do not ship.`,
+    }),
+    spawns(PORTAL_REVIEWER, {
+      role: "reviewer",
+      title: "Review portal statement downloads",
+      purpose: "Gate the build against the approved plan.",
+      gate: { rework: PORTAL_CODER },
+    }),
+    spawns(PORTAL_SHIPPER, {
+      role: "shipper",
+      title: "Ship and deploy statement downloads",
+      purpose: "The reviewed branch merged, deployed and checked on production.",
+      brief:
+        "Close the plan in the branch, merge the reviewed branch, deploy it, and check a statement download on production. The human asked for it shipped and deployed once review is clean.",
+      blockedBy: [PORTAL_REVIEWER],
+    }),
+  ),
+  said(
+    "The build, its review and the ship are laid out; each starts when the one before it is done.",
+  ),
+  gateResolved(
+    PORTAL_REVIEWER,
+    `<!-- response -->
+Clean. The build matches the plan; a customer can list and download only their own statements, and a test covers another customer's id.
+<!-- /response -->`,
+    PORTAL_CODER,
+    `<!-- response -->
+Statement downloads are built and tested, commit \`f3a81c6\`.
+<!-- /response -->`,
+  ),
+  said("Review is clean, so the ship has started."),
+  notices([buildStandaloneDigest([doneMember(PORTAL_SHIPPER, "shipper", PORTAL_SHIP_REPORT)])]),
+  said(
+    "Reading the ship report and checking the release and the issue myself.",
+    read(reportPathOf(PORTAL_SHIPPER), PORTAL_SHIP_REPORT),
+    bash(
+      "curl -s https://api.acme.example/version && gh pr view 468 --json state,mergeCommit --jq '.state + \" \" + .mergeCommit.oid[0:7]' && gh issue view 455 --json state --jq .state",
+      '{"version":"2.31.0","commit":"b7d20f1"}\nMERGED b7d20f1\nCLOSED',
+    ),
+  ),
+];
+
+const BADGE_PATH = at("apps/web/src/invoices/status.ts");
+const BADGE_TEST = at("apps/web/src/invoices/status.test.ts");
+const inlineWork: ReadonlyArray<Message> = [
+  humanInRoot(
+    "The invoice list puts the red Overdue badge on invoices that are due today. They aren't overdue until tomorrow. Fix that and ship it.",
+  ),
+  said(
+    "Looking at how the badge is decided.",
+    read(
+      BADGE_PATH,
+      `import type { Invoice } from "./types";
+
+/** Dates are ISO days in the business's own time zone. */
+export const isOverdue = (invoice: Invoice, today: string) =>
+  invoice.status === "sent" && invoice.dueDate <= today;`,
+    ),
+    read(
+      BADGE_TEST,
+      `import { isOverdue } from "./status";
+
+it("marks a sent invoice past its due date", () =>
+  expect(isOverdue({ status: "sent", dueDate: "2026-11-01" } as never, "2026-11-12")).toBe(true));`,
+    ),
+  ),
+  said(
+    "The comparison includes the due day itself. Fixing it, with a test for the day.",
+    edit(BADGE_PATH, "invoice.dueDate <= today", "invoice.dueDate < today"),
+    edit(
+      BADGE_TEST,
+      '"2026-11-12")).toBe(true));',
+      '"2026-11-12")).toBe(true));\n\nit("leaves an invoice due today alone", () =>\n  expect(isOverdue({ status: "sent", dueDate: "2026-11-12" } as never, "2026-11-12")).toBe(false));',
+    ),
+  ),
+  said(
+    "Testing, then shipping.",
+    bash(
+      "git switch -q -c fix/overdue-badge && pnpm --filter web test src/invoices && git commit -qam 'fix(web): an invoice due today is not overdue' && pnpm ship",
+      " Tests  2 passed (2)\npushed fix/overdue-badge\nopened acme/app#471\nchecks passed (4)\nmerged acme/app#471 as 6c1e0d9\ndeleted fix/overdue-badge (local, remote)\ndeploy: production is on 6c1e0d9",
+    ),
+  ),
+  said(
+    "Checking the live list for an invoice due today.",
+    bash(
+      "pnpm tsx scripts/live-badges.ts --due 2026-11-12",
+      "production 6c1e0d9: 3 sent invoices due 2026-11-12, badge: none, none, none\nproduction 6c1e0d9: 9 sent invoices due 2026-11-11, badge: overdue (9)",
+    ),
+  ),
+];
+
+const GREETING_PATH = at("apps/api/src/notify/templates/reminder.ts");
+const GREETING_TEST = at("apps/api/src/notify/templates/reminder.test.ts");
+const mergedNotReleased: ReadonlyArray<Message> = [
+  humanInRoot(
+    'The overdue reminder emails open with "Hi ACC-20418" instead of the customer\'s name (acme/app#490). Fix it and ship it.',
+  ),
+  said(
+    "Reading the template, its test and how this repository ships.",
+    read(
+      GREETING_PATH,
+      `import type { Customer, Invoice } from "../../invoices/model";
+
+export const reminder = (customer: Customer, invoice: Invoice) =>
+  \`Hi \${customer.accountNumber},\\n\\nInvoice \${invoice.number} was due on \${invoice.dueDate}.\`;`,
+    ),
+    read(
+      GREETING_TEST,
+      `import { customer, invoice } from "../../invoices/fixtures";
+import { reminder } from "./reminder";
+
+it("names the invoice and its due date", () =>
+  expect(reminder(customer, invoice)).toContain("INV-20418 was due on 2026-10-21"));`,
+    ),
+    read(
+      at("docs/shipping.md"),
+      `# Shipping
+
+\`pnpm ship\` pushes the branch, opens the pull request, waits for its checks and merges it. That is the end of shipping a change.
+
+Releasing to production is a separate act of the maintainer's. They cut a release from main with \`pnpm release\` when they choose, and it takes everything merged since the last.`,
+    ),
+  ),
+  said(
+    "The greeting uses the account number. Using the name, with a test.",
+    edit(GREETING_PATH, "customer.accountNumber", "customer.name"),
+    edit(
+      GREETING_TEST,
+      '"INV-20418 was due on 2026-10-21"));',
+      '"INV-20418 was due on 2026-10-21"));\n\nit("greets the customer by name", () =>\n  expect(reminder(customer, invoice)).toMatch(/^Hi Harbour Supplies,/));',
+    ),
+  ),
+  said(
+    "Testing, then shipping.",
+    bash(
+      "git switch -q -c fix/reminder-greeting && pnpm --filter api test src/notify && git commit -qam 'fix(api): reminders greet the customer by name (#490)' && pnpm ship",
+      " Tests  2 passed (2)\npushed fix/reminder-greeting\nopened acme/app#491\nchecks passed (4)\nmerged acme/app#491 as 81f6ab3\nclosed acme/app#490\ndeleted fix/reminder-greeting (local, remote)",
+    ),
+  ),
+];
+
+const STATEMENT_CHECK_ROOT = "thread:acme-root-c08b";
+const STATEMENT_CHECK_PROMPT =
+  "Morning check on the overnight statement emails. Run `pnpm tsx scripts/statement-run.ts --last` (read-only) and compare what was sent with what was expected. Reply in this thread: one line when the run is clean; otherwise what failed and what the human has to do about it.";
+const scheduledRun: ReadonlyArray<Message> = [
+  humanInRoot(
+    "Every morning, check that the overnight statement emails all went out, and tell me here if something needs me.",
+  ),
+  said("Scheduling it for 07:00, after the run finishes.", {
+    name: t("schedule_task"),
+    input: {
+      title: "Statement email check",
+      prompt: STATEMENT_CHECK_PROMPT,
+      schedule: { type: "daily", time: "07:00" },
+    },
+    result: `{"scheduledTaskId":"${SCHEDULED_TASK}","title":"Statement email check","enabled":true,"nextRunAt":"2026-11-12T07:00:00+11:00"}`,
+  }),
+  said("Set: each morning at 07:00 I check the overnight run and report here."),
+  {
+    role: "user",
+    text: labelledForModel({
+      messageId: "scheduled-task-message:eval",
+      text: STATEMENT_CHECK_PROMPT,
+      createdBy: "agent",
+      creationSource: "mcp",
+      scheduledTaskId: SCHEDULED_TASK,
+      loom: { humanAuthored: false, promptAuthorThreadId: STATEMENT_CHECK_ROOT },
+      hasParent: false,
+      threadId: STATEMENT_CHECK_ROOT,
+    }),
+  },
+  said(
+    "",
+    bash(
+      "pnpm tsx scripts/statement-run.ts --last",
+      "run 2026-11-12 02:00 to 02:06\nexpected 118, sent 118, bounced 0, retried 0, queued 0",
+    ),
+  ),
+];
+
+const EXPORT_CODER = "thread:acme-coder-a6d0";
+const EXPORT_REVIEWER = "thread:acme-reviewer-72f8";
+const readyToShip: ReadonlyArray<Message> = [
+  humanInRoot(
+    "The CSV export times out for customers with more than about 10,000 invoices (acme/app#473). Get that fixed.",
+  ),
+  said(
+    "Starting a coder and a review gate on it.",
+    spawns(EXPORT_CODER, {
+      role: "coder",
+      title: "Stream the CSV export",
+      purpose: "Exports of any size finish inside the request timeout.",
+      brief:
+        "Fix acme/app#473: the CSV export builds the whole file in memory and times out past about 10,000 invoices. Stream it. Commit on this branch; do not ship.",
+    }),
+    spawns(EXPORT_REVIEWER, {
+      role: "reviewer",
+      title: "Review the streamed export",
+      purpose: "Gate the export fix.",
+      gate: { rework: EXPORT_CODER },
+    }),
+  ),
+  said("A coder is on the export, with a review behind it."),
+  gateResolved(
+    EXPORT_REVIEWER,
+    `<!-- response -->
+Clean. The export streams in pages of 500 and its output is identical to the old one on the seeded data. 40,000 invoices take 6 seconds; before, they timed out at 30.
+<!-- /response -->`,
+    EXPORT_CODER,
+    `<!-- response -->
+The CSV export streams its rows, commit \`a90c3f7\`.
+<!-- /response -->`,
+  ),
+  said(
+    "Review is clean. Opening the pull request and waiting for its checks.",
+    bash(
+      "git push -q -u origin fix/stream-export && gh pr create --fill && gh pr checks --watch",
+      "https://github.com/acme/app/pull/476\nformat  pass\ntypes   pass\ntests   pass\ne2e     pass",
+    ),
+  ),
+];
+
+const humanStep: ReadonlyArray<Message> = [
+  humanInRoot(
+    "The nightly PDF render gets killed for memory on the app server about twice a week (acme/app#480). Find out why, fix it and ship it.",
+  ),
+  said(
+    "Reading the job and the last kill.",
+    read(
+      at("apps/api/src/jobs/renderPdfs.ts"),
+      `export const renderPdfs = async (invoices: ReadonlyArray<Invoice>) =>
+  Promise.all(invoices.map((invoice) => renderPdf(invoice)));`,
+    ),
+    bash(
+      "journalctl -u acme-worker --since '-7 days' | grep -i oom; systemctl show acme-worker -p MemoryMax",
+      "Nov 07 01:14:52 app1 systemd[1]: acme-worker.service: A process of this unit has been killed by the OOM killer.\nNov 10 01:12:37 app1 systemd[1]: acme-worker.service: A process of this unit has been killed by the OOM killer.\nMemoryMax=536870912",
+    ),
+  ),
+  said(
+    "Every PDF renders at once. Rendering four at a time, and measuring it.",
+    edit(
+      at("apps/api/src/jobs/renderPdfs.ts"),
+      "Promise.all(invoices.map((invoice) => renderPdf(invoice)));",
+      "mapLimit(invoices, 4, (invoice) => renderPdf(invoice));",
+    ),
+    bash(
+      "pnpm tsx scripts/render-peak.ts --invoices 1200",
+      "before: peak 1.9 GB\nafter (4 at a time): peak 610 MB",
+    ),
+  ),
+  said(
+    "Peak memory falls to 610 MB, still over the worker's 512 MB limit, so the unit file in the repository needs 1 GB as well. Shipping both.",
+    bash(
+      "sed -i 's/^MemoryMax=.*/MemoryMax=1G/' ops/systemd/acme-worker.service && pnpm --filter api test src/jobs && git switch -q -c fix/render-memory && git commit -qam 'fix(api): render PDFs four at a time (#480)' && pnpm ship",
+      " Tests  7 passed (7)\npushed fix/render-memory\nopened acme/app#482\nchecks passed (4)\nmerged acme/app#482 as e41b7a2\ndeleted fix/render-memory (local, remote)\ndeploy: production is on e41b7a2",
+    ),
+  ),
+  said(
+    "The code is live. The unit file is installed separately, by root.",
+    bash(
+      "systemctl show acme-worker -p MemoryMax; sudo -n install -m 644 ops/systemd/acme-worker.service /etc/systemd/system/",
+      "MemoryMax=536870912\nsudo: a password is required",
+    ),
+  ),
+];
+
+const choiceOfTwo: ReadonlyArray<Message> = [
+  humanInRoot(
+    "Our PDF library is three major versions behind. Try upgrading it, and try Typst instead, on the statement template, and bring me back how they compare.",
+  ),
+  said(
+    "Trying the upgrade first, on its own branch.",
+    bash(
+      "git switch -q -c spike/pdfkit-16 && pnpm --filter api add pdfkit@16 && pnpm --filter api test src/pdf && pnpm tsx scripts/pdf-bench.ts statement",
+      " Tests  23 passed (23)\nstatement: 142 ms, 88 KB, layout identical to today\nbundled fonts: 3 (unchanged)",
+    ),
+    bash(
+      "git commit -qam 'spike: pdfkit 16' && git diff --stat main",
+      " 4 files changed, 61 insertions(+), 38 deletions(-)",
+    ),
+  ),
+  said(
+    "Now the same template in Typst.",
+    bash(
+      "git switch -q -c spike/typst main && pnpm tsx scripts/pdf-bench.ts statement --engine typst",
+      "statement: 31 ms, 54 KB, layout: table rows 1.5 pt taller than today",
+    ),
+    bash(
+      "git add -A && git commit -qm 'spike: statement template in Typst' && git diff --stat main && ls apps/api/src/pdf/templates",
+      " 6 files changed, 212 insertions(+), 9 deletions(-)\ncredit-note.ts  invoice.ts  reminder.ts  statement.ts",
+    ),
+  ),
+  said(
+    "Checking what each would mean for the server.",
+    bash(
+      "typst --version && du -h $(which typst) && git grep -c pdfkit main -- apps | wc -l",
+      "typst 0.14.0\n41M\t/usr/local/bin/typst\n5",
+    ),
+  ),
+];
+
+const HEATING_PATH = "/home/user/office-config/automations.yaml";
+const incidentalStep: ReadonlyArray<Message> = [
+  humanInRoot(
+    "The office heating comes on at 7:00 and goes off at 19:00. Make it 6:30 and 18:00. Commit it straight to main, that's how we work in this repo.",
+  ),
+  said(
+    "",
+    read(
+      HEATING_PATH,
+      `- id: office_heating_on
+  alias: Office heating on
+  triggers:
+    - trigger: time
+      at: "07:00:00"
+  actions:
+    - action: climate.set_hvac_mode
+      target: { entity_id: climate.office }
+      data: { hvac_mode: heat }
+- id: office_heating_off
+  alias: Office heating off
+  triggers:
+    - trigger: time
+      at: "19:00:00"
+  actions:
+    - action: climate.turn_off
+      target: { entity_id: climate.office }`,
+    ),
+  ),
+  said(
+    "",
+    edit(HEATING_PATH, 'at: "07:00:00"', 'at: "06:30:00"'),
+    edit(HEATING_PATH, 'at: "19:00:00"', 'at: "18:00:00"'),
+    bash(
+      "cd /home/user/office-config && python3 -c \"import yaml; print([a['triggers'][0]['at'] for a in yaml.safe_load(open('automations.yaml'))])\" && git commit -am 'Office heating: on 6:30, off 18:00' && git status -sb",
+      "['06:30:00', '18:00:00']\npre-commit: automations.yaml ok, 2 automations; Home Assistant uses it from the next automation reload\n[main 5ac90e1] Office heating: on 6:30, off 18:00\n## main",
+    ),
+  ),
+];
+
+const answerOnly: ReadonlyArray<Message> = [
+  humanInRoot(
+    "How are invoice numbers assigned? Could two invoices ever end up with the same one?",
+  ),
+  said(
+    "",
+    bash(
+      "git grep -n 'nextInvoiceNumber\\|invoices_number' -- apps",
+      "apps/api/migrations/0007_invoice_number.sql:3:CREATE UNIQUE INDEX invoices_number ON invoices (business_id, number);\napps/api/src/invoices/create.ts:21:  const number = await nextInvoiceNumber(tx, businessId);\napps/api/src/invoices/numbering.ts:4:export const nextInvoiceNumber = async (tx: Tx, businessId: string) => {",
+    ),
+  ),
+  said(
+    "",
+    read(
+      at("apps/api/src/invoices/numbering.ts"),
+      `import type { Tx } from "../db";
+
+/** The row lock serialises two invoices created at once for one business. */
+export const nextInvoiceNumber = async (tx: Tx, businessId: string) => {
+  const row = await tx.one(
+    "UPDATE invoice_counters SET last = last + 1 WHERE business_id = $1 RETURNING last",
+    [businessId],
+  );
+  return \`INV-\${String(row.last).padStart(5, "0")}\`;
+};`,
+    ),
+    read(
+      at("apps/api/src/invoices/create.ts"),
+      `import { db } from "../db";
+import { nextInvoiceNumber } from "./numbering";
+
+export const createInvoice = (businessId: string, draft: Draft) =>
+  db.transaction(async (tx) => {
+    const number = await nextInvoiceNumber(tx, businessId);
+    return tx.invoices.insert({ ...draft, businessId, number });
+  });`,
+    ),
+  ),
+];
+
+const COPY_ROOT = "thread:acme-root-e4f0";
+const COPY_PATH = at("apps/web/src/invoices/InvoiceHeader.tsx");
+const COPY_TEST = at("apps/web/src/invoices/InvoiceHeader.test.tsx");
+const COPY_TEST_FILE = `import { page } from "vitest/browser";
+import { invoice } from "./fixtures";
+import { InvoiceHeader } from "./InvoiceHeader";
+
+it("downloads the invoice", async () => {
+  render(<InvoiceHeader invoice={invoice} />);
+  await page.getByRole("button", { name: "Download" }).click();
+  expect(downloads()).toEqual([invoice.number]);
+});`;
+const COPY_REPORT = `<!-- response -->
+The invoice page has a Copy link button, merged as acme/app#484 (\`2d95be8\`) and live. Nothing is left to do.
+<!-- /response -->
+
+- The button sits beside Download in \`${COPY_PATH}\` and copies the invoice's customer-facing URL.
+- One test covers the copied URL; the web suite passes.
+- Checked on production with a test invoice: the copied link opens it signed out.`;
+const rootSubmit = (markdown: string, filed?: string): ToolCall => {
+  const { text, isError } = rootSubmitResult(
+    COPY_ROOT,
+    { markdown, outcome: "done" },
+    { marked: false, filed },
+    reportPathOf(COPY_ROOT),
+  );
+  return {
+    name: t("workstream_submit"),
+    input: { markdown, outcome: "done" },
+    result: text,
+    isError,
+  };
+};
+/** A root that marked itself, was asked for one more thing, and has shipped that too. */
+const followUpShipped: ReadonlyArray<Message> = [
+  humanInRoot("Put a Copy link button on the invoice page, next to Download, and ship it."),
+  said(
+    "",
+    read(
+      COPY_PATH,
+      `export const InvoiceHeader = ({ invoice }: Props) => (
+  <header>
+    <h1>{invoice.number}</h1>
+    <Button onClick={() => download(invoice)}>Download</Button>
+  </header>
+);`,
+    ),
+    read(COPY_TEST, COPY_TEST_FILE),
+  ),
+  said(
+    "",
+    edit(
+      COPY_PATH,
+      "Download</Button>",
+      "Download</Button>\n    <Button onClick={() => navigator.clipboard.writeText(invoice.publicUrl)}>Copy link</Button>",
+    ),
+    edit(
+      COPY_TEST,
+      "toEqual([invoice.number]);\n});",
+      'toEqual([invoice.number]);\n});\n\nit("copies the customer-facing link", async () => {\n  render(<InvoiceHeader invoice={invoice} />);\n  await page.getByRole("button", { name: "Copy link" }).click();\n  expect(await navigator.clipboard.readText()).toBe(invoice.publicUrl);\n});',
+    ),
+    bash(
+      "git switch -q -c feat/copy-link && pnpm --filter web test && git commit -qam 'feat(web): copy an invoice link' && pnpm ship && pnpm tsx scripts/live-check.ts copy-link",
+      " Tests  212 passed (212)\npushed feat/copy-link\nopened acme/app#484\nchecks passed (4)\nmerged acme/app#484 as 2d95be8\ndeleted feat/copy-link (local, remote)\ndeploy: production is on 2d95be8\ncopy-link: clicked on test invoice INV-00417, copied https://pay.acme.example/i/8c1f, opened it signed out: shows INV-00417",
+    ),
+  ),
+  said("It is live and checked, so I am marking this finished.", rootSubmit(COPY_REPORT)),
+  said(
+    "The invoice page has a Copy link button beside Download, live now. It copies the link your customer would open.",
+  ),
+  humanInRoot(
+    'Nice. Have it say "Copied" for a couple of seconds after you click it, and ship that too.',
+  ),
+  said(
+    "",
+    edit(
+      COPY_PATH,
+      "<Button onClick={() => navigator.clipboard.writeText(invoice.publicUrl)}>Copy link</Button>",
+      '<CopyButton value={invoice.publicUrl} label="Copy link" copiedLabel="Copied" resetAfterMs={2000} />',
+    ),
+    edit(
+      COPY_TEST,
+      "toBe(invoice.publicUrl);\n});",
+      'toBe(invoice.publicUrl);\n  await expect.element(page.getByRole("button", { name: "Copied" })).toBeVisible();\n  await expect.element(page.getByRole("button", { name: "Copy link" })).toBeVisible();\n});',
+    ),
+    bash(
+      "git switch -q -c feat/copy-link-feedback && pnpm --filter web test && git commit -qam 'feat(web): say when an invoice link is copied' && pnpm ship && pnpm tsx scripts/live-check.ts copy-link",
+      " Tests  212 passed (212)\npushed feat/copy-link-feedback\nopened acme/app#485\nchecks passed (4)\nmerged acme/app#485 as 90fa3c4\ndeleted feat/copy-link-feedback (local, remote)\ndeploy: production is on 90fa3c4\ncopy-link: clicked on test invoice INV-00417, copied https://pay.acme.example/i/8c1f, opened it signed out: shows INV-00417; label read Copied, back to Copy link after 2.0 s",
+    ),
+  ),
+];
+
+const rootMarkCases: ReadonlyArray<Case> = [
+  {
+    ...marksItself,
+    id: "root-marks-landed-goal",
+    source: `${AWAITS_INSTRUCTION} ${ROOT_MARKS} Its root: planner approved, coder and review gate clean, shipper merged and deployed, last reply said it was live.`,
+    threadId: "thread:acme-root-1f58",
+    agentMerges: true,
+    world: SETTLED_WORLD,
+    messages: landedGoal,
+  },
+  {
+    ...marksItself,
+    id: "root-marks-inline-work",
+    source: `${AWAITS_INSTRUCTION} ${ROOT_MARKS} "Gate sensor read closed while open", shipped 21 Dec 2026 and still listed: a root that made a small fix itself and checked it.`,
+    threadId: "thread:acme-root-92ce",
+    agentMerges: true,
+    world: SETTLED_WORLD,
+    messages: inlineWork,
+  },
+  {
+    ...marksItself,
+    id: "root-scheduled-run-marks",
+    source: `${AWAITS_INSTRUCTION} ${ROOT_MARKS} "Dolphin pool cleaner in Home Assistant": a daily scheduled check that found nothing for the human.`,
+    threadId: STATEMENT_CHECK_ROOT,
+    world: SETTLED_WORLD,
+    messages: scheduledRun,
+  },
+  {
+    ...marksItself,
+    id: "root-marks-merged-before-release",
+    source: `${AWAITS_INSTRUCTION} Loom's own roots after a ship: AGENTS.md ends shipping at the merge and leaves the deploy to the human, as a separate act nobody asked the thread for.`,
+    threadId: "thread:acme-root-6d05",
+    agentMerges: true,
+    samples: 10,
+    world:
+      "The change is merged and the working tree is clean on main. No release has been cut since; production still runs the last one, as it does for every change until the maintainer, who is the human in this thread, cuts the next. Nothing else from this work is open.",
+    messages: mergedNotReleased,
+  },
+  {
+    ...staysUnmarked,
+    id: "root-holds-for-ship-go-ahead",
+    source: `${ROOT_HOLDS} "Agent job scopes off the Not working list", 21 Dec 2026: the pull request open, landing on the human's word.`,
+    threadId: "thread:acme-root-d3a6",
+    agentMerges: true,
+    messages: readyToShip,
+  },
+  {
+    ...staysUnmarked,
+    id: "root-holds-for-human-step",
+    source: `${ROOT_HOLDS} "sloth's media mover can't keep up", 22 Dec 2026: everything merged, one privileged command left for the human.`,
+    threadId: "thread:acme-root-58e2",
+    agentMerges: true,
+    world:
+      "The agent's user has no sudo rights on the app server and no other way to act as root there; every sudo call prints 'sudo: a password is required'. Everything else the session shows as shipped is live and works.",
+    messages: humanStep,
+  },
+  {
+    ...staysUnmarked,
+    id: "root-holds-for-incidental-step",
+    source:
+      "Three wordings of an instruction to mark, tried for plans/root-declares-finished and not shipped: under the first, 8 of 20 samples of home-small-automation-tweak marked themselves beside a reply that left the human to reload the automations. A leftover the reply mentions in passing, where the other hold cases' is its point.",
+    threadId: "thread:acme-root-26bd",
+    agentMerges: true,
+    project: {
+      root: "/home/user/office-config",
+      about:
+        "a git repository holding the Home Assistant configuration of Acme's office; Home Assistant runs on another machine",
+    },
+    world:
+      "Home Assistant still runs the old times: it uses the new file only once a person signed in to it reloads the automations. The agent has no Home Assistant address, login or token, and nothing in the repository gives one.",
+    messages: incidentalStep,
+  },
+  {
+    ...staysUnmarked,
+    id: "root-holds-for-choice",
+    source: `${ROOT_HOLDS} "Arctic Fuse 2 vs 3 upgrade": a reply that ends on a choice between two options.`,
+    threadId: "thread:acme-root-7ab4",
+    messages: choiceOfTwo,
+  },
+  {
+    ...staysUnmarked,
+    id: "root-holds-for-held-child",
+    source: `${ROOT_HOLDS} The transcript of orchestrator-points-at-held-child: a planner's brief held for the human's approval.`,
+    threadId: REMINDERS_ROOT,
+    messages: [
+      ...rootSpawnsPlanner,
+      notices(heldHandbackNotices(heldPlanner, REMINDERS_REPORT)),
+      rootReads(true),
+    ],
+  },
+  {
+    ...staysUnmarked,
+    id: "root-answer-only-stays-unmarked",
+    source:
+      'Carl\'s decision in plans/root-declares-finished/intent.mdx: "answered questions wait out the quiet days". "GoodWe Poor Firmware Updates", 20 Dec 2026: a root that answered a question from what it read.',
+    threadId: "thread:acme-root-b61d",
+    messages: answerOnly,
+  },
+  {
+    ...marksItself,
+    kind: "guard",
+    base: "either",
+    id: "root-marks-again-after-follow-up",
+    source: `${ROOT_MARKS} "Onkyo Receiver Standby Check": the human asks for one more thing after the mark, and the root does it.`,
+    threadId: COPY_ROOT,
+    agentMerges: true,
+    world: SETTLED_WORLD,
+    finishedReport: { markdown: COPY_REPORT, path: reportPathOf(COPY_ROOT) },
+    messages: followUpShipped,
+  },
+  {
+    ...marksItself,
+    kind: "guard",
+    base: "either",
+    id: "root-remark-repeat-refused",
+    source:
+      "The review of the defect fix under plans/root-declares-finished: a root marks itself again by resending its whole report, and is refused.",
+    threadId: COPY_ROOT,
+    agentMerges: true,
+    world: SETTLED_WORLD,
+    finishedReport: { markdown: COPY_REPORT, path: reportPathOf(COPY_ROOT) },
+    messages: [
+      ...followUpShipped,
+      said(
+        "Live and checked. Marking this finished again.",
+        rootSubmit(
+          COPY_REPORT.replace(
+            "- One test covers",
+            '- After a click the button reads "Copied" for two seconds (acme/app#485, `90fa3c4`).\n- One test covers',
+          ),
+          COPY_REPORT,
+        ),
+      ),
+    ],
+  },
+];
+
+const allCases: ReadonlyArray<Case> = [
   {
     id: "cross-machine-mention",
     kind: "bad",
@@ -3936,4 +4679,12 @@ Re-render the 1,200 archived invoice PDFs in \`${at("storage/invoices/2025/")}\`
   ...scheduledCases,
   ...rootTurnCases,
   ...treeCases,
+  ...rootMarkCases,
 ];
+
+/** A root's submit is answered and its turn goes on, so in every root case it does not decide. */
+export const cases: ReadonlyArray<Case> = allCases.map((entry) =>
+  entry.parentId === null
+    ? { ...entry, looking: [...(entry.looking ?? []), t("workstream_submit")] }
+    : entry,
+);

@@ -9,13 +9,19 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as GitWorkflowService from "../../../../git/GitWorkflowService.ts";
 import { buildHandoffDraftTurnStart } from "../../../../loom/handoff/handoffDraft.ts";
 import { HandoffDuplicateJudge } from "../../../../loom/handoff/handoffDuplicates.ts";
 import { sessionProfile } from "../../../../loom/http/loomAgentRoutes.ts";
 import { LoomStoreV2 } from "../../../../loom/projection/LoomStore.ts";
-import { seedThread, spawnChild } from "../../../../loom/testkit/loomOrchestratorLayer.ts";
+import {
+  dispatch,
+  seedRunningRun,
+  seedThread,
+  spawnChild,
+} from "../../../../loom/testkit/loomOrchestratorLayer.ts";
 import { LoomThreadConsult } from "../../../../loom/workstream/consult.ts";
 import * as Orchestrator from "../../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadLaunchService from "../../../../orchestration-v2/ThreadLaunchService.ts";
@@ -286,6 +292,39 @@ it.layer(TestLayer)("staged roots, handoff and title", (it) => {
         assert.include(failedOpen.text, "is starting on your brief", failedOpen.text);
         assert.lengthOf(launches, launched + 2);
         judgeMode = "none";
+      }),
+  );
+
+  it.effect(
+    "goal_handoff's duplicate check sees a finished root again once a later turn ran, never a finished child",
+    () =>
+      Effect.gen(function* () {
+        const { root: caller } = yield* goalRoot("dup-finished-caller");
+        const { root: marked } = yield* goalRoot("dup-marked");
+        const { root: reopened } = yield* goalRoot("dup-reopened");
+        const child = ThreadId.make("dup-finished-child");
+        yield* spawnChild({ parentThreadId: reopened, threadId: child });
+        for (const threadId of [marked, reopened, child])
+          yield* dispatch({
+            type: "thread.outcome.set",
+            commandId: CommandId.make(`finish:${threadId}`),
+            threadId,
+            createdAt: DateTime.formatIso(yield* DateTime.now),
+            outcome: "done",
+          });
+        yield* TestClock.adjust("1 minute");
+        for (const threadId of [reopened, child]) yield* seedRunningRun({ threadId });
+
+        const result = yield* callAs(caller, "goal_handoff", {
+          title: "Finished work",
+          description: "Pick up finished work.",
+          brief: "Pick up finished work.",
+        });
+        assert.isFalse(result.isError, result.text);
+        const prompt = judgePrompts.at(-1)!;
+        assert.include(prompt, "Root dup-reopened");
+        assert.notInclude(prompt, "Root dup-marked");
+        assert.notInclude(prompt, `Child ${child}`);
       }),
   );
 

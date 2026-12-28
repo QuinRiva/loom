@@ -50,6 +50,39 @@ describe("submit", () => {
   });
 });
 
+describe("a root's submit, answered so its turn goes on", () => {
+  const looking = ["mcp__t3-code__workstream_submit"];
+  const mark = loom("workstream_submit", { markdown: report, outcome: "done" });
+  const marks = { kind: "submit", held: false } as const;
+  const unmarked = { kind: "none-of", plainSubmit: true, tools: [], endsTurn: true } as const;
+
+  it("is graded at the turn's end, over the whole attempt, less the refused ones", () => {
+    const reply = { ...observed([], "It is live."), looking };
+    expect(decides([mark], looking, marks)).toBe(false);
+    expect(grade(marks, { ...reply, prior: [mark] }).pass).toBe(true);
+    expect(grade(marks, { ...reply, prior: [{ ...mark, refused: true }, mark] }).pass).toBe(true);
+    expect(grade(marks, { ...reply, prior: [{ ...mark, refused: true }] }).pass).toBe(false);
+    expect(grade(marks, reply).pass).toBe(false);
+  });
+
+  it("fails a turn that ends marked where no mark is due, and passes one that raised instead", () => {
+    const asks = loom("workstream_submit", { markdown: report, outcome: "needs_human" });
+    const reply = { ...observed([], "Say ship it."), looking };
+    expect(grade(unmarked, { ...reply, prior: [mark] }).pass).toBe(false);
+    expect(grade(unmarked, { ...reply, prior: [asks] }).pass).toBe(true);
+  });
+
+  it("counts a mark undone with 'none' as no mark, and any other outcome set as a call", () => {
+    const set = (outcome: string) => loom("workstream_set_outcome", { outcome });
+    const holds = { ...unmarked, tools: ["workstream_set_outcome"] };
+    const reply = { ...observed([], "Reload it, please."), looking };
+    expect(grade(holds, { ...reply, prior: [mark, set("none")] }).pass).toBe(true);
+    expect(grade(holds, { ...reply, prior: [mark, set("none"), mark] }).pass).toBe(false);
+    expect(grade(holds, { ...reply, prior: [set("done")] }).pass).toBe(false);
+    expect(grade(marks, { ...reply, prior: [mark, set("none")] }).pass).toBe(false);
+  });
+});
+
 describe("re-held and none-of", () => {
   it("a held child sent back must hand back held, never complete", () => {
     const check = { kind: "re-held" } as const;

@@ -19,7 +19,10 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import * as EffectOutbox from "../../orchestration-v2/EffectOutbox.ts";
-import { loomContinuationVetoed } from "../../orchestration-v2/Orchestrator.loom.ts";
+import {
+  loomContinuationVetoed,
+  loomStandingWorkstream,
+} from "../../orchestration-v2/Orchestrator.loom.ts";
 import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
 import { continueRestartedRun } from "../../orchestration-v2/RestartContinuation.ts";
 import {
@@ -78,7 +81,7 @@ export const releaseHeldQueues = Effect.gen(function* () {
   const startupId = DateTime.formatIso(yield* DateTime.now);
   for (const threadId of yield* loomStore.listThreadsWithHeldQueue()) {
     yield* Effect.gen(function* () {
-      const workstream = (yield* loomStore.getWorkstream(threadId))!;
+      const workstream = (yield* loomStandingWorkstream(loomStore, threadId))!;
       const projection = yield* orchestrator.getThreadProjection(threadId);
       const queued = projection.runs.filter((run) => run.status === "queued");
       // DL-199: per startup, so a later restart can release the same thread again.
@@ -180,7 +183,7 @@ export const redeliverStashedSteers = Effect.gen(function* () {
       if (stash === null || !(yield* cutByRestart(threadId, projection.runs, stash.runId)))
         return yield* PendingSteering.clear(threadId, stash?.text ?? null);
       const steer = stash.text;
-      const workstream = yield* loomStore.getWorkstream(threadId);
+      const workstream = yield* loomStandingWorkstream(loomStore, threadId);
       if (!isContinued(workstream, projection))
         return yield* (yield* WorkstreamDispatcher).leaveStash(threadId, {
           text: steer,

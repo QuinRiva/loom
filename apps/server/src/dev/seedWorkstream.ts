@@ -801,6 +801,16 @@ const seedProgram = Effect.gen(function* () {
     createdAt: iso(),
     reason: "needs_guidance",
   });
+  // a root that marked itself finished, its last reply unopened: opening it settles it
+  yield* createRoot(SEED.finishedRoot, "Rename the config keys (finished, unopened)");
+  yield* message(
+    SEED.finishedRoot,
+    "seed:finished:human",
+    "Rename the config keys.",
+    undefined,
+    true,
+  );
+  yield* submit(SEED.finishedRoot, "done", "# Config keys\n\nRenamed and checked.\n");
   yield* dispatch({
     type: "thread.spawn",
     commandId: CommandId.make(`seed:spawn:${SEED.stagedRoot}`),

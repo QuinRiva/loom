@@ -22,6 +22,7 @@ import type * as Scope from "effect/Scope";
 
 import { CommandReceiptStoreV2 } from "../../../orchestration-v2/CommandReceiptStore.ts";
 import { isNativeMaintenanceCommand } from "../../../orchestration-v2/CommandPolicy.ts";
+import { loomStandingRow } from "../../../orchestration-v2/Orchestrator.loom.ts";
 import { OrchestratorV2 } from "../../../orchestration-v2/Orchestrator.ts";
 import { ProviderSessionManagerV2 } from "../../../orchestration-v2/ProviderSessionManager.ts";
 import { forkParked } from "../../../serverActivation.ts";
@@ -638,7 +639,10 @@ const make = Effect.fn("WorkstreamLivenessSweep.make")(function* (
 
   const sweep = Effect.gen(function* () {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
-    const rows = yield* loomStore.listActiveWorkstreams({ unfinishedOnly: true });
+    const rows = yield* Effect.forEach(
+      yield* loomStore.listActiveWorkstreams({ livenessOnly: true }),
+      (row) => loomStandingRow(loomStore, row),
+    );
     const shells = new Map(
       (yield* orchestrator.getShellSnapshot({
         location: "active",

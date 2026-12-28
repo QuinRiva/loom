@@ -20,7 +20,10 @@ import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { loomContinuationVetoed } from "../../orchestration-v2/Orchestrator.loom.ts";
+import {
+  loomContinuationVetoed,
+  loomStandingWorkstream,
+} from "../../orchestration-v2/Orchestrator.loom.ts";
 import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
 import { subscriptionScopeForSelection } from "../../provider/exhaustionMapping.ts";
 import { resolveFailoverTarget } from "../../provider/failoverTarget.loom.ts";
@@ -185,7 +188,7 @@ export const runRerouteSweepPass = Effect.fn("loom.reroute.pass")(function* () {
       shell.settledOverride !== "settled" &&
       // A snoozed thread is not resumed, as upstream's limitRecoveryCommand.
       (shell.snoozedUntil == null || DateTime.toEpochMillis(shell.snoozedUntil) <= nowMs);
-    const workstream = yield* loomStore.getWorkstream(threadId);
+    const workstream = yield* loomStandingWorkstream(loomStore, threadId);
     const resumable =
       limited &&
       (workstream === null ||

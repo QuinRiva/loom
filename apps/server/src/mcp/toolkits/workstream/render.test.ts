@@ -286,6 +286,9 @@ describe("renderSubmitOutcome", () => {
     expect(renderSubmitOutcome({ decision: "terminal", outcome: "done" })).toBe(
       "Work submitted: report recorded, outcome done (dependents released).",
     );
+    expect(renderSubmitOutcome({ decision: "terminal", outcome: "done", root: true })).toContain(
+      "Marked finished",
+    );
     expect(renderSubmitOutcome({ decision: "attention", outcome: "needs_human" })).toContain(
       "needs_guidance raised",
     );

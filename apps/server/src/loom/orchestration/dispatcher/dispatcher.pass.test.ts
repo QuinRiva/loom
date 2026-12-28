@@ -686,6 +686,35 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
     }),
   );
 
+  it.effect(
+    "a finished root hears its child finish only once a later turn made it live again",
+    () =>
+      Effect.gen(function* () {
+        const [marked, reopened] = ["news-marked", "news-reopened"].map((id) => ThreadId.make(id));
+        for (const root of [marked!, reopened!]) {
+          yield* seedThread({ threadId: root, role: "orchestrator" });
+          yield* submit(root);
+        }
+        yield* TestClock.adjust("1 minute");
+        yield* seedRunningRun({ threadId: reopened!, live: true });
+        for (const root of [marked!, reopened!]) {
+          const child = ThreadId.make(`${root}-child`);
+          yield* spawnChild({ parentThreadId: root, threadId: child, graphKey: "child" });
+          yield* submit(child);
+        }
+        yield* runPass;
+        yield* runPass;
+        assert.deepEqual(
+          (yield* withPayload(reopened!, "digest")).map((message) =>
+            message.loom?.controlPayload?.items.map((item) => item.threadId),
+          ),
+          [[ThreadId.make("news-reopened-child")]],
+        );
+        assert.isEmpty(yield* messages(marked!));
+        assert.equal((yield* row(reopened!)).outcome, "done");
+      }),
+  );
+
   it.effect("advise: a slow-tool advisory joins the next digest once", () =>
     Effect.gen(function* () {
       const [root, child] = ["advise-root", "advise-child"].map((id) => ThreadId.make(id));
@@ -936,6 +965,40 @@ it.layer(TestLayer)("WorkstreamDispatcher pass", (it) => {
         (yield* messages(target!)).filter((m) => m.loom?.origin === "notify"),
         1,
       );
+    }),
+  );
+
+  it.effect("notify: a pending record reaches a finished root only once a later turn ran", () =>
+    Effect.gen(function* () {
+      const sender = ThreadId.make("notify-finished-sender");
+      yield* seedThread({ threadId: sender });
+      const [marked, reopened] = ["notify-marked", "notify-reopened"].map((id) =>
+        ThreadId.make(id),
+      );
+      for (const target of [marked!, reopened!]) {
+        yield* seedThread({ threadId: target, role: "orchestrator" });
+        yield* dispatch({
+          type: "thread.peer-message.record",
+          commandId: CommandId.make(`record:${target}`),
+          threadId: sender,
+          createdAt,
+          recordId: `rec-${target}`,
+          targetThreadId: target,
+          targetTitle: target,
+          message: "Heads up.",
+          framedMessage: "Heads up.",
+        });
+        yield* submit(target);
+      }
+      yield* TestClock.adjust("1 minute");
+      yield* seedRunningRun({ threadId: reopened!, live: true });
+      yield* runPass;
+      const notified = (threadId: ThreadId) =>
+        Effect.map(messages(threadId), (all) => all.filter((m) => m.loom?.origin === "notify"));
+      assert.lengthOf(yield* notified(reopened!), 1);
+      assert.isEmpty(yield* notified(marked!));
+      assert.equal((yield* receipt(notifyExpireCommandId(`rec-${marked}`)))?.status, "accepted");
+      assert.isEmpty(yield* (yield* LoomStoreV2).peerMessages.listPending());
     }),
   );
 

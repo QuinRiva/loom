@@ -153,7 +153,7 @@ export const loomBareWorkstreamCreated = (
   });
 
 // A copy of upstream's non-exported `isBlockingRun` (one rule; no upstream hunk to export it).
-const isBlockingRun = (run: Pick<OrchestrationV2Run, "status">) =>
+export const isBlockingRun = (run: Pick<OrchestrationV2Run, "status">) =>
   run.status === "preparing" ||
   run.status === "starting" ||
   run.status === "running" ||
@@ -272,6 +272,7 @@ const loomClearsAttention = (loom: LoomMessageFields | undefined) =>
  * Rule 0 (DL-195): a restart or usage-limit continuation of a Loom thread that
  * is not continued — terminal, archived, deleted, owed a human, or holding a
  * blocking runtime request (`hasBlockingPendingRequest`). The caller turns it into upstream's accepted no-op.
+ * Pass the standing row (`loomStandingWorkstream`): a root with a later turn is not terminal.
  */
 export const loomContinuationVetoed = (
   workstream: LoomThreadWorkstream | null,
@@ -448,9 +449,9 @@ export const loomHumanStopRaise = Effect.fn("loom.humanStopRaise")(function* (in
   if (isServerCommand(input.command)) return;
   if (input.command.type === "thread.stop" && input.command.stopDelegatedTasks === false) return;
   if (input.planned.every((event) => event.cleanup === true)) return;
-  const workstream = yield* input.loomStore
-    .getWorkstream(input.command.threadId)
-    .pipe(input.toDispatchError);
+  const workstream = yield* loomStandingWorkstream(input.loomStore, input.command.threadId).pipe(
+    input.toDispatchError,
+  );
   if (workstream === null || workstream.outcome !== null) return;
   if (workstream.attention.includes("needs_guidance")) return;
   yield* input.emit(
@@ -461,10 +462,31 @@ export const loomHumanStopRaise = Effect.fn("loom.humanStopRaise")(function* (in
 });
 
 /**
+ * The row with the outcome it stands on: a root's outcome covers the turn it was set in, so any
+ * later turn makes the root live again. The stored outcome stays, so the graph and the sidebar keep it.
+ */
+export const loomStandingRow = Effect.fn("loom.standingRow")(function* (
+  loomStore: LoomStoreV2["Service"],
+  row: LoomThreadWorkstream,
+) {
+  return row.parentThreadId === null &&
+    row.outcome !== null &&
+    (yield* loomStore.laterTurnSinceOutcome(row.threadId))
+    ? { ...row, outcome: null }
+    : row;
+});
+
+/** A thread's `loomStandingRow`; null without a sidecar. */
+export const loomStandingWorkstream = (loomStore: LoomStoreV2["Service"], threadId: ThreadId) =>
+  Effect.flatMap(loomStore.getWorkstream(threadId), (row) =>
+    row === null ? Effect.succeed(null) : loomStandingRow(loomStore, row),
+  );
+
+/**
  * Settlement view of a Loom thread: `blocker` (why it must not settle — the
  * parent owes it a turn, it is a child that has not handed back, or a live
- * descendant is unfinished) and `finishedRootAt` (a root with an outcome
- * settles at its outcome time).
+ * descendant is unfinished) and `finishedRootAt` (a root with a standing
+ * outcome, `loomStandingRow`, settles at its outcome time).
  */
 const settleView = (
   threadId: ThreadId,
@@ -505,7 +527,11 @@ export const loomSettleBlockers = Effect.fn("loom.settleBlockers")(function* (
   loomStore: LoomStoreV2["Service"],
   threadIds: ReadonlyArray<ThreadId>,
 ) {
-  const rows = yield* Effect.forEach(threadIds, loomStore.getWorkstream, { concurrency: 8 });
+  const rows = yield* Effect.forEach(
+    threadIds,
+    (threadId) => loomStandingWorkstream(loomStore, threadId),
+    { concurrency: 8 },
+  );
   const roots = new Set(
     rows.flatMap((row) =>
       row === null || row.attention.includes("awaiting_orchestrator") ? [] : [row.rootThreadId],
@@ -760,7 +786,7 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
   const workSubmit = Effect.fn("Orchestrator.workSubmit")(function* (
     submit: CommandOf<"thread.work.submit">,
   ) {
-    const row = yield* requireWorkstream(submit.threadId);
+    const row = yield* read(loomStandingRow(loomStore, yield* requireWorkstream(submit.threadId)));
     const outcome = submit.outcome ?? "done";
     const synthesised = (RESERVED_OUTCOMES as ReadonlyArray<string>).includes(outcome);
     const tree = (yield* read(loomStore.listWorkstreamTree(row.rootThreadId))).map(asNode);
@@ -1337,7 +1363,11 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
 
     case "thread.outcome.set": {
       const row = yield* requireWorkstream(command.threadId);
-      if (row.outcome === command.outcome) return {};
+      if (
+        row.outcome === command.outcome &&
+        (yield* read(loomStandingRow(loomStore, row))).outcome === command.outcome
+      )
+        return {};
       const cascade = command.commandId.startsWith(LOOM_CASCADE_CANCEL_PREFIX);
       yield* setOutcome(
         command.threadId,
@@ -1420,7 +1450,9 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
       ) {
         return yield* fail(`Attention '${command.reason}' is raised by the server only.`);
       }
-      const row = yield* requireWorkstream(command.threadId);
+      const row = yield* read(
+        loomStandingRow(loomStore, yield* requireWorkstream(command.threadId)),
+      );
       if (row.outcome !== null)
         return yield* fail(`Thread ${command.threadId} is ${row.outcome}; it cannot be flagged.`);
       if (!row.attention.includes(command.reason)) {
@@ -1544,7 +1576,7 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
       // A target on another machine was checked there, before the message was sent.
       if (command.targetEnvironment === undefined) {
         const target = yield* requireThread(command.targetThreadId);
-        const targetRow = yield* workstreamOf(command.targetThreadId);
+        const targetRow = yield* read(loomStandingWorkstream(loomStore, command.targetThreadId));
         if (
           target.archivedAt !== null ||
           target.deletedAt !== null ||

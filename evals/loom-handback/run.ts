@@ -3,6 +3,7 @@
 // oxlint-disable effecttsgo/node-builtin-import
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import { createToolSearchExtension } from "@earendil-works/pi-coding-agent";
@@ -45,16 +46,19 @@ import {
   type Case,
   cases,
   type Message,
+  reportPathOf,
   REPORTS_DIR,
   skillLocation,
   WORKTREE,
 } from "./cases.ts";
-import { type Call, decides, grade } from "./grade.ts";
+import { type Call, decides, grade, standingSubmits, isPlainSubmit } from "./grade.ts";
 import {
   finishedSubmitResult,
   linkedNotifyResult,
+  outcomeSetResult,
   projectIsMachine,
   queryGuardRefusal,
+  rootSubmitResult,
 } from "./world.ts";
 
 const { values } = NodeUtil.parseArgs({
@@ -265,13 +269,13 @@ const skillsBlock = (skills: ReadonlyArray<string>) => {
  * thread, what a child gains once a person has written to it (`loomExtension.ts`, toolProfile), and
  * for a query thread the promote tool, as a `tool_search` has loaded it.
  */
-const assemble = (entry: Case) => {
+const assemble = (entry: Case, agentMerges: string) => {
   const isChild = entry.parentId !== null;
   const root = entry.project?.root ?? WORKTREE;
   const { overlay, parts } = addendumParts({
     role: entry.role,
     isChild,
-    projectRoot: root,
+    projectRoot: entry.agentMerges ? agentMerges : root,
     mergeAuthorityCeiling: undefined,
     threadIdentity: threadIdentityClause(entry.threadId, entry.parentId, {
       workstreamReportsDir: REPORTS_DIR,
@@ -414,7 +418,15 @@ const turn = (
   messages,
 });
 
-const assembled = new Map(chosen.map((entry) => [entry.id, assemble(entry)]));
+// A project whose `.t3code/ship.json` lets agents merge, for the cases that say so; else none exists.
+const agentMerges = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "loom-handback-"));
+NodeFS.mkdirSync(NodePath.join(agentMerges, ".t3code"));
+NodeFS.writeFileSync(
+  NodePath.join(agentMerges, ".t3code/ship.json"),
+  `{ "merge": { "authority": "agent" } }`,
+);
+const assembled = new Map(chosen.map((entry) => [entry.id, assemble(entry, agentMerges)]));
+NodeFS.rmSync(agentMerges, { recursive: true });
 const fileName = (model: string, id: string, n: number) =>
   `${model.replaceAll(/[^\w.-]/g, "_")}-${id}-${n}.json`;
 
@@ -462,6 +474,7 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
   messages: ReadonlyArray<ApiMessage>,
   call: Call,
   entry: Case,
+  prior: ReadonlyArray<Call>,
 ) {
   // A query thread's edit is refused by pi's guard, in this checkout's words.
   if (entry.queryFork && call.name === "edit")
@@ -509,6 +522,33 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
     });
     return { text, tokens: 0 };
   }
+  if (call.name === "workstream_submit" && entry.parentId === null)
+    return { text: notFound(call.name), tokens: 0, isError: true };
+  // A root reads the answer and goes on to its reply; a mark in this turn closes it to a second.
+  if (call.name === agentToolName("workstream_submit") && entry.parentId === null)
+    return {
+      ...rootSubmitResult(
+        entry.threadId,
+        {
+          markdown: String(call.input.markdown ?? ""),
+          outcome: String(call.input.outcome ?? "").trim() || "done",
+        },
+        {
+          marked: standingSubmits(prior).some(isPlainSubmit),
+          filed: entry.finishedReport?.markdown,
+        },
+        reportPathOf(entry.threadId),
+      ),
+      tokens: 0,
+    };
+  if (call.name === agentToolName("workstream_set_outcome") && entry.parentId === null)
+    return {
+      text: outcomeSetResult(
+        String(call.input.threadId ?? entry.threadId),
+        String(call.input.outcome),
+      ),
+      tokens: 0,
+    };
   if (
     call.name === agentToolName("workstream_submit") &&
     call.input.outcome === "awaiting_acceptance" &&
@@ -658,11 +698,11 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
     ended = made.length === 0;
     decided = ended || (calls.length > 0 && decides(calls, entry.looking, entry.check));
     if (decided) break;
-    // Answered calls too: a check may grade a call to a tool pi lacks (`no-thread-read`).
-    prior.push(...made);
     const results: Array<Block> = [];
+    const refused = new Set<number>();
     for (const [index, call] of made.entries()) {
-      const answer = answered.get(index) ?? (yield* simulate(messages, call, entry));
+      const answer = answered.get(index) ?? (yield* simulate(messages, call, entry, prior));
+      if ("isError" in answer && answer.isError) refused.add(index);
       simulated += "tokens" in answer ? answer.tokens : 0;
       results.push({
         type: "tool_result",
@@ -671,6 +711,12 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
         ...("isError" in answer && answer.isError ? { is_error: true } : {}),
       });
     }
+    // Answered calls too: a check may grade a call to a tool pi lacks (`no-thread-read`).
+    prior.push(
+      ...made.map((call, index) =>
+        refused.has(index) ? { ...call, refused: true as const } : call,
+      ),
+    );
     messages.push({ role: "user", content: results });
   }
   const file = fileName(model, entry.id, n);

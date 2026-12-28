@@ -18,6 +18,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
+import { loomStandingWorkstream } from "../../orchestration-v2/Orchestrator.loom.ts";
 import { OrchestratorV2 } from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
 import { LoomStoreV2 } from "../projection/LoomStore.ts";
@@ -106,14 +107,19 @@ export const findHandoffDuplicates = Effect.fn("loom.findHandoffDuplicates")(
       threadId !== null &&
       (threadId === input.callerThreadId || underCaller(parentOf.get(threadId) ?? null));
     const excluded = new Set(input.exclude);
-    const candidates = snapshot.threads
-      .filter(
+    const open = yield* Effect.filter(
+      snapshot.threads.filter(
         (shell) =>
-          shell.workstream?.outcome == null &&
           !isProviderNativeSubagentThread(shell) &&
           !excluded.has(shell.id) &&
           !underCaller(shell.id),
-      )
+      ),
+      (shell) =>
+        shell.workstream?.outcome == null
+          ? Effect.succeed(true)
+          : Effect.map(loomStandingWorkstream(store, shell.id), (row) => row?.outcome == null),
+    );
+    const candidates = open
       .toSorted((a, b) => DateTime.toEpochMillis(b.updatedAt) - DateTime.toEpochMillis(a.updatedAt))
       .slice(0, MAX_CANDIDATES);
     if (candidates.length === 0) return [];

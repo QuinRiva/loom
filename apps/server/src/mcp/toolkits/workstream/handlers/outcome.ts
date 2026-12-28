@@ -14,7 +14,7 @@ import { authoriseTarget, type WorkstreamCaller } from "../authorisation.ts";
 import type { LoomToolInput } from "../defs.ts";
 import { agentToolName as t } from "../families.ts";
 import { requestKey, stableCommandId } from "../idempotency.ts";
-import { appendWarnings } from "../render.ts";
+import { appendWarnings, renderOutcomeSet } from "../render.ts";
 import { asToolError, committed, dispatch, fail, nowIso } from "./shared.ts";
 
 const WARNING_ADVICE: Record<LoomGateWarningKind, string> = {
@@ -64,10 +64,5 @@ export const workstreamSetOutcome = Effect.fn("LoomToolkit.workstreamSetOutcome"
     committed(result, "thread.attention-cleared").length > 0
   )
     warnings.push(ACCEPTANCE_CLEARED_WARNING);
-  return appendWarnings(
-    input.outcome === "none"
-      ? `Reopened Workstream thread ${threadId}: its outcome is cleared.`
-      : `Set Workstream thread ${threadId} outcome to ${input.outcome}.`,
-    warnings,
-  );
+  return appendWarnings(renderOutcomeSet(threadId, input.outcome), warnings);
 });

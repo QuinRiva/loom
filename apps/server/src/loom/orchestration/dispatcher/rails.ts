@@ -22,6 +22,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
+import { loomStandingWorkstream } from "../../../orchestration-v2/Orchestrator.loom.ts";
 import { resolveThreadAnchor } from "../../goals/goalTaskTree.ts";
 import { LoomStoreV2 } from "../../projection/LoomStore.ts";
 import { readWorkstreamReportAt } from "../../workstream/report.ts";
@@ -93,10 +94,10 @@ const createdAt = (ctx: PassContext) => DateTime.formatIso(ctx.now);
 const nodeOf = (ctx: PassContext, row: LoomThreadWorkstream) => ctx.nodesById.get(row.threadId)!;
 const siblingNodes = (ctx: PassContext, parentId: ThreadId) =>
   ctx.rows.filter((row) => row.parentThreadId === parentId).map((row) => nodeOf(ctx, row));
-/** A parent that can take an FYI wake: present, not archived, not finished. */
+/** A parent that can take an FYI wake: present, not archived, not finished (or live again since). */
 const fyiParent = (ctx: PassContext, parentId: ThreadId) =>
   ctx.shells.get(parentId)?.archivedAt === null &&
-  (ctx.nodesById.get(parentId)?.outcome ?? null) === null;
+  ((ctx.nodesById.get(parentId)?.outcome ?? null) === null || ctx.reopenedRoots.has(parentId));
 const parentIdleOrPastGrace = (ctx: PassContext, parentId: ThreadId, onsetMs: number) =>
   ctx.shells.get(parentId)?.activityRunStatus == null ||
   nowMs(ctx) - onsetMs >= PARENT_BUSY_GRACE_MS;
@@ -758,7 +759,7 @@ export const notifyDelivery: PassStep = {
         createdAt: createdAt(ctx),
         recordId: record.recordId,
       };
-      const target = yield* loomStore.getWorkstream(record.targetThreadId);
+      const target = yield* loomStandingWorkstream(loomStore, record.targetThreadId);
       const outcome =
         target?.outcome != null
           ? null

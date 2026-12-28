@@ -50,6 +50,7 @@ const EXPECTED: Record<string, { readonly column: string; readonly attention?: s
   [SEED.cancelledLead]: { column: "cancelled" },
   [SEED.cancelledGrandchild]: { column: "cancelled" },
   [SEED.needsGuidanceRoot]: { column: "in_progress", attention: "needs_guidance" },
+  [SEED.finishedRoot]: { column: "done" },
   [SEED.stagedRoot]: { column: "held" },
   [SEED.heldPlanner]: { column: "in_progress", attention: "awaiting_acceptance" },
 };
