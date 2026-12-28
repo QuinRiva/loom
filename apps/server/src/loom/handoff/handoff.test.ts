@@ -453,4 +453,44 @@ it.layer(TestLayer)("Loom drafters", (it) => {
         assert.isNull(yield* (yield* LoomStoreV2).getWorkstream(plain));
       }),
   );
+
+  it.effect(
+    "a failed draft flags a finished source only if it is a root a later turn made live again",
+    () =>
+      Effect.gen(function* () {
+        const marked = yield* seedSource("marked-source", { goal: true });
+        const reopened = yield* seedSource("reopened-source", { goal: true });
+        const child = ThreadId.make("finished-child-source");
+        yield* spawnChild({ parentThreadId: marked, threadId: child });
+        yield* seedRunningRun({ threadId: child, driver: pi });
+        yield* completeSeededRun({ threadId: child });
+        for (const threadId of [marked, reopened, child])
+          yield* dispatch({
+            type: "thread.outcome.set",
+            commandId: CommandId.make(`finish:${threadId}`),
+            threadId,
+            createdAt: DateTime.formatIso(yield* DateTime.now),
+            outcome: "done",
+          });
+        yield* TestClock.adjust("1 minute");
+        for (const threadId of [reopened, child]) {
+          yield* seedRunningRun({ threadId, driver: pi, ordinal: 2 });
+          yield* completeSeededRun({ threadId, ordinal: 2 });
+        }
+        for (const [source, flagsSource] of [
+          [reopened, true],
+          [marked, false],
+          [child, false],
+        ] as const) {
+          const { drafterThreadId } = yield* handoff(source, "rename the module");
+          yield* completeOpenRuns(drafterThreadId);
+          yield* settlePass;
+          const [flagged, unflagged] = flagsSource
+            ? [source, drafterThreadId]
+            : [drafterThreadId, source];
+          assert.deepEqual((yield* row(flagged)).attention, ["needs_guidance"], source);
+          assert.deepEqual((yield* row(unflagged)).attention, [], source);
+        }
+      }),
+  );
 });

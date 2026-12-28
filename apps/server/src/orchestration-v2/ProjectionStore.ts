@@ -310,10 +310,13 @@ export type ProjectionSettlementCandidate = Pick<
   | "pendingRuntimeRequest"
   | "pendingBackgroundTasks"
   | "pendingGuestMessageCount"
+  | "lastVisitedAt" // loom: a finished root settles once opened
 > &
   Pick<OrchestrationV2AppThread, "lastSnoozeWakeAt"> & {
     /** Latest user or MCP agent message; automatic server and provider wakes are excluded. */
     readonly latestResumingMessageAt: DateTime.Utc | null;
+    /** loom: when the run the shell presents as latest ended; `latestRun*` can be a promoted message's cancelled run. */
+    readonly presentedRunCompletedAt: DateTime.Utc | null;
   };
 
 const epochMillis = (value: DateTime.Utc | null | undefined) =>
@@ -1805,6 +1808,7 @@ type SettlementThreadRow = Pick<
   | "latest_user_message_at"
 > & {
   readonly latest_resuming_message_at: string | null;
+  readonly presented_run_completed_at: string | null; // loom:
 };
 
 type ShellItemCountRow = {
@@ -13000,6 +13004,15 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               r.requested_at AS latest_run_requested_at,
               json_extract(r.payload_json, '$.startedAt') AS latest_run_started_at,
               r.completed_at AS latest_run_completed_at,
+              -- loom: the shell presents an earlier run in place of a steered message's cancelled one.
+              -- It does so for a held queued run too, whose unread message holds the thread here (null).
+              CASE WHEN r.status = 'cancelled' AND json_extract(r.payload_json, '$.startedAt') IS NULL
+                THEN (
+                  SELECT presented.completed_at FROM orchestration_v2_projection_runs presented
+                  WHERE presented.run_id = ${presentedShellRunId(sql.literal("t.thread_id"))}
+                )
+                ELSE r.completed_at
+              END AS presented_run_completed_at,
               ${quietShellRunTools("r")} AS latest_run_quiet_tools_json,
               (
                 SELECT message.updated_at
@@ -13164,6 +13177,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     row.latest_resuming_message_at === null
                       ? null
                       : DateTime.makeUnsafe(row.latest_resuming_message_at),
+                  // loom:
+                  presentedRunCompletedAt:
+                    row.presented_run_completed_at === null
+                      ? null
+                      : DateTime.makeUnsafe(row.presented_run_completed_at),
                   activityRunStatus: null,
                   activityRunStartedAt: null,
                   pendingRuntimeRequest: null,

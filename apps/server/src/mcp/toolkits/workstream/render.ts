@@ -181,6 +181,8 @@ export const renderWorkstreamList = (view: WorkstreamListView): string => {
 export interface SubmitOutcomeView {
   readonly decision: WorkOutcomeDecision;
   readonly outcome: string;
+  /** The caller has no parent: a completion marks it finished for the human. */
+  readonly root?: boolean;
   readonly round?: number;
   /** For a `loop`: rework (a reviewer's verdict to the coder) or reverify (the coder back). */
   readonly leg?: "rework" | "reverify";
@@ -195,13 +197,27 @@ const list = (ids: ReadonlyArray<ThreadId>) => ids.map((id) => `\`${id}\``).join
 export const REPORT_ADDITION_ECHO =
   "Added to your report as a dated section. You stay finished, nothing is routed, and your parent is not told. If this changes something your parent relied on or would act on, tell it once with `mcp__t3-code__notify_thread`, quoting the human; a clarification or a tidied report needs no message.";
 
-/** A finished thread's submit that resends the report on file (`repeatsReport`): nothing is written. */
+/** A finished child's submit that resends the report on file (`repeatsReport`): nothing is written. */
 export const REPORT_REPEAT_REFUSAL =
   "Not recorded: this repeats the report already on file. A finished thread's submit is added beneath that report as a dated section, so sending the report again would put it there twice. Send only what is new or changed since you finished.";
+
+/** A root marking itself finished again by resending the report on file: nothing is written. */
+export const ROOT_REPORT_REPEAT_REFUSAL =
+  "Not recorded, and this thread is not marked finished again: the report repeats the one already on file, and a later submit is added beneath that one as a dated section. Submit again with only what is new since you last marked it.";
+
+/** A root's completing submit while pi holds a message for the turn in progress: nothing is written. */
+export const SUBMIT_REFUSED_WHILE_UNREAD =
+  "Not marked finished: a message reached this thread while you were finishing, and you have not read it yet. It is delivered next. Read it, then submit again if your reply to it still leaves nothing for the human.";
 
 /** A held hand-back repeated in a turn the human wrote in: the report file is refreshed, nothing is routed. */
 export const HELD_AGAIN_ECHO =
   "Report updated. You are still held `awaiting_acceptance`, and your parent is not told of this round. When the human approves here, complete with a plain submit whose report quotes what they changed.";
+
+/** `workstream_set_outcome`'s result, before its warnings. */
+export const renderOutcomeSet = (threadId: string, outcome: string): string =>
+  outcome === "none"
+    ? `Reopened Workstream thread ${threadId}: its outcome is cleared.`
+    : `Set Workstream thread ${threadId} outcome to ${outcome}.`;
 
 /** The routing echo: what the submit did and whether the caller is done. */
 export const renderSubmitOutcome = (view: SubmitOutcomeView): string => {
@@ -211,7 +227,9 @@ export const renderSubmitOutcome = (view: SubmitOutcomeView): string => {
   const untouched = siblings.filter((id) => !reopened.includes(id));
   switch (view.decision) {
     case "terminal":
-      return "Work submitted: report recorded, outcome done (dependents released).";
+      return view.root === true
+        ? "Marked finished and report recorded: this thread leaves the human's list once they have read your reply. They read that reply, not this report, so give the result there in full."
+        : "Work submitted: report recorded, outcome done (dependents released).";
     case "attention":
       return view.outcome === "awaiting_acceptance"
         ? "Work submitted: report recorded and you are held `awaiting_acceptance`: not done, and nothing that waits on you starts. Your parent has been told once and points the human here. The human corrects and approves in this thread: reply to them here and stay held until they approve, then complete with a plain submit whose report quotes what they changed. That report replaces this one and is how your parent learns of their corrections; it needs nothing from you before then. If your parent sends you back to fix something, hand back held again the same way."

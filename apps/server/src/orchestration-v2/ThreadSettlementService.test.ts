@@ -19,7 +19,10 @@ function at(offsetMs: number): DateTime.Utc {
 }
 
 type SettlementShell = OrchestrationV2ThreadShell &
-  Pick<ProjectionStore.ProjectionSettlementCandidate, "latestResumingMessageAt">;
+  Pick<
+    ProjectionStore.ProjectionSettlementCandidate,
+    "latestResumingMessageAt" | "presentedRunCompletedAt" // loom:
+  >;
 
 function shell(overrides: Partial<SettlementShell> = {}): SettlementShell {
   return {
@@ -59,6 +62,7 @@ function shell(overrides: Partial<SettlementShell> = {}): SettlementShell {
     latestRunCompletedAt: null,
     latestUserMessageAt: null,
     latestResumingMessageAt: overrides.latestUserMessageAt ?? null,
+    presentedRunCompletedAt: overrides.latestRunCompletedAt ?? null, // loom:
     createdAt: at(-30 * DAY_MS),
     updatedAt: at(-10 * DAY_MS),
     archivedAt: null,
@@ -393,12 +397,13 @@ describe("resolveAutoSettlementAt", () => {
   });
 });
 
-// loom: a finished Loom root settles at its outcome time only once its PR is known not to be open.
+// loom: a finished Loom root, once opened, settles at its outcome time only once its PR is known not to be open.
 // loom: the worker cases for finished Loom roots live in ThreadSettlementService.loom.test.ts
 describe("ThreadSettlementServiceV2 finished Loom roots", () => {
   const OUTCOME_AT = "2026-08-27T00:00:00.000Z";
-  it("holds a finished root with an open link, or before its lookup, past the inactivity window", () => {
+  it("holds an opened root with an open link, or before its lookup, past the inactivity window", () => {
     const outcomeAt = DateTime.makeUnsafe(OUTCOME_AT);
+    const opened = { latestRunCompletedAt: at(-5 * DAY_MS), lastVisitedAt: at(-5 * DAY_MS) };
     const decide = (thread: SettlementShell, pullRequest: null | undefined) =>
       ThreadSettlementService.resolveAutoSettlementAt({
         thread,
@@ -408,10 +413,13 @@ describe("ThreadSettlementServiceV2 finished Loom roots", () => {
         autoSettleOnMerge: true,
         loomFinishedRootAt: outcomeAt,
       });
-    const openLink = shell({ pullRequests: [persistedLink("open", at(-5 * DAY_MS))] });
+    const openLink = shell({
+      ...opened,
+      pullRequests: [persistedLink("open", at(-5 * DAY_MS))],
+    });
     expect(decide(openLink, null)).toBeNull();
-    expect(decide(shell(), undefined)).toBeNull();
-    expect(decide(shell(), null)).toEqual(outcomeAt);
+    expect(decide(shell(opened), undefined)).toBeNull();
+    expect(decide(shell(opened), null)).toEqual(outcomeAt);
   });
 });
 

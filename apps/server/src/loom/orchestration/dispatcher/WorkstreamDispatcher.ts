@@ -38,6 +38,7 @@ import {
   type OrchestratorV2Error,
 } from "../../../orchestration-v2/Orchestrator.ts";
 import type { GitWorkflowService } from "../../../git/GitWorkflowService.ts";
+import { loomStandingRow } from "../../../orchestration-v2/Orchestrator.loom.ts";
 import type { ThreadLaunchService } from "../../../orchestration-v2/ThreadLaunchService.ts";
 import type { ProjectService } from "../../../project/ProjectService.ts";
 import type { WorktreeSetupTracker } from "../../../project/WorktreeSetupTracker.ts";
@@ -165,6 +166,11 @@ export interface PassContext {
    * only read same-parent entries, so one map serves every parent.
    */
   readonly nodesById: ReadonlyMap<ThreadId, WorkstreamNode>;
+  /**
+   * Roots with children here whose stored outcome a later turn undid (`loomStandingRow`): they hear
+   * news again, while the cascades and gates keep reading the stored outcome.
+   */
+  readonly reopenedRoots: ReadonlySet<ThreadId>;
   /**
    * The V2 shells (archived included) of every row, its parent, a snooze or notify party and every
    * thread with a running run, joined with `shell.workstream`.
@@ -420,6 +426,12 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
     const dep = yield* loomStore.getWorkstream(depId);
     if (dep !== null && dep.deletedAt === null) nodesById.set(depId, { ...dep, id: depId });
   }
+  const parentIds = new Set(rows.map((row) => row.parentThreadId));
+  const reopenedRoots = new Set<ThreadId>();
+  for (const row of rows) {
+    if (row.outcome === null || !parentIds.has(row.threadId)) continue;
+    if ((yield* loomStandingRow(loomStore, row)).outcome === null) reopenedRoots.add(row.threadId);
+  }
   const shellIds = new Set([
     ...rows.flatMap((row) =>
       row.parentThreadId === null ? [row.threadId] : [row.threadId, row.parentThreadId],
@@ -438,6 +450,7 @@ const makePassContext = Effect.fn("loom.dispatcher.passContext")(function* (
     input,
     rows,
     nodesById,
+    reopenedRoots,
     shells,
     deadEpisodes: memory.deadEpisodes,
     releaseAttempts: memory.releaseAttempts,

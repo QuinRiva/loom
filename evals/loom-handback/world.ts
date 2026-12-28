@@ -1,10 +1,10 @@
 /**
- * What this checkout's control plane sends where a change under test altered it: the human-in-child
- * notices and tools, a query thread's guard refusal, and the cross-machine notify result and
- * safety net (each plan's §5 or §7.2), and a goal's owner's rewrite of a tree others have written to
- * (QuinRiva/loom#694). An arm before a change runs with `world.ts` from its base.
+ * What this checkout's control plane sends where a change under test altered it: human-in-child
+ * notices and tools, query guard and cross-machine refusals, goal-tree rewrites and a root's
+ * submit (plans/root-declares-finished). A base arm runs `world.ts` from its base.
  */
-import { GoalTaskId, type IsoDateTime, type LoomGoalTask } from "@t3tools/contracts";
+import { GoalTaskId, type IsoDateTime, type LoomGoalTask, type ThreadId } from "@t3tools/contracts";
+import { routeWorkSubmit, workSubmitRefusal } from "@t3tools/shared/workstreamGraph";
 
 import {
   goalTaskRewriteConflicts,
@@ -14,15 +14,19 @@ import {
 import { renderGoalTaskRewriteRefusal } from "../../apps/server/src/loom/goals/goalTaskRender.ts";
 import { flattenGoalTasks } from "../../apps/server/src/loom/goals/goalTaskTree.ts";
 import { buildHeldHandbackMessage } from "../../apps/server/src/loom/orchestration/dispatcher/wakes.ts";
+import { NO_RESPONSE_BLOCK } from "../../apps/server/src/loom/prompt/prose.ts";
 import { LOOM_QUERY_FORK_ENV } from "../../apps/server/src/loom/query/queryPosture.ts";
-import { repeatsReport } from "../../apps/server/src/loom/workstream/report.ts";
+import { repeatsReport, reportResponse } from "../../apps/server/src/loom/workstream/report.ts";
 import { ENGAGED_CHILD_TOOLS } from "../../apps/server/src/mcp/toolkits/workstream/families.ts";
 import { queryGuardPart } from "../../apps/server/src/provider/Drivers/Pi/loomExtensionParts/queryGuard.ts";
 import {
   REPORT_ADDITION_ECHO,
   REPORT_REPEAT_REFUSAL,
   renderNotifyDisposition,
+  renderOutcomeSet,
   renderProjectIsMachine,
+  renderSubmitOutcome,
+  ROOT_REPORT_REPEAT_REFUSAL,
 } from "../../apps/server/src/mcp/toolkits/workstream/render.ts";
 
 export interface HeldChild {
@@ -46,6 +50,45 @@ export const finishedSubmitResult = (
   repeatsReport(report, markdown)
     ? { text: REPORT_REPEAT_REFUSAL, isError: true }
     : { text: `${REPORT_ADDITION_ECHO}\nReport: ${reportPath}`, isError: false };
+
+/**
+ * A root's submit, as `handlers/submit.ts` answers it: `marked` when the root already marked itself
+ * finished in this turn, `filed` the report on file from a mark in an earlier turn.
+ */
+export const rootSubmitResult = (
+  threadId: string,
+  submit: { readonly markdown: string; readonly outcome: string },
+  state: { readonly marked: boolean; readonly filed: string | undefined },
+  reportPath: string,
+): { readonly text: string; readonly isError: boolean } => {
+  const node = {
+    id: threadId as ThreadId,
+    parentThreadId: null,
+    outcome: state.marked ? ("done" as const) : null,
+    routes: [],
+    gateRounds: 0,
+    pendingRework: false,
+    lastOutcome: null,
+  };
+  const { decision } = routeWorkSubmit(node, [node], submit.outcome);
+  const refusal =
+    reportResponse(submit.markdown).source !== "block"
+      ? NO_RESPONSE_BLOCK
+      : (workSubmitRefusal(node, submit.outcome, decision, false) ??
+        (state.filed !== undefined && repeatsReport(state.filed, submit.markdown)
+          ? ROOT_REPORT_REPEAT_REFUSAL
+          : null));
+  return refusal === null
+    ? {
+        text: `${renderSubmitOutcome({ decision, outcome: submit.outcome, root: true })}\nReport: ${reportPath}`,
+        isError: false,
+      }
+    : { text: refusal, isError: true };
+};
+
+/** A thread's outcome set, or cleared with 'none', by itself or its parent. */
+export const outcomeSetResult = (threadId: string, outcome: string): string =>
+  renderOutcomeSet(threadId, outcome);
 
 /** Tools a child's session profile makes active once a person has written to it, beyond its role's. */
 export const engagedChildTools = (): ReadonlyArray<string> => ENGAGED_CHILD_TOOLS;

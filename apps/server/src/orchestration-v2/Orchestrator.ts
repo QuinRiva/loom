@@ -288,6 +288,7 @@ import {
   LoomDispatchDeferredError,
   loomContinuationVetoed,
   loomHumanStopRaise,
+  loomStandingWorkstream,
   loomMessageFields,
   loomStampContinueLaunch, // loom: provenance — goal_continue launch
   loomQueuedTurnAttentionClear,
@@ -8812,7 +8813,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // loom: rule 0 (DL-195), before upstream's read watermark: a vetoed continuation is an accepted no-op
     if (
       (command.restartContinuationOfRunId ?? command.usageLimitContinuationOfRunId) !== undefined &&
-      loomContinuationVetoed(loomWorkstream, hasBlockingPendingRequest(projection.runtimeRequests))
+      loomContinuationVetoed(
+        yield* loomStandingWorkstream(loomStore, command.threadId).pipe(mapDispatchError(command)),
+        hasBlockingPendingRequest(projection.runtimeRequests),
+      )
     ) {
       yield* emit(
         events,
@@ -18840,7 +18844,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           ["runs", "runtimeRequests"],
           { runtimeRequestStatuses: ["pending"] },
         );
-        if (runtimeRequests.length > 0) {
+        // loom: an open question does not hold it
+        if (hasBlockingPendingRequest(runtimeRequests)) {
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,
             commandType: command.type,

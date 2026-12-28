@@ -23,6 +23,7 @@ import {
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";
 import { resolveThread } from "../../../../loom/workstream/threadResolve.ts";
 import {
+  loomStandingWorkstream,
   NOTIFY_PAIR_HOURLY_CAP,
   NOTIFY_PAIR_WINDOW_MS,
 } from "../../../../orchestration-v2/Orchestrator.loom.ts";
@@ -119,12 +120,18 @@ export const notifyDisposition = (
       : ("started" as const);
 
 /** Why `target` cannot be notified (an unstarted child, a finished or archived thread), if it cannot. */
-export const notifyRefusal = (target: OrchestrationV2ThreadShell) =>
-  target.workstream?.parentThreadId != null && target.workstream.kickoffAt === null
+export const notifyRefusal = Effect.fn("LoomToolkit.notifyRefusal")(function* (
+  target: OrchestrationV2ThreadShell,
+) {
+  const row = yield* asToolError(
+    Effect.flatMap(LoomStore.LoomStoreV2, (store) => loomStandingWorkstream(store, target.id)),
+  );
+  return row !== null && row.parentThreadId !== null && row.kickoffAt === null
     ? `Thread ${target.id} has not started yet; its kickoff belongs to its parent. Notify the parent, or wait for the target to launch.`
-    : target.archivedAt !== null || target.deletedAt !== null || target.workstream?.outcome != null
+    : target.archivedAt !== null || target.deletedAt !== null || (row?.outcome ?? null) !== null
       ? `Thread ${target.id} is finished or archived; it cannot be notified.`
       : undefined;
+});
 
 /** `machine`: the target is on that linked machine, reached by the `linked_*` tools. */
 export const capReached = (senderThreadId: ThreadId, targetThreadId: ThreadId, machine?: string) =>
@@ -156,7 +163,7 @@ export const notifyThread = Effect.fn("LoomToolkit.notifyThread")(function* (
     return renderNotifyCandidates(resolved.shells.map(candidateOf));
   const target = resolved.shell;
   if (target.id === caller.threadId) return yield* fail("You cannot notify your own thread.");
-  const refusal = notifyRefusal(target);
+  const refusal = yield* notifyRefusal(target);
   if (refusal !== undefined) return yield* fail(refusal);
 
   const now = yield* DateTime.now;

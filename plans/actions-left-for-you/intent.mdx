@@ -1,0 +1,50 @@
+---
+reader:
+  who: Carl, who proposed this after the finish instruction failed its eval; he corrects and approves the intent before anything is built
+  knows: the sidebar, Settle, the earlier brief he approved on 27 Dec and the eval result he was just shown; not how the eval cases are built or what the app already has for open questions
+  after_first_screen: he can say whether "the agent does what it can, what only I can do goes to one list, and the thread then leaves" is what he meant, and answer the two questions or say go
+kicker: "Intent brief · approved 28 Dec 2026 · follows plans/root-declares-finished · issue #737"
+status: approved
+supersedes: plans/root-declares-finished/intent.mdx
+---
+
+# What a finished thread leaves for you goes to one list, so the thread can leave
+
+**Goal.** "could it be that it's less about whether 'something it's left for me' and more about the agent not understanding what it should be responsible for? … The other thing that we could do is have a single location where we collect all the actions that *I* need to take after settling, so they don't get lost". An agent finishes every step it can take itself. A step only you can take is recorded in one list that outlives the thread. The thread then marks itself finished and leaves your active list once you have opened its reply.
+
+**What the eval says about both ideas.** You are right about responsibility, and my example hid it. In the larger failing case the test project says the agent can reload the automations itself. In one run 2 of 20 did, and were right to mark the thread finished. The wrong marks there left you a step that was within the agent's reach.
+
+In the smaller case the agent truly cannot take the step (it has no Home Assistant login), and it still marked the thread finished 4 times in 10. So responsibility alone does not close the gap. The list does: in 12 of the 15 wrong marks that were read, the agent's own report named the leftover step. Agents reliably say what is left. What they do unreliably is hold a thread open for it.
+
+**You'll know it works when.**
+
+- An agent changes something that needs one more step within its reach, such as a reload or a restart of what it changed. It takes the step, checks the result, then marks the thread finished. It does not hand the step to you.
+- An agent finishes and one step is left that only you can take, such as a command that needs your password or a button on a device. The step appears in your list with the thread's name and the exact command or action. The thread marks itself finished.
+- You open one place and see every such step, across all threads and projects. You tick one off or dismiss it there, and a link opens its thread, settled or not.
+- A thread that needs to hear back from you stays in active work, as now: a "ship it", a choice, a question. That is a reply it is waiting for, not an action you take alone.
+- **Must not:** lose a step when its thread settles or is archived; fill the list with things that are only information; move anything you must answer out of its thread.
+
+**Approaches in play.**
+
+- **The agent passes the steps along with its finished mark, and the app shows them in one list.** Wins if agents list steps as reliably as their reports already name them; an eval decides. _My pick._
+- Each step becomes an open question that survives settling. The app already keeps a question open with a chip on the settled row (your 26 Oct decision). Wins if "done" and "dismiss" on a question is all a step needs, since most of it exists.
+- A plain file of steps on each machine. Wins on simplicity; loses if you want to tick steps off from your phone.
+- Dropped: more wording alone. Three wordings could not make agents both hold a thread for a small step and mark one after a ship.
+
+**Decided.** Your words above. From 27 Dec, unchanged: the thread leaves "Once I have opened the thread after its last reply"; "only threads that finished a piece of work mark themselves; answered questions wait out the quiet days". From 4 Nov, unchanged: an open pull request holds a finished thread.
+
+Your answers of 28 Dec, as you chose them. Ship what is built and reviewed now, without any instruction telling agents to mark their threads? "Yes, ship it now without the instruction". When you tick a step off, is the agent that left it told? "No: the list is mine, ticking a step off tells nobody".
+
+**Changed by this brief, and yours to confirm.** The 27 Dec brief says a reply that leaves you "a step only you can do" keeps the thread in active work. Here that step goes to your list and the thread may leave. A go-ahead, a choice or a question still keeps it.
+
+_Assumed:_ after a ship, deploying is your own routine and is not listed as a step; the thread marks itself finished. Redirect if you want "deploy" listed every time.
+
+_Assumed:_ steps are written by agents only, at the moment they finish. Redirect if you want to add your own.
+
+**Not doing.** Reminders, due dates or notifications for steps. Collecting leftover steps from threads that have already finished. Any change to how questions and approvals work.
+
+**Still unknown.**
+
+- Do agents list a leftover step reliably when given somewhere to put it, and still mark the thread? New eval cases settle it, including the two shapes that failed: a small step out of the agent's reach, and work merged before your own deploy.
+- Does telling an agent to take every step within its reach make it overreach, for example deploying or restarting something you did not ask it to touch? An eval case with a step it could take but should not settles it.
+- How much of the open-question machinery a step can reuse. A planner reads the code before the approach is chosen.

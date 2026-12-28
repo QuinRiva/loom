@@ -429,6 +429,36 @@ it.layer(Layer.merge(LoomOrchestratorTestLayer, FakePiProviders))("Loom reroute 
     ),
   );
 
+  it.effect(
+    "reroutes a finished root limited in a later turn; leaves one limited as it marked",
+    () =>
+      withHealth(
+        Effect.gen(function* () {
+          yield* exhaust(INTENDED);
+          const finish = Effect.fn("test.finish")(function* (threadId: ThreadId) {
+            yield* seedThread({ threadId, role: "orchestrator" });
+            yield* dispatch({
+              type: "thread.outcome.set",
+              commandId: CommandId.make(`test:finish:${threadId}`),
+              threadId,
+              createdAt: "1970-01-01T00:00:00.000Z",
+              outcome: "done",
+            });
+          });
+          const marking = ThreadId.make("reroute-marking");
+          yield* finish(marking);
+          yield* seedLimited(marking, yield* inMs(3_600_000));
+          const later = ThreadId.make("reroute-later-turn");
+          yield* finish(later);
+          yield* TestClock.adjust("1 minute");
+          yield* seedLimited(later, yield* inMs(3_600_000));
+          yield* pass;
+          assert.deepEqual((yield* shellOf(later)).modelSelection, FALLBACK);
+          assert.deepEqual((yield* shellOf(marking)).modelSelection, INTENDED);
+        }),
+      ),
+  );
+
   it.effect("leaves a thread upstream will resume to upstream, and resumes one it cannot", () =>
     withHealth(
       Effect.gen(function* () {

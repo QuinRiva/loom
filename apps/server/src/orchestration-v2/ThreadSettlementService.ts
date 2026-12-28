@@ -56,7 +56,7 @@ import * as PendingSettleScripts from "./PendingSettleScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
 import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom:
-import { loomSettleBlockers } from "./Orchestrator.loom.ts"; // loom:
+import { loomSettleBlockers, loomStandingWorkstream } from "./Orchestrator.loom.ts"; // loom:
 
 type SettlementPullRequest = Pick<ThreadPullRequestSnapshot, "state" | "closedAt" | "mergedAt">;
 
@@ -226,7 +226,10 @@ function pullRequestSettles(
 }
 
 export function isAutoSettlementCandidate(
-  thread: Omit<ProjectionStore.ProjectionSettlementCandidate, "latestResumingMessageAt">,
+  thread: Omit<
+    ProjectionStore.ProjectionSettlementCandidate,
+    "latestResumingMessageAt" | "presentedRunCompletedAt" // loom:
+  >,
   nowMs: number,
 ): boolean {
   if (thread.archivedAt !== null || thread.settledOverride === "settled") return false;
@@ -273,13 +276,20 @@ export function worktreeUsedByOtherThread(
   );
 }
 
+/** loom: the human has had the thread open since its last reply ended. */
+function openedSinceLastReply(thread: ProjectionStore.ProjectionSettlementCandidate): boolean {
+  const visitedAtMs = toMillis(thread.lastVisitedAt);
+  const repliedAtMs = toMillis(thread.presentedRunCompletedAt);
+  return visitedAtMs !== null && repliedAtMs !== null && visitedAtMs >= repliedAtMs;
+}
+
 export function resolveAutoSettlementAt(input: {
   readonly thread: ProjectionStore.ProjectionSettlementCandidate;
   readonly pullRequest: SettlementPullRequest | null | undefined; // loom: undefined = PR lookup pending
   readonly nowMs: number;
   readonly autoSettleAfterDays: number | null;
   readonly autoSettleOnMerge: boolean;
-  /** loom: a Loom root with an outcome settles at its outcome time (`loomSettleBlockers`). */
+  /** loom: a Loom root's standing outcome time (`loomSettleBlockers`); it settles then once opened. */
   readonly loomFinishedRootAt?: DateTime.Utc | null;
   readonly autoSettleKeepPullRequests?: boolean;
 }): DateTime.Utc | null {
@@ -297,17 +307,23 @@ export function resolveAutoSettlementAt(input: {
     pullRequest = latestOwnedPullRequest(thread, links) ?? pullRequest; // loom: input's undefined is null here
   }
   if (!isAutoSettlementCandidate(thread, input.nowMs)) return null;
-  // loom: a finished root settles at its outcome time once its PR is known not to be open
-  // (links answer up front; otherwise it waits for the branch lookup). Until then neither
-  // rule settles it, inactivity included, so a PR left for the human to merge keeps the root
-  // in active work until it merges or closes.
-  if (input.loomFinishedRootAt != null) {
-    return input.pullRequest !== undefined && !hasUnfinishedLink && pullRequest?.state !== "open"
-      ? input.loomFinishedRootAt
-      : null;
+  // loom: no rule settles a finished root, inactivity included, until its PR is known not to be
+  // open (links answer up front; otherwise the branch lookup does). Then it settles at its outcome
+  // time once opened; until opened only inactivity takes it, never the merge, which often lands
+  // just before a last reply nobody has read.
+  const finishedRootAt = input.loomFinishedRootAt ?? null;
+  if (finishedRootAt !== null) {
+    if (input.pullRequest === undefined || hasUnfinishedLink || pullRequest?.state === "open") {
+      return null;
+    }
+    if (openedSinceLastReply(thread)) return finishedRootAt;
   }
   const activityAtMs = threadActivityAtMs(thread);
-  if (pullRequest !== null && pullRequestSettles(thread, pullRequest, input.autoSettleOnMerge)) {
+  if (
+    finishedRootAt === null && // loom:
+    pullRequest !== null &&
+    pullRequestSettles(thread, pullRequest, input.autoSettleOnMerge)
+  ) {
     return DateTime.makeUnsafe(activityAtMs);
   }
   // Snooze defers inactivity settlement only; a finished pull request still settles the thread.
@@ -593,6 +609,10 @@ export const make = Effect.gen(function* () {
         discard: true,
       });
     }
+    // loom: a finished root settles on its outcome, held only by an open PR, whoever links that PR.
+    // Its lookups are grouped apart from the threads the other-thread guard covers.
+    const isFinishedRoot = (thread: (typeof lookupCandidates)[number]) =>
+      loomSettlement.get(thread.id)?.finishedRootAt != null;
     const lookupKey = (thread: (typeof lookupCandidates)[number]) => {
       const reference = thread.linkedPullRequest ?? thread.branchPullRequest;
       if (reference != null) {
@@ -603,12 +623,15 @@ export const make = Effect.gen(function* () {
           reference.number,
           lookupCwdByThreadId.get(thread.id),
           thread.branch,
+          isFinishedRoot(thread), // loom:
         ]);
       }
       if (thread.branch === null) return JSON.stringify(["none", thread.id]);
       const cwd = lookupCwdByThreadId.get(thread.id);
       return JSON.stringify(
-        cwd === undefined ? ["missing-project", thread.id] : ["branch", cwd, thread.branch],
+        cwd === undefined
+          ? ["missing-project", thread.id]
+          : ["branch", cwd, thread.branch, isFinishedRoot(thread)], // loom:
       );
     };
     const groups = Map.groupBy(lookupCandidates, lookupKey);
@@ -656,8 +679,10 @@ export const make = Effect.gen(function* () {
       group: ReadonlyArray<(typeof lookupCandidates)[number]>,
     ) {
       const thread = group[0]!;
+      const finishedRoot = isFinishedRoot(thread); // loom:
       const reference = thread.linkedPullRequest ?? thread.branchPullRequest;
       if (
+        !finishedRoot && // loom:
         thread.linkedPullRequest == null &&
         reference != null &&
         explicitlyLinked.has(threadPullRequestKeyOf(legacyThreadPullRequestKey(reference)))
@@ -747,12 +772,13 @@ export const make = Effect.gen(function* () {
       );
       noPullRequestRechecks.record(key, nowMs, remembered !== null);
       if (refresh || remembered === null || remembered.state === "open") {
-        return ownedByAnotherThread(remembered) ? undefined : remembered;
+        return !finishedRoot && ownedByAnotherThread(remembered) ? undefined : remembered; // loom:
       }
       // A deferred thread confirms first: a reused branch can have a new open PR.
       if (
         !hasDeferred &&
-        (ownedByAnotherThread(remembered) || !(yield* wouldSettle(group, remembered)))
+        ((!finishedRoot && ownedByAnotherThread(remembered)) || // loom:
+          !(yield* wouldSettle(group, remembered)))
       ) {
         return undefined;
       }
@@ -760,7 +786,7 @@ export const make = Effect.gen(function* () {
         { cwd, branch: thread.branch },
         { freshGitState: true },
       );
-      return ownedByAnotherThread(fresh) ? undefined : fresh;
+      return !finishedRoot && ownedByAnotherThread(fresh) ? undefined : fresh; // loom:
     });
 
     // A merge, a shell close and a thread's own events read at once; only scheduled sweeps wait.
@@ -795,7 +821,7 @@ export const make = Effect.gen(function* () {
           const pullRequest = yield* pullRequestFor(group).pipe(
             Effect.catchIf(
               (error) => error._tag === "GitCommandError" && error.reason === "not_a_repository",
-              () => Effect.void,
+              () => Effect.succeed(null), // loom: an answer, or a finished root waits for ever
             ),
           );
           if (pullRequest === undefined) return yield* settleDeferred(group);
@@ -1116,6 +1142,19 @@ export const make = Effect.gen(function* () {
     ),
   );
 
+  // loom: opening a finished root settles it now, not at the next sweep. Visits are frequent, so
+  // any other thread costs one row read and no sweep.
+  const sweepVisitedRoot = Effect.fn("ThreadSettlementServiceV2.sweepVisitedRoot")(
+    function* (threadId: ThreadId) {
+      const row = yield* loomStandingWorkstream(loomStore, threadId);
+      if (row?.parentThreadId === null && row.outcome !== null) yield* enqueueThread(threadId);
+    },
+    (effect, threadId) =>
+      Effect.catch(effect, (cause) =>
+        Effect.logWarning("settling an opened thread failed", { threadId, cause }),
+      ),
+  );
+
   const isForegroundItem = makeForegroundWorkTracker();
   const processEvent = (event: OrchestrationV2DomainEvent) => {
     const foreground = isForegroundItem(event);
@@ -1130,6 +1169,8 @@ export const make = Effect.gen(function* () {
         return retryHeldSettleScripts.pipe(Effect.andThen(enqueueFullSweep()));
       case "thread.metadata-updated":
         return retryHeldSettleScripts;
+      case "thread.visit-recorded": // loom:
+        return sweepVisitedRoot(event.threadId);
       case "thread.pull-request-link-updated":
       case "thread.pull-request-synced":
       case "thread.issue-synced":

@@ -27,6 +27,9 @@ interface Block {
   readonly text?: string;
   readonly name?: string;
   readonly input?: Record<string, unknown>;
+  readonly id?: string;
+  readonly tool_use_id?: string;
+  readonly is_error?: boolean;
 }
 
 const regrade = (dir: string) =>
@@ -44,10 +47,19 @@ const regrade = (dir: string) =>
       const messages = JSON.parse(
         NodeFS.readFileSync(NodePath.join(dir, "samples", row.file!), "utf8"),
       ) as ReadonlyArray<{ readonly role: string; readonly content: ReadonlyArray<Block> }>;
+      const refused = new Set(
+        messages
+          .flatMap((message) => message.content)
+          .flatMap((block) => (block.is_error === true ? [block.tool_use_id] : [])),
+      );
       const callsOf = (content: ReadonlyArray<Block>): ReadonlyArray<Call> =>
         content
           .filter((block) => block.type === "tool_use")
-          .map((block) => ({ name: block.name ?? "", input: block.input ?? {} }));
+          .map((block) => ({
+            name: block.name ?? "",
+            input: block.input ?? {},
+            ...(refused.has(block.id) ? { refused: true as const } : {}),
+          }));
       const assistant = messages.filter((message) => message.role === "assistant");
       const calls = callsOf(assistant.at(-1)?.content ?? []);
       const graded = grade(entry.check, {

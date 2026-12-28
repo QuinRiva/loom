@@ -15,6 +15,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
 
 import { LoomStoreV2 } from "../loom/projection/LoomStore.ts";
 import {
@@ -498,5 +499,53 @@ it.layer(LoomOrchestratorTestLayer)("Loom attention holds", (it) => {
         yield* stop(idle);
         assert.deepEqual(yield* attentionOf(idle), []);
       }),
+  );
+
+  it.effect("a finished root takes no flag until a later turn makes it live again", () =>
+    Effect.gen(function* () {
+      const finishedRoot = Effect.fn("test.finishedRoot")(function* (name: string) {
+        const threadId = ThreadId.make(`attention-${name}`);
+        yield* seedThread({ threadId, role: "orchestrator" });
+        yield* dispatch({
+          type: "thread.outcome.set",
+          commandId: CommandId.make(`finish:${threadId}`),
+          threadId,
+          createdAt,
+          outcome: "done",
+        });
+        return threadId;
+      });
+      const stop = (threadId: ThreadId) =>
+        dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make(`stop:${threadId}`),
+          threadId,
+          runId: seededRunIds(threadId).runId,
+          holdQueue: true,
+        });
+
+      const asking = yield* finishedRoot("asks-later");
+      assert.include(String((yield* Effect.flip(raise(asking))).cause), "is done");
+      const marking = yield* finishedRoot("stopped-in-its-turn");
+      yield* seedRunningRun({ threadId: marking, live: true });
+      yield* stop(marking);
+      assert.deepEqual(yield* attentionOf(marking), []);
+
+      const stopped = yield* finishedRoot("stopped-later");
+      yield* TestClock.adjust("1 minute");
+      yield* message(asking, { creationSource: "mcp" });
+      yield* dispatch({
+        type: "thread.attention.raise",
+        commandId: CommandId.make("raise-after-a-later-turn"),
+        threadId: asking,
+        createdAt,
+        reason: "needs_guidance",
+      });
+      assert.deepEqual(yield* attentionOf(asking), ["needs_guidance"]);
+      yield* seedRunningRun({ threadId: stopped, live: true });
+      yield* stop(stopped);
+      assert.deepEqual(yield* attentionOf(stopped), ["needs_guidance"]);
+      assert.equal((yield* (yield* LoomStoreV2).getWorkstream(stopped))!.outcome, "done");
+    }),
   );
 });

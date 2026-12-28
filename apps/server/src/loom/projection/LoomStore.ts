@@ -315,10 +315,13 @@ export interface LoomStoreV2Shape {
     parentThreadId: ThreadId,
     options?: LoomTreeQueryOptions,
   ) => Op<ReadonlyArray<LoomThreadWorkstream>>;
-  /** Every row neither archived nor deleted, or only those in `roles` / still unfinished. */
+  /**
+   * Every row neither archived nor deleted, or only those in `roles` / that may owe a liveness check:
+   * unfinished, or a finished root with a run that failed since (`loomStandingRow` decides that one).
+   */
   readonly listActiveWorkstreams: (options?: {
     readonly roles?: ReadonlyArray<string>;
-    readonly unfinishedOnly?: boolean;
+    readonly livenessOnly?: boolean;
   }) => Op<ReadonlyArray<LoomThreadWorkstream>>;
   /**
    * A pass's input: each unarchived child that can still wake someone (unfinished, flagged, in
@@ -329,6 +332,10 @@ export interface LoomStoreV2Shape {
     readonly newsSince: IsoDateTime;
     readonly threadIds: ReadonlyArray<ThreadId>;
   }) => Op<ReadonlyArray<LoomThreadWorkstream>>;
+  /** Whether a human message was sent, or the run it started began, after the thread's outcome. */
+  readonly humanSpokeSinceOutcome: (threadId: ThreadId) => Op<boolean>;
+  /** The same for a message from anyone (human, agent, schedule, control plane), idle compactions apart. */
+  readonly laterTurnSinceOutcome: (threadId: ThreadId) => Op<boolean>;
   /** Threads with a `running` V2 run. */
   readonly listThreadsWithRunningRun: () => Op<ReadonlyArray<ThreadId>>;
   /** Loom threads with a held queued V2 run. */
@@ -715,6 +722,19 @@ const make = Effect.gen(function* () {
       Effect.map((rows) => new Map(rows.map((row) => [row.threadId, row]))),
     );
 
+  // A message queued before the outcome is newer than it: its run starts, and is read, after.
+  const messageSinceOutcome = (threadId: ThreadId, counts: Statement.Fragment) =>
+    sql`
+      SELECT 1 FROM loom_thread_workstream w
+      JOIN orchestration_v2_projection_messages m ON m.thread_id = w.thread_id
+      LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id
+      WHERE w.thread_id = ${threadId} AND w.outcome IS NOT NULL AND m.role = 'user'
+        AND ${counts}
+        AND (m.created_at > w.outcome_at
+          OR json_extract(r.payload_json, '$.startedAt') > w.outcome_at)
+      LIMIT 1
+    `.pipe(Effect.map((rows) => rows.length > 0));
+
   const service: LoomStoreV2Shape = {
     getWorkstream: (threadId) => readWorkstream(sql, threadId).pipe(run("getWorkstream")),
     listWorkstreamTree: (rootThreadId, options) =>
@@ -733,7 +753,12 @@ const make = Effect.gen(function* () {
         sql.and([
           visibility(),
           options.roles === undefined ? "1 = 1" : sql`w.role IN ${sql.in(options.roles)}`,
-          options.unfinishedOnly ? "w.outcome IS NULL" : "1 = 1",
+          options.livenessOnly
+            ? sql`(w.outcome IS NULL OR (w.parent_thread_id IS NULL AND EXISTS (
+                SELECT 1 FROM orchestration_v2_projection_runs r
+                WHERE r.thread_id = w.thread_id AND r.status = 'failed'
+                  AND r.completed_at > w.outcome_at)))`
+            : "1 = 1",
         ]),
       ).pipe(run("listActiveWorkstreams")),
     // An unindexed scan of provider threads (~5k rows, ~15ms live), run once per Query.
@@ -818,6 +843,16 @@ const make = Effect.gen(function* () {
           )
         ORDER BY w.created_at ASC, w.thread_id ASC
       `.pipe(Effect.flatMap(decodeWorkstreamRows), run("listPassInput")),
+    humanSpokeSinceOutcome: (threadId) =>
+      messageSinceOutcome(
+        threadId,
+        sql`json_extract(m.payload_json, '$.loom.humanAuthored') = 1`,
+      ).pipe(run("humanSpokeSinceOutcome")),
+    laterTurnSinceOutcome: (threadId) =>
+      messageSinceOutcome(
+        threadId,
+        sql`json_extract(m.payload_json, '$.idleCompaction') IS NULL`,
+      ).pipe(run("laterTurnSinceOutcome")),
     listThreadsWithRunningRun: () =>
       sql<{ readonly threadId: ThreadId }>`
         SELECT DISTINCT thread_id AS "threadId" FROM orchestration_v2_projection_runs

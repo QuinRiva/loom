@@ -18,13 +18,20 @@ import {
   SUBMIT_REFUSED_WHILE_HELD,
   SUBMIT_REFUSED_WHILE_RAISED,
 } from "../../../../loom/prompt/prose.ts";
+import * as PendingSteering from "../../../../loom/steering/pendingSteering.ts";
 import {
+  completeSeededRun,
   loomEvent,
+  seedRunningRun,
   seedThread,
   writeEvents,
 } from "../../../../loom/testkit/loomOrchestratorLayer.ts";
 import * as Orchestrator from "../../../../orchestration-v2/Orchestrator.ts";
-import { REPORT_REPEAT_REFUSAL } from "../render.ts";
+import {
+  REPORT_REPEAT_REFUSAL,
+  ROOT_REPORT_REPEAT_REFUSAL,
+  SUBMIT_REFUSED_WHILE_UNREAD,
+} from "../render.ts";
 import { callAs, HandlerTestLayer, spawnedId } from "./handlers.testkit.ts";
 
 const spawn = (parent: ThreadId, title: string, extra: Record<string, unknown> = {}) =>
@@ -433,6 +440,86 @@ it.layer(HandlerTestLayer)("workstream submit and set_outcome", (it) => {
         const refused = yield* callAs(cancelled, "workstream_submit", { markdown: report("late") });
         assert.isTrue(refused.isError);
         assert.include(refused.text, "your parent abandoned this work");
+      }),
+  );
+
+  it.effect("a finished root the human wrote to declares again: a new outcome, one report", () =>
+    Effect.gen(function* () {
+      const store = yield* LoomStoreV2;
+      const root = ThreadId.make("redeclare-root");
+      yield* seedThread({ threadId: root, role: "orchestrator" });
+      const original = report("Shipped the import.");
+      yield* callAs(root, "workstream_submit", { markdown: original });
+      const first = (yield* store.getWorkstream(root))!;
+      const closed = yield* callAs(root, "workstream_submit", { markdown: report("more") });
+      assert.include(closed.text, "already marked finished in this turn");
+
+      yield* TestClock.adjust("1 minute");
+      yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make("redeclare-human"),
+        threadId: root,
+        messageId: MessageId.make("message:redeclare-human"),
+        text: "Also cover the retry path.",
+        attachments: [],
+        createdBy: "user",
+        creationSource: "web",
+        dispatchMode: { type: "queue_after_active" },
+      });
+      yield* TestClock.adjust("1 minute");
+      const resent = yield* callAs(root, "workstream_submit", { markdown: original });
+      assert.isTrue(resent.isError);
+      assert.equal(resent.text, ROOT_REPORT_REPEAT_REFUSAL);
+      const again = yield* callAs(root, "workstream_submit", { markdown: report("Retries too.") });
+      assert.isFalse(again.isError, again.text);
+      assert.include(again.text, "Marked finished and report recorded");
+      const second = (yield* store.getWorkstream(root))!;
+      assert.equal(second.outcome, "done");
+      assert.isAbove(Date.parse(second.outcomeAt!), Date.parse(first.outcomeAt!));
+      assert.equal(second.reportPath, first.reportPath);
+      const file = yield* (yield* FileSystem.FileSystem).readFileString(second.reportPath!);
+      assert.isTrue(file.startsWith(original));
+      assert.include(file, "Retries too.");
+    }),
+  );
+
+  it.effect(
+    "a root's completing submit is refused, unwritten, while its run holds an unread message",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* LoomStoreV2;
+        const root = ThreadId.make("unread-root");
+        yield* seedThread({ threadId: root, role: "orchestrator" });
+        const cut = yield* seedRunningRun({ threadId: root });
+        yield* PendingSteering.write(root, cut.runId, ["And the docs?"], null);
+
+        const refused = yield* callAs(root, "workstream_submit", { markdown: report("Shipped.") });
+        assert.isTrue(refused.isError);
+        assert.equal(refused.text, SUBMIT_REFUSED_WHILE_UNREAD);
+        const row = (yield* store.getWorkstream(root))!;
+        assert.isNull(row.outcome);
+        assert.isNull(row.reportPath);
+        // Only a completion claims to have read everything.
+        const asking = yield* callAs(root, "workstream_submit", {
+          markdown: report("Which region?"),
+          outcome: "needs_human",
+        });
+        assert.isFalse(asking.isError, asking.text);
+
+        // The run ends with the message still stashed: a later run's submit is not held by it.
+        yield* TestClock.adjust("1 minute");
+        yield* completeSeededRun({ threadId: root });
+        yield* writeEvents([yield* loomEvent("thread.attention-cleared", root, {})]);
+        yield* seedRunningRun({ threadId: root, ordinal: 2 });
+        const later = yield* callAs(root, "workstream_submit", { markdown: report("Shipped.") });
+        assert.isFalse(later.isError, later.text);
+        assert.equal((yield* store.getWorkstream(root))!.outcome, "done");
+
+        const child = yield* spawn(root, "Child");
+        const childRun = yield* seedRunningRun({ threadId: child });
+        yield* PendingSteering.write(child, childRun.runId, ["One more."], null);
+        const handedBack = yield* callAs(child, "workstream_submit", { markdown: report("Done.") });
+        assert.isFalse(handedBack.isError, handedBack.text);
       }),
   );
 

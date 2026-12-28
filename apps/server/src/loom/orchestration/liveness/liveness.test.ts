@@ -756,6 +756,47 @@ it.effect(
     ),
 );
 
+it.effect(
+  "a finished root is resumed after a provider error only when a later turn failed; a finished child never",
+  () =>
+    withSweep(
+      Effect.gen(function* () {
+        const { root: reopened, child } = yield* seedRunningChild("reopened", false);
+        const marked = ThreadId.make("marked-root");
+        yield* seedThread({ threadId: marked, role: "orchestrator" });
+        yield* seedRunningRun({ threadId: marked });
+        const finish = (threadId: ThreadId) =>
+          Effect.flatMap(DateTime.now, (now) =>
+            dispatch({
+              type: "thread.outcome.set",
+              commandId: CommandId.make(`finish:${threadId}`),
+              threadId,
+              createdAt: DateTime.formatIso(now),
+              outcome: "done",
+            }),
+          );
+        for (const threadId of [reopened, marked, child]) yield* finish(threadId);
+        yield* minutes(1);
+        yield* seedRunningRun({ threadId: reopened });
+        yield* seedRunningRun({ threadId: child, ordinal: 2 });
+        // The marked root fails in the turn it was marked in, so its mark stands.
+        for (const threadId of [reopened, marked, child])
+          yield* failRun(threadId, "transport_error", EOF_ERROR);
+        for (let i = 0; i < 4; i++) yield* sweep;
+        assert.lengthOf(yield* errorResumes(reopened), 1);
+        for (const threadId of [marked, child]) {
+          assert.lengthOf(yield* errorResumes(threadId), 0);
+          assert.deepEqual(yield* attention(threadId), []);
+        }
+
+        yield* failRun(reopened, "provider_error", EOF_ERROR);
+        for (let i = 0; i < 3; i++) yield* sweep;
+        assert.deepEqual(yield* attention(reopened), ["error"]);
+        assert.lengthOf(yield* errorResumes(reopened), 1);
+      }),
+    ),
+);
+
 it.effect("a failed root the human has written to since is not resumed", () =>
   withSweep(
     Effect.gen(function* () {

@@ -7,8 +7,12 @@
 import { hasBlockingPendingRequest } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
-import { loomContinuationVetoed } from "../../../orchestration-v2/Orchestrator.loom.ts";
+import {
+  loomContinuationVetoed,
+  loomStandingWorkstream,
+} from "../../../orchestration-v2/Orchestrator.loom.ts";
 import { OrchestratorV2 } from "../../../orchestration-v2/Orchestrator.ts";
+import { LoomStoreV2 } from "../../projection/LoomStore.ts";
 import * as PendingSteering from "../../steering/pendingSteering.ts";
 import {
   controlMessage,
@@ -22,6 +26,7 @@ export const steerRedelivery: PassStep = {
   name: "steerRedelivery",
   run: Effect.fn("loom.dispatcher.steerRedelivery")(function* (ctx: PassContext) {
     const orchestrator = yield* OrchestratorV2;
+    const loomStore = yield* LoomStoreV2;
     for (const [threadId, left] of ctx.leftStashes) {
       yield* perThread(
         "steerRedelivery",
@@ -45,7 +50,7 @@ export const steerRedelivery: PassStep = {
           if (
             carrier === undefined ||
             loomContinuationVetoed(
-              ctx.nodesById.get(threadId) ?? null,
+              yield* loomStandingWorkstream(loomStore, threadId),
               hasBlockingPendingRequest(runtimeRequests),
             )
           )

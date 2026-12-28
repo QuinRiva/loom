@@ -51,7 +51,8 @@ rework round 1; the other stays done and untouched); a quiescent researcher (syn
 `awaiting_orchestrator`) with a blocked dependent; an unbriefed child; a
 cancelled lead with its own cancelled grandchild; a planner that handed its
 brief back held `awaiting_acceptance` (its notice on the root is sent by the
-real attention rail); a root holding a stored `needs_guidance`; and a staged
+real attention rail); a root holding a stored `needs_guidance`; a finished root
+whose last reply is unopened (opening it settles it); and a staged
 (`held`) root with a kickoff brief. The done
 coder consults the root and the out-of-graph `needs_guidance` root (the card's
 consult badge) and the researcher consults the coder (a consult edge), each a

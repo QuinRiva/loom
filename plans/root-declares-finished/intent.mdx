@@ -1,0 +1,61 @@
+---
+reader:
+  who: Carl, who asked why finished threads stay in the sidebar's active list and approves the intent before the behaviour changes
+  knows: the sidebar, Settle, and his own complaint in issue 737; not the investigation's findings or how settling works inside the server
+  after_first_screen: he can say whether "the agent marks its own thread finished, the server never guesses" is the behaviour he wants, and answer the two questions or say go
+kicker: "Intent brief · approved 27 Dec 2026 · issues #737 and #728"
+status: superseded
+superseded_by: plans/actions-left-for-you/intent.mdx
+plan: plans/root-declares-finished/plan.mdx
+---
+
+# A thread whose work is finished leaves the active list without you settling it
+
+**Goal.** "why wasn't this thread settled? It's clearly done, or am I misinterpretting the state?" You were not misreading it. A thread that has finished its work, with nothing left for you, should move to Settled by itself, and a thread that still needs you should never do so.
+
+**What the investigation found.** On sloth today 43 top-level threads sit in active work: **13 are finished**, 14 wait on you, 12 are busy, 3 are snoozed. You settle about half of all threads by hand: 66 of 134.
+
+The cause is not a broken rule. A thread leaves early only if its agent marks it finished or its own pull request merges. Nothing tells an agent to mark it, and only 26 of 176 top-level threads ever did. The rest wait out the 7 quiet days: "Gate sensor read closed while open" shipped on 21 Dec and is still in your list.
+
+**You'll know it works when.**
+
+- An orchestrator finishes its goal: sub-threads done, pull requests merged, its last reply asks nothing of you. The thread moves to Settled once you have opened it after that reply, not a week later.
+- A thread whose last reply asks you for anything stays in active work, however finished the work looks. That covers a "ship it", a step only you can do, and a choice between options.
+- You write in a settled thread. It comes back and stays until the agent finishes again.
+- A finished thread whose last reply you have not opened stays in active work with its unread dot. Opening it moves it to Settled.
+- **Must not:** settle a thread whose pull request is still open (your 4 Nov decision); settle anything on the server's own guess; keep any thread longer than today. The 7 quiet days remain the backstop.
+
+**Approaches in play.**
+
+- **The agent marks its own thread finished.** The orchestrator's instructions say when to (the goal has landed and nothing is left for you) and when not to. The server keeps its vetoes: open pull request, unfinished sub-thread, blocking question. _My pick._ Your words to another thread's agent on 27 Dec: "If we're done you should settle". It did, with the tool that already exists.
+- Dropped: the server infers "finished" from sub-threads done and the last turn ended. Tried against today's list, the tightest version settles 7 threads: 3 finished, 3 waiting on you ("Arctic Fuse 2 vs 3 upgrade", "Machine Security Audit Approach"). Agents ask for "ship it" in prose, which the server cannot see. A wrongly settled thread that is waiting on you never comes back by itself.
+- Dropped: a shorter quiet period. It is your existing setting (Settings → Threads). At 3 days you came back to 9 of 62 threads; at 5 days to 2 of 46; at 7 to none.
+
+**Decided.** "If the work gets settled and removed from the 'active work' in the sidebar, I'm going to forget about it" (4 Nov): an open pull request holds a finished thread. "A thread settles as normal with its question left open" (26 Oct).
+
+Your answers of 27 Dec, as you chose them. When an agent marks its thread finished, the thread leaves your active list "Once I have opened the thread after its last reply". Should a thread that only answered a question mark itself finished too? "No: only threads that finished a piece of work mark themselves; answered questions wait out the quiet days".
+
+_Assumed:_ the quiet period stays at 7 days; redirect if the figures above make 5 attractive.
+
+_Assumed:_ the thread moves to Settled the moment you open it, and stays listed there while you have it open. A delayed move would shift your list at a moment you did not cause. Redirect if you would rather it wait until you leave the thread.
+
+_Assumed:_ a thread that is on your screen, in a focused window, when its last reply finishes counts as opened. The server already records this: "Slow Jellyseerr-to-Kodi delivery" showed no visit because you had moved to another thread 16 seconds before its reply ended. Redirect if a thread should wait for a fresh click.
+
+_Assumed:_ a thread its agent marked finished waits for you to open it even when its pull request has already merged. A thread that never marked itself still leaves on the merge, as today. Redirect if a merge should release both.
+
+_Assumed:_ a mark covers only the reply it was made with. Any later message brings the thread back unmarked, whether yours, another agent's or a scheduled run's. It leaves again when its agent marks it again, or after the quiet days. Otherwise a thread woken to ask you something would settle on its old mark. Redirect if scheduled threads then linger.
+
+_Assumed:_ agents may get this wrong in the cautious direction only. Of 22 threads that marked themselves finished, 3 still needed you. "Agent job scopes off the Not working list" settled on 21 Dec awaiting your "ship it", and its commit is still not on main. So the instruction's "when not to" is tested as hard as its "when to".
+
+**Not doing.** Any new sidebar group or badge. Mobile-specific work: settling is decided on the server, so every client follows. Re-settling the 13 threads in your list today.
+
+**Being fixed now, no decision needed.** Three defects contradict what you already decided. They are with a coder and a reviewer.
+
+- An unanswered non-blocking question blocks automatic settling: 21,206 refused settles since 17 Dec.
+- A finished thread whose pull request is linked by a different thread never settles, even after the merge (#728).
+- A finished thread you write to comes back only until the reply ends, then settles again within a second. That happened 5 of the 6 times you did it.
+
+**Still unknown.**
+
+- Do agents follow the instruction in both directions? Evaluation cases settle it before the text ships: a root that has landed its goal marks itself finished; a root waiting on "ship it" does not.
+- The cockpit machine was not measured; issue 728 reports finished threads piling up there. The same count run there after the next deploy settles how much it gains.

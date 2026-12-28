@@ -1,8 +1,8 @@
 /**
  * `workstream_submit`: writes the report, dispatches `thread.work.submit` and echoes the route the arm
- * committed, so "yielded" and rework read as NOT done. Every refusal the arm would make (terminal
- * thread, reserved outcome, a completion erasing a hold) and a missing response block are refused
- * before writing, so a refused submit never replaces the record; each gate round has its own file.
+ * committed, so "yielded" and rework read as NOT done. Every refusal, the arm's own (terminal thread,
+ * reserved outcome, a completion erasing a hold) included, comes before writing, so a refused submit
+ * never replaces the record; each gate round has its own file.
  */
 import {
   gateLoopTargetsOf,
@@ -10,13 +10,13 @@ import {
   routeWorkSubmit,
   workSubmitRefusal,
 } from "@t3tools/shared/workstreamGraph";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import { renderOpenBranch } from "../../../../loom/goals/goalTaskRender.ts";
 import { resolveThreadAnchor } from "../../../../loom/goals/goalTaskTree.ts";
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";
+import * as PendingSteering from "../../../../loom/steering/pendingSteering.ts";
 import { humanSpokeInTurn } from "../../../../loom/orchestration/turns.ts";
 import {
   NO_RESPONSE_BLOCK,
@@ -33,6 +33,7 @@ import {
 } from "../../../../loom/workstream/report.ts";
 import { resolveThreadRef } from "../../../../loom/workstream/threadResolve.ts";
 import * as Orchestrator from "../../../../orchestration-v2/Orchestrator.ts";
+import { isBlockingRun, loomStandingRow } from "../../../../orchestration-v2/Orchestrator.loom.ts";
 import type { WorkstreamCaller } from "../authorisation.ts";
 import type { LoomToolInput } from "../defs.ts";
 import { requestKey, stableCommandId } from "../idempotency.ts";
@@ -41,6 +42,8 @@ import {
   renderSubmitOutcome,
   REPORT_ADDITION_ECHO,
   REPORT_REPEAT_REFUSAL,
+  ROOT_REPORT_REPEAT_REFUSAL,
+  SUBMIT_REFUSED_WHILE_UNREAD,
 } from "../render.ts";
 import { asToolError, committed, dispatch, fail, nowIso } from "./shared.ts";
 
@@ -59,46 +62,39 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
     return yield* fail("counts must be { mustFix, niceToHave } with non-negative integers.");
 
   const store = yield* LoomStore.LoomStoreV2;
-  const row = yield* asToolError(store.getWorkstream(caller.threadId));
-  if (row === null)
+  const stored = yield* asToolError(store.getWorkstream(caller.threadId));
+  if (stored === null)
     return yield* fail(
       `Thread ${caller.threadId} is not a workstream thread; there is nothing to submit to.`,
     );
+  // A finished root with a later turn hands back as an unfinished one does.
+  const row = yield* asToolError(loomStandingRow(store, stored));
   // The arm's own routing, mirrored to refuse before a report is written and to name a round's file.
   const tree = yield* asToolError(store.listWorkstreamTree(row.rootThreadId));
   const asNode = (node: typeof row) => ({ ...node, id: node.threadId });
   const siblings = gateLoopTargetsOf(row);
   const rework = input.rework?.map((ref) => resolveThreadRef(ref, new Set(siblings)));
   const routing = routeWorkSubmit(asNode(row), tree.map(asNode), outcome ?? "done", rework);
-  // A finished thread a human has written to since it finished adds to its report: no event, so
+  const addToReport = Effect.fnUntraced(function* (reportPath: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const report = yield* asToolError(fs.readFileString(reportPath));
+    if (repeatsReport(report, input.markdown))
+      return yield* fail(
+        row.parentThreadId === null ? ROOT_REPORT_REPEAT_REFUSAL : REPORT_REPEAT_REFUSAL,
+      );
+    const section = `\n\n${REPORT_ADDITION_HEADING}${formatWakeTimestamp(yield* nowIso)}\n\n${input.markdown}`;
+    yield* asToolError(appendWorkstreamReport(caller.threadId, reportPath, section));
+    return reportPath;
+  });
+  // A finished child a human has written to since it finished adds to its report: no event, so
   // nothing behind it moves and its parent is not told (a gate rework round still routes).
   if (
     row.outcome === "done" &&
     row.reportPath !== null &&
-    row.outcomeAt !== null &&
-    !(row.pendingRework && routing.decision === "loop")
-  ) {
-    const finishedAt = Date.parse(row.outcomeAt);
-    const { messages } = yield* asToolError(
-      Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
-        orchestrator.getThreadRecords(caller.threadId, ["messages"], { messageRoles: ["user"] }),
-      ),
-    );
-    if (
-      messages.some(
-        (message) =>
-          message.loom?.humanAuthored === true &&
-          DateTime.toEpochMillis(message.createdAt) > finishedAt,
-      )
-    ) {
-      const fs = yield* FileSystem.FileSystem;
-      const report = yield* asToolError(fs.readFileString(row.reportPath));
-      if (repeatsReport(report, input.markdown)) return yield* fail(REPORT_REPEAT_REFUSAL);
-      const section = `\n\n${REPORT_ADDITION_HEADING}${formatWakeTimestamp(yield* nowIso)}\n\n${input.markdown}`;
-      yield* asToolError(appendWorkstreamReport(caller.threadId, row.reportPath, section));
-      return `${REPORT_ADDITION_ECHO}\nReport: ${row.reportPath}`;
-    }
-  }
+    !(row.pendingRework && routing.decision === "loop") &&
+    (yield* asToolError(store.humanSpokeSinceOutcome(caller.threadId)))
+  )
+    return `${REPORT_ADDITION_ECHO}\nReport: ${yield* addToReport(row.reportPath)}`;
   const refusal = workSubmitRefusal(
     asNode(row),
     outcome ?? "done",
@@ -130,20 +126,38 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
     return yield* fail(
       erased === "awaiting_acceptance" ? SUBMIT_REFUSED_WHILE_HELD : SUBMIT_REFUSED_WHILE_RAISED,
     );
+  // A root's completion speaks for everything sent to it. Only the run in progress counts: a stash
+  // an earlier cut turn left behind is not about to be read.
+  if (completes && row.parentThreadId === null) {
+    const unread = yield* PendingSteering.read(caller.threadId);
+    if (unread !== null) {
+      const { runs } = yield* Orchestrator.OrchestratorV2.pipe(
+        Effect.flatMap((orchestrator) => orchestrator.getThreadRecords(caller.threadId, ["runs"])),
+        asToolError,
+      );
+      if (runs.some((run) => run.id === unread.runId && isBlockingRun(run)))
+        return yield* fail(SUBMIT_REFUSED_WHILE_UNREAD);
+    }
+  }
+  // A root handing back again keeps its earlier report above the new section.
+  const recordReport =
+    stored.outcome !== null && row.outcome === null && row.reportPath !== null
+      ? addToReport(row.reportPath)
+      : asToolError(
+          writeWorkstreamReport(
+            caller.threadId,
+            input.markdown,
+            routing.decision === "loop" ? routing.round : undefined,
+          ),
+        );
   // A held hand-back repeated in a round the human is correcting: the record is refreshed, and the
   // parent, already pointed at this thread, is told nothing.
   if (held && outcome === "awaiting_acceptance" && humanInTurn) {
-    yield* asToolError(writeWorkstreamReport(caller.threadId, input.markdown));
+    yield* recordReport;
     return HELD_AGAIN_ECHO;
   }
 
-  const reportPath = yield* asToolError(
-    writeWorkstreamReport(
-      caller.threadId,
-      input.markdown,
-      routing.decision === "loop" ? routing.round : undefined,
-    ),
-  );
+  const reportPath = yield* recordReport;
   const result = yield* dispatch({
     type: "thread.work.submit",
     commandId: stableCommandId(caller, yield* requestKey(undefined), "workstream-submit"),
@@ -161,6 +175,7 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
   const echo = renderSubmitOutcome({
     decision,
     outcome: outcome ?? "done",
+    root: row.parentThreadId === null,
     round: recorded?.payload.round ?? routing.round,
     siblings,
     reopened: routes.flatMap((route) => (route.payload.kind === "loop" ? [route.payload.to] : [])),

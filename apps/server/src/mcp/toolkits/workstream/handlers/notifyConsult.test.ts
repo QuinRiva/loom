@@ -9,6 +9,7 @@ import { CommandId, GoalId, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as GitWorkflowService from "../../../../git/GitWorkflowService.ts";
 import { LoomStoreV2 } from "../../../../loom/projection/LoomStore.ts";
@@ -17,6 +18,7 @@ import {
   seedProviderThread,
   seedRunningRun,
   seedThread,
+  spawnChild,
 } from "../../../../loom/testkit/loomOrchestratorLayer.ts";
 import { type ConsultForkInput, LoomThreadConsult } from "../../../../loom/workstream/consult.ts";
 import { HandoffDuplicateJudge } from "../../../../loom/handoff/handoffDuplicates.ts";
@@ -155,6 +157,36 @@ it.layer(TestLayer)("mcp__t3-code__notify_thread and mcp__t3-code__consult_threa
         assert.include(refused.text, "is finished or archived; it cannot be notified");
         assert.lengthOf(yield* messagesOf(target), 0);
       }
+    }),
+  );
+
+  it.effect("notify: a later turn reopens a done root to messages, but not a done child", () =>
+    Effect.gen(function* () {
+      const sender = yield* rootWithRow("reopened-sender");
+      const root = yield* rootWithRow("reopened-target");
+      const child = ThreadId.make("reopened-target-child");
+      yield* spawnChild({ parentThreadId: root, threadId: child });
+      yield* seedRunningRun({ threadId: child });
+      for (const threadId of [root, child])
+        yield* dispatch({
+          type: "thread.outcome.set",
+          commandId: CommandId.make(`command:done:${threadId}`),
+          threadId,
+          createdAt: DateTime.formatIso(yield* DateTime.now),
+          outcome: "done",
+        });
+      yield* TestClock.adjust("1 minute");
+      yield* seedRunningRun({ threadId: root });
+      yield* seedRunningRun({ threadId: child, ordinal: 2 });
+
+      const sent = yield* callAs(sender, "notify_thread", { threadId: root, message: "hi" });
+      assert.isFalse(sent.isError, sent.text);
+      const notified = (threadId: ThreadId) =>
+        Effect.map(messagesOf(threadId), (all) => all.filter((m) => m.loom?.origin === "notify"));
+      assert.lengthOf(yield* notified(root), 1);
+      const refused = yield* callAs(sender, "notify_thread", { threadId: child, message: "hi" });
+      assert.isTrue(refused.isError);
+      assert.lengthOf(yield* notified(child), 0);
     }),
   );
 

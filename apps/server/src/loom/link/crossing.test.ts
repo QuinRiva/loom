@@ -62,6 +62,7 @@ import {
   awaitStoredEvent,
   dispatch,
   seedProviderThread,
+  seedRunningRun,
   seedThread,
   testModelSelection,
 } from "../testkit/loomOrchestratorLayer.ts";
@@ -511,6 +512,41 @@ const onAGoal = Effect.gen(function* () {
     goalId,
   });
 });
+
+it.effect("a finished root on sloth takes a message only once a later turn ran", () =>
+  Effect.gen(function* () {
+    const scope = yield* Scope.make();
+    const peer = yield* serveSloth(scope);
+    const here = yield* cockpitLinkedTo(peer);
+    const target = ThreadId.make("sloth-finished");
+    yield* Effect.gen(function* () {
+      yield* seedThread({ threadId: target, role: "orchestrator" });
+      yield* dispatch({
+        type: "thread.outcome.set",
+        commandId: CommandId.make("command:sloth-finished"),
+        threadId: target,
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+        outcome: "done",
+      });
+    }).pipe(Effect.provideContext(peer.loom));
+    const notify = here.notify({ threadId: target, message: "Hi.", environment: "sloth" });
+
+    const refused = yield* notify;
+    assert.isTrue(refused.isError);
+    assert.include(refused.text, "is finished or archived; it cannot be notified");
+    assert.lengthOf(yield* messagesOn(peer.loom, target), 0);
+
+    yield* TestClock.adjust("1 second");
+    yield* seedRunningRun({ threadId: target }).pipe(Effect.provideContext(peer.loom));
+    const sent = yield* notify;
+    assert.isFalse(sent.isError, sent.text);
+    assert.lengthOf(
+      (yield* messagesOn(peer.loom, target)).filter((m) => m.loom?.origin === "notify"),
+      1,
+    );
+    yield* Scope.close(scope, Exit.void);
+  }),
+);
 
 it.effect("messages to sloth count toward the sender's hourly cap, refused before sending", () =>
   Effect.gen(function* () {

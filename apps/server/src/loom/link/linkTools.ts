@@ -182,7 +182,7 @@ const notifyForLink = Effect.fn("LoomLink.notify")(function* (
   const target = resolved.shell;
   if (input.cappedThreadIds?.includes(target.id))
     return { status: "capped" as const, targetThreadId: target.id };
-  const refusal = notifyRefusal(target);
+  const refusal = yield* notifyRefusal(target);
   if (refusal !== undefined) return yield* fail(refusal);
   const sender = client.senderThread!;
   const senderTitle = sender.title || sender.threadId;
