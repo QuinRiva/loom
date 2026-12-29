@@ -154,7 +154,13 @@ export function buildContextJoin(
       return {
         prose,
         item,
-        ok: call !== undefined && ordered && (item === undefined || item.kind === prose.kind),
+        ok:
+          call !== undefined &&
+          ordered &&
+          (item === undefined ||
+            item.kind === prose.kind ||
+            // Rows stored before progress updates read as messages; reasoning itself comes first.
+            (item.kind === "assistant_text" && prose.content > 0)),
       };
     });
     if (!contiguous || lined.some((entry) => !entry.ok)) {

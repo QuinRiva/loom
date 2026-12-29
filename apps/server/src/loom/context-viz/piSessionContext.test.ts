@@ -69,6 +69,27 @@ describe("readPiSessionContext", () => {
     expect(schemas.filter((item) => item.tool === alias.name)).toEqual([]);
   });
 
+  it("counts a progress update as the message it is shown as, not as thinking", async () => {
+    const update = {
+      type: "thinking",
+      thinking: "Two of the five files are done.",
+      thinkingSignature: Buffer.from("\x08\x04B\tnarration\x12\x0c", "latin1").toString("base64"),
+    };
+    const lines = NodeFS.readFileSync(fixture("identity.jsonl"), "utf8").replace(
+      '{"type":"text","text":"Looking."}',
+      JSON.stringify(update),
+    );
+    const path = NodePath.join(
+      NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "context-viz-")),
+      "s.jsonl",
+    );
+    NodeFS.writeFileSync(path, lines);
+    const { items } = await read(path);
+    expect([0, 1].map((index) => items.find((item) => item.id === `e003:c${index}`)?.kind)).toEqual(
+      ["assistant_thinking", "assistant_text"],
+    );
+  });
+
   describe("a later system entry", () => {
     // The update lands in the gap before the call at 22863, which measures 600 tokens.
     const withUpdate = async (addendum: string) => {

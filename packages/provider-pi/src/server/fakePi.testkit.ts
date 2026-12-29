@@ -118,6 +118,11 @@ export const pi = {
     message: { role: "assistant", content: [] },
   } as PiRpcRecord,
   textDelta: (delta: string) => msgUpdate({ type: "text_delta", contentIndex: 0, delta }),
+  // loom: a thinking block; its signature head precedes its end on the extension's status line
+  thinkingDelta: (contentIndex: number, delta: string) =>
+    msgUpdate({ type: "thinking_delta", contentIndex, delta }),
+  thinkingEnd: (contentIndex: number, content: string) =>
+    msgUpdate({ type: "thinking_end", contentIndex, content }),
   textEnd: (content: string) => msgUpdate({ type: "text_end", contentIndex: 0, content }),
   assistantEnd: (text?: string): PiRpcRecord => ({
     type: "message_end",

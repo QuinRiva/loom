@@ -16,6 +16,7 @@ import type {
   LoomContextReport,
   LoomContextUserKind,
 } from "@t3tools/contracts";
+import { isProgressUpdate } from "@t3tools/provider-pi/server/loom";
 
 export const IMAGE_TOKENS = 1543;
 // Labels cross the wire once per item on every thread open; 60 characters names a call.
@@ -54,7 +55,11 @@ interface Usage {
 }
 type Block =
   | { readonly type: "text"; readonly text: string }
-  | { readonly type: "thinking"; readonly thinking: string }
+  | {
+      readonly type: "thinking";
+      readonly thinking: string;
+      readonly thinkingSignature?: string;
+    }
   | { readonly type: "image" }
   | {
       readonly type: "toolCall";
@@ -186,7 +191,7 @@ const assistantItems = (
       return [
         {
           contentIndex,
-          kind: "assistant_thinking",
+          kind: isProgressUpdate(block.thinkingSignature) ? "assistant_text" : "assistant_thinking",
           tool: null,
           label,
           chars: block.thinking.length,

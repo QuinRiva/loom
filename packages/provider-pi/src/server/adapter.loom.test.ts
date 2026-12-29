@@ -10,6 +10,7 @@ import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 
 import { PI_INSTANCE_ID, makeFakePi, makeFakePiAdapter, pi } from "./fakePi.testkit.ts";
+import { isProgressUpdate, LOOM_THINKING_SIGNATURE_STATUS_KEY } from "./progressUpdates.loom.ts";
 
 const layerTest = AdapterHarness.testLayer();
 
@@ -44,12 +45,141 @@ const openPi = Effect.fn("PiLoomTest.open")(function* (options: { withOffers?: b
   return { fake, harness, offers, thread: yield* harness.ensureThread() };
 });
 
+// The start of a real signature: protobuf whose field 8 names the kind of block.
+const signatureLabelled = (label: string) =>
+  Buffer.concat([
+    Buffer.from("080412f0150a1108241802380142", "hex"),
+    Buffer.from([label.length]),
+    Buffer.from(label),
+    Buffer.from("120cad0cbb99ea532e899e8f54111a0cb9bff64b", "hex"),
+  ]).toString("base64");
+
 const after = (harness: AdapterHarness.AdapterHarness) => {
   const seen = new Set(harness.events());
   return (event: ProviderAdapter.ProviderAdapterEvent) => !seen.has(event);
 };
 
+/** A thinking block as pi streams it: the extension's signature line comes just before its end. */
+const signedThinking = (contentIndex: number, text: string, signature: string) => [
+  pi.thinkingDelta(contentIndex, text),
+  pi.status(LOOM_THINKING_SIGNATURE_STATUS_KEY, signature),
+  pi.thinkingEnd(contentIndex, text),
+];
+
+/** Each message and thought in timeline order, as last reported. */
+const finalProse = (harness: AdapterHarness.AdapterHarness) => {
+  const items = new Map(
+    harness
+      .events()
+      .flatMap((event) =>
+        event.type === "turn_item.updated" &&
+        (event.turnItem.type === "assistant_message" || event.turnItem.type === "reasoning")
+          ? [[event.turnItem.id, event.turnItem] as const]
+          : [],
+      ),
+  );
+  return [...items.values()]
+    .toSorted((a, b) => a.ordinal - b.ordinal)
+    .map(({ type, text, status }) => [type, text, status]);
+};
+
+describe("isProgressUpdate", () => {
+  it.each([
+    ["an update's label", signatureLabelled("narration"), true],
+    ["reasoning's label", signatureLabelled("thinking"), false],
+    ["a label Loom does not know", signatureLabelled("narrative"), false],
+    ["no signature", undefined, false],
+    ["an empty signature", "", false],
+    ["another provider's signature", '{"id":"rs_1","type":"reasoning"}', false],
+    ["the word outside the label's field", Buffer.from("narration").toString("base64"), false],
+  ])("reads %s", (_name, signature, expected) => {
+    assert.equal(isProgressUpdate(signature), expected);
+  });
+});
+
 describe("PiAdapterV2 (loom)", () => {
+  // Claude's notes between tool calls arrive as thinking blocks (progressUpdates.loom.ts).
+  piTest(
+    "shows a progress update as an interim message and keeps every other thinking block a thought",
+    Effect.gen(function* () {
+      const { fake, harness, thread } = yield* openPi();
+      const turn = yield* thread.startTurn("Hello pi");
+      yield* fake.takeRequest("prompt");
+      yield* fake.emitAll(
+        pi.agentStart,
+        pi.assistantStart,
+        ...signedThinking(0, "Weighing it up.", signatureLabelled("thinking")),
+        ...signedThinking(1, "The run is half done.", signatureLabelled("narration")),
+        // No signature line of its own: the update's must not carry over.
+        pi.thinkingDelta(2, "Unsigned."),
+        pi.thinkingEnd(2, "Unsigned."),
+        ...signedThinking(3, "Undecodable.", "%%%"),
+        pi.assistantEnd(),
+        pi.assistantStart,
+        pi.textDelta("All done."),
+        pi.textEnd("All done."),
+        pi.assistantEnd("All done."),
+        pi.agentEnd(),
+        pi.settled(),
+      );
+      yield* turn.awaitTerminal();
+      assert.deepEqual(finalProse(harness), [
+        ["reasoning", "Weighing it up.", "completed"],
+        ["assistant_message", "The run is half done.", "completed"],
+        ["reasoning", "Unsigned.", "completed"],
+        ["reasoning", "Undecodable.", "completed"],
+        ["assistant_message", "All done.", "completed"],
+      ]);
+      assert.deepEqual(
+        harness
+          .events()
+          .flatMap((event) =>
+            event.type === "message.updated" && !event.message.streaming
+              ? [event.message.text]
+              : [],
+          ),
+        ["The run is half done.", "All done."],
+      );
+      // The signature line is Loom's own channel, never a status entry.
+      assert.isFalse(
+        harness
+          .events()
+          .some(
+            (event) =>
+              event.type === "provider_session.updated" &&
+              (event.providerSession.extensionStatuses ?? []).length > 0,
+          ),
+      );
+    }),
+  );
+
+  piTest(
+    "keeps a buffered wake's signatures with their own blocks",
+    Effect.gen(function* () {
+      const { fake, harness, offers, thread } = yield* openPi({ withOffers: true });
+      yield* fake.emitAll(
+        pi.agentStart,
+        pi.assistantStart,
+        ...signedThinking(0, "Weighing it up.", signatureLabelled("thinking")),
+        ...signedThinking(1, "The job is done.", signatureLabelled("narration")),
+        pi.assistantEnd(),
+        pi.agentEnd(),
+        pi.settled(),
+      );
+      const offer = yield* Queue.take(offers);
+      yield* offer.dispatchIfCurrent!(Effect.void);
+      const turn = yield* thread.startTurn("wake", {
+        createdBy: "agent",
+        creationSource: "provider",
+      });
+      yield* turn.awaitTerminal();
+      assert.deepEqual(finalProse(harness), [
+        ["reasoning", "Weighing it up.", "completed"],
+        ["assistant_message", "The job is done.", "completed"],
+      ]);
+    }),
+  );
+
   // Loom's background jobs report over the `loom-jobs` status line (backgroundJobs.loom.ts).
   piTest(
     "pins the session while a background job runs and names the job on its wake",
