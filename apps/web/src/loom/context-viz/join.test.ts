@@ -93,6 +93,37 @@ describe("buildContextJoin on the fixture thread", () => {
       expect(shiftedJoin.byNativeId.get(item.nativeItemRef!.nativeId!)?.kind).toBe("tool_result");
   });
 
+  it("still joins a progress update stored as a thought before updates read as messages", () => {
+    const [callIndex, contentIndex] = [0, 1];
+    const nativeId = `turn-1:m1:c${contentIndex}`;
+    const update = {
+      ...report.items.find((item) => item.message?.callIndex === callIndex)!,
+      id: "update",
+      kind: "assistant_text" as const,
+      message: { callIndex, contentIndex },
+    };
+    const row = {
+      ...thread.turnItems.find((item) => item.nativeItemRef?.nativeId === "turn-1:m1:c0")!,
+      type: "reasoning",
+      nativeItemRef: { nativeId },
+    };
+    const joined = buildContextJoin(
+      {
+        ...report,
+        items: [
+          ...report.items.filter(
+            (item) =>
+              item.message?.callIndex !== callIndex || item.message.contentIndex !== contentIndex,
+          ),
+          update,
+        ],
+      },
+      { ...thread, turnItems: [...thread.turnItems, row] } as unknown as ContextJoinThread,
+    );
+    expect(joined.withheldProse).toBe(0);
+    expect(joined.byNativeId.get(nativeId)?.id).toBe("update");
+  });
+
   it("gives each run its calls, window span and opening message", () => {
     expect(join.runs.size).toBe(58);
     const calls = [...join.runs.values()].flatMap((run) => run.calls);

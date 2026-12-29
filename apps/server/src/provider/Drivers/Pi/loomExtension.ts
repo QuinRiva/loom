@@ -24,6 +24,7 @@ import { promptDebugPart } from "./loomExtensionParts/promptDebug.ts";
 import { queryGuardPart } from "./loomExtensionParts/queryGuard.ts";
 import { searchGuardPart } from "./loomExtensionParts/searchGuard.ts";
 import { systemHeadPart } from "./loomExtensionParts/systemHead.ts";
+import { thinkingSignaturePart } from "./loomExtensionParts/thinkingSignature.ts";
 import { toolOrderingPart } from "./loomExtensionParts/toolOrdering.ts";
 import { T3_MCP_BEARER_ENV, T3_MCP_URL_ENV } from "@t3tools/provider-pi/server/mcpExtensionSource";
 
@@ -272,6 +273,7 @@ export const LOOM_EXTENSION_PARTS: ReadonlyArray<LoomExtensionPart> = [
   toolOrderingPart,
   backgroundJobsPart,
   mcpAppsPart,
+  thinkingSignaturePart,
 ];
 
 export const assembleLoomExtensionSource = (parts: ReadonlyArray<LoomExtensionPart>): string => `\

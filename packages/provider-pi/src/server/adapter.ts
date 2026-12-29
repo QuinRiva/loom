@@ -76,6 +76,7 @@ import {
 } from "./loomAdapterHooks.loom.ts"; // loom: 3c adapter hooks
 import { labelledForModel } from "./provenance.loom.ts"; // loom: author labels
 import { LOOM_JOBS_STATUS_KEY, NO_LOOM_JOBS, parseLoomJobsStatus } from "./backgroundJobs.loom.ts"; // loom: background jobs pin the session and label their wake
+import { isProgressUpdate, LOOM_THINKING_SIGNATURE_STATUS_KEY } from "./progressUpdates.loom.ts"; // loom: Claude's notes between tool calls
 import { loomWaitingNotice } from "./toolOrdering.loom.ts"; // loom: a held call's row
 import { makePiMcpAppBridge, makePiMcpAppNotes } from "./mcpApps.loom.ts"; // loom: MCP App panels
 import {
@@ -274,7 +275,7 @@ const PI_THINKING_LEVELS = new Set(["off", "minimal", "low", "medium", "high", "
 
 interface PiStreamItemState {
   readonly nativeItemId: string;
-  readonly kind: "assistant_message" | "reasoning";
+  kind: "assistant_message" | "reasoning"; // loom: a thinking block may end as a progress update
   text: string;
   completed: boolean;
   flushScheduled: boolean;
@@ -702,6 +703,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         readonly ready: Deferred.Deferred<void, ProviderAdapter.ProviderAdapterProtocolError>;
       } | null = null;
       let loomJobs = NO_LOOM_JOBS; // loom: the extension's `loom-jobs` status line
+      let loomThinkingSignature: string | undefined; // loom: of the block whose thinking_end comes next
       let rollbackBarrier: Deferred.Deferred<
         void,
         ProviderAdapter.ProviderAdapterProtocolError
@@ -2081,6 +2083,14 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           loomJobs = threadState?.activeTurn == null ? status : { ...status, wake: null };
           return;
         }
+        // loom: the signature head of the thinking block whose thinking_end comes next
+        if (
+          method === "setStatus" &&
+          recordString(event, "statusKey") === LOOM_THINKING_SIGNATURE_STATUS_KEY
+        ) {
+          loomThinkingSignature = recordString(event, "statusText");
+          return;
+        }
         if (method === "notify") {
           const state = threadState;
           const turn = extensionOutputTurn(state);
@@ -2588,7 +2598,12 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           return;
         }
         // A native wake may wait for a turn owner; status belongs to the live session immediately.
-        if (event["type"] === "extension_ui_request" && event["method"] === "setStatus") {
+        if (
+          event["type"] === "extension_ui_request" &&
+          event["method"] === "setStatus" &&
+          // loom: describes the event after it, so a buffered wake must keep the two together
+          event["statusKey"] !== LOOM_THINKING_SIGNATURE_STATUS_KEY
+        ) {
           // loom: the `loom-jobs` line is Loom's background-job channel, not a status entry.
           if (recordString(event, "statusKey") === LOOM_JOBS_STATUS_KEY) {
             yield* handleExtensionUiRequest(event);
@@ -2755,11 +2770,14 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               return;
             }
             if (deltaType === "text_end" || deltaType === "thinking_end") {
-              const item = yield* streamItemFor(
-                turn,
-                deltaType === "text_end" ? "assistant_message" : "reasoning",
-                contentIndex,
-              );
+              // loom: Claude's progress updates arrive as thinking blocks and read as messages
+              const progressUpdate =
+                deltaType === "thinking_end" && isProgressUpdate(loomThinkingSignature);
+              if (deltaType === "thinking_end") loomThinkingSignature = undefined; // loom:
+              const kind = // loom: progress updates
+                deltaType === "text_end" || progressUpdate ? "assistant_message" : "reasoning";
+              const item = yield* streamItemFor(turn, kind, contentIndex);
+              item.kind = kind; // loom: its deltas opened it as reasoning
               yield* completeStreamItem(
                 turn,
                 item,
