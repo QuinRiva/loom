@@ -16,14 +16,14 @@ import { WorkspacePageContainer } from "../components/WorkspacePageContainer";
 import { LeftForYouView } from "../loom/leftForYou/LeftForYouView";
 import type { PreviewFixture, PreviewGroup } from "./fixtures";
 
-const sloth: LeftForYouMachine = {
-  environmentId: EnvironmentId.make("preview-sloth"),
-  label: "sloth",
+const alder: LeftForYouMachine = {
+  environmentId: EnvironmentId.make("preview-alder"),
+  label: "alder",
   list: "current",
 };
-const cockpit: LeftForYouMachine = {
-  environmentId: EnvironmentId.make("preview-cockpit"),
-  label: "cockpit",
+const juniper: LeftForYouMachine = {
+  environmentId: EnvironmentId.make("preview-juniper"),
+  label: "juniper",
   list: "current",
 };
 
@@ -34,7 +34,7 @@ const left = (
   text: string,
   hours: number,
   row: Pick<LeftForYouStep, "threadTitle" | "projectTitle">,
-  machine = sloth,
+  machine = alder,
   state: LoomHumanStepState = "open",
 ): LeftForYouStep => ({
   environmentId: machine.environmentId,
@@ -64,7 +64,7 @@ const STEPS = [
     "Hold the pairing button on the garage hub for 5 seconds; it then joins by itself.",
     26,
     { threadTitle: "Garage hub offline", projectTitle: "home-assistant" },
-    cockpit,
+    juniper,
   ),
   left(
     "install",
@@ -87,7 +87,7 @@ const STEPS = [
     "Renew the `acme.example` domain at the registrar.",
     120,
     { threadTitle: "Certificate warnings on the shop", projectTitle: "acme-app" },
-    sloth,
+    alder,
     "done",
   ),
   left(
@@ -95,7 +95,7 @@ const STEPS = [
     "Turn the old print server off at the wall.",
     200,
     { threadTitle: "Retire the print server", projectTitle: "office-config" },
-    cockpit,
+    juniper,
     "dismissed",
   ),
 ];
@@ -151,7 +151,7 @@ const fixtures: ReadonlyArray<PreviewFixture> = [
     id: "left-for-you-open",
     title: "Steps from two machines",
     description: "Long commands wrap inside the row.",
-    render: () => <Page key="open" steps={STEPS} machines={[sloth, cockpit]} />,
+    render: () => <Page key="open" steps={STEPS} machines={[alder, juniper]} />,
   },
   {
     id: "left-for-you-unreachable",
@@ -161,7 +161,7 @@ const fixtures: ReadonlyArray<PreviewFixture> = [
       <Page
         key="unreachable"
         steps={STEPS}
-        machines={[sloth, { ...cockpit, list: "unreachable" }]}
+        machines={[alder, { ...juniper, list: "unreachable" }]}
       />
     ),
   },
@@ -170,13 +170,13 @@ const fixtures: ReadonlyArray<PreviewFixture> = [
     title: "No steps, but a machine has not answered",
     description: "Never claims that nothing is left before every machine has sent its list.",
     render: () => (
-      <Page key="unknown" steps={[]} machines={[sloth, { ...cockpit, list: "silent" }]} />
+      <Page key="unknown" steps={[]} machines={[alder, { ...juniper, list: "silent" }]} />
     ),
   },
   {
     id: "left-for-you-empty",
     title: "Nothing left",
-    render: () => <Page key="empty" steps={[]} machines={[sloth, cockpit]} />,
+    render: () => <Page key="empty" steps={[]} machines={[alder, juniper]} />,
   },
 ];
 
