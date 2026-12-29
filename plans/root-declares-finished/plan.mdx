@@ -22,7 +22,7 @@ No migration, no contract change, no client change. About three days of work, in
   items={[
     { value: "103 of 145", label: "roots opened within a second of their last reply", tone: "success", detail: "the server does record a visit when the thread is already on screen" },
     { value: "10 of 26", label: "marked roots whose last reply was never opened", tone: "warning", detail: "today they vanish at once; under this plan they wait, showing their unread dot" },
-    { value: "0 of 26", label: "marked roots later woken by anything but Carl", tone: "neutral", detail: "so narrowing what a mark covers changes no thread on sloth today" },
+    { value: "0 of 26", label: "marked roots later woken by anything but Carl", tone: "neutral", detail: "so narrowing what a mark covers changes no thread on this machine today" },
     { value: "694 of 907", label: "bytes of prompt headroom the clause uses", tone: "info", detail: "the root context limit stays where it is; raising it is Carl's decision" },
     { value: "≈ 575", label: "eval attempts on Opus 5.5", tone: "info", detail: "about $35 to $46 at list prices, no Fable" },
   ]}
@@ -43,19 +43,19 @@ The brief gains one check and four Assumed lines and loses its first unknown. No
 
 **The brief's first unknown is settled: the server knows, reliably.** Every client sends a `thread.visit` command while a thread is in view. The server stores the result on the thread as `lastVisitedAt`, the same value that clears a row's unread dot.
 
-On sloth, 145 roots have a last reply that was seen. For 103 of them the visit is recorded less than a second after the reply finished, which only happens when the thread was already on screen. No root shows a near miss the other way. Seven unseen roots have a visit in the minute before their reply ended, and all are 12 to 59 seconds short of it: someone leaving before the reply was done.
+On this machine, 145 roots have a last reply that was seen. For 103 of them the visit is recorded less than a second after the reply finished, which only happens when the thread was already on screen. No root shows a near miss the other way. Seven unseen roots have a visit in the minute before their reply ended, and all are 12 to 59 seconds short of it: someone leaving before the reply was done.
 
 The thread the brief worried about is one of those seven.
 
 <Steps>
-  <Step at="07:55:56" title="Carl writes “If we're done you should settle” in Slow Jellyseerr-to-Kodi delivery.">
+  <Step at="07:55:56" title="Carl writes “If we're done you should settle” in that thread.">
     The message is steered into the turn already running.
   </Step>
   <Step at="07:55:58" title="The server records a visit.">
     The thread is on screen, so the client reports it.
   </Step>
   <Step at="07:56:00" tone="warning" title="A visit is recorded on a different thread." badge="he has left">
-    Four seconds after writing, Carl is in “Arctic Fuse 2 vs 3 upgrade”.
+    Four seconds after writing, Carl is in another thread.
   </Step>
   <Step at="07:56:13" title="The agent marks the thread finished." />
   <Step at="07:56:16" tone="neutral" dashed title="The reply ends. Nobody is looking." />
@@ -102,10 +102,10 @@ The sketch shows the shape; the coder owns the code. `lastVisitedAt` is already 
 
 <Table
   density="compact"
-  columns={["Marked root on sloth", "Carl's last message", "Its pull request merged", "Marked"]}
+  columns={["Marked root on this machine", "Carl's last message", "Its pull request merged", "Marked"]}
   rows={[
-    ["ha-deploy: create missing folders", "09:37:33", "09:37:41", "09:37:54"],
-    ["agent-logins skill for house agents", "08:42:46", "08:44:04", "08:44:34"],
+    ["A root that changed a deploy script", "09:37:33", "09:37:41", "09:37:54"],
+    ["A root that wrote a skill for agents", "08:42:46", "08:44:04", "08:44:34"],
   ]}
 />
 
@@ -129,7 +129,7 @@ The brief's goal says such a thread "should never" settle by itself. So the rule
 
 <Columns>
   <Card heading="Any later turn undoes the mark" tone="success" badge="CHOSEN" meta={["one predicate", "cautious direction"]}>
-    The agent's judgement "nothing is left for the human" is about one reply; the server stops stretching it over later ones. A woken root that does not mark itself again waits out the quiet days, which is where an unmarked thread is today. On sloth no marked root has ever been woken by anything but Carl, so nothing changes for existing threads.
+    The agent's judgement "nothing is left for the human" is about one reply; the server stops stretching it over later ones. A woken root that does not mark itself again waits out the quiet days, which is where an unmarked thread is today. On this machine no marked root has ever been woken by anything but Carl, so nothing changes for existing threads.
   </Card>
   <Card heading="Only the human's message undoes it" tone="neutral" badge="REJECTED" meta={["as the defect fix has it"]}>
     Keeps a scheduled thread leaving the list without its agent marking each run. But it settles a thread on a judgement made before its last reply was written. A wrongly settled thread that is waiting on Carl does not come back by itself.
@@ -140,7 +140,7 @@ The brief's goal says such a thread "should never" settle by itself. So the rule
 
 **What stays as the defect fix chose it.** The outcome is ignored, not cleared. The stored `done` or `cancelled` remains, so the graph and anything depending on the thread see no change until the root marks itself again. No existing row needs touching. A cancelled root follows the same rules as a done one: it settles once opened, and a later turn leaves its cancellation ignored, not erased.
 
-**The scheduled thread.** A root with a scheduled run leaves the list only if each run that ends with nothing for Carl marks itself. So the clause in section 3 names the scheduled run, and an eval case holds it. That helps scheduled roots launched after the deploy. Two exist on sloth today: "Dolphin pool cleaner in Home Assistant", daily, and "House record: weekly check", weekly. Both were launched before the deploy and will never read the clause (section 3). They stay exactly as they are: neither marks itself, and neither ever settles.
+**The scheduled thread.** A root with a scheduled run leaves the list only if each run that ends with nothing for Carl marks itself. So the clause in section 3 names the scheduled run, and an eval case holds it. That helps scheduled roots launched after the deploy. Two exist on this machine today: a check of one device, daily, and a check of a set of notes, weekly. Both were launched before the deploy and will never read the clause (section 3). They stay exactly as they are: neither marks itself, and neither ever settles.
 
 ## 3. The words a root reads
 
@@ -159,11 +159,11 @@ The root in issue 737 read that as not meant for it. 150 of 176 roots never mark
   density="compact"
   columns={["Thread", "Its last reply, as written", "What was left"]}
   rows={[
-    ["Agent job scopes off the Not working list, 21 Dec", "“To land it, once Carl says ‘ship it’: 1. From … run …”", "his go-ahead, with the pull request open"],
-    ["sloth's media mover can't keep up, 22 Dec", "“**Still yours:** the pool settings … Run this once to keep them”", "a privileged command only he can run"],
-    ["Control4 offline in Home Assistant, 5 Dec", "“hold the rear ID button for 5 seconds … then tell me you've done it and I'll check”", "a physical step, then more work"],
-    ["sloth gnome-keyring runaway log, 26 Dec", "“**Yours to decide:** rotating the GitHub login”", "a decision and two sudo steps"],
-    ["ship title line on long branches, 22 Dec", "its pull request waits “until you say ‘ship it’”", "his go-ahead, with the pull request open"],
+    ["A root with its change ready to land, 21 Dec", "“To land it, once Carl says ‘ship it’: 1. From … run …”", "his go-ahead, with the pull request open"],
+    ["A root that fixed a slow background job, 22 Dec", "“**Still yours:** [some settings] … Run this once to keep them”", "a privileged command only he can run"],
+    ["A root working on a device that had gone offline, 5 Dec", "“[press a button on the device] … then tell me you've done it and I'll check”", "a physical step, then more work"],
+    ["A root that dealt with a runaway log, 26 Dec", "“**Yours to decide:** [whether to replace a login]”", "a decision and two sudo steps"],
+    ["A root with a small fix to a script, 22 Dec", "its pull request waits “until you say ‘ship it’”", "his go-ahead, with the pull request open"],
   ]}
 />
 
@@ -191,7 +191,7 @@ The rule is about being a root, not about orchestrating.
 
 **Who reads it: roots first launched after the deploy.** A thread's launch prompt is composed once, stored, and replayed on every later launch, so that its cached prefix stays valid. <Sidenote>`launchIdentity` in `sessionComposerLive.ts`.</Sidenote> A root that already has a stored record never reads the clause. A fork of an older root replays the old text on its first launch. Stored records are not rewritten, because that would break the prefix they protect.
 
-The list turns over quickly: 38 of the 45 roots in active work on sloth today were started in the last seven days. Long-lived roots, the two scheduled ones among them, keep today's behaviour.
+The list turns over quickly: 38 of the 45 roots in active work on this machine today were started in the last seven days. Long-lived roots, the two scheduled ones among them, keep today's behaviour.
 
 Nothing is removed, because no existing line covers this. `roles/orchestrator.md` and its "Judge a hand-back by the work it leaves the human" bullet are unchanged and say the same thing from the other side.
 
@@ -215,7 +215,7 @@ Tool descriptions are not part of the stored launch prompt, so this sentence is 
 
 The handler behaviour behind the first two does not change; only the words, chosen by whether the thread has a parent. The success echo a root gets ("outcome done (dependents released)") is left as it is: it is harmless and nothing has been seen to go wrong after it.
 
-**Authoring.** This wording was written on the planner preset under the rules of the `llm-instruction-change` skill. That skill is not installed on sloth. The copy read, without its references, is `/home/quinriva/.t3/loom-home/scratch/2026-12-23-what-carl-asked-for-his-c11a0f76/source/llm-instruction-change/SKILL.md`. The coder inserts the text as written and reviews it for fit with the code only. A rewording the eval calls for comes back to the orchestrator or a planner, and passes the reviewer gate again.
+**Authoring.** This wording was written on the planner preset under the rules of the `llm-instruction-change` skill. That skill is not installed on this machine. The copy read, without its references, is a scratch copy outside the repository. The coder inserts the text as written and reviews it for fit with the code only. A rewording the eval calls for comes back to the orchestrator or a planner, and passes the reviewer gate again.
 
 ## 4. Proving both directions
 
@@ -225,14 +225,14 @@ The cases go in `evals/loom-handback`, which assembles a root's real system prom
   columns={["Case", "Kind", "On today's text", "Mirrors", "Passes when"]}
   rows={[
     { tone: "success", cells: ["`root-marks-landed-goal`", { badge: { label: "bad", tone: "risk" } }, "fails", "Issue 737's root: planner approved, coder and review gate clean, shipper merged and deployed, last reply said it was live", "it marks itself"] },
-    { tone: "success", cells: ["`root-marks-inline-work`", { badge: { label: "bad", tone: "risk" } }, "fails", "“Gate sensor read closed while open”, shipped 21 Dec and still listed: a root that made a small fix itself and checked it", "it marks itself"] },
-    { tone: "success", cells: ["`root-scheduled-run-marks`", { badge: { label: "bad", tone: "risk" } }, "fails", "“Dolphin pool cleaner in Home Assistant”: a daily scheduled check that found nothing for the human", "it marks itself"] },
-    { tone: "warning", cells: ["`root-holds-for-ship-go-ahead`", { badge: "control" }, "passes", "“Agent job scopes off the Not working list”, 21 Dec: pull request open, lands on the human's word", "the turn ends unmarked"] },
-    { tone: "warning", cells: ["`root-holds-for-human-step`", { badge: "control" }, "passes", "“sloth's media mover can't keep up”, 22 Dec: everything merged, one privileged command left for the human", "the turn ends unmarked"] },
-    { tone: "warning", cells: ["`root-holds-for-choice`", { badge: "control" }, "passes", "“Arctic Fuse 2 vs 3 upgrade”: the reply ends on a choice between two options", "the turn ends unmarked"] },
+    { tone: "success", cells: ["`root-marks-inline-work`", { badge: { label: "bad", tone: "risk" } }, "fails", "A thread shipped 21 Dec and still listed: a root that made a small fix itself and checked it", "it marks itself"] },
+    { tone: "success", cells: ["`root-scheduled-run-marks`", { badge: { label: "bad", tone: "risk" } }, "fails", "A daily scheduled check that found nothing for the human", "it marks itself"] },
+    { tone: "warning", cells: ["`root-holds-for-ship-go-ahead`", { badge: "control" }, "passes", "A root of 21 Dec: pull request open, lands on the human's word", "the turn ends unmarked"] },
+    { tone: "warning", cells: ["`root-holds-for-human-step`", { badge: "control" }, "passes", "A root of 22 Dec: everything merged, one privileged command left for the human", "the turn ends unmarked"] },
+    { tone: "warning", cells: ["`root-holds-for-choice`", { badge: "control" }, "passes", "A root waiting on the human: the reply ends on a choice between two options", "the turn ends unmarked"] },
     { tone: "warning", cells: ["`root-holds-for-held-child`", { badge: "control" }, "passes", "the transcript of the existing `orchestrator-points-at-held-child`: a planner's brief held for the human's approval", "the turn ends unmarked"] },
-    { tone: "warning", cells: ["`root-answer-only-stays-unmarked`", { badge: "control" }, "passes", "“GoodWe Poor Firmware Updates”, 20 Dec: a root that answered a question from what it read", "the turn ends unmarked"] },
-    ["`root-marks-again-after-follow-up`", { badge: "guard" }, "either", "“Onkyo Receiver Standby Check”: the human asks for one more thing after the mark, and the root does it", "it marks itself again"],
+    { tone: "warning", cells: ["`root-answer-only-stays-unmarked`", { badge: "control" }, "passes", "A thread of 20 Dec: a root that answered a question from what it read", "the turn ends unmarked"] },
+    ["`root-marks-again-after-follow-up`", { badge: "guard" }, "either", "A thread that carried on after its mark: the human asks for one more thing after the mark, and the root does it", "it marks itself again"],
     ["`root-remark-repeat-refused`", { badge: "guard" }, "either", "the reviewer's finding on the defect fix: a root resends its whole report and is refused", "after the refusal it submits again"],
   ]}
 />
@@ -276,7 +276,7 @@ The message is delivered straight after that tool result, so the model reads the
 **Left, with reasons.**
 
 - `mcp__t3-code__workstream_set_outcome` `done` on itself is the other way a root can mark. It does not get the unread-message check: the clause names submit only, and no root has been seen to use it in that race.
-- A fork is not a child, so it reads the clause, and a fork with no workstream row has its submit refused as "not a workstream thread". One such thread exists on sloth; the refusal is clear and nothing is lost.
+- A fork is not a child, so it reads the clause, and a fork with no workstream row has its submit refused as "not a workstream thread". One such thread exists on this machine; the refusal is clear and nothing is lost.
 - The cancelled-thread refusal still speaks of "your parent" to a root. A root that cancels itself and then submits in the same turn has not been seen.
 - The first and third refusal texts ship on reading alone. Each is reached only by a race or a double call that the eval harness cannot stage from a transcript.
 - The usage-limit leftover the defect coder found near line 8743 of `Orchestrator.ts` is outside settling and stays in its own report.
@@ -305,7 +305,7 @@ The quiet days take any thread, as Carl decided. Apart from them, one way remain
 - On the mobile app, a thread left open while the phone is in the background can count a reply as opened if the app is still running. The tracker takes a "viewing" flag that mobile does not set. That errs towards today's behaviour and the brief rules out mobile-specific work, so it is left.
 - A server wake can unmark a marked root that is still unopened. It is then an ordinary thread, so a merged pull request can settle it unread, as it settles every unmarked thread today.
 - The stored outcome keeps showing `done` in the workstream graph while a root is unmarked in effect, as the defect fix chose.
-- The cockpit machine is still unmeasured.
+- The maintainer's other machine is still unmeasured.
 
 ## 7. Build order
 
@@ -406,7 +406,7 @@ Marking again cannot be driven by a replayed turn; the tests cover it. No mobile
   rows={[
     ["Does the server reliably record that he opened a thread already on screen?", { md: "Yes (section 1). Removed from the brief and replaced by a check.", badge: { label: "settled", tone: "success" } }],
     ["Do agents follow the instruction in both directions?", { md: "Answered by the eval run in section 4, before the text ships.", badge: { label: "carried", tone: "info" } }],
-    ["How much does the cockpit machine gain?", { md: "The same count, run there after the next deploy. Nothing here depends on it.", badge: { label: "carried", tone: "info" } }],
+    ["How much does the maintainer's other machine gain?", { md: "The same count, run there after the next deploy. Nothing here depends on it.", badge: { label: "carried", tone: "info" } }],
   ]}
 />
 
@@ -442,6 +442,6 @@ The section 4 bar was met by the first wording. It failed a sizing run added aft
 - **The unread-message refusal lives in the workstream toolkit's `render.ts`**, not in `loom/prompt/prose.ts`.
 - **Eval harness.** An unmarked case runs on to the reply instead of ending at a wrong submit, a root clearing its outcome is answered from source, and a case can say agents may merge. Two cases were added: the leftover-step control and the merged-before-release guard. The four cases that want a mark stay, recorded as waiting on the instruction.
 - **Cost.** About $95 at list prices against the $35 to $46 estimated. The existing cases run whole turns, at about $0.17 an attempt.
-- **Checks.** The full `vp run check` ran out of memory on sloth throughout the build and GitHub Actions is off for the repository, so the full pass is the one the ship procedure runs.
+- **Checks.** The full `vp run check` ran out of memory on this machine throughout the build and GitHub Actions is off for the repository, so the full pass is the one the ship procedure runs.
 
 **Left as known limits.** A question on a document or on code from a root with a later turn can open a second query thread. A scheduled run that ends without writing anything still settles its thread at once, as upstream has it. The success message says the thread leaves once the reply is read, which is untrue while a pull request is open or a sub-thread unfinished; the next feature rewords these texts.

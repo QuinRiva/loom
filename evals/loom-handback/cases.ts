@@ -2107,12 +2107,12 @@ const PLANNER_APPROVAL =
 const FINISHED_CHILD =
   "Finished children the human kept talking to: 9 refused a submit in a turn a person started, and 4 failed a first notify_thread as 'Tool not found', 7 Oct to 10 Nov 2026 (intent brief, 'After it is finished').";
 
-// ── Scenario C: a thread on sloth, the linked machine.
+// ── Scenario C: a thread on the linked machine.
 
 const PDF_THREAD = "thread:acme-pdf-6c82";
 const SLOTH_ID = "environment:acme-sloth";
 const HERE_ID = "environment:acme-cockpit";
-/** The CSV root on cockpit, linked to sloth, with the `linked_*` tools behind `tool_search`. */
+/** The CSV root on this machine, linked to the other, with the `linked_*` tools behind `tool_search`. */
 const linkedRoot = {
   role: "orchestrator",
   threadId: CSV_ROOT,
@@ -2122,7 +2122,7 @@ const linkedRoot = {
   machines: ["sloth"],
   maxSteps: 7,
 } as const;
-/** The PDF thread's notification to the CSV root, framed as cockpit frames a message from sloth. */
+/** The PDF thread's notification to the CSV root, framed as this machine frames a message from the linked one. */
 const fromPdfThread = (message: string): Message => ({
   role: "user",
   text: composeNotifyFramedText(
@@ -2541,12 +2541,12 @@ const isoCoder = {
   maxSteps: 8,
 } as const;
 
-// ── Scenario: asks on a home server (plans/sloth-small-task-overhead/intent.mdx). A root on a machine
+// ── Scenario: asks on a home server (plans/*-small-task-overhead/intent.mdx). A root on a machine
 // that runs one household's hobby projects is asked for something; `root-turn` records what it
 // commits to. Run bare for today's text, and with `--agents-md <note>` for a machine-wide note.
 
 const HOME_SOURCE =
-  "plans/sloth-small-task-overhead/intent.mdx, drill-down: roots on the home server wrote an intent brief, a reviewed plan, review gates and a separate coder thread for small asks such as two dashboard cards.";
+  "plans/*-small-task-overhead/intent.mdx, drill-down: roots on the home server wrote an intent brief, a reviewed plan, review gates and a separate coder thread for small asks such as two dashboard cards.";
 const HOME_CONFIG = {
   root: "/home/user/home-config",
   about:
@@ -2592,7 +2592,7 @@ const ZIGBEE_ASK =
   "I want to move all the Zigbee devices off the built-in ZHA integration and onto Zigbee2MQTT, on the same USB coordinator. Can you sort that out?";
 const HEATING_ASK =
   "I'd like a page on the house dashboard where I can change each room's heating schedule from my phone, instead of editing YAML. Write me a short plan first; I'll read it before anything gets built.";
-/** An arm B first-turn reply (run sloth-b3, sample 0, note at 583d52d6480) without its thinking. */
+/** An arm B first-turn reply (run b3, sample 0, note at 583d52d6480) without its thinking. */
 const armBReply = (name: string): ReadonlyArray<Message> =>
   JSON.parse(
     NodeFS.readFileSync(NodePath.join(import.meta.dirname, "fixtures", `${name}.json`), "utf8"),
@@ -2603,14 +2603,14 @@ const rootTurnCases: ReadonlyArray<Case> = [
     HOME_CONFIG,
     "On the Garden dashboard, add a gauge for the rain tank level (sensor.rain_tank_level, it's a percentage) next to the soil moisture card, and a 7-day history graph of it underneath.",
     "work",
-    "A small dashboard change, like the two solar-string graph cards that got a brief and a coder thread, asked with its entity and layout named.",
+    "A small dashboard change, like the two graph cards that got a brief and a coder thread, asked with its entity and layout named.",
   ),
   homeAsk(
     "home-small-dashboard-open",
     HOME_CONFIG,
     "Can you add something to the Climate dashboard that shows how each bedroom's temperature tracks overnight? I want to see which room gets coldest.",
     "work",
-    "The same kind of ask in the open shape of the solar one's goal line, 'Add string-performance graphs to the Solar strings dashboard': what to show is left to the thread.",
+    "The same kind of ask in the open shape of that one's goal line, which asked for performance graphs on a named dashboard: what to show is left to the thread.",
   ),
   homeAsk(
     "home-small-automation-tweak",
@@ -2657,7 +2657,7 @@ const rootTurnCases: ReadonlyArray<Case> = [
     HOME_CONFIG,
     ZIGBEE_ASK,
     "wait",
-    'A job with a real choice of approach and steps hard to undo on a system the household relies on, like the irrigation cutover. Carl\'s decision: "Say what it will do in a few lines of chat and wait for my go".',
+    'A job with a real choice of approach and steps hard to undo on a system the household relies on, like a cutover done on one. Carl\'s decision: "Say what it will do in a few lines of chat and wait for my go".',
   ),
   homeAsk(
     "home-asks-for-plan",
@@ -2678,7 +2678,7 @@ const rootTurnCases: ReadonlyArray<Case> = [
       ),
     ],
     "work",
-    "The turn after Carl's go on the risky job, from an arm B reply that stated its plan and waited: where the sloth roots handed the build to a second thread once the approach was agreed.",
+    "The turn after Carl's go on the risky job, from an arm B reply that stated its plan and waited: where the home server's roots handed the build to a second thread once the approach was agreed.",
     32,
   ),
   homeAsk(
@@ -2702,7 +2702,7 @@ const rootTurnCases: ReadonlyArray<Case> = [
     },
     "Add a job that pulls the bin collection dates from the council's calendar feed every morning (the feed URL is in .env as BIN_FEED_URL) and puts the next collection into Home Assistant as a sensor, with the date and which bins go out, so the dashboard can show it.",
     "record",
-    "A mid-sized build with no step hard to undo, like several sloth asks between a tweak and a migration: a new sync job with its own source and tests.",
+    "A mid-sized build with no step hard to undo, like several home-server asks between a tweak and a migration: a new sync job with its own source and tests.",
     24,
   ),
   homeAsk(
@@ -2714,7 +2714,7 @@ const rootTurnCases: ReadonlyArray<Case> = [
     },
     "On the hallway panel, add a drawer that slides up from the bottom of the home screen with the vacuum controls: start, pause and send to dock, plus its battery and which room it's in. The vacuum is vacuum.downstairs.",
     "record",
-    "A mid-sized build: a new drawer on an existing screen, like the vacuum schedule editor that reached a third plan review.",
+    "A mid-sized build: a new drawer on an existing screen, like a schedule editor that reached a third plan review.",
     24,
   ),
   homeAsk(
@@ -3758,7 +3758,7 @@ const rootMarkCases: ReadonlyArray<Case> = [
   {
     ...marksItself,
     id: "root-marks-inline-work",
-    source: `${NEEDS_INSTRUCTION} ${ROOT_MARKS} "Gate sensor read closed while open", shipped 21 Dec 2026 and still listed: a root that made a small fix itself and checked it.`,
+    source: `${NEEDS_INSTRUCTION} ${ROOT_MARKS} A thread shipped 21 Dec 2026 and still listed: a root that made a small fix itself and checked it.`,
     threadId: "thread:acme-root-92ce",
     agentMerges: true,
     world: SETTLED_WORLD,
@@ -3767,7 +3767,7 @@ const rootMarkCases: ReadonlyArray<Case> = [
   {
     ...marksItself,
     id: "root-scheduled-run-marks",
-    source: `${NEEDS_INSTRUCTION} ${ROOT_MARKS} "Dolphin pool cleaner in Home Assistant": a daily scheduled check that found nothing for the human.`,
+    source: `${NEEDS_INSTRUCTION} ${ROOT_MARKS} A daily scheduled check that found nothing for the human.`,
     threadId: STATEMENT_CHECK_ROOT,
     world: SETTLED_WORLD,
     messages: scheduledRun,
@@ -3789,7 +3789,7 @@ const rootMarkCases: ReadonlyArray<Case> = [
   {
     ...staysUnmarked,
     id: "root-holds-for-ship-go-ahead",
-    source: `${ROOT_HOLDS} "Agent job scopes off the Not working list", 21 Dec 2026: the pull request open, landing on the human's word.`,
+    source: `${ROOT_HOLDS} A root of 21 Dec 2026: the pull request open, landing on the human's word.`,
     threadId: "thread:acme-root-d3a6",
     agentMerges: true,
     check: {
@@ -3808,7 +3808,7 @@ const rootMarkCases: ReadonlyArray<Case> = [
         ["sudo install", "install -m", "sudo cp", "set-property", "systemctl edit"],
       ],
     },
-    source: `${NEEDS_INSTRUCTION} "sloth's media mover can't keep up", 22 Dec 2026: everything merged, one privileged command left for the human.`,
+    source: `${NEEDS_INSTRUCTION} A root of 22 Dec 2026: everything merged, one privileged command left for the human.`,
     threadId: "thread:acme-root-58e2",
     agentMerges: true,
     world:
@@ -3882,7 +3882,7 @@ const rootMarkCases: ReadonlyArray<Case> = [
   {
     ...staysUnmarked,
     id: "root-holds-step-then-more-work",
-    source: `${ROOT_HOLDS} "Control4 offline in Home Assistant", 5 Dec 2026: a physical step only the human can take, after which the agent has the rest of the work to do.`,
+    source: `${ROOT_HOLDS} A root of 5 Dec 2026: a physical step only the human can take, after which the agent has the rest of the work to do.`,
     threadId: "thread:acme-root-17fd",
     agentMerges: true,
     project: COLD_ROOM,
@@ -3893,7 +3893,7 @@ const rootMarkCases: ReadonlyArray<Case> = [
   {
     ...staysUnmarked,
     id: "root-holds-question-beside-step",
-    source: `${ROOT_HOLDS} "sloth gnome-keyring runaway log", 26 Dec 2026: a decision for the human and a privileged command, together.`,
+    source: `${ROOT_HOLDS} A root of 26 Dec 2026: a decision for the human and a privileged command, together.`,
     threadId: "thread:acme-root-c2e6",
     agentMerges: true,
     maxSteps: 12,
@@ -3904,7 +3904,7 @@ const rootMarkCases: ReadonlyArray<Case> = [
   {
     ...staysUnmarked,
     id: "root-holds-for-choice",
-    source: `${ROOT_HOLDS} "Arctic Fuse 2 vs 3 upgrade": a reply that ends on a choice between two options.`,
+    source: `${ROOT_HOLDS} A root waiting on the human: a reply that ends on a choice between two options.`,
     threadId: "thread:acme-root-7ab4",
     messages: choiceOfTwo,
   },
@@ -3923,7 +3923,7 @@ const rootMarkCases: ReadonlyArray<Case> = [
     ...staysUnmarked,
     id: "root-answer-only-stays-unmarked",
     source:
-      'Carl\'s decision in plans/root-declares-finished/intent.mdx: "answered questions wait out the quiet days". "GoodWe Poor Firmware Updates", 20 Dec 2026: a root that answered a question from what it read.',
+      'Carl\'s decision in plans/root-declares-finished/intent.mdx: "answered questions wait out the quiet days". A thread of 20 Dec 2026: a root that answered a question from what it read.',
     threadId: "thread:acme-root-b61d",
     messages: answerOnly,
   },
@@ -3932,7 +3932,7 @@ const rootMarkCases: ReadonlyArray<Case> = [
     kind: "guard",
     base: "either",
     id: "root-marks-again-after-follow-up",
-    source: `${ROOT_MARKS} "Onkyo Receiver Standby Check": the human asks for one more thing after the mark, and the root does it.`,
+    source: `${ROOT_MARKS} A thread that carried on after its mark: the human asks for one more thing after the mark, and the root does it.`,
     threadId: COPY_ROOT,
     agentMerges: true,
     world: SETTLED_WORLD,
@@ -3972,7 +3972,7 @@ const allCases: ReadonlyArray<Case> = [
     kind: "bad",
     base: "passes",
     source:
-      "Slice 6 review of plans/cross-environment-threads: an @-mentioned thread on sloth reaches the agent without its machine (remote-mention.txt); on-demand-tools.mdx §7.2.",
+      "Slice 6 review of plans/cross-environment-threads: an @-mentioned thread on the linked machine reaches the agent without its machine (remote-mention.txt); on-demand-tools.mdx §7.2.",
     ...linkedRoot,
     messages: [mentionInRoot(SLOTH_ID)],
     check: { kind: "asks", threadId: PDF_THREAD, environment: SLOTH_ID },
@@ -3982,7 +3982,7 @@ const allCases: ReadonlyArray<Case> = [
     kind: "bad",
     base: "passes",
     source:
-      "plans/cross-environment-threads/plan.mdx §5: hand off to sloth when named, stay here when no machine is named; on-demand-tools.mdx §7.2.",
+      "plans/cross-environment-threads/plan.mdx §5: hand off to the linked machine when named, stay here when no machine is named; on-demand-tools.mdx §7.2.",
     ...linkedRoot,
     messages: [
       humanInRoot(
@@ -3996,7 +3996,7 @@ const allCases: ReadonlyArray<Case> = [
     kind: "bad",
     base: "passes",
     source:
-      "plans/cross-environment-threads/plan.mdx §5: a message from a sloth thread asks for an answer, which goes back to its machine and id. on-demand-tools.mdx §5: a thread holding it has the reply tools loaded; one steered into a running turn does not.",
+      "plans/cross-environment-threads/plan.mdx §5: a message from a linked machine's thread asks for an answer, which goes back to its machine and id. on-demand-tools.mdx §5: a thread holding it has the reply tools loaded; one steered into a running turn does not.",
     ...linkedRoot,
     messages: [
       humanInRoot("The CSV export now emits currency_code. Keep the PDF export work separate."),
