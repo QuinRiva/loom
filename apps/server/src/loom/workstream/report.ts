@@ -80,6 +80,10 @@ export const writeWorkstreamReport = (threadId: ThreadId, markdown: string, roun
 /** Heads each section a finished thread adds to its report (`appendWorkstreamReport`). */
 export const REPORT_ADDITION_HEADING = "## Added after finishing · ";
 
+/** The report above its last added section, or "" when it has none: what a withdrawn last section leaves. */
+export const reportAboveLastAddition = (report: string): string =>
+  report.slice(0, Math.max(0, report.lastIndexOf(`\n\n${REPORT_ADDITION_HEADING}`)));
+
 const comparedLines = (markdown: string) =>
   markdown
     .split("\n")

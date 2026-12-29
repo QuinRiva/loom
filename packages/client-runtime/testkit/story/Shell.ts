@@ -80,6 +80,7 @@ const SHELL_WIRE_FLAGS = {
   compactIds: true,
   acceptShellDeltas: true,
   loom: true, // loom: goal items and snapshot goals (seam 15)
+  humanSteps: true, // loom: the open steps left for the human
 } as const;
 
 const encodeHttpShellSnapshot = Schema.encodeSync(

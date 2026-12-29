@@ -10,6 +10,7 @@ import {
   isLoomCacheShellStreamItem, // loom:
   isLoomConsultShellStreamItem, // loom:
   isLoomGoalShellStreamItem, // loom:
+  isLoomHumanStepsShellStreamItem, // loom:
   type ThreadId,
   type ThreadPullRequestLink,
 } from "@t3tools/contracts";
@@ -43,6 +44,12 @@ import { runCachePersistence } from "./cachePersistence.ts";
 import { applyLoomConsultItem } from "./loom/consults.ts"; // loom:
 import { applyLoomCacheUpdate, clearLoomCacheState } from "./loom/cacheState.ts"; // loom:
 import { applyLoomGoalItem } from "./shellGoals.loom.ts"; // loom:
+// loom: the open steps left for the human
+import {
+  holdLoomHumanSteps,
+  type LoomHeldHumanSteps,
+  outdateLoomHumanSteps,
+} from "./shellHumanSteps.loom.ts";
 import {
   type EnvironmentRpcInput,
   subscribeDynamicWithInput,
@@ -82,6 +89,7 @@ export interface EnvironmentShellState {
   };
   /** Sequences of the thread removals applied since the latest authoritative snapshot. */
   readonly removedAt: ReadonlyMap<ThreadId, number>;
+  readonly humanSteps?: LoomHeldHumanSteps; // loom: absent until the server first sends its list
 }
 
 /** The event sequence an environment's shell has applied through; undefined before its snapshot. */
@@ -620,6 +628,11 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       // loom: cache rows go to their own store, never the persisted snapshot
       if (isLoomCacheShellStreamItem(item)) {
         applyLoomCacheUpdate(environmentId, item);
+        continue;
+      }
+      // loom: the open steps left for the human never touch the persisted snapshot
+      if (isLoomHumanStepsShellStreamItem(item)) {
+        next = holdLoomHumanSteps(next, item);
         continue;
       }
       // loom: an authoritative snapshot carries every cache row; an enrichment-only one (roots set) carries no threads
@@ -1202,6 +1215,10 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
               }
             }
             yield* Ref.set(awaitingCompletion, true);
+            // loom: a resubscribe on the same socket already had every earlier list
+            if (previousSubscription?.session !== session) {
+              yield* SubscriptionRef.updateSome(state, outdateLoomHumanSteps);
+            }
             yield* setSynchronizing;
             yield* armSyncWatchdog(session, nextAttemptId);
             return nextAttemptId;
@@ -1209,6 +1226,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         );
         const omission = {
           loom: true as const, // loom: goal items and snapshot goals (seam 15)
+          humanSteps: true as const, // loom: the open steps left for the human
           ...(omitIdleSubagents ? { omitIdleSubagents: true as const } : {}),
           ...(omitOlderSettled ? { omitOlderSettled: true as const } : {}),
           compactShell: true as const,

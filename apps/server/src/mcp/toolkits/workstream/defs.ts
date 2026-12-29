@@ -377,6 +377,12 @@ const LOOM_TOOL_SPECS = {
           "Reviewer finding counts, for the verdict chip.",
         ),
       ),
+      humanSteps: Schema.optionalKey(
+        described(
+          Schema.Array(Schema.String),
+          "Root threads only: each step your report leaves still to be done that you cannot take yourself, as the exact command or action, readable without this thread. It goes on the human's list of steps, and you are not told when they do it. A step in your reach that completes what they asked is yours: take it and check the result first. Do not list their routine after every change. Omit when nothing is left.",
+        ),
+      ),
     }),
     "throw",
   ),

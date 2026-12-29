@@ -484,6 +484,7 @@ const seedProgram = Effect.gen(function* () {
     extra: {
       readonly counts?: { mustFix: number; niceToHave: number };
       readonly rework?: ReadonlyArray<ThreadId>;
+      readonly humanSteps?: ReadonlyArray<string>;
     } = {},
   ) =>
     dispatch({
@@ -801,7 +802,8 @@ const seedProgram = Effect.gen(function* () {
     createdAt: iso(),
     reason: "needs_guidance",
   });
-  // a root that marked itself finished, its last reply unopened: opening it settles it
+  // three roots that marked themselves finished, each leaving the human one step (Left for you):
+  // one with its last reply unopened (opening it settles it), one settled, one archived
   yield* createRoot(SEED.finishedRoot, "Rename the config keys (finished, unopened)");
   yield* message(
     SEED.finishedRoot,
@@ -810,7 +812,49 @@ const seedProgram = Effect.gen(function* () {
     undefined,
     true,
   );
-  yield* submit(SEED.finishedRoot, "done", "# Config keys\n\nRenamed and checked.\n");
+  yield* submit(SEED.finishedRoot, "done", "# Config keys\n\nRenamed and checked.\n", {
+    humanSteps: [
+      "On app1, run `sudo install -m 644 /srv/seed/ops/seed-worker.service /etc/systemd/system/ && sudo systemctl daemon-reload` so the worker reads the renamed keys.",
+    ],
+  });
+  yield* createRoot(SEED.settledRoot, "Office heating times (finished, settled)");
+  yield* message(
+    SEED.settledRoot,
+    "seed:settled:human",
+    "Move the office heating to 6:30 and 18:00.",
+    undefined,
+    true,
+  );
+  yield* submit(SEED.settledRoot, "done", "# Heating times\n\nChanged in the configuration.\n", {
+    humanSteps: [
+      "In Home Assistant, open Developer tools and press **Reload automations**, so the office heating uses 6:30 and 18:00.",
+    ],
+  });
+  yield* settle(SEED.settledRoot);
+  yield* dispatch({
+    type: "thread.settle",
+    commandId: CommandId.make(`seed:settle:${SEED.settledRoot}`),
+    threadId: SEED.settledRoot,
+  });
+  yield* createRoot(SEED.archivedRoot, "Garage hub offline (finished, archived)");
+  yield* message(
+    SEED.archivedRoot,
+    "seed:archived:human",
+    "Bring the garage hub back online.",
+    undefined,
+    true,
+  );
+  yield* submit(SEED.archivedRoot, "done", "# Garage hub\n\nReset; it waits to be paired.\n", {
+    humanSteps: [
+      "Hold the pairing button on the garage hub for 5 seconds; it then joins by itself.",
+    ],
+  });
+  yield* settle(SEED.archivedRoot);
+  yield* dispatch({
+    type: "thread.archive",
+    commandId: CommandId.make(`seed:archive:${SEED.archivedRoot}`),
+    threadId: SEED.archivedRoot,
+  });
   yield* dispatch({
     type: "thread.spawn",
     commandId: CommandId.make(`seed:spawn:${SEED.stagedRoot}`),

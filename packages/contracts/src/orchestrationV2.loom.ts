@@ -190,6 +190,36 @@ export const WorkOutcomeDecision = Schema.Literals([
 ]);
 export type WorkOutcomeDecision = typeof WorkOutcomeDecision.Type;
 
+/** The longest step a root may put on the human's list. */
+export const LOOM_HUMAN_STEP_MAX_CHARS = 1_000;
+
+const LoomHumanStepText = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(LOOM_HUMAN_STEP_MAX_CHARS),
+);
+
+export const LoomHumanStepState = Schema.Literals(["open", "done", "dismissed"]);
+export type LoomHumanStepState = typeof LoomHumanStepState.Type;
+
+/**
+ * One step a finished root left that only the human can take. A record of its own: it outlives its
+ * thread settling or being archived, only the human changes its state, and no agent is told.
+ */
+export const LoomHumanStep = Schema.Struct({
+  stepId: TrimmedNonEmptyString,
+  /** The root that left it. */
+  threadId: ThreadId,
+  projectId: ProjectId,
+  /** Follows a rename; for a client that does not hold the thread. */
+  threadTitle: Schema.String,
+  /** Markdown, as the agent wrote it. */
+  text: LoomHumanStepText,
+  state: LoomHumanStepState,
+  listedAt: IsoDateTime,
+  /** When it took its current state; `listedAt` until the human first changes it. */
+  stateAt: IsoDateTime,
+});
+export type LoomHumanStep = typeof LoomHumanStep.Type;
+
 /** Reviewer finding counts, opaque to routing — audit trail + UI verdict chip. */
 export const WorkOutcomeCounts = Schema.Struct({
   mustFix: NonNegativeInt,
@@ -520,6 +550,26 @@ export const isLoomGoalShellStreamItem = <Item extends { readonly kind: string }
   item: Item,
 ): item is Extract<Item, { readonly kind: LoomGoalShellStreamItem["kind"] }> =>
   item.kind === "goal.updated" || item.kind === "goal.removed";
+
+/**
+ * Every open step, newest first; a client replaces its copy with each item. Spliced into
+ * `OrchestrationV2ShellStreamItem`, sent only to subscribers with `loom` and `humanSteps` both true
+ * (an app built before it cannot decode it): once per subscription, resumes included, then after
+ * each change.
+ */
+export const LoomHumanStepsShellStreamItemMembers = [
+  Schema.Struct({
+    kind: Schema.Literal("human-steps.open"),
+    steps: Schema.Array(LoomHumanStep),
+  }),
+] as const;
+export type LoomHumanStepsShellStreamItem =
+  (typeof LoomHumanStepsShellStreamItemMembers)[number]["Type"];
+
+export const isLoomHumanStepsShellStreamItem = <Item extends { readonly kind: string }>(
+  item: Item,
+): item is Extract<Item, { readonly kind: LoomHumanStepsShellStreamItem["kind"] }> =>
+  item.kind === "human-steps.open";
 
 // The sidecar record and the shell fields
 
@@ -879,6 +929,13 @@ export const LoomClientCommandMembers = [
     outcome: Schema.NullOr(LoomOutcome),
     reason: Schema.optional(LoomCancelReason), // loom: cancel reason
   }),
+  /** The human ticks off, dismisses or puts back a step `threadId` left; the thread is untouched. */
+  Schema.Struct({
+    type: Schema.Literal("thread.human-step.set"),
+    ...LoomCommandFields,
+    stepId: TrimmedNonEmptyString,
+    state: LoomHumanStepState,
+  }),
   Schema.Struct({
     type: Schema.Literal("thread.attention.raise"),
     ...LoomCommandFields,
@@ -988,6 +1045,8 @@ export const makeLoomInternalCommandMembers = <
       counts: Schema.optional(WorkOutcomeCounts),
       /** The caller's gate loop targets to reopen on a loop verdict; required when it has several. */
       rework: Schema.optional(Schema.Array(ThreadId)),
+      /** Steps only the human can take, from a root's completing submit. */
+      humanSteps: Schema.optional(Schema.Array(LoomHumanStepText)),
     }),
     /** Gate leg on the coder (`threadId`); `routeEventId` must be in the source's lastRoutes. */
     Schema.Struct({
@@ -1234,6 +1293,17 @@ export const makeLoomDomainEventMembers = <const Base extends Schema.Struct.Fiel
         synthesised: Schema.optional(Schema.Boolean),
       }),
     }),
+    /** Only the entries that were new when decided; a step's id is this event's id and its position. */
+    Schema.Struct({
+      ...base,
+      type: Schema.Literal("thread.human-steps-listed"),
+      payload: Schema.Struct({ steps: Schema.Array(LoomHumanStepText) }),
+    }),
+    Schema.Struct({
+      ...base,
+      type: Schema.Literal("thread.human-step-set"),
+      payload: Schema.Struct({ stepId: TrimmedNonEmptyString, state: LoomHumanStepState }),
+    }),
     Schema.Struct({
       ...base,
       type: Schema.Literal("thread.route-taken"),
@@ -1359,6 +1429,7 @@ type AssertNever<T extends never> = T;
 export const LOOM_COMMAND_TYPES = [
   "thread.goal.set",
   "thread.outcome.set",
+  "thread.human-step.set",
   "thread.attention.raise",
   "thread.attention.clear",
   "thread.dependencies.set",
@@ -1404,6 +1475,8 @@ export const LOOM_EVENT_TYPES = [
   "thread.kickoff-brief-set",
   "thread.report-set",
   "thread.outcome-recorded",
+  "thread.human-steps-listed",
+  "thread.human-step-set",
   "thread.route-taken",
   "thread.gate-rework-accepted",
   "thread.gate-warning",

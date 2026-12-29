@@ -23,6 +23,7 @@ import {
 import {
   LoomCancelReason,
   LoomGoalShell,
+  LoomHumanStep,
   LoomOutcome,
   LoomRouteKind,
   WorkOutcomeRecord,
@@ -56,6 +57,8 @@ export const LOOM_WS_METHODS = {
   goalTaskEdit: "loom.goal.task.edit",
   // A goal the cold shell snapshot left out (it carries only its threads' goals).
   goalGet: "loom.goal.get",
+  // The steps left for the human that are done or dismissed; the open ones ride the shell stream.
+  humanStepsClosed: "loom.humanSteps.closed",
   // 3b — the drafters.
   handoffDraft: "loom.handoffDraft",
   retroDraft: "loom.retroDraft",
@@ -121,6 +124,14 @@ export const LoomGoalGetInput = Schema.Struct({ goalId: GoalId });
 export type LoomGoalGetInput = typeof LoomGoalGetInput.Type;
 export const LoomGoalGetResult = Schema.Struct({ goal: Schema.NullOr(LoomGoalShell) });
 export type LoomGoalGetResult = typeof LoomGoalGetResult.Type;
+
+/** `loom.humanSteps.closed`: done and dismissed steps, the last closed first, 50 unless asked for more. */
+export const LoomHumanStepsClosedInput = Schema.Struct({
+  limit: Schema.optionalKey(PositiveInt.check(Schema.isLessThanOrEqualTo(500))),
+});
+export type LoomHumanStepsClosedInput = typeof LoomHumanStepsClosedInput.Type;
+export const LoomHumanStepsClosedResult = Schema.Struct({ steps: Schema.Array(LoomHumanStep) });
+export type LoomHumanStepsClosedResult = typeof LoomHumanStepsClosedResult.Type;
 
 /** `loom.goal.update`: at least one field; an empty `description` clears it. */
 export const LoomGoalUpdateInput = Schema.Struct({
@@ -695,6 +706,11 @@ export const LoomWsRpcs = [
   Rpc.make(LOOM_WS_METHODS.goalGet, {
     payload: LoomGoalGetInput,
     success: LoomGoalGetResult,
+    error: LoomWsError,
+  }),
+  Rpc.make(LOOM_WS_METHODS.humanStepsClosed, {
+    payload: LoomHumanStepsClosedInput,
+    success: LoomHumanStepsClosedResult,
     error: LoomWsError,
   }),
   // 3b — the drafters.

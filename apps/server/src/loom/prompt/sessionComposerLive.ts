@@ -60,6 +60,7 @@ import {
   JOINED_CHECKOUT_CLAUSE,
   OWN_CHECKOUT_CLAUSE,
   relocationClause,
+  ROOT_FINISH_CLAUSE,
   threadIdentityClause,
   WORK_MODEL_ADDENDUM,
 } from "./prose.ts";
@@ -130,6 +131,8 @@ export const addendumParts = (input: {
           CAPABILITIES.filter((capability) => capability.tools.some((tool) => !resident.has(tool))),
         ),
       childReadership: input.isChild ? CHILD_READERSHIP_CLAUSE : undefined,
+      rootFinish:
+        input.isChild || input.role === RETRO_REVIEWER_ROLE ? undefined : ROOT_FINISH_CLAUSE,
       threadIdentity: input.threadIdentity,
       role: overlay.prompt,
       checkout:

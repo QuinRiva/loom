@@ -11,6 +11,7 @@ import {
   IsoDateTime,
   LoomGoal,
   LoomGoalTask,
+  LoomHumanStep,
   type LoomActiveStep,
   type LoomCacheRetention,
   LoomCodeQuery,
@@ -395,6 +396,15 @@ export interface LoomStoreV2Shape {
     /** Tombstones the task and its subtree. */
     readonly markDeleted: (goalId: GoalId, taskId: GoalTaskId) => Op<ReadonlyArray<LoomGoalTask>>;
   };
+  /** `loom_human_steps`: what finished roots left for the human. Written only by the projector. */
+  readonly humanSteps: {
+    readonly get: (stepId: string) => Op<LoomHumanStep | null>;
+    /** Every thread's open steps, the newest listing first and each listing in the agent's order. */
+    readonly listOpen: () => Op<ReadonlyArray<LoomHumanStep>>;
+    readonly openForThread: (threadId: ThreadId) => Op<ReadonlyArray<LoomHumanStep>>;
+    /** Done and dismissed steps, the last closed first. */
+    readonly listClosed: (limit: number) => Op<ReadonlyArray<LoomHumanStep>>;
+  };
   /** When each thread last saw its goal's task tree; null = never recorded. */
   readonly goalTreeReads: {
     readonly get: (threadId: ThreadId) => Op<IsoDateTime | null>;
@@ -542,6 +552,13 @@ const make = Effect.gen(function* () {
     (operation: string) =>
     <A, E, R>(effect: Effect.Effect<A, E, R>) =>
       effect.pipe(Effect.mapError((cause) => new LoomStoreError({ operation, cause })));
+
+  const humanSteps = (rows: Statement.Fragment) =>
+    sql`SELECT step_id AS "stepId", thread_id AS "threadId", project_id AS "projectId",
+          thread_title AS "threadTitle", text, state, listed_at AS "listedAt", state_at AS "stateAt"
+        FROM loom_human_steps ${rows}`.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(LoomHumanStep))),
+    );
 
   const visibility = (options: LoomTreeQueryOptions = {}) =>
     sql.and([
@@ -990,6 +1007,26 @@ const make = Effect.gen(function* () {
         sql.withTransaction,
         run("tasks.markDeleted"),
       ),
+    },
+    humanSteps: {
+      get: (stepId) =>
+        humanSteps(sql`WHERE step_id = ${stepId}`).pipe(
+          Effect.map((steps) => steps[0] ?? null),
+          run("humanSteps.get"),
+        ),
+      // `rowid` is the order the rows were listed in, so one listing keeps the agent's order.
+      listOpen: () =>
+        humanSteps(sql`WHERE state = 'open' ORDER BY listed_at DESC, rowid`).pipe(
+          run("humanSteps.listOpen"),
+        ),
+      openForThread: (threadId) =>
+        humanSteps(sql`WHERE thread_id = ${threadId} AND state = 'open' ORDER BY rowid`).pipe(
+          run("humanSteps.openForThread"),
+        ),
+      listClosed: (limit) =>
+        humanSteps(sql`WHERE state <> 'open' ORDER BY state_at DESC, rowid LIMIT ${limit}`).pipe(
+          run("humanSteps.listClosed"),
+        ),
     },
     goalTreeReads: {
       get: (threadId) =>

@@ -107,6 +107,7 @@ import {
   LoomConsultShellStreamItemMembers,
   LoomGoalShell,
   LoomGoalShellStreamItemMembers,
+  LoomHumanStepsShellStreamItemMembers,
   LoomMessageFields,
   LoomRuntimeRequestFields,
   LoomThreadShellFields,
@@ -3059,6 +3060,7 @@ export type OrchestrationV2ShellResumable = typeof OrchestrationV2ShellResumable
 
 export const OrchestrationV2ShellStreamItemBase = Schema.Union([
   ...LoomGoalShellStreamItemMembers, // loom: unsequenced goal items, applied ungated
+  ...LoomHumanStepsShellStreamItemMembers, // loom: the open steps, only for `humanSteps: true`
   ...LoomConsultShellStreamItemMembers, // loom: unsequenced live-consult items, kept off the snapshot
   ...LoomCacheShellStreamItemMembers, // loom: unsequenced cache-row updates, kept off the snapshot
   Schema.Struct({
@@ -4685,6 +4687,7 @@ export const OrchestrationV2SubscribeShellInput = Schema.Struct({
   knownProjectIdentities: Schema.optionalKey(Schema.String),
   requestCompletionMarker: Schema.optionalKey(Schema.Boolean),
   loom: Schema.optionalKey(Schema.Boolean), // loom: opt in to goal items and snapshot goals (seam 15)
+  humanSteps: Schema.optionalKey(Schema.Boolean), // loom: with `loom`, opt in to `human-steps.open`
   /**
    * Snapshots leave out idle subagent children; read them with `getThreadFamily`. Send only to
    * servers that advertise `shellThreadFamilies`.

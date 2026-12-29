@@ -32,6 +32,7 @@ import {
   completeOpenRuns,
   completeSeededRun,
   dispatch,
+  loomEvent,
   LoomOrchestratorTestLayer,
   seededRunIds,
   seedRunningRun,
@@ -588,6 +589,30 @@ it.effect(
         assert.strictEqual(yield* Ref.get(lookups), lookedUp);
       }).pipe(Effect.provide(layerFor({ autoSettleAfterDays: null, pr: null, lookups })));
     }).pipe(Effect.scoped),
+);
+
+it.effect("a root that left the human a step settles once opened, and the step stays", () =>
+  Effect.gen(function* () {
+    const lookups = yield* Ref.make(0);
+    yield* Effect.gen(function* () {
+      const steps = (yield* LoomStoreV2).humanSteps;
+      const unopened = yield* settleOnce({
+        branch: null,
+        activeAt: LAST_ACTIVITY_AT,
+        outcomeAt: OUTCOME_AT,
+        afterReply: writeEvents([
+          yield* loomEvent("thread.human-steps-listed", threadId, { steps: ["Press the button."] }),
+        ]).pipe(Effect.asVoid),
+      });
+      assert.isNull(unopened);
+      yield* visit(NOW);
+      assert.deepStrictEqual(yield* nextSweep, DateTime.makeUnsafe(OUTCOME_AT));
+      assert.deepStrictEqual(
+        (yield* steps.openForThread(threadId)).map((step) => step.text),
+        ["Press the button."],
+      );
+    }).pipe(Effect.provide(layerFor({ autoSettleAfterDays: null, pr: null, lookups })));
+  }).pipe(Effect.scoped),
 );
 
 it.effect.each<{

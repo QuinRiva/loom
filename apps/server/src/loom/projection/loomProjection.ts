@@ -225,7 +225,9 @@ const foldWorkstream = (
         return undefined;
       return next({ codeQuery: { ...query, promotions: [...query.promotions, promotion] } });
     }
-    // Edge tables only, or (gate-warning) nothing: Phase 3b surfaces it.
+    // Other tables only, or (gate-warning) nothing: Phase 3b surfaces it.
+    case "thread.human-steps-listed":
+    case "thread.human-step-set":
     case "thread.gate-warning":
     case "thread.consult-recorded":
     case "thread.peer-message-delivered":
@@ -249,7 +251,7 @@ const recordHistory = (sql: SqlClient.SqlClient, event: LoomDomainEvent) =>
         ON CONFLICT (event_id) DO NOTHING`
     : Effect.void;
 
-/** Writes to the edge tables; replay-safe by event / record id. */
+/** Writes to the edge tables and the human's steps; replay-safe by event / record id. */
 const applyEdgeTables = (sql: SqlClient.SqlClient, event: LoomDomainEvent) => {
   switch (event.type) {
     case "thread.consult-recorded": {
@@ -288,6 +290,22 @@ const applyEdgeTables = (sql: SqlClient.SqlClient, event: LoomDomainEvent) => {
     case "thread.peer-message-expired":
       return sql`UPDATE loom_thread_peer_messages SET status = 'expired'
         WHERE record_id = ${event.payload.recordId} AND status = 'pending'`;
+    case "thread.human-steps-listed": {
+      const at = DateTime.formatIso(event.occurredAt);
+      return Effect.forEach(
+        event.payload.steps,
+        (text, position) => sql`INSERT INTO loom_human_steps
+            (step_id, thread_id, project_id, thread_title, text, state, listed_at, state_at)
+          SELECT ${`${event.id}:${position}`}, thread_id, project_id, title, ${text}, 'open', ${at}, ${at}
+          FROM orchestration_v2_projection_threads WHERE thread_id = ${event.threadId}
+          ON CONFLICT (step_id) DO NOTHING`,
+        { discard: true },
+      );
+    }
+    case "thread.human-step-set":
+      return sql`UPDATE loom_human_steps
+        SET state = ${event.payload.state}, state_at = ${DateTime.formatIso(event.occurredAt)}
+        WHERE step_id = ${event.payload.stepId} AND thread_id = ${event.threadId}`;
     default:
       return Effect.void;
   }
@@ -385,6 +403,7 @@ const applyMirroredThreadEvent = Effect.fn("loomProjection.applyMirroredThreadEv
       return;
     case "thread.deleted": {
       yield* writeWorkstream(sql, { ...row, deletedAt: at, updatedAt: at });
+      yield* sql`DELETE FROM loom_human_steps WHERE thread_id = ${row.threadId}`;
       if (row.goalId === null) return;
       // Deleting the last undeleted thread of a goal deletes the goal (V1's goal cascade),
       // judged at the event's time like the archive cascade.
@@ -403,6 +422,8 @@ const applyMirroredThreadEvent = Effect.fn("loomProjection.applyMirroredThreadEv
       const [previous] = yield* sql<{ readonly title: string }>`
           SELECT title FROM orchestration_v2_projection_threads WHERE thread_id = ${event.threadId}`;
       const title = event.payload.title;
+      yield* sql`UPDATE loom_human_steps SET thread_title = ${title}
+          WHERE thread_id = ${event.threadId} AND thread_title <> ${title}`;
       // Renaming the sole live thread of a goal renames the goal.
       if (
         row.goalId !== null &&

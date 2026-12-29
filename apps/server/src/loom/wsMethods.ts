@@ -18,6 +18,7 @@ import {
   type LoomGoalTaskEditInput,
   type LoomGoalGetInput,
   type LoomGoalUpdateInput,
+  type LoomHumanStepsClosedInput,
   type LoomMobileApkUrlInput,
   type LoomPromptCaptureInput,
   type LoomReviewAuthorshipInput,
@@ -140,6 +141,17 @@ export const makeLoomWsHandlers = Effect.gen(function* () {
         })),
         Effect.mapError((cause) =>
           fail(LOOM_WS_METHODS.goalGet, `${LOOM_WS_METHODS.goalGet} failed.`, cause),
+        ),
+      ),
+    [LOOM_WS_METHODS.humanStepsClosed]: ({ limit }: LoomHumanStepsClosedInput) =>
+      loomStore.humanSteps.listClosed(limit ?? 50).pipe(
+        Effect.map((steps) => ({ steps })),
+        Effect.mapError((cause) =>
+          fail(
+            LOOM_WS_METHODS.humanStepsClosed,
+            `${LOOM_WS_METHODS.humanStepsClosed} failed.`,
+            cause,
+          ),
         ),
       ),
     [LOOM_WS_METHODS.goalUpdate]: (input: LoomGoalUpdateInput) =>
