@@ -126,6 +126,7 @@ it.effect("Loom's per-turn agent context stays under its limits", () =>
         "work model": bytes(parts.workModel),
         "deferred-capabilities clause": bytes(parts.deferredCapabilities ?? ""),
         "child readership clause": bytes(parts.childReadership ?? ""),
+        "root finish clause": bytes(parts.rootFinish ?? ""),
         [`role (roles/${role}.md + .t3code/roles/${role}.md)`]: bytes(parts.role ?? ""),
         "shipping policy": bytes(parts.shipPolicy),
         "roles catalogue": bytes(parts.roles ?? ""),

@@ -37,7 +37,9 @@ import {
   descendantsOf,
   gateSourceFor,
   holdErasedByCompletion,
+  humanStepsRefusal,
   routeWorkSubmit,
+  unlistedHumanSteps,
   workSubmitRefusal,
 } from "@t3tools/shared/workstreamGraph";
 import { latestExecutedRun } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -791,13 +793,16 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
     const synthesised = (RESERVED_OUTCOMES as ReadonlyArray<string>).includes(outcome);
     const tree = (yield* read(loomStore.listWorkstreamTree(row.rootThreadId))).map(asNode);
     const routing = routeWorkSubmit(asNode(row), tree, outcome, submit.rework);
-    const refusal = workSubmitRefusal(
-      asNode(row),
-      outcome,
-      routing.decision,
-      isServerCommand(submit),
-      submit.rework,
-    );
+    const humanSteps = submit.humanSteps ?? [];
+    const refusal =
+      humanStepsRefusal(row, routing.decision, humanSteps) ??
+      workSubmitRefusal(
+        asNode(row),
+        outcome,
+        routing.decision,
+        isServerCommand(submit),
+        submit.rework,
+      );
     if (refusal !== null) return yield* fail(refusal);
     const completes = routing.decision === "terminal" || routing.decision === "resolve";
     // Who spoke in this turn is read only when it decides: a completion over a standing hold.
@@ -828,6 +833,14 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
       ...(submit.counts === undefined ? {} : { counts: submit.counts }),
       ...(synthesised ? { synthesised: true } : {}),
     });
+    if (humanSteps.length > 0) {
+      const open = yield* read(loomStore.humanSteps.openForThread(submit.threadId));
+      const steps = unlistedHumanSteps(
+        humanSteps,
+        open.map((step) => step.text),
+      );
+      if (steps.length > 0) yield* on("thread.human-steps-listed", submit.threadId, { steps });
+    }
     switch (routing.decision) {
       case "terminal":
       case "resolve":
@@ -1441,6 +1454,22 @@ export const decideLoomCommand = Effect.fn("loom.decideLoomCommand")(function* (
         });
       }
       return cancelUnsettledEffects === undefined ? {} : { cancelUnsettledEffects };
+    }
+
+    case "thread.human-step.set": {
+      const step = yield* read(loomStore.humanSteps.get(command.stepId));
+      if (step === null || step.threadId !== command.threadId)
+        return yield* fail(`Step ${command.stepId} is not on the list for ${command.threadId}.`);
+      if (step.state !== command.state)
+        yield* emit({
+          ...loomEvent("thread.human-step-set", command.threadId, now, {
+            stepId: command.stepId,
+            state: command.state,
+          }),
+          // The human's tick is not activity on the thread that left the step.
+          cleanup: true,
+        });
+      return {};
     }
 
     case "thread.attention.raise": {

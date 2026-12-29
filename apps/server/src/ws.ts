@@ -1819,6 +1819,7 @@ export const subscribeOrchestrationV2Shell = Effect.fn("ws.orchestrationV2.subsc
     readonly omitIdleSubagents?: boolean;
     readonly omitOlderSettled?: boolean;
     readonly loom?: boolean; // loom: opt in to goal items and snapshot goals (DL-200)
+    readonly humanSteps?: boolean; // loom: with `loom`, opt in to the open steps left for the human
     readonly compactShell?: boolean;
     readonly compactIds?: boolean;
     readonly acceptShellDeltas?: boolean;

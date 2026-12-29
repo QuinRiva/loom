@@ -56,6 +56,7 @@ import {
 import { CAPABILITIES, SCHEDULING } from "../../mcp/toolkits/workstream/families.ts";
 import {
   CHILD_READERSHIP_CLAUSE,
+  ROOT_FINISH_CLAUSE,
   deferredCapabilitiesClause,
   JOINED_CHECKOUT_CLAUSE,
   OWN_CHECKOUT_CLAUSE,
@@ -81,7 +82,7 @@ const asThread = (fields: LoomOpenSessionFields, threadId: ThreadId) => ({
 /** The addendum and the capability line a role with these deferred families reads after it; no role holds the linked machines'. */
 const addendumWith = (...deferred: ReadonlyArray<string>) =>
   `${WORK_MODEL_ADDENDUM}\n\n${deferredCapabilitiesClause(CAPABILITIES.filter((capability) => [...deferred, "linked-machines"].includes(capability.id)))}`;
-const ORCHESTRATOR_HEAD = addendumWith("browser", "devices", "usage");
+const ORCHESTRATOR_HEAD = `${addendumWith("browser", "devices", "usage")}\n\n${ROOT_FINISH_CLAUSE}`;
 
 /** Where the stub adapter's sessions run (the testkit's inert provider session). */
 const STUB_SESSION_CWD = "/workspace/loom-test";

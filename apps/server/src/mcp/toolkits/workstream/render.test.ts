@@ -308,6 +308,31 @@ describe("renderSubmitOutcome", () => {
       "no route matched, so you YIELDED",
     );
   });
+
+  it("tells a root what its submit put on the human's list, the count and the plural following", () => {
+    const finished = (listed: number, already: number) =>
+      renderSubmitOutcome({
+        decision: "terminal",
+        outcome: "done",
+        root: true,
+        humanSteps: { listed, already },
+      });
+    expect(finished(2, 0)).toBe(
+      "Marked finished and report recorded; 2 steps are now on the human's list of steps, where they stay after this thread leaves their active list. It leaves once they have read your reply, unless an open pull request or an unfinished sub-thread still holds it. They read that reply, not this report, so give the result there in full and name each step.",
+    );
+    expect(finished(0, 0)).toBe(
+      "Marked finished and report recorded; nothing was put on the human's list of steps. The thread leaves their active list once they have read your reply, unless an open pull request or an unfinished sub-thread still holds it. They read that reply, not this report, so give the result there in full.",
+    );
+    expect(finished(1, 1)).toContain(
+      "; 1 step is now on the human's list of steps and 1 was already there, where they stay after",
+    );
+    expect(finished(1, 0)).toContain(
+      "; 1 step is now on the human's list of steps, where it stays",
+    );
+    expect(finished(0, 1)).toContain(
+      "; 1 step was already on the human's list of steps, where it stays after",
+    );
+  });
 });
 
 describe("renderConsultCandidates", () => {

@@ -45,6 +45,7 @@ import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { SubscriptionMeter } from "~/loom/SubscriptionMeter"; // loom:
+import { useLeftForYouSidebarItem } from "~/loom/leftForYou/useLeftForYouSidebarItem"; // loom:
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -248,6 +249,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
+  const leftForYou = useLeftForYouSidebarItem(); // loom:
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -263,6 +265,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const handleIssuesClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/issues", search: readIssueListPreferences() });
+  };
+  // loom: the steps finished threads left for the human
+  const handleLeftForYouClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/left-for-you" });
   };
   const handleSettingsClick = () => {
     closeMobileSidebar();
@@ -310,6 +317,8 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Settings`}
             onClick={handleSettingsClick}
           />
+          {/* loom: with the open count */}
+          <SidebarUtilityItem {...leftForYou} onClick={handleLeftForYouClick} />
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}

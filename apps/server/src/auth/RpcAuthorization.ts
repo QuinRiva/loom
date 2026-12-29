@@ -280,6 +280,7 @@ export const RPC_REQUIRED_SCOPES = {
   [LOOM_WS_METHODS.goalUpdate]: AuthOrchestrationOperateScope,
   [LOOM_WS_METHODS.goalTaskEdit]: AuthOrchestrationOperateScope,
   [LOOM_WS_METHODS.goalGet]: AuthOrchestrationReadScope, // loom: goals off the cold snapshot
+  [LOOM_WS_METHODS.humanStepsClosed]: AuthOrchestrationReadScope, // loom: steps left for the human
   [LOOM_WS_METHODS.handoffDraft]: AuthOrchestrationOperateScope,
   [LOOM_WS_METHODS.retroDraft]: AuthOrchestrationOperateScope,
   [LOOM_WS_METHODS.documentQuery]: AuthOrchestrationOperateScope, // loom: query threads

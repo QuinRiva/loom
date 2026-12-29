@@ -51,7 +51,14 @@ import {
   skillLocation,
   WORKTREE,
 } from "./cases.ts";
-import { type Call, decides, grade, standingSubmits, isPlainSubmit } from "./grade.ts";
+import {
+  type Call,
+  decides,
+  grade,
+  humanStepsOf,
+  isPlainSubmit,
+  standingSubmits,
+} from "./grade.ts";
 import {
   finishedSubmitResult,
   linkedNotifyResult,
@@ -73,6 +80,8 @@ const { values } = NodeUtil.parseArgs({
     "simulator-model": { type: "string", default: "claude-sonnet-5-5" },
     "requests-only": { type: "boolean", default: false },
     "agents-md": { type: "string" },
+    "omit-part": { type: "string" },
+    requests: { type: "string" },
   },
 });
 if (!values.out) throw new Error("Use --out <directory>.");
@@ -100,6 +109,27 @@ const agentsMdAt =
   agentsMd === undefined
     ? ""
     : `, agents-md ${agentsMd} at ${git(["log", "-1", "--format=%h", "--", NodePath.resolve(agentsMd)]) || "(uncommitted)"}${git(["status", "--porcelain", "--", NodePath.resolve(agentsMd)]) === "" ? "" : " (modified)"}`;
+
+/**
+ * `--omit-part <name>`: leaves one of `addendumParts`' parts out of every chosen case's prompt, for
+ * the arm that reads a changed tool without the prompt text that goes with it, as a thread launched
+ * before the change does. A case without that part stops the run: the arm would be the full text.
+ */
+const omitPart = values["omit-part"];
+/**
+ * `--requests <run dir>`: sends the prompt, tools and transcript an earlier run wrote to its
+ * `requests/`, so a base arm can still be run once the tree has moved on. What the harness answers a
+ * call with stays this checkout's.
+ */
+const requestsFrom = values.requests;
+if (requestsFrom !== undefined && omitPart !== undefined)
+  throw new Error("--requests sends a prompt as it was written; --omit-part cannot change it.");
+const arm =
+  omitPart !== undefined
+    ? `, without the prompt part ${omitPart}`
+    : requestsFrom !== undefined
+      ? `, requests from ${requestsFrom}`
+      : "";
 
 const selected = values.case?.flatMap((ids) => ids.split(","));
 const unknown = selected?.filter((id) => !cases.some((entry) => entry.id === id)) ?? [];
@@ -284,8 +314,16 @@ const assemble = (entry: Case, agentMerges: string) => {
     goalContext: entry.goal?.context,
     checkout: entry.checkout?.kind,
   });
-  const addendum = Object.values(parts)
-    .filter((part): part is string => part !== undefined && part.trim().length > 0)
+  const present = Object.entries(parts).flatMap(([name, part]) =>
+    part !== undefined && part.trim().length > 0 ? [{ name, part }] : [],
+  );
+  if (omitPart !== undefined && !present.some(({ name }) => name === omitPart))
+    throw new Error(
+      `--omit-part ${omitPart}: ${entry.id} has only ${present.map(({ name }) => name).join(", ")}.`,
+    );
+  const addendum = present
+    .filter(({ name }) => name !== omitPart)
+    .map(({ part }) => part)
     .join("\n\n");
   const engaged = isChild && entry.engagedTools.length > 0;
   const active = new Set([
@@ -425,7 +463,21 @@ NodeFS.writeFileSync(
   NodePath.join(agentMerges, ".t3code/ship.json"),
   `{ "merge": { "authority": "agent" } }`,
 );
-const assembled = new Map(chosen.map((entry) => [entry.id, assemble(entry, agentMerges)]));
+interface Request {
+  readonly system: string;
+  readonly tools: ReadonlyArray<ToolDef>;
+  readonly messages: ReadonlyArray<ApiMessage>;
+}
+const requestOf = (entry: Case): Request => {
+  if (requestsFrom === undefined)
+    return { ...assemble(entry, agentMerges), messages: toApi(entry.messages) };
+  if (entry.deferred)
+    throw new Error(`--requests: ${entry.id} loads tools from this checkout as it goes.`);
+  return JSON.parse(
+    NodeFS.readFileSync(NodePath.join(requestsFrom, "requests", `${entry.id}.json`), "utf8"),
+  ) as Request;
+};
+const assembled = new Map(chosen.map((entry) => [entry.id, requestOf(entry)]));
 NodeFS.rmSync(agentMerges, { recursive: true });
 const fileName = (model: string, id: string, n: number) =>
   `${model.replaceAll(/[^\w.-]/g, "_")}-${id}-${n}.json`;
@@ -469,6 +521,10 @@ const sessionText = (messages: ReadonlyArray<ApiMessage>) =>
       }),
     )
     .join("\n");
+
+/** Every step the calls listed: undoing a mark takes none back, and a refused submit listed none. */
+const listedBy = (calls: ReadonlyArray<Call>) =>
+  calls.filter((call) => call.refused !== true).flatMap(humanStepsOf);
 
 const simulate = Effect.fn("loomHandback.simulate")(function* (
   messages: ReadonlyArray<ApiMessage>,
@@ -532,10 +588,12 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
         {
           markdown: String(call.input.markdown ?? ""),
           outcome: String(call.input.outcome ?? "").trim() || "done",
+          humanSteps: humanStepsOf(call),
         },
         {
           marked: standingSubmits(prior).some(isPlainSubmit),
           filed: entry.finishedReport?.markdown,
+          openSteps: listedBy(prior),
         },
         reportPathOf(entry.threadId),
       ),
@@ -576,12 +634,12 @@ const simulate = Effect.fn("loomHandback.simulate")(function* (
         content: [
           {
             type: "text",
-            text: `<session>\n${sessionText(messages.slice(0, toApi(entry.messages).length))}`,
+            text: `<session>\n${sessionText(messages.slice(0, assembled.get(entry.id)!.messages.length))}`,
             cache_control: { type: "ephemeral" },
           },
           {
             type: "text",
-            text: `\n${sessionText(messages.slice(toApi(entry.messages).length))}\n</session>\n\nThe agent's next call:\n<call>${call.name} ${encodeJson(call.input)}</call>`,
+            text: `\n${sessionText(messages.slice(assembled.get(entry.id)!.messages.length))}\n</session>\n\nThe agent's next call:\n<call>${call.name} ${encodeJson(call.input)}</call>`,
           },
         ],
       },
@@ -628,7 +686,7 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
   // Under `deferred`, a search adds what it loads from the next request on, as pi does.
   const tools = [...assembled.get(entry.id)!.tools];
   const detours = { searched: 0, notFound: 0, safetyNet: 0 };
-  const authored = toApi(entry.messages);
+  const authored = assembled.get(entry.id)!.messages;
   const messages: Array<ApiMessage> = [...authored];
   let input = 0;
   let cached = 0;
@@ -742,6 +800,8 @@ const attempt = Effect.fn("loomHandback.attempt")(function* (
     decided: decided || graded.settled === true,
     ...graded,
     calls: calls.map((call) => call.name),
+    marked: standingSubmits([...prior, ...calls]).some(isPlainSubmit),
+    humanSteps: listedBy([...prior, ...calls]),
     text,
     steps: messages.length - authored.length,
     ...detours,
@@ -802,7 +862,7 @@ const promptChars = (value: unknown) =>
 const expected = new Map<string, number>();
 for (const { model, entry } of runs) {
   const { system, tools } = assembled.get(entry.id)!;
-  const transcript = tokensOf(promptChars(toApi(entry.messages)));
+  const transcript = tokensOf(promptChars(assembled.get(entry.id)!.messages));
   const prompt = tokensOf(system.length + promptChars(tools)) + transcript;
   const samples = samplesOf(entry);
   const reads = prompt / 5000;
@@ -830,11 +890,11 @@ const summary = await Effect.runPromise(
         : undefined;
       NodeFS.writeFileSync(
         NodePath.join(outDirectory, "requests", `${entry.id}.json`),
-        dump({ system, tools, searchable, messages: toApi(entry.messages) }),
+        dump({ system, tools, searchable, messages: assembled.get(entry.id)!.messages }),
       );
     }
     if (values["requests-only"])
-      return `${startedAt}: wrote ${chosen.length} requests, ran nothing.\n`;
+      return `${startedAt}${arm}: wrote ${chosen.length} requests, ran nothing.\n`;
     const log = (row: Row) =>
       Effect.sync(() =>
         process.stderr.write(
@@ -849,7 +909,7 @@ const summary = await Effect.runPromise(
       // writes it first, so they all read it.
       const { system, tools } = assembled.get(entry.id)!;
       const written = yield* post({
-        ...turn(model, system, tools, toApi(entry.messages)),
+        ...turn(model, system, tools, assembled.get(entry.id)!.messages),
         max_tokens: 1,
       }).pipe(
         Effect.map((warm) => warm.usage.cache_creation_input_tokens ?? 0),
@@ -877,10 +937,10 @@ const summary = await Effect.runPromise(
 
     const baseline = values.baseline === undefined ? undefined : readBaseline(values.baseline);
     const lines = [
-      `${startedAt}, effort ${values.effort}, ${values.samples ? `${values.samples} samples a case` : "5 samples a case unless the case sets its own"}${values.baseline ? `, baseline ${values.baseline}` : ""}${agentsMdAt}`,
+      `${startedAt}, effort ${values.effort}, ${values.samples ? `${values.samples} samples a case` : "5 samples a case unless the case sets its own"}${values.baseline ? `, baseline ${values.baseline}` : ""}${agentsMdAt}${arm}`,
       "",
-      `| case | kind | predicted base | model | passed | apart | looked | verdict | searched | not found | safety net |${baseline ? " baseline | flip |" : ""}`,
-      `|---|---|---|---|---|---|---|---|---|---|---|${baseline ? "---|---|" : ""}`,
+      `| case | kind | predicted base | model | passed | apart | looked | verdict | marked | listed | searched | not found | safety net |${baseline ? " baseline | flip |" : ""}`,
+      `|---|---|---|---|---|---|---|---|---|---|---|---|---|${baseline ? "---|---|" : ""}`,
     ];
     const totals = { fixed: 0, broken: 0 };
     for (const { model, entry } of runs) {
@@ -906,7 +966,7 @@ const summary = await Effect.runPromise(
       const detour = (key: "searched" | "notFound" | "safetyNet") =>
         own.reduce((sum, row) => sum + ("input" in row ? row[key] : 0), 0);
       lines.push(
-        `| ${entry.id} | ${entry.kind} | ${entry.base} | ${model} | ${passed} | ${apart} | ${looked} | ${verdict} | ${detour("searched")} | ${detour("notFound")} | ${detour("safetyNet")} |${earlier ? ` ${before} (${earlier.filter((row) => row.pass).length}/${earlier.length}) | ${flip} |` : ""}`,
+        `| ${entry.id} | ${entry.kind} | ${entry.base} | ${model} | ${passed} | ${apart} | ${looked} | ${verdict} | ${ok.filter((row) => row.marked).length} | ${ok.filter((row) => row.humanSteps.length > 0).length} | ${detour("searched")} | ${detour("notFound")} | ${detour("safetyNet")} |${earlier ? ` ${before} (${earlier.filter((row) => row.pass).length}/${earlier.length}) | ${flip} |` : ""}`,
       );
     }
     // A root's turn: how many scored samples showed each behaviour, and how many the step limit cut off.
@@ -937,7 +997,7 @@ const summary = await Effect.runPromise(
       ...(baseline
         ? [`Against the baseline: ${totals.fixed} fixed, ${totals.broken} broken.`, ""]
         : []),
-      `A sample is graded on the first message that decides (ends the turn, or makes a call other than reading, running, editing or orienting); calls before it are answered by ${values["simulator-model"]}. "apart" counts decided samples a case leaves out of its verdict (a consult instead of a hand-back, where only holding is graded); "looked" counts attempts that had not decided after ${MAX_STEPS} messages (more where a case allows). Both are attempted again, up to twice the samples. A case passes when more than half its samples pass. Tokens: ${input + primed} input uncached or written to the cache (${primed} of it by the one-token requests that write each case's prompt first), ${cached} input read from the cache, ${output} output (thinking included), over ${called.length} attempts; simulator ${simulated}. Read every flipped sample in samples/ before drawing a conclusion.`,
+      `A sample is graded on the first message that decides (ends the turn, or makes a call other than reading, running, editing or orienting); calls before it are answered by ${values["simulator-model"]}. "apart" counts decided samples a case leaves out of its verdict (a consult instead of a hand-back, where only holding is graded); "looked" counts attempts that had not decided after ${MAX_STEPS} messages (more where a case allows). Both are attempted again, up to twice the samples. A case passes when more than half its samples pass. Tokens: ${input + primed} input uncached or written to the cache (${primed} of it by the one-token requests that write each case's prompt first), ${cached} input read from the cache, ${output} output (thinking included), over ${called.length} attempts; simulator ${simulated}. "marked" counts the graded samples that ended with a completing submit standing and "listed" those that passed \`humanSteps\` in one that was not refused; read each listed step in results.ndjson. Read every flipped sample in samples/ before drawing a conclusion.`,
     );
     const report = lines.join("\n") + "\n";
     NodeFS.writeFileSync(NodePath.join(outDirectory, "summary.md"), report);

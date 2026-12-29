@@ -1,5 +1,6 @@
 import {
   DEFAULT_GATE_MAX_ROUNDS,
+  LOOM_HUMAN_STEP_MAX_CHARS,
   type LoomAttentionReason,
   type LoomOutcome,
   type LoomThreadWorkstream,
@@ -434,6 +435,46 @@ export const holdErasedByCompletion = (input: {
 export const isParked = (attention: ReadonlyArray<LoomAttentionReason>): boolean =>
   attention.some((reason) => reason !== "awaiting_acceptance");
 
+/** The entries of a submit's `humanSteps` that say something: trimmed, empty ones dropped. */
+export const humanStepEntries = (entries: ReadonlyArray<string>): ReadonlyArray<string> =>
+  entries.map((entry) => entry.trim()).filter((entry) => entry.length > 0);
+
+/** The entries that restate neither a step still open for the thread nor an earlier entry. */
+export const unlistedHumanSteps = (
+  entries: ReadonlyArray<string>,
+  openTexts: ReadonlyArray<string>,
+): ReadonlyArray<string> => {
+  const collapse = (text: string) => text.replace(/\s+/g, " ").trim();
+  const seen = new Set(openTexts.map(collapse));
+  return entries.filter((entry) => {
+    const key = collapse(entry);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
+/**
+ * Why a submit's `humanSteps` are refused, or null: steps go on the human's list from a root's
+ * finished mark only. The submit tool checks it before writing the report, as it does
+ * `workSubmitRefusal`; `entries` are as the agent sent them, so a refusal counts as it did.
+ */
+export const humanStepsRefusal = (
+  thread: Pick<GraphLineageNode, "parentThreadId">,
+  decision: WorkOutcomeDecision,
+  entries: ReadonlyArray<string>,
+): string | null => {
+  if (humanStepEntries(entries).length === 0) return null;
+  if (thread.parentThreadId !== null)
+    return "Not recorded: this thread has a parent, and `humanSteps` puts steps on the human's list from a root thread only. What is left goes to your parent in the report; it decides what reaches the human.";
+  if (decision !== "terminal")
+    return "Not recorded: `humanSteps` goes with a thread marked finished, and this outcome keeps the thread open, waiting on the human. What you need from them belongs in your reply.";
+  const long = entries.findIndex((entry) => entry.trim().length > LOOM_HUMAN_STEP_MAX_CHARS);
+  return long === -1
+    ? null
+    : `Not recorded: step ${long + 1} is over ${LOOM_HUMAN_STEP_MAX_CHARS.toLocaleString("en-US")} characters. What is the one command or action? Background belongs in your reply.`;
+};
+
 /**
  * Why the arm refuses a `thread.work.submit` outright, or null: an agent claiming a reserved
  * outcome, a thread whose outcome is set (unless a gate rework reopens a `done` target), or a
@@ -455,7 +496,7 @@ export const workSubmitRefusal = (
     !(thread.outcome === "done" && thread.pendingRework && decision === "loop")
   )
     return thread.outcome === "done" && thread.parentThreadId === null
-      ? `Thread ${thread.id} is already marked finished in this turn, so this report was not recorded. A submit in a later turn marks it finished again and adds its report beneath this one.`
+      ? `Thread ${thread.id} is already marked finished in this turn, so this report was not recorded. A submit in a later turn marks it finished again and adds its report beneath the one on file. If the mark is wrong, or a step is missing from the human's list, \`mcp__t3-code__workstream_set_outcome\` 'none' on this thread undoes the mark, and a submit after that records the report and its steps afresh.`
       : thread.outcome === "done"
         ? `Thread ${thread.id} is done: its hand-back is closed, so this report was not recorded and nothing was routed. If your parent has sent you more work, it reopens you before you hand back; say so to it with \`mcp__t3-code__notify_thread\` (loaded through \`tool_search\` when it is not declared). If a human writes to you here, a submit after that is added to your report.`
         : `Thread ${thread.id} is cancelled: your parent abandoned this work, so this report was not recorded and nothing was routed. If what you have would change that, tell your parent with \`mcp__t3-code__notify_thread\` (loaded through \`tool_search\` when it is not declared).`;

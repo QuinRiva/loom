@@ -7,11 +7,14 @@
 import {
   gateLoopTargetsOf,
   holdErasedByCompletion,
+  humanStepEntries,
+  humanStepsRefusal,
   routeWorkSubmit,
   workSubmitRefusal,
 } from "@t3tools/shared/workstreamGraph";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 
 import { renderOpenBranch } from "../../../../loom/goals/goalTaskRender.ts";
 import { resolveThreadAnchor } from "../../../../loom/goals/goalTaskTree.ts";
@@ -26,8 +29,10 @@ import {
 import { formatWakeTimestamp } from "../../../../loom/orchestration/dispatcher/wakes.ts";
 import {
   appendWorkstreamReport,
+  readWorkstreamReportAt,
   REPORT_ADDITION_HEADING,
   repeatsReport,
+  reportAboveLastAddition,
   reportResponse,
   writeWorkstreamReport,
 } from "../../../../loom/workstream/report.ts";
@@ -75,6 +80,13 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
   const siblings = gateLoopTargetsOf(row);
   const rework = input.rework?.map((ref) => resolveThreadRef(ref, new Set(siblings)));
   const routing = routeWorkSubmit(asNode(row), tree.map(asNode), outcome ?? "done", rework);
+  const stepsRefusal = humanStepsRefusal(row, routing.decision, input.humanSteps ?? []);
+  if (stepsRefusal !== null) return yield* fail(stepsRefusal);
+  const humanSteps = humanStepEntries(input.humanSteps ?? []);
+  const section = Effect.map(
+    nowIso,
+    (at) => `\n\n${REPORT_ADDITION_HEADING}${formatWakeTimestamp(at)}\n\n${input.markdown}`,
+  );
   const addToReport = Effect.fnUntraced(function* (reportPath: string) {
     const fs = yield* FileSystem.FileSystem;
     const report = yield* asToolError(fs.readFileString(reportPath));
@@ -82,8 +94,7 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
       return yield* fail(
         row.parentThreadId === null ? ROOT_REPORT_REPEAT_REFUSAL : REPORT_REPEAT_REFUSAL,
       );
-    const section = `\n\n${REPORT_ADDITION_HEADING}${formatWakeTimestamp(yield* nowIso)}\n\n${input.markdown}`;
-    yield* asToolError(appendWorkstreamReport(caller.threadId, reportPath, section));
+    yield* asToolError(appendWorkstreamReport(caller.threadId, reportPath, yield* section));
     return reportPath;
   });
   // A finished child a human has written to since it finished adds to its report: no event, so
@@ -139,14 +150,23 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
         return yield* fail(SUBMIT_REFUSED_WHILE_UNREAD);
     }
   }
-  // A root handing back again keeps its earlier report above the new section.
+  // A root handing back again keeps its earlier report above the new section. Once its mark is
+  // cleared, the new section takes the place of the one that mark was made with.
+  const remarks = stored.outcome !== null && row.outcome === null;
+  const above =
+    row.parentThreadId === null && row.reportPath !== null && !remarks
+      ? Option.match(yield* readWorkstreamReportAt(row.reportPath), {
+          onNone: () => "",
+          onSome: reportAboveLastAddition,
+        })
+      : "";
   const recordReport =
-    stored.outcome !== null && row.outcome === null && row.reportPath !== null
+    remarks && row.reportPath !== null
       ? addToReport(row.reportPath)
       : asToolError(
           writeWorkstreamReport(
             caller.threadId,
-            input.markdown,
+            above === "" ? input.markdown : `${above}${yield* section}`,
             routing.decision === "loop" ? routing.round : undefined,
           ),
         );
@@ -168,14 +188,17 @@ export const workstreamSubmit = Effect.fn("LoomToolkit.workstreamSubmit")(functi
     ...(rework === undefined ? {} : { rework }),
     ...(contested === undefined ? {} : { contested }),
     ...(input.counts === undefined ? {} : { counts: input.counts }),
+    ...(humanSteps.length === 0 ? {} : { humanSteps }),
   });
   const recorded = committed(result, "thread.outcome-recorded")[0];
   const routes = committed(result, "thread.route-taken");
+  const listed = committed(result, "thread.human-steps-listed")[0]?.payload.steps.length ?? 0;
   const decision = recorded?.payload.decision ?? routing.decision;
   const echo = renderSubmitOutcome({
     decision,
     outcome: outcome ?? "done",
     root: row.parentThreadId === null,
+    humanSteps: { listed, already: humanSteps.length - listed },
     round: recorded?.payload.round ?? routing.round,
     siblings,
     reopened: routes.flatMap((route) => (route.payload.kind === "loop" ? [route.payload.to] : [])),

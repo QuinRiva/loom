@@ -4,7 +4,12 @@
  * submit (plans/root-declares-finished). A base arm runs `world.ts` from its base.
  */
 import { GoalTaskId, type IsoDateTime, type LoomGoalTask, type ThreadId } from "@t3tools/contracts";
-import { routeWorkSubmit, workSubmitRefusal } from "@t3tools/shared/workstreamGraph";
+import {
+  humanStepsRefusal,
+  routeWorkSubmit,
+  unlistedHumanSteps,
+  workSubmitRefusal,
+} from "@t3tools/shared/workstreamGraph";
 
 import {
   goalTaskRewriteConflicts,
@@ -53,12 +58,21 @@ export const finishedSubmitResult = (
 
 /**
  * A root's submit, as `handlers/submit.ts` answers it: `marked` when the root already marked itself
- * finished in this turn, `filed` the report on file from a mark in an earlier turn.
+ * finished in this turn, `filed` the report on file from a mark in an earlier turn, `openSteps` what
+ * this turn has already put on the human's list, which undoing a mark leaves there.
  */
 export const rootSubmitResult = (
   threadId: string,
-  submit: { readonly markdown: string; readonly outcome: string },
-  state: { readonly marked: boolean; readonly filed: string | undefined },
+  submit: {
+    readonly markdown: string;
+    readonly outcome: string;
+    readonly humanSteps?: ReadonlyArray<string>;
+  },
+  state: {
+    readonly marked: boolean;
+    readonly filed: string | undefined;
+    readonly openSteps?: ReadonlyArray<string>;
+  },
   reportPath: string,
 ): { readonly text: string; readonly isError: boolean } => {
   const node = {
@@ -74,13 +88,22 @@ export const rootSubmitResult = (
   const refusal =
     reportResponse(submit.markdown).source !== "block"
       ? NO_RESPONSE_BLOCK
-      : (workSubmitRefusal(node, submit.outcome, decision, false) ??
+      : (humanStepsRefusal(node, decision, submit.humanSteps ?? []) ??
+        workSubmitRefusal(node, submit.outcome, decision, false) ??
         (state.filed !== undefined && repeatsReport(state.filed, submit.markdown)
           ? ROOT_REPORT_REPEAT_REFUSAL
           : null));
+  const sent = submit.humanSteps ?? [];
+  const listed = unlistedHumanSteps(sent, state.openSteps ?? []).length;
+  const view = {
+    decision,
+    outcome: submit.outcome,
+    root: true,
+    humanSteps: { listed, already: sent.length - listed },
+  };
   return refusal === null
     ? {
-        text: `${renderSubmitOutcome({ decision, outcome: submit.outcome, root: true })}\nReport: ${reportPath}`,
+        text: `${renderSubmitOutcome(view)}\nReport: ${reportPath}`,
         isError: false,
       }
     : { text: refusal, isError: true };

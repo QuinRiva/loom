@@ -1,7 +1,8 @@
 /**
  * Goals are plain tables, so a write emits no thread event. This PubSub carries unsequenced
  * `goal.updated` / `goal.removed` shell items: handlers publish after their write, the reactor below
- * after a projector-folded cascade. `ws.ts` merges them only for `loom: true` subscribers.
+ * after a projector-folded cascade. It carries `human-steps.open`, the whole list of steps left for
+ * the human, the same way. `ws.ts` merges them only for `loom: true` subscribers.
  */
 import type {
   LoomCacheShellStreamItem,
@@ -9,6 +10,8 @@ import type {
   LoomGoal,
   LoomGoalShell,
   LoomGoalShellStreamItem,
+  LoomHumanStepsShellStreamItem,
+  OrchestrationV2DomainEvent,
   OrchestrationV2ShellSnapshot,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -26,15 +29,13 @@ import { LoomThreadConsult } from "../workstream/consult.ts";
 import { LoomCacheBroadcast } from "./LoomCacheBroadcast.ts";
 import { LoomStoreV2 } from "./LoomStore.ts";
 
+type BroadcastItem = LoomGoalShellStreamItem | LoomHumanStepsShellStreamItem;
+
 export class LoomGoalBroadcast extends Context.Service<
   LoomGoalBroadcast,
   {
-    readonly publish: (item: LoomGoalShellStreamItem) => Effect.Effect<void>;
-    readonly subscribe: Effect.Effect<
-      PubSub.Subscription<LoomGoalShellStreamItem>,
-      never,
-      Scope.Scope
-    >;
+    readonly publish: (item: BroadcastItem) => Effect.Effect<void>;
+    readonly subscribe: Effect.Effect<PubSub.Subscription<BroadcastItem>, never, Scope.Scope>;
   }
 >()("t3/loom/projection/LoomGoalBroadcast") {}
 
@@ -82,12 +83,54 @@ const goalCascadeReactor = Effect.gen(function* () {
   );
 });
 
+const openHumanStepsItem = Effect.fnUntraced(function* (loomStore: LoomStoreV2["Service"]) {
+  return {
+    kind: "human-steps.open",
+    steps: yield* loomStore.humanSteps.listOpen(),
+  } satisfies LoomHumanStepsShellStreamItem;
+});
+
+/**
+ * Publishes the open steps after each event that may have changed them, read after the event so the
+ * last item states the last change. A deleted thread's rows are gone, so any deleted root republishes.
+ */
+const humanStepsReactor = Effect.gen(function* () {
+  const orchestrator = yield* OrchestratorV2;
+  const loomStore = yield* LoomStoreV2;
+  const broadcast = yield* LoomGoalBroadcast;
+  const changesOpenSteps = Effect.fnUntraced(function* (event: OrchestrationV2DomainEvent) {
+    switch (event.type) {
+      case "thread.human-steps-listed":
+      case "thread.human-step-set":
+        return true;
+      case "thread.metadata-updated":
+        return (yield* loomStore.humanSteps.openForThread(event.threadId)).length > 0;
+      case "thread.deleted":
+        return (yield* loomStore.getWorkstream(event.threadId))?.parentThreadId === null;
+      default:
+        return false;
+    }
+  });
+  yield* forkParked(
+    Stream.runForEach(orchestrator.streamDomainEvents, (event) =>
+      changesOpenSteps(event).pipe(
+        Effect.flatMap((changed) =>
+          changed ? Effect.flatMap(openHumanStepsItem(loomStore), broadcast.publish) : Effect.void,
+        ),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("loom.goal-broadcast.human-steps-read-failed", { cause }),
+        ),
+      ),
+    ),
+  );
+});
+
 export const layer = Layer.effect(
   LoomGoalBroadcast,
   Effect.gen(function* () {
-    const pubsub = yield* PubSub.unbounded<LoomGoalShellStreamItem>();
+    const pubsub = yield* PubSub.unbounded<BroadcastItem>();
     return {
-      // Untraced: one publish per goal shell item.
+      // Untraced: one publish per shell item.
       publish: Effect.fnUntraced(function* (item) {
         yield* PubSub.publish(pubsub, item);
       }),
@@ -96,10 +139,10 @@ export const layer = Layer.effect(
   }),
 );
 
-/** The broadcast service with its cascade reactor running. */
-export const layerWithReactor = Layer.effectDiscard(goalCascadeReactor).pipe(
-  Layer.provideMerge(layer),
-);
+/** The broadcast service with its two reactors running. */
+export const layerWithReactor = Layer.effectDiscard(
+  Effect.andThen(goalCascadeReactor, humanStepsReactor),
+).pipe(Layer.provideMerge(layer));
 
 type SnapshotThreads = Pick<OrchestrationV2ShellSnapshot, "threads" | "archivedThreads">;
 
@@ -126,13 +169,14 @@ export const loomSnapshotGoals = (snapshot: SnapshotThreads) =>
  */
 export const loomShellGoals = Effect.fn("loom.shellGoals")(function* (input: {
   readonly loom?: boolean;
+  readonly humanSteps?: boolean;
   readonly afterSequence?: number;
 }) {
   if (input.loom !== true) {
     return {
       snapshotGoals: (_snapshot: SnapshotThreads) => Effect.succeed({}),
       items: Stream.empty as Stream.Stream<
-        LoomGoalShellStreamItem | LoomConsultShellStreamItem | LoomCacheShellStreamItem
+        BroadcastItem | LoomConsultShellStreamItem | LoomCacheShellStreamItem
       >,
     };
   }
@@ -145,6 +189,8 @@ export const loomShellGoals = Effect.fn("loom.shellGoals")(function* (input: {
       loomSnapshotGoals(snapshot).pipe(Effect.provideService(LoomStoreV2, loomStore)),
     // Read after subscribing and emitted before the live items, so a racing write's item lands last.
     items: Stream.concat(
+      // Whatever the cursor: a client may resume from a cache that never held a step.
+      input.humanSteps === true ? Stream.fromEffect(openHumanStepsItem(loomStore)) : Stream.empty,
       input.afterSequence === undefined
         ? Stream.empty
         : Stream.fromIterableEffect(
@@ -152,7 +198,14 @@ export const loomShellGoals = Effect.fn("loom.shellGoals")(function* (input: {
               .listChangedSinceEvent(input.afterSequence)
               .pipe(Effect.map((goals) => goals.map(goalShellItem))),
           ),
-      Stream.fromSubscription(subscription),
-    ).pipe(Stream.merge(consults), Stream.merge(Stream.fromSubscription(cacheRows))),
+    ).pipe(
+      Stream.concat(
+        Stream.fromSubscription(subscription).pipe(
+          Stream.filter((item) => input.humanSteps === true || item.kind !== "human-steps.open"),
+        ),
+      ),
+      Stream.merge(consults),
+      Stream.merge(Stream.fromSubscription(cacheRows)),
+    ),
   };
 });

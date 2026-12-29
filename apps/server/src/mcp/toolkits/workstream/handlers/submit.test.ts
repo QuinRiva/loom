@@ -483,6 +483,170 @@ it.layer(HandlerTestLayer)("workstream submit and set_outcome", (it) => {
     }),
   );
 
+  it.effect("a root's steps go on the human's list, and its echo counts what is new", () =>
+    Effect.gen(function* () {
+      const store = yield* LoomStoreV2;
+      const root = ThreadId.make("steps-root");
+      yield* seedThread({ threadId: root, role: "orchestrator" });
+      const openTexts = Effect.map(store.humanSteps.openForThread(root), (steps) =>
+        steps.map((step) => step.text),
+      );
+      const first = yield* callAs(root, "workstream_submit", {
+        markdown: report("Capped the worker."),
+        humanSteps: [" Run the installer. ", "", "Press the button."],
+      });
+      assert.isFalse(first.isError, first.text);
+      assert.include(first.text, "2 steps are now on the human's list of steps, where they stay");
+      assert.deepEqual(yield* openTexts, ["Run the installer.", "Press the button."]);
+
+      // A second submit in the turn is refused, and its text names the way to add a forgotten step.
+      const forgotten = { markdown: report("Capped it."), humanSteps: ["Press the button.", "C"] };
+      const closed = yield* callAs(root, "workstream_submit", forgotten);
+      assert.isTrue(closed.isError);
+      assert.include(closed.text, "or a step is missing from the human's list");
+      yield* callAs(root, "workstream_set_outcome", { outcome: "none" });
+      assert.isNull((yield* store.getWorkstream(root))!.outcome);
+      const again = yield* callAs(root, "workstream_submit", forgotten);
+      assert.isFalse(again.isError, again.text);
+      assert.include(
+        again.text,
+        "1 step is now on the human's list of steps and 1 was already there",
+      );
+      assert.equal((yield* store.getWorkstream(root))!.outcome, "done");
+      assert.deepEqual(yield* openTexts, ["Run the installer.", "Press the button.", "C"]);
+    }),
+  );
+
+  it.effect.each([
+    { name: "the same turn", laterTurn: false },
+    { name: "a later turn", laterTurn: true },
+  ])(
+    "a root that clears its mark and submits in $name replaces only the section it withdrew",
+    ({ laterTurn }) =>
+      Effect.gen(function* () {
+        const store = yield* LoomStoreV2;
+        const fs = yield* FileSystem.FileSystem;
+        const root = ThreadId.make(`withdrawing-root-${laterTurn ? "later" : "same"}`);
+        yield* seedThread({ threadId: root, role: "orchestrator" });
+        let messages = 0;
+        const nextTurn = Effect.gen(function* () {
+          yield* TestClock.adjust("1 minute");
+          const id = `${root}:${++messages}`;
+          yield* (yield* Orchestrator.OrchestratorV2).dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(`withdrawing:${id}`),
+            threadId: root,
+            messageId: MessageId.make(`message:${id}`),
+            text: "And one more thing.",
+            attachments: [],
+            createdBy: "user",
+            creationSource: "web",
+            dispatchMode: { type: "queue_after_active" },
+          });
+          yield* TestClock.adjust("1 minute");
+        });
+        const submit = (text: string, humanSteps: ReadonlyArray<string> = []) =>
+          Effect.gen(function* () {
+            const result = yield* callAs(root, "workstream_submit", {
+              markdown: report(text),
+              humanSteps,
+            });
+            assert.isFalse(result.isError, result.text);
+            const row = (yield* store.getWorkstream(root))!;
+            assert.equal(row.outcome, "done");
+            return yield* fs.readFileString(row.reportPath!);
+          });
+        const clearMark = Effect.gen(function* () {
+          yield* callAs(root, "workstream_set_outcome", { outcome: "none" });
+          assert.isNull((yield* store.getWorkstream(root))!.outcome);
+          if (laterTurn) yield* nextTurn;
+        });
+
+        // With nothing added yet, the whole file is what the cleared mark was made with.
+        yield* submit("Capped the worker, wrongly.");
+        yield* clearMark;
+        const first = yield* submit("Capped the worker.");
+        assert.equal(first, report("Capped the worker."));
+
+        yield* nextTurn;
+        const second = yield* submit("Added the retry path.");
+        assert.isTrue(second.startsWith(`${first}\n\n## Added after finishing · `));
+        yield* nextTurn;
+        const third = yield* submit("Wrote the docs.", ["Run the installer."]);
+        assert.isTrue(third.startsWith(`${second}\n\n## Added after finishing · `));
+
+        // Twice, so a section that took a withdrawn one's place can itself be withdrawn.
+        for (const text of ["Wrote the docs again.", "Wrote the docs, step included."]) {
+          yield* clearMark;
+          const file = yield* submit(text, ["Run the installer.", "Press the button."]);
+          assert.isTrue(file.startsWith(`${second}\n\n## Added after finishing · `));
+          assert.isTrue(file.endsWith(`\n\n${report(text)}`));
+          assert.lengthOf(file.split("## Added after finishing · "), 3);
+        }
+        assert.deepEqual(
+          (yield* store.humanSteps.openForThread(root)).map((step) => step.text),
+          ["Run the installer.", "Press the button."],
+        );
+      }),
+  );
+
+  it.effect("a child reopened by its parent still replaces its whole report", () =>
+    Effect.gen(function* () {
+      const store = yield* LoomStoreV2;
+      const root = ThreadId.make("reopening-root");
+      yield* seedThread({ threadId: root });
+      const child = yield* spawn(root, "Child");
+      const fs = yield* FileSystem.FileSystem;
+      yield* callAs(child, "workstream_submit", { markdown: report("First.") });
+      const { reportPath } = (yield* store.getWorkstream(child))!;
+      yield* fs.writeFileString(
+        reportPath!,
+        `${report("First.")}\n\n## Added after finishing · 01/01/2026, 10:00\n\nMore.`,
+      );
+      yield* callAs(root, "workstream_set_outcome", { threadId: child, outcome: "none" });
+      yield* callAs(child, "workstream_submit", { markdown: report("Second.") });
+      assert.equal(yield* fs.readFileString(reportPath!), report("Second."));
+    }),
+  );
+
+  it.effect("steps that cannot go on the list are refused before a report is written", () =>
+    Effect.gen(function* () {
+      const store = yield* LoomStoreV2;
+      const root = ThreadId.make("steps-refusing-root");
+      yield* seedThread({ threadId: root, role: "orchestrator" });
+      const child = yield* spawn(root, "Child");
+      const refuse = Effect.fnUntraced(function* (
+        thread: ThreadId,
+        submit: Record<string, unknown>,
+        why: string,
+      ) {
+        const refused = yield* callAs(thread, "workstream_submit", {
+          markdown: report("Finished."),
+          ...submit,
+        });
+        assert.isTrue(refused.isError, refused.text);
+        assert.include(refused.text, why);
+        const row = (yield* store.getWorkstream(thread))!;
+        assert.deepEqual([row.outcome, row.reportPath, row.attention], [null, null, []]);
+        assert.isEmpty(yield* store.humanSteps.openForThread(thread));
+      });
+      yield* refuse(child, { humanSteps: ["Press it"] }, "this thread has a parent");
+      for (const outcome of ["needs_human", "awaiting_acceptance"])
+        yield* refuse(root, { humanSteps: ["Press it"], outcome }, "keeps the thread open");
+      yield* refuse(
+        root,
+        { humanSteps: ["Press it", "x".repeat(1_001)] },
+        "step 2 is over 1,000 characters",
+      );
+
+      const none = yield* callAs(root, "workstream_submit", {
+        markdown: report("Finished."),
+        humanSteps: [" "],
+      });
+      assert.include(none.text, "nothing was put on the human's list of steps");
+    }),
+  );
+
   it.effect(
     "a root's completing submit is refused, unwritten, while its run holds an unread message",
     () =>

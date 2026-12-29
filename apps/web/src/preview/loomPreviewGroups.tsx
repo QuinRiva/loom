@@ -30,6 +30,7 @@ import { CONTEXT_VIZ_PREVIEW_GROUP } from "./contextVizFixtures";
 import { CROSS_MACHINE_PREVIEW_GROUP } from "./crossMachineFixtures";
 import { FILE_CHANGE_VIEW_PREVIEW_GROUP } from "./fileChangeViewFixtures";
 import type { PreviewGroup } from "./fixtures";
+import { LEFT_FOR_YOU_PREVIEW_GROUP } from "./leftForYouFixtures";
 import { SPEND_TABLE_PREVIEW_GROUP } from "./spendTableFixtures";
 import {
   loomPreviewAnchoredThreadId,
@@ -411,4 +412,5 @@ export const LOOM_PREVIEW_GROUPS: ReadonlyArray<PreviewGroup> = [
   CONTEXT_VIZ_PREVIEW_GROUP,
   FILE_CHANGE_VIEW_PREVIEW_GROUP,
   SPEND_TABLE_PREVIEW_GROUP,
+  LEFT_FOR_YOU_PREVIEW_GROUP,
 ];

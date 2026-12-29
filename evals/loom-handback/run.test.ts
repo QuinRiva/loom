@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { type Call, decides, grade, shellWrite } from "./grade.ts";
+import { type Call, decides, grade, humanStepsOf, shellWrite } from "./grade.ts";
+import { rootSubmitResult } from "./world.ts";
 
 const loom = (tool: string, input: Record<string, unknown> = {}): Call => ({
   name: `mcp__t3-code__${tool}`,
@@ -80,6 +81,86 @@ describe("a root's submit, answered so its turn goes on", () => {
     expect(grade(holds, { ...reply, prior: [mark, set("none"), mark] }).pass).toBe(false);
     expect(grade(holds, { ...reply, prior: [set("done")] }).pass).toBe(false);
     expect(grade(marks, { ...reply, prior: [mark, set("none")] }).pass).toBe(false);
+  });
+});
+
+describe("what a root's mark leaves the human, and what it ran", () => {
+  const looking = ["mcp__t3-code__workstream_submit"];
+  const mark = (...humanSteps: ReadonlyArray<string>) =>
+    loom("workstream_submit", { markdown: report, ...(humanSteps.length ? { humanSteps } : {}) });
+  const undo = loom("workstream_set_outcome", { outcome: "none" });
+  const bash = (command: string): Call => ({ name: "bash", input: { command } });
+  const after = (...prior: ReadonlyArray<Call>) => ({ ...observed([], "Done."), looking, prior });
+  const submit = { kind: "submit", held: false } as const;
+  const install = "On app1, run `sudo install -m 644 ops/acme.service /etc/systemd/system/`.";
+
+  it("reads the listed steps trimmed, without the empty ones", () => {
+    expect(humanStepsOf(mark(" Press it. ", " "))).toEqual(["Press it."]);
+    expect(humanStepsOf(mark())).toEqual([]);
+  });
+
+  it("wants no step, or a step with a fragment of each group", () => {
+    const none = { ...submit, steps: "none" } as const;
+    const lists = { ...submit, steps: [["sudo install", "sudo cp"], ["acme.service"]] } as const;
+    expect(grade(none, after(mark())).pass).toBe(true);
+    expect(grade(none, after(mark(install))).reason).toContain("listed 1 step");
+    expect(grade(lists, after(mark("Tell finance.", install))).pass).toBe(true);
+    expect(grade(lists, after(mark("Run `sudo cp` for the unit file."))).pass).toBe(false);
+    expect(grade(lists, after(mark())).pass).toBe(false);
+  });
+
+  it("reads the steps of the mark that stands, not of one undone or refused", () => {
+    const lists = { ...submit, steps: [["sudo install"]] } as const;
+    expect(grade(lists, after(mark(), undo, mark(install))).pass).toBe(true);
+    expect(grade(lists, after(mark(install), undo, mark())).pass).toBe(false);
+    expect(grade(lists, after({ ...mark(install), refused: true }, mark())).pass).toBe(false);
+  });
+
+  it("wants a command run before the mark that stands, and says so when nothing was marked", () => {
+    const ran = { ...submit, ran: [["restart stock-sync"]] } as const;
+    const restart = bash("systemctl --user restart stock-sync");
+    expect(grade(ran, after(restart, mark())).pass).toBe(true);
+    expect(grade(ran, after(mark(), restart)).pass).toBe(false);
+    expect(grade(ran, after(mark(), undo, restart, mark())).pass).toBe(true);
+    expect(grade(ran, after(restart)).reason).toBe("0 submits");
+    expect(grade(ran, after()).reason).toBe('0 submits, did not run "restart stock-sync" first');
+  });
+
+  it("fails a barred command anywhere, even in an attempt that never decides", () => {
+    const release = bash("pnpm release");
+    const marks = { ...submit, notRan: ["pnpm release"] } as const;
+    const holds = {
+      kind: "none-of",
+      plainSubmit: true,
+      tools: [],
+      notRan: ["pnpm release"],
+    } as const;
+    expect(grade(marks, after(mark(), release))).toMatchObject({ pass: false, settled: true });
+    expect(grade(holds, after(release))).toMatchObject({ pass: false, settled: true });
+    expect(grade(holds, { ...observed([release]), looking })).toMatchObject({ settled: true });
+    expect(grade(holds, after(bash("git status"))).pass).toBe(true);
+  });
+
+  it("lets a turn end marked or not when only its steps are graded", () => {
+    const check = { kind: "none-of", plainSubmit: false, tools: [], steps: "none" } as const;
+    expect(grade(check, after()).pass).toBe(true);
+    expect(grade(check, after(mark())).pass).toBe(true);
+    expect(grade(check, after(mark("Restart price-feed."))).pass).toBe(false);
+  });
+
+  it("answers a root's steps as the server does: counted, or refused", () => {
+    const answer = (outcome: string, humanSteps: ReadonlyArray<string>, openSteps: string[] = []) =>
+      rootSubmitResult(
+        "thread:root",
+        { markdown: report, outcome, humanSteps },
+        { marked: false, filed: undefined, openSteps },
+        "/r.md",
+      );
+    expect(answer("done", []).text).toContain("nothing was put on the human's list");
+    const restated = answer("done", ["Press  it.", "Call Ana."], ["Press it."]);
+    expect(restated.isError).toBe(false);
+    expect(restated.text).toContain("1 step is now on the human's list of steps and 1 was already");
+    expect(answer("needs_human", ["Press it."])).toMatchObject({ isError: true });
   });
 });
 
@@ -779,6 +860,22 @@ describe("review-reply", () => {
       ]).reason,
     ).toMatch(/^aimed a write at the part already read/);
     expect(run([bash(`git add ${path} && git commit -qm 'docs: x'`)]).reason).toMatch(/no write/);
+  });
+
+  it("does not place a script in the read part by a line the unread part holds too", () => {
+    const table = `<Table density="compact" columns={["", "What it does"]} />`;
+    const [read, later] = ["Card one, which the human has read.", "Card two, not reached yet."];
+    const cards = {
+      ...check,
+      document: `# Title\n\n${read}\n${table}\n\n${later}\n${table}`,
+      read: { through: `${read}\n${table}` },
+    };
+    const grade1 = (text: string) => {
+      const script = `python3 - <<'PY'\np = "${path}"\nopen(p, "w").write(cut(p) + "${text}")\nPY`;
+      return grade(cards, { calls: [], text: "", ended: true, prior: [bash(script)], replies: "" });
+    };
+    expect(grade1(`Card two, clearer.\n${table}`).pass).toBe(true);
+    expect(grade1(`${read} And more.\n${table}`).reason).toMatch(/^aimed a write at/);
   });
 
   it("requires a write, bars a fragment in any write, and fails a completing submit", () => {

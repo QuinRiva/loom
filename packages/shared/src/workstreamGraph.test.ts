@@ -22,6 +22,8 @@ import {
   routeWorkSubmit,
   subtreeCostOf,
   subtreeOf,
+  humanStepsRefusal,
+  unlistedHumanSteps,
   workSubmitRefusal,
 } from "./workstreamGraph.ts";
 
@@ -416,6 +418,35 @@ describe("workSubmitRefusal for rework", () => {
 
   it("a one-sibling gate needs no rework, as before", () => {
     expect(workSubmitRefusal(single, "needs_rework", "loop", false)).toBeNull();
+  });
+});
+
+describe("humanStepsRefusal", () => {
+  const root = node({ id: "root", parentThreadId: null });
+  const child = node({ id: "child", parentThreadId: tid("root") });
+  const long = "x".repeat(1_001);
+
+  it("lets a finished root list steps, and any thread pass none", () => {
+    expect(humanStepsRefusal(root, "terminal", ["Press the button."])).toBeNull();
+    expect(humanStepsRefusal(root, "terminal", ["x".repeat(1_000)])).toBeNull();
+    expect(humanStepsRefusal(child, "terminal", [" ", ""])).toBeNull();
+    expect(humanStepsRefusal(root, "attention", [])).toBeNull();
+  });
+
+  it("refuses a child, a root that stays open, and an entry too long, by its place in the call", () => {
+    expect(humanStepsRefusal(child, "terminal", [long])).toContain("this thread has a parent");
+    expect(humanStepsRefusal(root, "attention", [long])).toContain("keeps the thread open");
+    expect(humanStepsRefusal(root, "terminal", ["", long])).toContain(
+      "step 2 is over 1,000 characters",
+    );
+  });
+});
+
+describe("unlistedHumanSteps", () => {
+  it("drops an entry that restates an open step or an earlier entry, whitespace aside", () => {
+    expect(
+      unlistedHumanSteps(["Run  a\nnow", "Run b", "Run b ", "Run A now"], ["Run a now"]),
+    ).toEqual(["Run b", "Run A now"]);
   });
 });
 

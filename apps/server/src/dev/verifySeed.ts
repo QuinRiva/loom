@@ -51,6 +51,7 @@ const EXPECTED: Record<string, { readonly column: string; readonly attention?: s
   [SEED.cancelledGrandchild]: { column: "cancelled" },
   [SEED.needsGuidanceRoot]: { column: "in_progress", attention: "needs_guidance" },
   [SEED.finishedRoot]: { column: "done" },
+  [SEED.settledRoot]: { column: "done" },
   [SEED.stagedRoot]: { column: "held" },
   [SEED.heldPlanner]: { column: "in_progress", attention: "awaiting_acceptance" },
 };
@@ -179,6 +180,17 @@ const verifyProgram = Effect.gen(function* () {
   );
   check(ws(SEED.quiescent)?.lastOutcome?.synthesised === true, "quiescent outcome not synthesised");
   check(ws(SEED.coderDone)?.reportPath != null, "done coder has no report");
+  const settled = threads.find((thread) => thread.id === SEED.settledRoot);
+  check(settled?.settledOverride === "settled", "settled root is not settled");
+  const archived = yield* loomStore.getWorkstream(SEED.archivedRoot);
+  check(archived !== null && archived.archivedAt !== null, "archived root is not archived");
+  const stepOwners = (yield* loomStore.humanSteps.listOpen()).map((step) => step.threadId);
+  check(
+    [SEED.finishedRoot, SEED.settledRoot, SEED.archivedRoot].every((id) =>
+      stepOwners.includes(id),
+    ) && stepOwners.length === 3,
+    `steps left for the human by [${stepOwners.join(", ")}]`,
+  );
   check(ws(SEED.stagedRoot)?.kickoffBriefPath != null, "staged root has no brief");
   check(
     ws(SEED.heldPlanner)?.lastOutcome?.outcome === "awaiting_acceptance",

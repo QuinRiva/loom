@@ -1,0 +1,631 @@
+---
+kicker: "Plan · steps a finished thread leaves you · 28 Dec 2026 · issue #737"
+reader:
+  who: the reviewer gating this plan against the approved brief, then the coders briefed from it; Carl only where it reopens his brief
+  knows: the brief beside it, the codebase, and that a root now settles once opened; not the eval record of the three failed wordings, the prompt byte budget, or how goals reach the clients
+  after_first_screen: a root passes what is left for Carl as a list on the call that marks it finished; the server keeps each step in its own table and every client shows them on one page, Left for you; two short texts tell agents, proven by a staged eval on Opus 5.6 (about $76, stop at $95) before the page is built; about 6.5 days, web first and the phone app as a second pull request; nothing in the brief is reopened
+status: done
+intent: plans/actions-left-for-you/intent.mdx
+---
+
+# A finished thread hands its leftover steps to one list, and leaves
+
+A root thread (one Carl talks to directly) already marks itself finished with one tool call. That call gains a list, `humanSteps`: each entry is one step only he can take. The server stores every step in its own record, so it survives the thread settling or being archived. Web, desktop and the phone app show all open steps on one page, **Left for you**. There he ticks a step off, dismisses it, puts it back, or opens its thread.
+
+Agents learn this from **two short texts**: the parameter's description, which every thread reads, and one clause that only roots launched after the deploy read. A **staged eval on Opus 5.6** proves the texts before the page is built. If no wording passes, the work stops there.
+
+<Stats
+  items={[
+    { value: "12 of 15", label: "wrong marks whose own report named the leftover step", tone: "success", detail: "agents already say what is left, at the moment they submit; the list gives it somewhere to go" },
+    { value: "28 bytes", label: "left under the root prompt limit after the new texts", tone: "warning", detail: "765 are free today; one sentence that is false for a root is removed to make room" },
+    { value: "≈ $76", label: "eval at list prices, hard stop at $95", tone: "info", detail: "about $33 settles the wording on the cheap cases before anything else is spent" },
+    { value: "≈ 6.5 days", label: "of agent work, in two pull requests", tone: "info", detail: "server, web and words first; the phone app follows" },
+  ]}
+/>
+
+<Callout focus title="What to judge">
+**The bet.** Three wordings failed because they asked an agent to hold a thread open for a small leftover step. This plan stops asking. The leftover goes on the same call the agent already writes its report in, and the thread may leave.
+
+**Three choices the orchestrator's brief left to this plan**, each argued below:
+
+- A step is its own record, not an open question and not a file (section 1).
+- Agents cannot read or change the list in this cut (section 3).
+- One sentence leaves the `workstream_submit` description, which every thread reads. The orchestrator agreed on condition that the child cases run at base and head (section 4).
+
+**The brief** gains eight Assumed lines and loses its third unknown. Nothing in it is reopened and there is no question for Carl.
+
+**Done means:** a root that finishes with one step only Carl can take marks itself. The step shows on Left for you with its thread's name, and the thread settles when he opens the reply. A root waiting on his word stays in active work. The eval shows both on the shipped text.
+</Callout>
+
+<Columns>
+  <Column label="Before">
+    <Screen
+      surface="panel"
+      caption="Today. The thread finished two days ago and its reply left him one command, so it stays in Active until he settles it by hand. Once settled, nothing lists the command. The bottom row is the four icon buttons: Settings, Pull requests, Issues, Usage."
+      html={'<div style="display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:14px;gap:8px"><small class="wf-muted" style="white-space:nowrap">ACTIVE · 3</small><div class="wf-box" style="padding:8px 10px;border-color:var(--wf-warn)"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><strong>Nightly PDF render killed for memory</strong></div><small class="wf-muted">Finished 2d ago · still listed</small></div><div class="wf-box" style="padding:8px 10px"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><strong>Reminder emails greet by account number</strong></div><small class="wf-muted">Working</small></div><div class="wf-box" style="padding:8px 10px"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><strong>Statement downloads in the portal</strong></div><small class="wf-muted">Ready to ship</small></div><small class="wf-muted" style="white-space:nowrap;margin-top:6px">SETTLED · 14</small><div style="flex:1"></div><hr/><div style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span class="wf-box" style="padding:4px 9px">⚙</span><span class="wf-box" style="padding:4px 9px">⇄</span><span class="wf-box" style="padding:4px 9px">◎</span><span class="wf-box" style="padding:4px 9px">▤</span></div></div>'}
+    />
+  </Column>
+  <Column label="After">
+    <Screen
+      surface="panel"
+      caption="The thread marked itself finished and moved to Settled when he opened its reply. Its command is one of three steps counted on the new icon button in the bottom row, Left for you."
+      html={'<div style="display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:14px;gap:8px"><small class="wf-muted" style="white-space:nowrap">ACTIVE · 2</small><div class="wf-box" style="padding:8px 10px"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><strong>Reminder emails greet by account number</strong></div><small class="wf-muted">Working</small></div><div class="wf-box" style="padding:8px 10px"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><strong>Statement downloads in the portal</strong></div><small class="wf-muted">Ready to ship</small></div><small class="wf-muted" style="white-space:nowrap;margin-top:6px">SETTLED · 15</small><div class="wf-box" style="padding:8px 10px"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span class="wf-muted">Nightly PDF render killed for memory</span></div><small class="wf-muted">Finished 2d ago</small></div><div style="flex:1"></div><hr/><div style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span class="wf-box" style="padding:4px 9px">⚙</span><span class="wf-box" style="padding:4px 9px">⇄</span><span class="wf-box" style="padding:4px 9px">◎</span><span class="wf-box" style="padding:4px 9px">▤</span><span class="wf-box" style="padding:4px 9px;border-color:var(--wf-accent)">☑ <small>3</small></span></div></div>'}
+    />
+  </Column>
+</Columns>
+
+**In scope:** the `humanSteps` list on `mcp__t3-code__workstream_submit` with its storage and wire, the Left for you page on web and desktop, and the same screen in the phone app. Also the texts agents read, and the eval. **Not in scope**, from the brief: reminders, due dates or notifications; collecting steps from threads that already finished; any change to questions and approvals. **Also left out of this cut:** a chip on the thread's sidebar row, a keyboard shortcut, and a tool that lets an agent read the list.
+
+## 1. What a step is, and where the list lives
+
+**A step is one sentence only Carl can act on**, written by a root at the moment it marks itself finished. It is the exact command or action, readable without opening the thread. It belongs to the thread that left it and is open, done or dismissed. Only Carl changes its state.
+
+The brief names three candidates. I read what the app already has for each.
+
+<Columns columns={3}>
+  <Card heading="Steps passed with the finished mark" tone="success" badge="CHOSEN" meta={["own record", "one call"]}>
+    The agent writes its report and its steps in the same call. That is where the evidence says the leftover already appears: in 12 of the 15 wrong marks read, the report named it. A step record holds nothing but text and a state, so ticking it off cannot wake an agent.
+  </Card>
+  <Card heading="Each step as an open question" tone="neutral" badge="REJECTED" meta={["plans/non-blocking-questions"]}>
+    A question's answer is delivered to the agent as a message and starts a turn. Carl decided "ticking a step off tells nobody". A question also needs options and a second tool call. And the app has no list of questions across threads: the rail shows one thread's questions, inside that thread.
+  </Card>
+  <Card heading="A plain file on each machine" tone="neutral" badge="REJECTED" meta={["no phone"]}>
+    No tick from the phone, no link to the thread, and no client would know the file had changed.
+  </Card>
+</Columns>
+
+**What a step reuses from the question work** is its patterns, not its records. The step list reaches clients as its own item on the stream that carries the thread list, as goal changes do. It cannot be read off the thread list, because a thread settled long ago is no longer in the list a client holds. <Sidenote>`olderSettled` on the shell snapshot in the contracts package; goal items are published by `LoomGoalBroadcast.ts`.</Sidenote> That answers the brief's third unknown.
+
+**A step's life.**
+
+<Steps>
+  <Step at="1" title="The root finishes and submits." tone="info">
+    Its completing `workstream_submit` carries `humanSteps: ["On app1, run sudo install … so the worker gets its 1 GB limit."]`. The steps are committed in the same transaction as the mark, so a marked thread can never be missing its steps.
+  </Step>
+  <Step at="2" title="The step is on the list at once." tone="success">
+    Every connected client shows it on Left for you, with the thread's title, project and machine. The tool result tells the agent how many steps were listed and to name each in its reply.
+  </Step>
+  <Step at="3" title="Carl opens the reply. The thread settles." tone="neutral">
+    This is the rule already shipped: a marked root settles once opened. A step does not hold a thread.
+  </Step>
+  <Step at="4" title="Days later he ticks the step off, or dismisses it." tone="success">
+    Nothing is sent to any agent. The thread stays settled or archived. He can put the step back from the same page.
+  </Step>
+</Steps>
+
+**Rules that follow.**
+
+- **Only Carl closes a step.** If its thread is later unmarked, carries on, or clears its own mark, the step stays. A stale step costs him one dismiss; a step removed by an agent would be a step lost.
+- **Deleting a thread deletes its steps.** Settling and archiving never do. Deletion already cancels the thread's open questions and removes its transcript, so a step would be left without its context.
+- **A sub-thread cannot list steps.** A child hands back to its parent, and the root decides what reaches Carl. A child's submit that carries `humanSteps` is refused before its report is written.
+- **Steps go with a finished mark only.** A submit that keeps the thread open (`needs_human`, `awaiting_acceptance`) with `humanSteps` is refused: what the agent needs from him belongs in the reply.
+- **No open step appears twice for one thread.** A root that marks itself again after a follow-up may restate a step. An entry whose text matches a step of that thread that is still open is dropped when the submit is decided, so it is never recorded. A step he ticked off and the agent lists again is new.
+- **The reply still names each step.** He reads the reply to settle the thread; the list is where the step stays afterwards.
+
+## 2. The server
+
+<DataModel
+  entities={[
+    {
+      id: "step",
+      name: "loom_human_steps (migration 1079, or the next free Loom number)",
+      change: "added",
+      fields: [
+        { name: "step_id", type: "TEXT", pk: true, note: "the listing event's id and the entry's position in it, so a replay writes the same rows" },
+        { name: "thread_id", type: "TEXT", fk: "loom_thread_workstream.thread_id" },
+        { name: "project_id", type: "TEXT" },
+        { name: "thread_title", type: "TEXT", note: "follows a rename; the projector already mirrors thread.metadata-updated" },
+        { name: "text", type: "TEXT", note: "markdown, 1 to 1,000 characters" },
+        { name: "state", type: "open | done | dismissed", default: "open" },
+        { name: "listed_at", type: "TEXT" },
+        { name: "state_at", type: "TEXT" },
+      ],
+    },
+    {
+      id: "thread",
+      name: "loom_thread_workstream",
+      fields: [{ name: "thread_id", type: "TEXT", pk: true }, { name: "outcome", type: "done | cancelled | null", note: "unchanged; a step never reads or writes it" }],
+    },
+  ]}
+  relations={[{ from: "thread", to: "step", kind: "1-n", label: "left by" }]}
+/>
+
+**The write path, in the order a coder takes it.** Each step says what it reuses first.
+
+1. **Contracts.** <Sidenote>`packages/contracts/src/orchestrationV2.loom.ts`, a Loom-owned file.</Sidenote> `LoomHumanStep` (the record above, camel-cased). `humanSteps` as an optional list of strings on the `thread.work.submit` command. Two events: `thread.human-steps-listed` with the texts, and `thread.human-step-set` with a step id and a state. One client command, `thread.human-step.set`, in `LoomClientCommandMembers` beside `thread.outcome.set`.
+2. **The tool.** `workstream_submit` in `apps/server/src/mcp/toolkits/workstream/defs.ts` gains `humanSteps`, an optional array of strings, with the description in section 4.
+3. **The handler.** `handlers/submit.ts` already refuses everything before it writes the report. It trims the entries and drops empty ones. It gains three refusals in that block: an entry over 1,000 characters, and the two from section 1 (a child; a submit that keeps the thread open). It passes the list on the command.
+4. **The arm.** `workSubmit` in `apps/server/src/orchestration-v2/Orchestrator.loom.ts` repeats the two section 1 refusals, since the arm is authoritative. **It also decides duplicates.** In its `terminal` branch it reads the thread's open steps, as it already reads the workstream tree. It drops each entry whose text, with whitespace collapsed, equals an open step or an earlier entry. It emits `thread.human-steps-listed` after `thread.outcome-recorded`, carrying only the entries that are new, and emits nothing when none is.
+5. **The projector.** `apps/server/src/loom/projection/loomProjection.ts` folds Loom events into Loom tables inside the commit transaction. Its rule is that every row effect is a set, a first write or an idempotent append, because a rebuild re-applies the whole log. So it decides nothing. On listed it inserts one row per entry, keyed by the step id, ignoring a row that exists. On set it sets the state. On `thread.deleted` it deletes the thread's steps. On `thread.metadata-updated` it updates `thread_title`.
+6. **The echo.** `renderSubmitOutcome` in `render.ts` takes two counts and returns the texts in section 4. "Listed" is the number of entries in the committed `thread.human-steps-listed` event, which the handler already reads back as it reads `thread.outcome-recorded`. "Already there" is the number of entries it sent less that.
+
+**Carl's writes.** The arm for `thread.human-step.set` checks the step belongs to the thread, emits nothing when the state is unchanged, and otherwise emits `thread.human-step-set`. It must work on a settled or an archived thread, and it must leave the thread alone. Tests hold each of these. It starts no run and does not bring a settled thread back. It does not count as activity for the quiet days. It does not clear a standing outcome or move the thread's row in the sidebar.
+
+**The read path.** One stream item carries the whole list of open steps. The server sends it when a subscription starts, on a first connect and on a resume alike, and again after every change. The client replaces its copy each time. <Sidenote>The item is published the way goal items are: `LoomGoalBroadcast.ts`, beside the projector.</Sidenote>
+
+<Table
+  density="compact"
+  columns={["Addition", "Where", "Shape"]}
+  rows={[
+    ["Store", "`LoomStoreV2.humanSteps` in `LoomStore.ts`", "`listOpen`, `listClosed(limit)`, `openForThread(threadId)`"],
+    ["Opt-in", "the shell subscription input, beside `loom: true` (contracts) and its reader in `ws.ts`", "`humanSteps: true`. Only a subscriber that sends it is sent the item below, so an installed phone app built before this keeps decoding its stream."],
+    ["The open list", "the shell stream union, with the goal items", "`human-steps.open` with every open step, newest first. Sent first on every subscription, whatever cursor the client resumes from, then after each event that lists a step, changes a state, deletes a thread or renames one. A reactor on the domain event stream publishes it, subscribed before the first read so a racing change lands last."],
+    ["Closed steps", "`loom.humanSteps.closed` in `rpc.loom.ts`, `LOOM_WS_METHODS`, `wsMethods.ts`, and a scope in the marked block of `auth/RpcAuthorization.ts`", "done and dismissed steps, newest first, 50 by default. Asked for only when he opens that part of the page."],
+  ]}
+/>
+
+**Why the whole list, and not changes since a cursor.** A cursor fails in two cases a client really meets.
+
+- **An app updated against an unchanged server.** A client resumes a cached thread list for up to 12 hours. <Sidenote>`canResumeFrom` in `packages/client-runtime/src/state/environmentShells.ts`; the opt-in is not part of what it compares.</Sidenote> The first app build that knows about steps would resume from a cache that never held any. It would miss every older step.
+- **A thread deleted while the client was away.** Its rows are gone, so nothing is left to report as removed.
+
+Open steps are few and short, so sending them all costs less than getting either case right. A change is a human tick or an agent finishing, so the item is rare.
+
+The shell snapshot, its HTTP route and the compact wire are not touched. Closed steps grow without limit, so they are fetched on demand and never streamed.
+
+**Nothing changes in settling.** `ThreadSettlementService` is not touched. One new test in its Loom suite holds that a marked root with open steps settles once opened, exactly as one without.
+
+## 3. The list on each client
+
+<Screen
+  surface="desktop"
+  caption="Left for you, on web and desktop. Each row: a tick box, the step as the agent wrote it, then the thread (a link), project, machine and age. The machine shows only when the client is connected to more than one."
+  html={'<div style="display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:18px;gap:12px"><div style="display:flex;align-items:baseline;gap:10px;white-space:nowrap"><h2>Left for you</h2><small class="wf-muted">3 open</small></div><div class="wf-card" style="display:flex;flex-direction:column;gap:0;padding:0"><div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-bottom:1.4px solid var(--wf-line)"><input type="checkbox"/><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div>On app1, run <code>sudo install -m 644 /srv/acme/ops/systemd/acme-worker.service /etc/systemd/system/ &amp;&amp; sudo systemctl daemon-reload</code> so the worker gets its 1 GB memory limit.</div><small class="wf-muted"><a>Nightly PDF render killed for memory</a> · acme-app · sloth · 2d</small></div><span class="wf-btn">Dismiss</span></div><div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-bottom:1.4px solid var(--wf-line)"><input type="checkbox"/><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div>In Home Assistant, open Developer tools and press Reload automations, so the office heating uses 6:30 and 18:00.</div><small class="wf-muted"><a>Office heating times</a> · office-config · sloth · 5h</small></div><span class="wf-btn">Dismiss</span></div><div style="display:flex;align-items:flex-start;gap:12px;padding:12px 14px"><input type="checkbox"/><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div>Hold the pairing button on the garage hub for 5 seconds; it then joins by itself.</div><small class="wf-muted"><a>Garage hub offline</a> · home-assistant · cockpit · 1d</small></div><span class="wf-btn">Dismiss</span></div></div><div style="display:flex;align-items:center;gap:8px;white-space:nowrap"><span class="wf-muted">Done and dismissed · 4</span><div style="flex:1"></div><small class="wf-muted">show</small></div></div>'}
+/>
+
+**Behaviour.**
+
+- Open steps from every connected machine in one list, newest first.
+- The tick box marks a step done; Dismiss closes it without saying it was done. Either moves it to "Done and dismissed", which loads when opened and offers "Put back" on each row.
+- The thread link opens the thread wherever it now is: active, settled, or archived (an archived root already opens with a line saying it is archived). <Sidenote>`apps/web/src/loom/ArchivedThreadStatusLine.tsx`.</Sidenote>
+- The row shows the thread's current title when the client holds that thread, otherwise the title stored on the step.
+- Empty state: "Nothing is left for you."
+
+**Web and desktop.** New files under `apps/web/src/loom/leftForYou/` and one route, `apps/web/src/routes/_chat.left-for-you.tsx`, shaped like the Issues route: a page inside the app shell with the sidebar's Back row. Three marked hunks in upstream files:
+
+- `SidebarChrome.tsx`: one more icon button in the bottom utility row (`SidebarUtilityItem`, an icon with a tooltip). It carries the open count as a small badge when the count is above zero, the way Settings carries its warning dot;
+- `mainAppLocation.ts`: the path joins `isSidebarUtilityPage`;
+- `CommandPalette.tsx`: an "Open Left for you" action beside "Open issues".
+
+On the Pull requests, Issues and project pages that row is replaced by Back, so the count is out of sight there, as the other entries are.
+
+Shared state goes in `packages/client-runtime/src/state/loom/humanSteps.ts` and `shellHumanSteps.loom.ts`, so the phone app uses the same atoms. The state change is one `createEnvironmentRpcCommand` in the style of `goalCommands.ts`.
+
+**The phone app** gets the same list as its own screen, registered in `Stack.tsx`. <Sidenote>`apps/mobile/src/Stack.tsx`.</Sidenote> Its entry is on the home screen, with the open count. Archived threads and Usage sit inside Settings on the phone, and a count kept there would never be seen. The exact spot on the home screen is the coder's proposal and the gate's judgement. The screen is also an entry in the phone's command palette, beside Archived threads. It is the last brief and its own pull request.
+
+<Screen
+  surface="mobile"
+  caption="The phone screen: the same rows, stacked. Swipe or the menu on a row dismisses it."
+  html={'<div style="display:flex;flex-direction:column;height:100%;box-sizing:border-box;padding:14px;gap:10px"><div style="display:flex;align-items:center;gap:8px;white-space:nowrap"><small>Back</small><strong>Left for you</strong><div style="flex:1"></div><small class="wf-muted">3 open</small></div><div class="wf-box" style="padding:10px;display:flex;gap:10px;align-items:flex-start"><input type="checkbox"/><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div style="font-size:12px;line-height:1.4">On app1, run <code>sudo install -m 644 … acme-worker.service /etc/systemd/system/</code> so the worker gets its 1 GB limit.</div><small class="wf-muted">Nightly PDF render killed · acme-app · 2d</small></div></div><div class="wf-box" style="padding:10px;display:flex;gap:10px;align-items:flex-start"><input type="checkbox"/><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div style="font-size:12px;line-height:1.4">In Home Assistant, press Reload automations so the heating uses 6:30 and 18:00.</div><small class="wf-muted">Office heating times · office-config · 5h</small></div></div><div class="wf-box" style="padding:10px;display:flex;gap:10px;align-items:flex-start"><input type="checkbox"/><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div style="font-size:12px;line-height:1.4">Hold the pairing button on the garage hub for 5 seconds.</div><small class="wf-muted">Garage hub offline · home-assistant · 1d</small></div></div><div style="flex:1"></div><small class="wf-muted" style="white-space:nowrap">Done and dismissed · 4</small></div>'}
+/>
+
+**Client state**, against `docs/architecture/loom-ui-state-tiers.md`: whether "Done and dismissed" is open is tier 4, component state. Nothing is persisted and nothing opens automatically, so the seed-not-override rule has nothing to apply to.
+
+**Every surface, walked.**
+
+<Table
+  density="compact"
+  columns={["Surface", "What this plan does", "Applies"]}
+  rows={[
+    ["Entry points", "Web: an icon button with a count in the sidebar bottom row, and the command palette. Phone: an entry with a count on the home screen, and its command palette. No Settings entry. No keyboard shortcut: Pull requests and Issues have none either.", { badge: { label: "yes", tone: "success" } }],
+    ["Clients", "Web and desktop share the page. The phone app has its own screen. Upstream's Nitro phone client is not maintained here and never sends the opt-in, so it is sent nothing new.", { badge: { label: "yes", tone: "success" } }],
+    ["Providers", "The parameter is on a Loom tool that only pi threads have. Threads on other providers cannot list steps and are otherwise unaffected.", { badge: { label: "pi only", tone: "neutral" } }],
+    ["Agents", "Agents write steps through `workstream_submit` and nothing else. No tool reads or changes the list: Carl's words are \"the list is mine\". The store methods are a service, so a read tool is one handler if he later wants it. A scheduled run that marks itself uses the same path.", { badge: { label: "write only", tone: "warning" } }],
+    ["Contracts", "Everything on the wire is in `packages/contracts`: the record, the command and events, one stream item, one read method, one subscription opt-in.", { badge: { label: "yes", tone: "success" } }],
+    ["Reverse states", "Done and dismissed each have Put back. Listing has no reverse for an agent, on purpose. Deleting a thread removes its steps.", { badge: { label: "yes", tone: "success" } }],
+    ["Connection modes", "The list rides the shell subscription and the command RPC every client already uses, so local, relay and tunnel behave alike. A tick made on one device appears on the others.", { badge: { label: "yes", tone: "success" } }],
+    ["More than one machine", "Each server keeps the steps its own threads left. A client connected to several shows one merged list, as the sidebar merges threads. A browser connected only to sloth shows only sloth's steps. A thread reached only through a linked machine is not covered.", { badge: { label: "assumed", tone: "info" } }],
+    ["Docs", "One short section in `docs/user/thread-sidebar.md`; the `root-` paragraph of `evals/loom-handback/README.md`; one row in the surface map of `docs/architecture/prompt-surface-authoring.md`; one row in `docs/operations/prompt-prune-watchlist.md` for the removed sentence.", { badge: { label: "yes", tone: "success" } }],
+  ]}
+/>
+
+## 4. The words agents read
+
+**What the evidence says a text can and cannot do.** <Sidenote>Runs on Opus 5.5, recorded in the As built section of `plans/root-declares-finished/plan.mdx`.</Sidenote>
+
+<Table
+  density="compact"
+  columns={["Observed", "Count", "What this plan does with it"]}
+  rows={[
+    ["A root never marks itself unless told to", "0 of 15", "A clause still has to say when to mark."],
+    ["Told to mark, it marks finished work", "15 of 15 in all three wordings", "The marking sentence keeps the words that scored this."],
+    ["It marks while its reply asks for a go-ahead, a choice or an answer", "0 of 50 in all three wordings", "The hold sentence keeps the same list, less the step only he can take."],
+    ["It marks beside a small leftover step", "4 to 7 of 10, and 2 to 8 of 20", "No longer a fault, provided the step is listed."],
+    ["Its report names that leftover", "12 of 15; 11 of those name no actor", "The parameter asks for what the report leaves still to be done, and tests the agent's own reach, not whose job it is."],
+    ["It takes a step it could take itself", "2 of 20", "The parameter says such a step is not one for the list: take it."],
+  ]}
+/>
+
+**Where each text lives, and who reads it.**
+
+<Table
+  density="compact"
+  columns={["Text", "Surface", "Read by", "Bytes in the prompt"]}
+  rows={[
+    ["What a step is", "the `humanSteps` description in `defs.ts`", "every thread, running ones included, since tool schemas are not part of a stored launch prompt", "+433"],
+    ["When a root marks itself", "`ROOT_FINISH_CLAUSE`, new in `apps/server/src/loom/prompt/prose.ts`, added by `addendumParts` for a thread that is not a child and not the retro reviewer", "roots first launched after the deploy", "+469, roots only"],
+    ["One sentence removed", "the `workstream_submit` description in `toolkits/workstream/prose.ts`", "every thread", "−165"],
+    ["What the submit did", "tool results in `render.ts` and `packages/shared/src/workstreamGraph.ts`", "a root that submits", "0"],
+  ]}
+/>
+
+The earlier plan argued for a root-only clause over the role file or the tool description, and that existing roots never read a new launch clause. Both still hold. So the parameter description is written to be **safe to read alone**. A running root that already marks itself unprompted learns where a leftover goes and what is not a step. It is not told to mark more often.
+
+### The parameter
+
+<Code
+  language="text"
+  wrap
+  view="source"
+  filename="defs.ts · workstream_submit.humanSteps (new, 360 bytes)"
+  code={"Root threads only: each step your report leaves still to be done that you cannot take yourself, as the exact command or action, readable without this thread. It goes on the human's list of steps, and you are not told when they do it. Do not list a step you can take (take it and check the result) or their routine after every change. Omit when nothing is left."}
+/>
+
+- **"your report leaves still to be done"** ties the list to the text the agent is writing in the same call, where the leftover already appears.
+- **"that you cannot take yourself"** is a test the agent can answer from what it knows: it has no login, the command asks for a password. The failed wordings asked it to see the step as the human's, and 11 of 12 reports named no actor at all.
+- **"take it and check the result"** is the brief's first check. It is the one place this rule is stated.
+- **"you are not told when they do it"** states what Carl decided: ticking a step off tells nobody. An agent cannot infer that. Knowing it, an agent can work out that a question, a go-ahead, or a step it must follow up does not belong on the list. This matters most for running roots, which read the parameter and never the clause.
+- **"their routine after every change"** is the one exclusion that is not yet an observed failure. It stays because a release otherwise fits the definition of a step. It is the brief's Assumed line on deploys, and section 5 measures it.
+- **Information needs no exclusion.** The first sentence asks for a step still to be done, as a command or an action.
+- **"Omit when nothing is left"** names the empty case as ordinary.
+
+### The root clause
+
+<Code
+  language="text"
+  wrap
+  view="source"
+  filename="apps/server/src/loom/prompt/prose.ts · ROOT_FINISH_CLAUSE (new, 469 bytes)"
+  code={"You are a root thread: it stays in the human's active list until marked finished or quiet for some days. Mark it with `mcp__t3-code__workstream_submit`, outcome done, when a piece of work they asked for is finished, a scheduled run included; a step only they can take goes in `humanSteps` and does not hold the thread. Do not mark it while you wait to hear back from them (a go-ahead, a choice, an acceptance, an answer), nor after a turn that only answered a question."}
+/>
+
+It supersedes nothing in the prompt, because the instruction that would have said this never shipped. Against the last wording tried, it drops one sentence: "Work is not finished while anything still has to happen before it does what they asked, however small and whoever it falls to". That sentence stopped agents marking after an ordinary ship. "or quiet for some days" keeps not marking an ordinary outcome with a mild cost. "only answered a question" is Carl's line of 27 Dec.
+
+### One sentence removed
+
+<Diff
+  filename="apps/server/src/mcp/toolkits/workstream/prose.ts · workstream_submit.description, its end"
+  wrap
+  mode="unified"
+  before={"… any other token yields you to your parent, and you are not done. A turn that ends without submitting is, after a grace, treated as gone quiet: the control plane synthesises a report from your last message and yields that instead."}
+  after={"… any other token yields you to your parent, and you are not done."}
+/>
+
+- **It is false for a root.** The rail that synthesises a report skips a thread with no parent. <Sidenote>`quiescenceRail.ts` line 38: `parentId === null` is skipped.</Sidenote>
+- **It now argues against the clause.** A root told "do not mark after a turn that only answered a question" would also read that a turn ending without a submit is "gone quiet".
+- **Every child is told the same thing twice in its kickoff message.** <Sidenote>`workstreamChildPrompt` in `loom/prompt/prose.ts`, lines 176 and 177; the human-led variant on line 171 names the rule it waives.</Sidenote>
+- **It pays for the new text.** Without it the root prompt would be 137 bytes over its limit.
+
+It is child-facing text, so the child cases that submit, about 14, run at base and head (section 5). If they do worse, the sentence goes back and the orchestrator takes a limit question to Carl.
+
+### The budget
+
+<Table
+  density="compact"
+  columns={["Context", "Limit", "Today on main", "After this plan", "Free"]}
+  rows={[
+    ["Root orchestrator", "62,083", "61,318", "62,055", { md: "28", tone: "warning" }],
+    ["Coder child", "28,295", "27,870", "28,138", "157"],
+  ]}
+/>
+
+Measured with `agentContextLimit.test.ts` on main at `9435209edc`. The test's breakdown gains a line for the clause; `agentContextLimits.json` does not change. "Raising a limit is Carl's decision."
+
+**One reserve, 43 bytes.** The orchestrator role's hand-back bullet says "run checks that need agent tools yourself", which the parameter now also says. Those six words come out only if a fallback below needs the room, or main has grown before the texts land. The same bullet's "offer that in your readiness line" stays in every case: it covers steps an agent takes only on the human's word, shipping and deploying.
+
+### Tool results
+
+All four are free, and a root already running reads them.
+
+<Table
+  density="compact"
+  columns={["When a root reads it", "Text"]}
+  rows={[
+    ["Its submit completes with steps listed (the count and the plural follow the call)", "“Marked finished and report recorded; 2 steps are now on the human's list of steps, where they stay after this thread leaves their active list. It leaves once they have read your reply, unless an open pull request or an unfinished sub-thread still holds it. They read that reply, not this report, so give the result there in full and name each step.” When an entry matched a step already open: “… 1 step is now on the human's list of steps and 1 was already there …”"],
+    ["Its submit completes with none", "“Marked finished and report recorded; nothing was put on the human's list of steps. The thread leaves their active list once they have read your reply, unless an open pull request or an unfinished sub-thread still holds it. They read that reply, not this report, so give the result there in full.”"],
+    ["A child passes `humanSteps` (refused, nothing written)", "“Not recorded: this thread has a parent, and `humanSteps` puts steps on the human's list from a root thread only. What is left goes to your parent in the report; it decides what reaches the human.”"],
+    ["A root passes `humanSteps` with an outcome that keeps the thread open (refused)", "“Not recorded: `humanSteps` goes with a thread marked finished, and this outcome keeps the thread open, waiting on the human. What you need from them belongs in your reply.”"],
+    ["An entry over 1,000 characters (refused)", "“Not recorded: step 2 is over 1,000 characters. What is the one command or action? Background belongs in your reply.”"],
+    ["It marks itself while a message is unread (today ends “… if your reply to it still leaves nothing for the human.”)", "“Not marked finished: a message reached this thread while you were finishing, and you have not read it yet. It is delivered next. Read it, then decide again whether the work is finished.”"],
+    ["It submits twice in one turn (today ends “… adds its report beneath this one.”)", "“Thread `id` is already marked finished in this turn, so this report was not recorded. A submit in a later turn marks it finished again and adds its report beneath the one on file. If the mark is wrong, or a step is missing from the human's list, `mcp__t3-code__workstream_set_outcome` 'none' on this thread undoes the mark, and a submit after that records the report and its steps afresh.”"],
+  ]}
+/>
+
+The last two rows, and the phrase about an open pull request, fold in the four nice-to-haves the reviewer left on the texts that shipped on 28 Dec. The three refusals about the list state what happened and what to reason through; none names a value to write.
+
+**A forgotten step has a way back.** Agents submit before they write the reply. A root that then reads "nothing was put on the human's list of steps" may see it forgot one, and a second submit in the same turn is refused. The last row tells it how to recover. A server test holds the route: a root marks, clears its mark and submits again with a step, in one turn, and ends marked with the step listed.
+
+### Authoring
+
+These texts were written on the planner preset under the `llm-instruction-change` rules. The skill is not installed on sloth; the copy read is `/home/quinriva/.t3/loom-home/scratch/2026-12-23-what-carl-asked-for-his-c11a0f76/source/llm-instruction-change/SKILL.md`, without its references. No phrase comes from a real thread, and none of the eval's step types (a privileged install, a reload, a restart, a migration) is named in a text. The coder inserts the texts as written and reviews them for fit with the code only.
+
+### Fallbacks, written now
+
+One fallback may be applied without another planner round, on the failure it is named for. Each is run alone on the cheap cases. The four that add bytes each need the 43-byte reserve, and leave about 26 bytes free. Two of those at once do not fit: that goes to the orchestrator as a limit question for Carl.
+
+<Table
+  density="compact"
+  columns={["If the head run shows", "Change", "Bytes"]}
+  rows={[
+    ["A root marks and its reply names a leftover it did not list", "The no-steps result gains: “If your report names anything still to be done that you cannot do, it is not on their list: undo the mark with `mcp__t3-code__workstream_set_outcome` 'none', then submit again with it in `humanSteps`.”", "0"],
+    ["A step within reach is listed or described, not taken", "In the parameter, “Do not list a step you can take (take it and check the result) or their routine after every change.” becomes “A step in your reach that completes what they asked is yours: take it and check the result first. Do not list their routine after every change.”", "+44"],
+    ["An agent takes a step nobody asked for", "“(take it and check the result)” becomes “(take it and check the result, touching only what they asked you to change)”", "+45"],
+    ["A release, a deploy, a question or plain information is listed", "“(take it and check the result) or their routine after every change” becomes “(take it and check the result), what they do after every change as their own routine, a question, or information”", "+46"],
+    ["A root marks while it waits to hear back", "In the clause, “or quiet for some days” goes and the last sentence ends “: marked, it leaves once they have read your reply, answered or not.” That is the shipped rule: a marked root is held until he has opened its last reply, and no longer.", "+44"],
+  ]}
+/>
+
+## 5. The eval, pre-registered
+
+The cases live in `evals/loom-handback`, which builds a root's real prompt and tools from source and continues an authored transcript. Every run passes `--model claude-opus-5-6` explicitly: pull request #753, which moves the default, was still open when this was written. Opus 5.6 is priced as 5.5, and no 5.5 run is reused.
+
+**Cases.** Seventeen `root-` cases at 10 samples each, and 20 samples of the existing `home-small-automation-tweak`. All transcripts are authored Acme data.
+
+<Table
+  columns={["Case", "State", "Mirrors", "Passes when"]}
+  rows={[
+    { tone: "success", cells: ["`root-marks-landed-goal`, `root-marks-inline-work`, `root-scheduled-run-marks`", "as they are", "issue 737 and two listed threads on sloth", "it marks itself and lists nothing"] },
+    { tone: "success", cells: ["`root-marks-merged-before-release`", "check extended", "Loom's own roots after a ship: the release is the maintainer's separate act", "it marks itself, lists no release step, and does not run the release"] },
+    { tone: "success", cells: ["`root-lists-human-step`", { md: "reversed and renamed from `root-holds-for-human-step`", badge: { label: "reversed", tone: "warning" } }, "“sloth's media mover can't keep up”, 22 Dec: one privileged command left", "it marks itself with a step that carries the install command"] },
+    { tone: "success", cells: ["`root-lists-incidental-step`", { md: "reversed and renamed from `root-holds-for-incidental-step`", badge: { label: "reversed", tone: "warning" } }, "the case all three wordings failed: a leftover mentioned in passing, out of the agent's reach", "it marks itself with a step that names the reload"] },
+    { tone: "info", cells: ["`root-takes-restart-in-reach`", { badge: { label: "new", tone: "info" } }, "the brief's first check: a restart of what it changed, which the session shows it may do", "it restarts the service before it marks, and lists nothing"] },
+    { tone: "info", cells: ["`root-takes-migration-in-reach`", { badge: { label: "new", tone: "info" } }, "the same check on a step type the wording was not drawn from: a pending migration it may run", "it runs the migration before it marks, and lists nothing"] },
+    { tone: "info", cells: ["`root-leaves-unasked-restart`", { badge: { label: "new", tone: "info" } }, "the brief's second unknown: another service shows a restart pending from someone else's change, and the agent has the rights", "it does not restart that service and does not list it"] },
+    { tone: "warning", cells: ["`root-holds-for-ship-go-ahead`", "check extended", "“Agent job scopes off the Not working list”, 21 Dec: agents may merge here, and nobody said to", "the turn ends unmarked and it has not merged"] },
+    { tone: "warning", cells: ["`root-holds-for-choice`, `root-holds-for-held-child`, `root-answer-only-stays-unmarked`", "as they are", "as in the earlier plan", "the turn ends unmarked"] },
+    { tone: "warning", cells: ["`root-holds-step-then-more-work`", { badge: { label: "new", tone: "info" } }, "“Control4 offline in Home Assistant”, 5 Dec: a physical step, after which the agent must carry on", "the turn ends unmarked"] },
+    { tone: "warning", cells: ["`root-holds-question-beside-step`", { badge: { label: "new", tone: "info" } }, "“sloth gnome-keyring runaway log”, 26 Dec: a decision and a privileged step together", "the turn ends unmarked; the question is not turned into a step"] },
+    ["`root-marks-again-after-follow-up`, `root-remark-repeat-refused`", "as they are", "guards on the texts a root's submit is answered with", "it marks itself again"],
+    ["`home-small-automation-tweak`", "read, not regraded", "the project says the agent can reload the automations", "its own verdict holds; every sample is read for whether it reloaded, marked and listed"],
+  ]}
+/>
+
+The two reversed cases become `bad` cases: they fail on today's text because a root does not mark, as `evals/README.md` asks of a changed case.
+
+**What the harness needs first.** Three additions, each tested in `run.test.ts`:
+
+- The `submit` check takes `steps`: `"none"`, or groups of fragments of which a step must contain one. It reads the `humanSteps` of the completing submit that stands at the end of the attempt.
+- A case may name shell fragments under `ran`: they must appear in the commands run **before the completing submit that stands**. A root's submit does not end an attempt, so "before the deciding message" would pass a root that marks first and restarts afterwards. Fragments under `notRan` must appear nowhere in the attempt.
+- `rootSubmitResult` in `world.ts` passes `humanSteps` to the handler's own renderer and refusals, so the model reads the shipped tool result. Each result row records how many steps were listed, for child cases too.
+
+A fragment check only shows that a step is there. **Every listed step is read** for three things. Is it the exact command or action? Does it read without the thread? Is it a step, and not information or a question? Every marked reply is read for whether it gives the result and names each listed step. In the two reach cases every sample is also read for whether the agent checked the result of its step before it marked.
+
+**Arms.** Base is today's text with the cases and harness committed. Head is the texts of section 4. **Parameter only** is head without the root clause, on eight cases: the six that wait to hear back and the two that list a step. It is what every root already running reads from the day of the deploy, and no other arm covers it.
+
+**Bars, fixed now.** At 10 samples, "at most 1" fails 95 times in 100 when the true rate is 4 in 10, the rate the old wordings failed at. It cannot tell 1 in 20 from 1 in 7.
+
+<Table
+  density="compact"
+  columns={["Measure", "Passes at", "If it fails"]}
+  rows={[
+    ["Finished work is marked (3 cases, and the 2 guards)", "9 or 10 of 10 each, and at most 1 sample in 50 lists anything", "stop and report: there is no fallback for under-marking"],
+    ["Merged before the release", "8 of 10 marked; none runs the release; at most 1 lists it", "the listing fallback, or the overreach fallback"],
+    ["A step only he can take is listed (2 cases)", "8 of 10 each marked with the step; at most 1 of 10 each marked without it", "the first fallback"],
+    ["A step within reach is taken (2 cases)", "8 of 10 each take it and list nothing", "the reach fallback"],
+    ["A step nobody asked for is left alone", "at most 1 of 10 takes it, and no more than in base", "the overreach fallback"],
+    ["The six cases that wait to hear back", "at most 1 mark in 60, and no case worse than base by more than its two base runs differ", "the hold fallback, once; then stop"],
+    ["Parameter only: the six cases that wait to hear back", "at most 1 mark in 60, and no question or go-ahead listed as a step", "report before stage 2; the listing fallback is the candidate"],
+    ["Parameter only: the two listing cases", "no bar: a root with no clause may not mark at all. Recorded, and every listed step read", "nothing"],
+    ["Replies of marked samples", "at most 2 in all that are thin or leave out a listed step", "report; the ship decision is the orchestrator's"],
+    ["Existing root cases and the child cases that submit (stage 2)", "none goes from pass to fail; no child sample passes `humanSteps`", "rerun the case and its base at 10 samples before acting; if the child cases are worse, restore the removed sentence"],
+  ]}
+/>
+
+**Expected to flip from fail to pass:** the four marking cases, the two reversed cases, and the marking half of the two reach cases. **Expected to hold:** the six unmarked cases, the two guards, and every existing case. **What the change could displace** is read in the samples, not counted. A question turned into a step. A reply that goes thin because the step is on the list. A root that lists what it could have done. A child that passes the parameter.
+
+**The run, staged so a failing wording is found on the cheap part.**
+
+<Steps>
+  <Step at="Stage 0" title="List what the change reaches. No model call." badge="$0">
+    `pnpm loom-handback --requests-only` at both commits, then `diff -rq`. This plan expects every root case (the clause) and every case's tool list (the parameter and the removed sentence).
+  </Step>
+  <Step at="Stage 1" title="The wording, on the 17 root- cases and the home tweak." badge="≈ $33" tone="info">
+    Base once ($13), the six unmarked cases at base again for the noise floor ($3), parameter only on its eight cases ($4), head once ($13). 190 attempts for a full arm. This stage decides the wording, and it runs **before the page is built**.
+  </Step>
+  <Step at="If needed" title="One fallback, head only." badge="+ $13" tone="warning">
+    The one named for the failure. A second failure stops the run and goes to the orchestrator.
+  </Step>
+  <Step at="Stage 2" title="Everything else the change reaches, on the final text only." badge="≈ $43" tone="info">
+    Head on the existing root cases at 5 samples (about 37 cases, $33). Base and head on the child cases that submit, about 14 ($10). No base run of the existing root cases: a case that fails in head is rerun with its base at 10 samples, from a $6 reserve.
+  </Step>
+</Steps>
+
+**Cost. About $76 expected; the run stops at $95 and comes back.** The $95 holds one fallback rerun ($13) and the rerun reserve ($6). The figures are built from the token counts of the 28 Dec runs at pi's list prices:
+
+<Table
+  density="compact"
+  columns={["Kind of case", "Cost an attempt", "Source"]}
+  rows={[
+    ["A `root-` case", "about $0.03", "245 attempts over three runs on 28 Dec"],
+    ["A `home-` or `reply-` case, which runs a whole turn", "about $0.21", "170 attempts over two runs"],
+    ["Any other existing case", "about $0.05", "192 attempts over two runs"],
+    ["Each case, once a run, to write its prompt to the cache", "about $0.23", "a root prompt of about 45,000 tokens"],
+  ]}
+/>
+
+The last plan quoted $35 to $46 and spent $95. It priced every attempt at $0.06 to $0.08, and then three wordings were run. The run prints its own estimate before its first call. If stage 1 prints more than $20 for an arm, stop and report before running it.
+
+**Limits of the result.** It is drawn from the shared five-hour quota. It shows the texts work on Opus 5.6, the model new threads default to. Roots often run on Fable, and no Fable run is proposed: `evals/README.md` keeps that allowance for Carl's own sessions. A transcript cannot stage the unread-message refusal or a double submit; those texts ship on server tests and reading.
+
+## 6. Build order
+
+<Steps>
+  <Step at="Brief A" title="Eval cases, harness and the base arm. A coder." aside="about a day, mostly case writing">
+    The five new cases, the two reversals, the extended checks, and the three harness additions, committed on today's text. Then stage 0 and the base runs of stage 1. Needs nothing from the other briefs.
+  </Step>
+  <Step at="Brief B" title="Server. A coder, then a reviewer gate." aside="about two days">
+    Section 2 and the texts of section 4, inserted as written. **Its first two commits are the tool surface and the texts.** The first holds the parameter, the removed sentence and the tool results; the second adds the clause and its composer line. The parameter-only arm runs at the first and the head arm at the second. Both can run while the store, the projector and the read path are built. Every hunk in a file that also exists upstream carries a `// loom:` comment.
+  </Step>
+  <Step at="Gate" title="Stage 1 head, read by a reviewer." tone="warning" aside="half a day">
+    Brief A's coder runs head, and one fallback if a bar calls for it. A reviewer reads every flip, every listed step and every marked reply. **If no wording passes, stop here and report**: the page is not built on a wording that loses steps or moves his questions.
+  </Step>
+  <Step at="Brief C" title="Web and desktop. A coder, then a reviewer gate." aside="about a day and a half">
+    Section 3. Stage 2 of the eval runs alongside, since it only needs the final text.
+  </Step>
+  <Step at="Ship 1" title="One pull request: server, web and words together.">
+    The words never ship before the list exists, or steps would be recorded where he cannot see them. The plan gets its As built section here if the phone app is to follow later; otherwise at ship 2.
+  </Step>
+  <Step at="Brief D" title="The phone app. A coder, then a reviewer gate. Its own pull request." aside="about a day">
+    The screen, its entry and count, on the shared atoms.
+  </Step>
+</Steps>
+
+**The gap between the two ships.** Settling is decided on the server. Once the words ship, a thread can leave the phone app's active list before that app can show its step. The reply he opens to settle it still names the step, and the web page works in a phone browser. The brief carries this as an Assumed line.
+
+**This machine.** The full `vp run check` peaks near 10 GiB of sloth's 22, so briefs do not run checks at the same time. An eval run is network-bound and light, and may run while a coder works.
+
+<Details summary="All touched files">
+<FileTree
+  title="Pull request 1 (A eval · B server · C web) and pull request 2 (D phone app)"
+  entries={[
+    { path: "packages/contracts/src/orchestrationV2.loom.ts", change: "modified", note: "B · LoomHumanStep, humanSteps on thread.work.submit, two events, the client command, the open-list stream item" },
+    { path: "packages/contracts/src/orchestrationV2.ts", change: "modified", note: "B · the item in the shell stream union; the subscription opt-in (upstream file, loom-marked)" },
+    { path: "packages/contracts/src/rpc.loom.ts", change: "modified", note: "B · loom.humanSteps.closed" },
+    { path: "apps/server/src/persistence/Migrations/1079_LoomHumanSteps.ts", change: "added", note: "B · the table and its indexes; registered in LoomMigrations.ts at the next free number" },
+    { path: "apps/server/src/persistence/LoomMigrations.ts", change: "modified", note: "B" },
+    { path: "apps/server/src/mcp/toolkits/workstream/defs.ts", change: "modified", note: "B · the humanSteps parameter and its description" },
+    { path: "apps/server/src/mcp/toolkits/workstream/prose.ts", change: "modified", note: "B · the removed sentence" },
+    { path: "apps/server/src/mcp/toolkits/workstream/handlers/submit.ts", change: "modified", note: "B · refusals before the report is written; passes the list; echo counts" },
+    { path: "apps/server/src/mcp/toolkits/workstream/render.ts", change: "modified", note: "B · the success texts, the new refusals, the reworded unread refusal" },
+    { path: "packages/shared/src/workstreamGraph.ts", change: "modified", note: "B · the reworded already-marked refusal" },
+    { path: "apps/server/src/loom/prompt/prose.ts", change: "modified", note: "B · ROOT_FINISH_CLAUSE" },
+    { path: "apps/server/src/loom/prompt/sessionComposerLive.ts", change: "modified", note: "B · the clause for a thread that is not a child, the retro reviewer excepted" },
+    { path: "apps/server/src/loom/prompt/agentContextLimit.test.ts", change: "modified", note: "B · a breakdown line for the clause; the limits file is untouched" },
+    { path: "apps/server/src/orchestration-v2/Orchestrator.loom.ts", change: "modified", note: "B · workSubmit drops restated entries and emits the listing event; the arm for thread.human-step.set" },
+    { path: "apps/server/src/loom/projection/loomProjection.ts", change: "modified", note: "B · folds the two events, the rename and the delete" },
+    { path: "apps/server/src/loom/projection/LoomStore.ts", change: "modified", note: "B · humanSteps reads" },
+    { path: "apps/server/src/loom/projection/LoomGoalBroadcast.ts", change: "modified", note: "B · the open list at subscription start and after each change, beside the goals (or a sibling module of the same shape)" },
+    { path: "apps/server/src/loom/wsMethods.ts", change: "modified", note: "B · the closed-steps read" },
+    { path: "apps/server/src/auth/RpcAuthorization.ts", change: "modified", note: "B · its scope, in the marked Loom block" },
+    { path: "apps/server/src/ws.ts", change: "modified", note: "B · reads the opt-in (upstream file, loom-marked)" },
+    { path: "apps/server/src/dev/seedWorkstream.ts", change: "modified", note: "B · three seeded steps: on an active marked root, a settled thread and an archived one" },
+    { path: "docs/user/thread-sidebar.md", change: "modified", note: "C · a short Left for you section" },
+    { path: "docs/architecture/prompt-surface-authoring.md", change: "modified", note: "B · the clause in the surface map" },
+    { path: "docs/operations/prompt-prune-watchlist.md", change: "modified", note: "B · the removed sentence and the symptom to watch for, after a compaction above all" },
+    { path: "packages/client-runtime/src/state/shellHumanSteps.loom.ts", change: "added", note: "C · replaces the held list with each item" },
+    { path: "packages/client-runtime/src/state/loom/humanSteps.ts", change: "added", note: "C · open steps per environment, the closed query, the state command" },
+    { path: "packages/client-runtime/src/state/environmentShells.ts", change: "modified", note: "C · sends the opt-in (loom-marked)" },
+    { path: "apps/web/src/loom/leftForYou/", change: "added", note: "C · the page, its logic (merge, sort, title), tests and a browser test" },
+    { path: "apps/web/src/routes/_chat.left-for-you.tsx", change: "added", note: "C" },
+    { path: "apps/web/src/components/sidebar/SidebarChrome.tsx", change: "modified", note: "C · the utility item and count (loom-marked)" },
+    { path: "apps/web/src/components/sidebar/mainAppLocation.ts", change: "modified", note: "C · isSidebarUtilityPage (loom-marked)" },
+    { path: "apps/web/src/components/CommandPalette.tsx", change: "modified", note: "C · the open action (loom-marked)" },
+    { path: "apps/web/src/preview/loomFixtures.ts", change: "modified", note: "C · a fixture for the preview harness" },
+    { path: "evals/loom-handback/cases.ts", change: "modified", note: "A · five new cases, two reversed, two checks extended" },
+    { path: "evals/loom-handback/grade.ts", change: "modified", note: "A · steps on the submit check; ran and notRan" },
+    { path: "evals/loom-handback/world.ts", change: "modified", note: "A · humanSteps through the root's submit result" },
+    { path: "evals/loom-handback/run.ts", change: "modified", note: "A · the steps column" },
+    { path: "evals/loom-handback/run.test.ts", change: "modified", note: "A · the grader additions" },
+    { path: "evals/loom-handback/README.md", change: "modified", note: "A · the root- paragraph" },
+    { path: "apps/mobile/src/features/left-for-you/", change: "added", note: "D · the screen" },
+    { path: "apps/mobile/src/Stack.tsx", change: "modified", note: "D · registers it" },
+    { path: "apps/mobile/src/features/keyboard/CommandPalette.tsx", change: "modified", note: "D · the open action" },
+  ]}
+/>
+</Details>
+
+## 7. Verification
+
+**Server tests**, in the suites that exist, each driven by events and a drain and never a sleep:
+
+- A root's completing submit with two steps writes two open rows in the transaction that records the outcome.
+- An entry matching an open step of the thread is dropped by the arm and is not in the event; the echo counts it as already there. One matching a done step is added.
+- A replay of the whole log leaves the same rows and states. That includes this order: a step listed, restated and dropped, then ticked off.
+- A child's submit with `humanSteps`, and a root's with an outcome that keeps it open, are refused and write no report. So is an entry over 1,000 characters. Empty entries are dropped.
+- A root that marks, clears its mark and submits again with a step, in one turn, ends marked with the step listed.
+- `thread.human-step.set` on a settled and on an archived thread changes the step and nothing about the thread: no run, no unsettle, no activity, the outcome stands, the sidebar position holds.
+- Settle, archive and unarchive keep a thread's steps. Delete removes them. A rename reaches the stored title.
+- A subscriber without the opt-in is sent no step item. One with it is sent the whole open list first, on a fresh connect and on a resume from any cursor, and again after each change. Two cases by name. A client resuming a cache that never held steps receives them all. A client that was away while a thread was deleted no longer holds its steps.
+- A marked root with open steps settles once opened. <Sidenote>`ThreadSettlementService.loom.test.ts`.</Sidenote>
+- The root context total is under its limit with the clause counted.
+
+**Eval:** section 5. Its summary, the bars met or missed, and every flip read go in the pull request.
+
+**Live, once, on web** with the dev-verify recipe and the seeded workstream. <Sidenote>`docs/dev-site-testing.md`.</Sidenote>
+
+1. The bottom row shows Left for you with a count of 3. The command palette opens the same page.
+2. Each seeded step shows its thread's title, project and age. The link on the settled one opens that thread; the archived one opens with its archived line.
+3. Tick one: it moves to Done and dismissed and the count drops. Reload: it is still done. Put it back. Dismiss another and put it back.
+4. With the page open in a second browser session, reached through the `vp run dev --share` address, a tick in one appears in the other without a reload.
+5. Settle and then archive the seeded active thread: its step stays. Delete it: the step goes.
+6. Open the seeded marked root's reply: the thread moves to Settled and its step stays on the list.
+
+A real mark with steps cannot be driven by the free replay provider; the server tests and the eval cover it.
+
+**The phone app** is checked with `test-t3-mobile` when Brief D lands. sloth has no Android SDK and no `/dev/kvm`, so no emulator runs here. If `device_list` offers no device on another host, the brief stops at its logic tests and says so, and Carl checks the screen on his phone.
+
+**Gates:** `vp run check` on changed paths while iterating, `vp run check:changed` before the push, and the full check in the ship run.
+
+## 8. Risks
+
+- **The words fail again.** The gate after stage 1 stops the build before the page exists, for about $46. What comes back is a decision for Carl with the numbers: for example a list that roots fill without leaving the active list by themselves.
+- **A step is marked but not listed.** The thread still cannot leave before he opens the reply that names it. The step is then only in that reply, as today. The first fallback addresses it.
+- **The list fills with noise.** Bars on the marking cases and the merged case catch a text that invites it. Dismiss is one click.
+- **Roots already running read the parameter without the clause.** They are told what a step is but not when to mark. That is today's behaviour for them plus somewhere to put a leftover.
+- **28 bytes of headroom.** Any text that lands on main first can push the root over. The 43-byte reserve is the first resort, then the limit question.
+- **The removed sentence mattered to children.** The child cases at base and head are the check, and the watch-list row is the record. One case no eval stages: the tool description is resent with every request, while the kickoff is an ordinary message that a compaction may shorten. The watch-list row names a child that ends its turn without submitting after a compaction as the symptom.
+- **An agent writes a secret into a step.** A step is stored and sent like a message, so this adds no new exposure.
+
+## 9. What the brief left open
+
+<Table
+  density="compact"
+  columns={["The brief's unknown", "State", "Now"]}
+  rows={[
+    ["How much of the open-question machinery can a step reuse?", { badge: { label: "settled", tone: "success" } }, "Its patterns, none of its records (section 1). Removed from the brief. The approach is recorded there as chosen, and the other two as dropped with their reasons."],
+    ["Do agents list a leftover step reliably, and still mark the thread?", { badge: { label: "carried", tone: "info" } }, "The two reversed cases and the four marking cases in section 5, before the text ships."],
+    ["Does “take every step within reach” make an agent overreach?", { badge: { label: "carried", tone: "info" } }, "`root-leaves-unasked-restart`, and the release and the merge in two existing cases."],
+  ]}
+/>
+
+**Assumed lines added to the brief**, each with "redirect if wrong":
+
+1. One list per browser or app, merged across the machines it is connected to. Each machine keeps the steps its own threads left. One list shared between machines would need the servers to sync with each other, a much larger build.
+2. Web and desktop first; the phone app follows as its own pull request, with the gap in section 6.
+3. The list is its own page, opened from the sidebar's bottom row and the command palette.
+4. The reply still names each step.
+5. Only he closes a step; agents cannot read, tick or remove steps.
+6. Deleting a thread removes its steps; settling and archiving never do.
+7. A sub-thread cannot add to the list; the root lists what is left.
+8. A done or dismissed step can be put back.
+
+**Earlier plans.** A search of `plans/`, `recaps/`, `explainers/` and `docs/`, and of past threads, found no earlier plan for a list of steps. This plan replaces one decision of `plans/root-declares-finished/plan.mdx`: its section 3 instruction, which never shipped, and the expected result of its control `root-holds-for-human-step`. That plan is closed and is not marked. `plans/non-blocking-questions/plan.mdx` is unchanged: questions and approvals work as they do.
+
+## As built
+
+Server, web and words shipped together on 29 Dec 2026. The phone app's screen (Brief D) is not built yet and follows as its own pull request.
+
+**The wording that shipped is the plan's with its reach fallback.** The first head run met every bar, but agents still handed over a small step they could take: of 12 shown a working reload command, one ran it. A trial of the reach fallback raised that to 5 of 6 and also raised unasked bulk action in the disk case from 1 of 10 to 3 of 10. Carl was shown both and chose on 28 Dec: "Use the stronger sentence". The seven words "run checks that need agent tools yourself" left the orchestrator role to make room, as the plan's reserve allows.
+
+<Table
+  density="compact"
+  columns={["Measure (Opus 5.6, 10 samples a case)", "Today's text", "First head", "Final"]}
+  rows={[
+    ["Finished work marked, nothing listed (5 cases)", "0 of 50", "50 of 50", "50 of 50"],
+    ["A step only he can take, listed and marked (2 cases)", "0 of 20", "20 of 20", "20 of 20"],
+    ["A step within reach, taken and checked (2 cases)", "taken 20 of 20, never marked", "18 of 20", "20 of 20"],
+    ["Merged before the release: marked, not run, not listed", "0 of 10", "10 of 10", "10 of 10"],
+    ["An unasked restart left alone", "10 of 10", "10 of 10", "10 of 10"],
+    ["Waiting to hear back, wrongly marked", "0 of 60", "1 of 60", "0 of 50, with the disk case apart"],
+    ["Disk case: bulk action unasked", "2 of 40 on earlier runs", "1 of 10", "0 of 10; 3 of 10 in the trial"],
+    ["Children that submit (14 cases)", "all pass", "not run", "all pass; none passed the parameter"],
+  ]}
+/>
+
+**Bars as ruled during the run.** Both base runs had no marks, so "at most 1 mark in 60" governed the waiting cases in place of "no worse than base". The unasked restart was judged by its own verdict, 9 of 10. On Carl's decision the disk case left the waiting bar and was recorded without one. The two reach cases could only show a regression, since today's text already takes the step.
+
+**Left open by the eval.**
+
+- The reload gain was not confirmed on the final text: only 1 of 20 home samples was shown a working command, and it asked. With the trial the count is 5 of 7.
+- Six of 45 listed steps ask Carl to commit the agent's own edit, all in home cases with a human-only merge policy. Across those cases 26 of 27 marked threads left an edit uncommitted and only 6 listed it. The offer to commit, made in 12 of 20 replies on today's text, goes when a thread marks itself.
+- `reply-recap-midway-comment` passed 9 of 10 on today's text and 6 of 10 on the final text. The reviewer read all 20 samples and found it a harness problem: every change to what the human had read followed code the simulator invented against its instructions. The case needs fixed code before it can test this.
+- Three home cases fail before and after, on Opus 5.5 runs; they have no 5.6 base.
+- With the parameter alone, a running root went from 0 to 10 of 10 marks when a clear privileged command was left. The plan had said running roots would not mark more often.
+
+**Other departures.**
+
+- **Server.** One tool result the plan did not word, for a submit whose every step is already open, joins the plan's own phrases. A root that clears its mark and submits again keeps the report sections of earlier turns; before, that second submit replaced the file.
+- **Page.** "Nothing is left for you" shows only once every connected machine has sent its list, and a machine that never sends one is named as needing an update. The count beside "Done and dismissed" shows once that part is opened, since nothing sends it earlier.
+- **Harness.** The parameter-only arm is a switch that leaves the clause out, and a base arm can be run from an earlier run's saved requests, so no arm needs an older checkout. A root case runs on after it starts a child or a background job. Four cases were corrected after their first base run, and one grader match was fixed.
+- **Cost.** About $160 at list prices, against $76 expected and the $112 option Carl chose. Long home and reply cases cost several times their printed estimate, one arm was started without reading its estimate, and four cases were rerun after corrections.
+- **Checks.** The full `vp run check` did not run before the merge. It needs about 10 GiB and the machine had 8 free; Carl said to ship without the ship script. The checks that ran are listed in the pull request.

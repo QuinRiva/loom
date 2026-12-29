@@ -77,6 +77,7 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
+  ListTodoIcon, // loom:
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
@@ -2090,6 +2091,18 @@ function OpenCommandPaletteDialog(props: {
       },
     });
   }
+
+  // loom: the steps finished threads left for the human
+  actionItems.push({
+    kind: "action",
+    value: "action:left-for-you",
+    searchTerms: ["left for you", "steps", "actions", "todo", "to do", "human", "settled"],
+    title: gt`Open Left for you`,
+    icon: <ListTodoIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/left-for-you" });
+    },
+  });
 
   actionItems.push({
     kind: "action",

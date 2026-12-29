@@ -100,6 +100,14 @@ On web and desktop, set **Settings → General → Project order** to **Manual**
 
 ![Dragging down from one thread's Settle button selects the threads below it; releasing settles all of them and the Settled count goes up](./images/drag-to-settle.webp)
 
+### Steps left for you
+
+<!-- loom: Left for you -->
+
+When an agent marks its work finished but one step is left that only you can take, such as a command that needs your password or a button on a device, the step goes on one list. The thread can then settle without the step getting lost. On web and desktop, open **Left for you** from the bottom of the sidebar, which shows how many steps are open, or from the command palette.
+
+The list holds the steps from every project and every machine you are connected to. Tick a step off when you have done it, or choose **Dismiss** if you will not. No agent is told either way. **Put back** under **Done and dismissed** reopens a step. A step stays on the list when its thread is settled or archived, and goes when the thread is deleted.
+
 ### Snooze options
 
 Customize presets in **Settings → Threads → Snooze options** (durations like `3 hours` or times like `9:00 PM tomorrow`), or pick **Snooze → Custom…** for an exact date/time or duration. **Snooze → Indefinitely** keeps a thread snoozed until you wake it (it still wakes early on approvals, questions, errors, or new messages). Choose **Wake thread** to bring a thread back early.

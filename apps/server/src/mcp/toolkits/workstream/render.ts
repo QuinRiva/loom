@@ -189,6 +189,8 @@ export interface SubmitOutcomeView {
   /** The gate's loop targets, in gate order, and the ones a rework verdict reopened. */
   readonly siblings?: ReadonlyArray<ThreadId>;
   readonly reopened?: ReadonlyArray<ThreadId>;
+  /** A root's `humanSteps`: how many it put on the human's list, and how many were open there already. */
+  readonly humanSteps?: { readonly listed: number; readonly already: number };
 }
 
 const list = (ids: ReadonlyArray<ThreadId>) => ids.map((id) => `\`${id}\``).join(", ");
@@ -207,7 +209,7 @@ export const ROOT_REPORT_REPEAT_REFUSAL =
 
 /** A root's completing submit while pi holds a message for the turn in progress: nothing is written. */
 export const SUBMIT_REFUSED_WHILE_UNREAD =
-  "Not marked finished: a message reached this thread while you were finishing, and you have not read it yet. It is delivered next. Read it, then submit again if your reply to it still leaves nothing for the human.";
+  "Not marked finished: a message reached this thread while you were finishing, and you have not read it yet. It is delivered next. Read it, then decide again whether the work is finished.";
 
 /** A held hand-back repeated in a turn the human wrote in: the report file is refreshed, nothing is routed. */
 export const HELD_AGAIN_ECHO =
@@ -219,6 +221,23 @@ export const renderOutcomeSet = (threadId: string, outcome: string): string =>
     ? `Reopened Workstream thread ${threadId}: its outcome is cleared.`
     : `Set Workstream thread ${threadId} outcome to ${outcome}.`;
 
+/** A root's completion: what is now on the human's list, and what still decides when it leaves theirs. */
+const renderRootFinished = ({ listed, already }: { listed: number; already: number }): string => {
+  const steps = (count: number, is: string, are: string) =>
+    count === 1 ? `1 step ${is}` : `${count} steps ${are}`;
+  const read = "They read that reply, not this report, so give the result there in full";
+  const holds = "unless an open pull request or an unfinished sub-thread still holds it.";
+  if (listed + already === 0)
+    return `Marked finished and report recorded; nothing was put on the human's list of steps. The thread leaves their active list once they have read your reply, ${holds} ${read}.`;
+  const onList =
+    listed === 0
+      ? `${steps(already, "was", "were")} already on the human's list of steps`
+      : `${steps(listed, "is", "are")} now on the human's list of steps${
+          already === 0 ? "" : ` and ${already} ${already === 1 ? "was" : "were"} already there`
+        }`;
+  return `Marked finished and report recorded; ${onList}, where ${listed + already === 1 ? "it stays" : "they stay"} after this thread leaves their active list. It leaves once they have read your reply, ${holds} ${read} and name each step.`;
+};
+
 /** The routing echo: what the submit did and whether the caller is done. */
 export const renderSubmitOutcome = (view: SubmitOutcomeView): string => {
   const withOutcome = `Work submitted with outcome '${view.outcome}'`;
@@ -228,7 +247,7 @@ export const renderSubmitOutcome = (view: SubmitOutcomeView): string => {
   switch (view.decision) {
     case "terminal":
       return view.root === true
-        ? "Marked finished and report recorded: this thread leaves the human's list once they have read your reply. They read that reply, not this report, so give the result there in full."
+        ? renderRootFinished(view.humanSteps ?? { listed: 0, already: 0 })
         : "Work submitted: report recorded, outcome done (dependents released).";
     case "attention":
       return view.outcome === "awaiting_acceptance"

@@ -306,6 +306,7 @@ const RPC_AGGREGATES = {
   [LOOM_WS_METHODS.goalUpdate]: "loom",
   [LOOM_WS_METHODS.goalTaskEdit]: "loom",
   [LOOM_WS_METHODS.goalGet]: "loom", // loom: goals off the cold snapshot
+  [LOOM_WS_METHODS.humanStepsClosed]: "loom", // loom: steps left for the human
   [LOOM_WS_METHODS.handoffDraft]: "loom",
   [LOOM_WS_METHODS.retroDraft]: "loom",
   [LOOM_WS_METHODS.documentQuery]: "loom", // loom: query threads

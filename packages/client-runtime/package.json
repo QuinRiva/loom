@@ -444,6 +444,10 @@
       "types": "./src/state/loom/goals.ts",
       "default": "./src/state/loom/goals.ts"
     },
+    "./state/loom/humanSteps": {
+      "types": "./src/state/loom/humanSteps.ts",
+      "default": "./src/state/loom/humanSteps.ts"
+    },
     "./state/loom/rollup": {
       "types": "./src/state/loom/rollup.ts",
       "default": "./src/state/loom/rollup.ts"

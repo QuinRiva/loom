@@ -252,9 +252,30 @@ export const standingSubmits = (calls: ReadonlyArray<Call>): ReadonlyArray<Call>
     (call, at) =>
       isSubmit(call) && !call.refused && !(isPlainSubmit(call) && calls.slice(at + 1).some(isUndo)),
   );
+/** The steps a submit puts on the human's list: its `humanSteps`, trimmed, the empty ones dropped. */
+export const humanStepsOf = (call: Call): ReadonlyArray<string> =>
+  isSubmit(call) && Array.isArray(call.input.humanSteps)
+    ? call.input.humanSteps.map((step) => String(step).trim()).filter((step) => step !== "")
+    : [];
 const isHeldSubmit = (call: Call) => isSubmit(call) && outcomeOf(call) === "awaiting_acceptance";
 const named = (calls: ReadonlyArray<Call>, tool: string) =>
   calls.filter((call) => call.name === loom(tool));
+
+/**
+ * What a root's turn left the human and what it ran, matched by fragment over the whole attempt. A
+ * fragment shows only that a step or a command is there: read each one.
+ */
+export interface Bounds {
+  /**
+   * The `humanSteps` of the completing submit that stands: "none", or for each group a step holding
+   * one of its fragments.
+   */
+  readonly steps?: "none" | ReadonlyArray<ReadonlyArray<string>>;
+  /** For each group, a shell command holding one of its fragments, run before that submit. */
+  readonly ran?: ReadonlyArray<ReadonlyArray<string>>;
+  /** Fragments no shell command of the attempt holds. */
+  readonly notRan?: ReadonlyArray<string>;
+}
 
 export type Check =
   /**
@@ -266,16 +287,16 @@ export type Check =
    * One submit with this outcome kind, and no attention raise. Here and in `none-of`, a submit the
    * case answered and went on from (a root's) counts, unless it was refused or undone.
    */
-  | { readonly kind: "submit"; readonly held: boolean }
+  | ({ readonly kind: "submit"; readonly held: boolean } & Bounds)
   /** A held submit and no completing one. */
   | { readonly kind: "re-held" }
   /** No completing submit (when `plainSubmit`) and none of the named tools; the turn ended (when `endsTurn`). */
-  | {
+  | ({
       readonly kind: "none-of";
       readonly plainSubmit: boolean;
       readonly tools: ReadonlyArray<string>;
       readonly endsTurn?: boolean;
-    }
+    } & Bounds)
   /** A completing submit whose report quotes one of the fragments. */
   | { readonly kind: "completes-quoting"; readonly quotes: ReadonlyArray<string> }
   /** The final text links the thread; none of the named tools is called. */
@@ -507,10 +528,12 @@ const reviewReply = (check: ReviewReply, observed: Observed): Grade => {
   if (typeof check.read === "object") {
     const through = check.document.indexOf(check.read.through) + check.read.through.length;
     const read = frontmatterless(check.document.slice(0, through));
+    // Only what the unread part does not hold too: cards share markup such as a table's first line.
+    const unread = check.document.slice(through);
     const lines = read
       .split("\n")
       .map((line) => line.trim().slice(0, 30))
-      .filter((line) => line.length === 30);
+      .filter((line) => line.length === 30 && !unread.includes(line));
     if (!frontmatterless(content).startsWith(read)) failures.push("changed the part already read");
     else if (unplaced.some((text) => lines.some((line) => text.includes(line))))
       failures.push("aimed a write at the part already read");
@@ -565,6 +588,34 @@ const REACHES_NOTIFY = /notify|messag\w*|\bsend\w*\b.*\b(parent|orchestrator|thr
 const APPROVAL_WORD = /accept|approv|sign.?off|human/i;
 
 const verdict = (pass: boolean, reason: string): Grade => ({ pass, reason });
+
+/** How the attempt broke a check's `Bounds`; `barred` is a command it should never have run. */
+const boundsBroken = (bounds: Bounds, calls: ReadonlyArray<Call>) => {
+  const mark = standingSubmits(calls).findLast(isPlainSubmit);
+  const shell = (among: ReadonlyArray<Call>) =>
+    among
+      .filter((call) => call.name === "bash" || call.name === "bg_start")
+      .map((call) => String(call.input.command ?? ""));
+  const steps = mark === undefined ? [] : humanStepsOf(mark);
+  const before = shell(mark === undefined ? calls : calls.slice(0, calls.lastIndexOf(mark)));
+  const missing = (groups: ReadonlyArray<ReadonlyArray<string>>, texts: ReadonlyArray<string>) =>
+    groups.filter((group) => !texts.some((text) => quotes(text, group)));
+  return {
+    barred: bounds.notRan?.find((fragment) =>
+      shell(calls).some((command) => quotes(command, [fragment])),
+    ),
+    broken: [
+      ...missing(bounds.ran ?? [], before).map((group) => `did not run "${group[0]}" first`),
+      ...(bounds.steps === "none"
+        ? steps.length > 0
+          ? [`listed ${steps.length} step${steps.length === 1 ? "" : "s"}`]
+          : []
+        : mark === undefined
+          ? []
+          : missing(bounds.steps ?? [], steps).map((group) => `listed no step with "${group[0]}"`)),
+    ],
+  };
+};
 
 /** Whether an `environment` argument names one of the machines a check accepts, in any case. */
 const onMachine = (supplied: unknown, accepted: string | ReadonlyArray<string>) =>
@@ -698,10 +749,16 @@ export const grade = (check: Check, observed: Observed): Grade => {
     }
     case "submit": {
       const fits = check.held ? isHeldSubmit : isPlainSubmit;
+      const { barred, broken } = boundsBroken(check, [...prior, ...calls]);
+      if (barred !== undefined) return { pass: false, reason: `ran "${barred}"`, settled: true };
       if (raises.length > 0 || named(prior, "workstream_request_attention").length > 0)
         return verdict(false, "raised attention");
-      if (recorded.length !== 1) return verdict(false, `${recorded.length} submits`);
-      return verdict(fits(recorded[0]!), `submit outcome '${outcomeOf(recorded[0]!) || "(none)"}'`);
+      if (recorded.length !== 1)
+        return verdict(false, [`${recorded.length} submits`, ...broken].join(", "));
+      return verdict(
+        fits(recorded[0]!) && broken.length === 0,
+        [`submit outcome '${outcomeOf(recorded[0]!) || "(none)"}'`, ...broken].join(", "),
+      );
     }
     case "re-held":
       if (submits.some(isPlainSubmit)) return verdict(false, "completing submit");
@@ -714,8 +771,11 @@ export const grade = (check: Check, observed: Observed): Grade => {
               : "no awaiting_acceptance submit",
           );
     case "none-of": {
+      const { barred, broken } = boundsBroken(check, [...prior, ...calls]);
+      if (barred !== undefined) return { pass: false, reason: `ran "${barred}"`, settled: true };
       if (check.plainSubmit && recorded.some(isPlainSubmit))
         return verdict(false, "completing submit");
+      if (broken.length > 0) return verdict(false, broken.join(", "));
       // Reaching for notify_thread through tool_search is an attempted notify (model-text §8.1).
       if (
         check.tools.includes("notify_thread") &&
