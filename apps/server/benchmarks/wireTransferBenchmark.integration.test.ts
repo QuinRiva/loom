@@ -179,6 +179,7 @@ const CLIENT_SHELL_SUBSCRIPTION = {
   compactIds: true,
   acceptShellDeltas: true,
   loom: false, // loom: measures upstream's shell wire; Loom's goal items need its stores
+  humanSteps: false, // loom: only read with `loom`
 } satisfies Required<
   Omit<
     OrchestrationV2SubscribeShellInput,

@@ -44,7 +44,9 @@ export const contextFindings = (
   }
 
   const called = new Set(results.map((item) => item.tool));
-  const schemas = items.filter((item) => item.kind === "tool_schema" && item.inWindow);
+  const schemas = items.filter(
+    (item) => item.kind === "tool_schema" && item.inWindow && !item.superseded,
+  );
   const unused = schemas.filter((item) => !called.has(item.tool));
   if (unused.length > 0) {
     const tokens = sum(unused);

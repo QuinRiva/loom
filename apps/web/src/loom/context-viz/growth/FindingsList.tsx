@@ -1,5 +1,6 @@
 // loom: the growth view's findings (plan §6): one card per rule the server fired, then the task's
-// size as plain sums by kind and the fixed overhead. Clicking a card lights its items on the chart.
+// size as plain sums by kind, the fixed overhead and superseded copies of it. Clicking a card lights
+// its items on the chart.
 import type { LoomContextFinding, LoomContextReport } from "@t3tools/contracts";
 
 import { formatContextTokens, formatShare, paletteInk, plural } from "../format";
@@ -16,12 +17,19 @@ interface Card extends LitGroup {
   readonly detail: string;
 }
 
-const CLASS_ORDER: ReadonlyArray<GrowthClass> = ["loom_tooling", "agent_guidance", "task", "fixed"];
+const CLASS_ORDER: ReadonlyArray<GrowthClass> = [
+  "loom_tooling",
+  "agent_guidance",
+  "task",
+  "fixed",
+  "superseded",
+];
 const CLASS_WHAT: Record<GrowthClass, string> = {
   loom_tooling: "a tool returned or kept more than it should",
   agent_guidance: "the agent did something avoidable",
   task: "the work was that big",
   fixed: "paid on every call",
+  superseded: "older versions, sent until a compaction",
 };
 const RULE_NAMES: Record<LoomContextFinding["rule"], string> = {
   write_tool_echo: "write tools echoing large payloads",
@@ -49,7 +57,7 @@ function findingTitle(finding: LoomContextFinding, report: LoomContextReport, to
     case "write_tool_echo":
       return `${tools.join(" and ")} echo a large payload on every write`;
     case "unused_tool_schemas":
-      return `${finding.itemIds.length} of ${report.items.filter((item) => item.kind === "tool_schema").length} tool schemas never called`;
+      return `${finding.itemIds.length} of ${report.items.filter((item) => item.kind === "tool_schema" && item.inWindow && !item.superseded).length} tool schemas never called`;
     case "whole_file_read":
       return `${plural(finding.itemIds.length, "whole-file read")} with no range`;
   }
@@ -81,6 +89,7 @@ export function growthCards(report: LoomContextReport, model: GrowthModel): Read
   const wrote = of((e) => e.item.kind === "tool_call_args");
   const talk = of((e) => e.item.kind === "user_message" || e.item.kind === "assistant_text");
   const others = of((e) => e.item.kind === "tool_result" && !READS.has(e.item.tool ?? ""));
+  const superseded = of((e) => e.cls === "superseded");
   const sums: ReadonlyArray<[string, GrowthClass, string, string, ReadonlyArray<StepItem>]> = [
     [
       "reads",
@@ -130,6 +139,13 @@ export function growthCards(report: LoomContextReport, model: GrowthModel): Read
       "System prompt and the tool schemas it uses",
       "Sections and the schemas of tools this session called: paid on every call.",
       of((e) => e.cls === "fixed"),
+    ],
+    [
+      "superseded",
+      "superseded",
+      plural(superseded.length, "superseded copy", "superseded copies"),
+      `Prompt sections and schemas that changed or were removed, still sent beside the current ones. Largest: ${largest(superseded, (e) => e.item.label)}.`,
+      superseded,
     ],
   ];
   return [

@@ -22,6 +22,7 @@ import {
 } from "./series";
 
 const MUTES = [2_000, 5_000, 10_000] as const;
+const CLASS_BAR = ["fixed", "superseded", "loom_tooling", "agent_guidance", "task"] as const;
 const NUMBER_WORDS = ["no", "one", "two", "three"];
 
 export interface GrowthViewState {
@@ -267,7 +268,14 @@ function Summary({
         {unusedSchemas
           ? ` (the ${formatContextTokens(unusedSchemas.tokens)} of never-called schemas counts under Loom tooling)`
           : ""}
-        . {traced("loom_tooling", "")}
+        .{" "}
+        {totals.superseded > 0 ? (
+          <>
+            <b className="font-medium text-foreground">≈{formatContextTokens(totals.superseded)}</b>{" "}
+            is older copies of prompt sections and schemas that have since changed.{" "}
+          </>
+        ) : null}
+        {traced("loom_tooling", "")}
         {findingsOf("loom_tooling") > 0 && findingsOf("agent_guidance") > 0 ? ", " : null}
         {traced("agent_guidance", "")}
         {findingsOf("loom_tooling") + findingsOf("agent_guidance") > 0 ? ", and " : null}
@@ -285,7 +293,7 @@ function Summary({
         )}
       </p>
       <div className="flex h-3.5 overflow-hidden rounded bg-foreground/[0.04] ring-1 ring-border ring-inset">
-        {(["fixed", "loom_tooling", "agent_guidance", "task"] as const).map((cls) => (
+        {CLASS_BAR.map((cls) => (
           <div
             key={cls}
             style={{
@@ -297,18 +305,16 @@ function Summary({
         ))}
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
-        {(["fixed", "loom_tooling", "agent_guidance", "task"] as const)
-          .filter((cls) => totals[cls] > 0)
-          .map((cls) => (
-            <span key={cls} className="flex items-center gap-1.5">
-              <Swatch color={CLASS_META[cls].color} />
-              {CLASS_META[cls].name}{" "}
-              <b className="font-medium text-foreground tabular-nums">
-                {formatContextTokens(totals[cls])}
-              </b>
-              · {formatShare(totals[cls], latest)}
-            </span>
-          ))}
+        {CLASS_BAR.filter((cls) => totals[cls] > 0).map((cls) => (
+          <span key={cls} className="flex items-center gap-1.5">
+            <Swatch color={CLASS_META[cls].color} />
+            {CLASS_META[cls].name}{" "}
+            <b className="font-medium text-foreground tabular-nums">
+              {formatContextTokens(totals[cls])}
+            </b>
+            · {formatShare(totals[cls], latest)}
+          </span>
+        ))}
         {contextWindow !== null ? (
           <span className="ml-auto">{formatContextTokens(contextWindow - latest)} free</span>
         ) : null}

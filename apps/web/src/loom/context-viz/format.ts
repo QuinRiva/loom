@@ -17,8 +17,9 @@ export const formatItemTokens = (item: { readonly tokens: number; readonly measu
 export const formatShare = (part: number, whole: number | null) =>
   whole ? `${((part / whole) * 100).toFixed(1)}%` : null;
 
-/** `1 call`, `241 calls`. */
-export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+/** `1 call`, `241 calls`, `2 copies`. */
+export const plural = (count: number, word: string, many = `${word}s`) =>
+  `${count} ${count === 1 ? word : many}`;
 
 /** A chart palette colour used as text, pulled toward the foreground so it clears 4.5:1 in both themes. */
 export const paletteInk = (color: string) => `color-mix(in srgb, ${color} 60%, var(--foreground))`;
