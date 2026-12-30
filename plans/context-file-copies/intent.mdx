@@ -1,0 +1,264 @@
+---
+reader:
+  who: Carl, Loom's maintainer, who reported the repeated AGENTS.md entries from the Context panel and now decides what a running thread should be sent when such a file changes
+  knows: pi and prompt caching in general terms, and the symptom as the panel showed it; has not read the issue's analysis, any pi code, or the measurements behind this brief
+  after_first_screen: that it is still real on today's pi, what it cost last month on this machine and why it has cost nothing since 22 Dec, that the proposal is to leave pi's behaviour alone, what that leaves unprotected, and that three questions at the end are his
+kicker: "Intent brief · done · 30 Dec 2026 · Loom issue #735, part 1"
+status: done
+---
+
+# A changed always-loaded file is still re-sent whole, but one file caused nearly all of it and that file is fixed: leave pi as it is
+
+**Still real on today's pi, and pi's own design rather than Loom's patches.** When a file loaded into every thread's instructions changes, pi sends the whole block of those files again and keeps every earlier copy. A one-line edit took a test thread from **12,142 to 23,284 tokens**. **I recommend leaving what a thread is sent as it is, with no patch on pi.** Here, **222 of last month's 238 copies came from one file**, one project's notes file. Since it was frozen per thread and shrunk to a tenth of its size, **no thread has been sent a copy**.
+
+<Stats
+  items={[
+    { value: "+11,142 tokens", label: "One-line edit, pi 1.11.0", tone: "risk", detail: "The whole 40,194-character file again; the first copy stays" },
+    { value: "238 copies", label: "25 Nov to 21 Dec, 76 threads", tone: "warning", detail: "About 3.3M tokens. Ten threads had a quarter or more of their context in old copies; the worst, half" },
+    { value: "$262", label: "List-price cost of carrying them", tone: "warning", detail: "3% of the month's $8,879 here; four fifths of it old copies written again after a cache expired" },
+    { value: "222 of 238", label: "From one file", tone: "info", detail: "One project's always-loaded notes file: 24,000 to 61,000 characters, edited by agents up to 47 times a day" },
+    { value: "0", label: "Since 22 Dec", tone: "success", detail: "514 threads, 31,679 model calls, after that file was frozen per thread" },
+  ]}
+/>
+
+<Callout tone="decision" title="What this choice means" focus>
+**A running thread keeps seeing what it sees today.** Two kinds of file are loaded into every thread: `AGENTS.md`, which pi reads itself, and any file an extension adds, such as that notes file. A file an extension supplies arrives whole at the thread's next turn, unless the extension freezes it, as that one now does. `AGENTS.md` arrives whole the next time the thread's pi process starts: after 30 minutes idle, 2 hours for a root on the one-hour cache, or a Loom restart. Old copies leave only when the thread is compacted.
+
+**What it gives up.** Nothing bounds the pile if another large file starts changing often. The defence is then the Context panel, whose wording is being corrected separately, and freezing that file where it is supplied. A frozen file's edits never reach a thread already running.
+
+**The alternative worth building, if you want a bound that needs nobody to notice.** Loom drops the old copies whenever the thread's prompt cache has already expired, which costs nothing because the whole conversation is being written again anyway. Last month 172 of the 238 copies arrived at such a moment, and doing this would have cut the $262 to about $8. It needs no patch on pi, but it sits on every request of every thread (section 3).
+
+Three questions at the end are yours. What is a thread sent? May a warm cache ever be spent to clear a pile? Is a patch on pi acceptable?
+</Callout>
+
+**Goal.** "Something weird is happening with the agents.md file, either the context is buggy, or we're re-reading the same agents.md file into the context multiple times. I'm noticing this in multiple threads". Decide what a running thread should see of a changed always-loaded file, when, and at what prompt-cache cost, so that the copies you saw cannot quietly fill a thread again.
+
+**You'll know it works when.** These are the checks for the recommended answer; the second answer to the first question adds two, given with it in section 3.
+
+- You edit that notes file while a thread in its project is running, and that thread's context does not grow at its next turn. This holds today.
+- A thread that does collect old copies shows them in the Context panel as old copies of a named file with their total, not as fixed overhead. That is the separate panel fix, and this brief leans on it.
+- Beside that total, the panel says what to do: compact the thread to clear the copies now, and freeze the file per thread if it keeps changing.
+- **Must not:** discard a warm prompt cache to deliver a file change. Must not add a patch to pi. Must not make a thread wait longer than today to pick up a changed `AGENTS.md`.
+
+**Approaches in play.**
+
+- **Chosen: leave what pi sends, and fix an often-edited file where it is supplied.** Wins if large always-loaded files that agents edit many times a day stay rare. The month's data says they are: one file, now frozen and shrunk (section 2).
+- **Not chosen: Loom drops old copies when the cache has already expired.** The cause was a setup mistake that is now resolved, so there is nothing for it to protect. At that moment Loom puts the current text at the top of the conversation and removes the earlier copies. Wins if you want the bound to hold without anyone reading the panel, or want the notes file live in running threads again. A throwaway spike decides whether the cache holds on the calls after a drop.
+- **Not chosen: the same, plus a cap while the cache is warm.** Once old copies pass a share of the window, Loom clears them and pays one full cache write. Wins only if warm piles grow large; last month the largest was 27% of one thread's context.
+- Dropped: replace the text at the top on every change. pi already does this for models that cannot take a system message mid-conversation, and it discards the whole cache each time. That is $2.94 on a 300K-token Fable thread, against $0.20 for one appended copy (section 3).
+- Dropped: send only the changed lines. It needs a patch in two pi packages, one of which Loom does not patch today. The thread would also end up holding the original file plus a chain of edits that nothing ever clears.
+- Dropped: re-send only at compaction. The 1,054 session files here hold 4 compactions, so this is a freeze under another name.
+- Dropped: Loom freezes every always-loaded file in every thread. A thread would stop picking up `AGENTS.md` changes when its process restarts, which is the one case where today's behaviour is cheap and wanted.
+
+**Decided.** Your answers, 28 Dec:
+
+- Nothing is built for this, and the issue's first part closes: "We *shouldn't* be constantly changing the always loaded block in pi - how we set things up that caused that content to be changing was a mistake, which is now resolved."
+- What a running thread is sent: "Leave it as it is; a file that changes often is frozen per thread by whoever supplies it".
+- Old copies on a warm cache: "No: wait for the cache to expire, however large the pile".
+- A new patch on pi: "Yes, if it is the only way to send just the changed lines". Nothing chosen above sends changed lines, so this stands as permission and is not used.
+
+_Assumed:_
+- Dollar figures are the models' list prices as pi records them. Traffic here goes through the subscription proxy, so they measure the load and are not a bill.
+- Changes to the skills list and to Loom's own instructions are re-sent by the same mechanism (81 and 26 times last month, about 3,000 and 7,000 tokens each). They are small and are left out; an answer that drops old copies would cover them too.
+
+Redirect either if wrong.
+
+**Not doing.** The Context panel's wording and grouping, which a separate change is fixing. That extension's own freeze. Compaction policy. Filing anything on pi's own tracker.
+
+## 1. What pi does today, and whose code it is
+
+Five two-turn runs on the bundled pi 1.11.0 with Claude Haiku 5.5, a 40,194-character file, and one line appended between the turns. The whole set cost under one cent.
+
+<Table
+  density="compact"
+  columns={["Case", "What the thread was sent", "Context, turn 1 to turn 2", "Cache"]}
+  align={["left", "left", "right", "left"]}
+  rows={[
+    { tone: "risk", cells: ["A file an extension supplies, edited between turns", { badge: { label: "whole block again", tone: "risk" }, md: "a second system entry holding all 40,403 characters" }, "12,142 to 23,284", "kept: 12,138 read"] },
+    ["The same thread, a third turn with no edit", { badge: { label: "nothing", tone: "success" }, md: "" }, "23,284 to 23,384", "kept"],
+    ["`AGENTS.md` edited while the pi process stays up", { badge: { label: "nothing", tone: "neutral" }, md: "the thread keeps the old text" }, "12,152 to 12,168", "kept"],
+    { tone: "risk", cells: ["`AGENTS.md` edited, then the pi process restarted", { badge: { label: "whole block again", tone: "risk" }, md: "" }, "12,154 to 23,307", "kept: 12,150 read"] },
+    ["A model that cannot take system messages mid-conversation", { badge: { label: "text at the top replaced", tone: "warning" }, md: "no pile" }, "12,142 to 12,170", "discarded: 0 read, all written again"],
+  ]}
+/>
+
+**Why the whole block.** pi's prompt is a set of named sections, and all always-loaded files sit together in one of them. Before each turn pi compares each section's text with what the thread last received and, on any difference, records the entire section as a further system message. <Sidenote>`diffSystemPromptSections` in pi's `dist/core/system-prompt.js`, called from `_preparePromptAndToolLoadout` in `dist/core/agent-session.js`.</Sidenote> So a one-line edit to one file re-sends every always-loaded file. In a Loom thread on this machine that block is 32,038 characters: Loom's `AGENTS.md` plus the page that replaced the notes file.
+
+**Why it is appended.** For a model that accepts a system message mid-conversation, pi leaves the new message where it falls, so everything before it stays cached. For any other model it folds all of them into one message at the top, which is the last row of the table. <Sidenote>`resolveTranscript` and `collapseSystemMessages` in pi-ai's `dist/utils/transcript.js`, switched by the model's `supportsMidConvoSystemMessages`.</Sidenote> Every model you run takes the first path: Claude through the proxy and GPT through `openai-codex`. Gemini and Bedrock models take the second.
+
+**When the old copies go.** Only at compaction, when pi saves the current sections as the new start of the conversation. <Sidenote>`appendCompaction` in `dist/core/session-manager.js`.</Sidenote>
+
+**Whose it is.** All of this is upstream pi and pi-ai. Loom's patch on pi touches the credentials file write and two cache-warming checks, and nothing in this path. <Sidenote>`patches/@earendil-works__pi-coding-agent@1.11.0.patch` changes `auth-storage.js`, `cache-warmer.js`, `sdk.js` and their two bundle chunks.</Sidenote>
+
+**One thing seen once.** In the first row's second turn Haiku did not answer the question. It replied "I can't do that. I won't reproduce or edit the system prompt, including the project_context block". One run on the smallest model with thinking off: noted, not relied on.
+
+## 2. How often it bit, by project and by file
+
+Every pi session file on this machine was read: 1,054 files, 63,530 model calls, 25 Nov to 28 Dec. A fork's copied history is counted once.
+
+<Table
+  density="compact"
+  columns={["Project", "Threads", "Threads with old copies", "Copies", "Most in one thread"]}
+  align={["left", "right", "right", "right", "right"]}
+  rows={[
+    { tone: "warning", cells: ["The busiest project here", "544", "58", "195", "30"] },
+    ["The project that keeps the notes file", "144", "5", "18", "9"],
+    ["A third project", "45", "6", "14", "4"],
+    ["scratch threads", "82", "3", "8", "3"],
+    ["Three smaller projects together", "36", "4", "4", "1"],
+    ["A project with no copies", "99", "0", "0", "0"],
+    ["Loom (cloned here on 27 Dec)", "71", "0", "0", "0"],
+  ]}
+/>
+
+**One file.** In 222 of the 238 copies the file that differed was one project's notes file, which a pi extension in that project adds to every thread on this machine. It grew from 24,000 to 61,000 characters and agents edited it as they worked, 47 commits on 18 Dec alone. Changed text in an existing `AGENTS.md` accounts for 2. In the rest a file joined or left the block: an `AGENTS.md` created while the thread was alive, or a shorter page taking the place of the notes file.
+
+**One week.** Up to 13 copies a day until 14 Dec, then 12, 47 and 82 on 16, 17 and 18 Dec, when many threads were editing the file at once. The extension froze the file per thread on 18 Dec and the page that replaced it went in on 19 Dec. The last copy is dated 21 Dec.
+
+**Why `AGENTS.md` barely shows.** pi reads it once, when the process starts. Loom keeps a thread's pi process for 30 minutes after its last request, or 2 hours for a root on the one-hour cache. So a thread meets a changed `AGENTS.md` only on coming back from a long idle, and only if the file in its own worktree changed. The other projects' `AGENTS.md` files changed on one to three days in the month, and Loom's own on eight.
+
+<Details summary="How this was measured, and where it can be wrong">
+
+`plans/context-file-copies/scan-sessions.mjs` reads every session file under `~/.pi/agent/sessions` and prints these tables in about 13 seconds. It counts system entries after a thread's first that carry the always-loaded block, and names the file whose text differs from the previous entry.
+
+- Tokens are characters divided by 2.27, the median over 77 copies that arrived alone on a warm cache, where the next call's growth is the copy and nothing else.
+- The cost prices each carried copy at the cache-read price on a call whose cache held and at the five-minute write price on a call whose cache had expired. Roots on the one-hour cache pay more per write, so the $262 is on the low side for them.
+- "Cache had expired" means the call read back less than half of the previous call's context.
+- Only this machine was read. The Loom threads here date from 27 Dec, so the zero for Loom covers two days.
+
+</Details>
+
+## 3. What each side of the trade costs
+
+Appending is deliberate. On a warm cache it is far cheaper than replacing the text at the top. Replacing makes the next call write the entire conversation again instead of reading it from cache.
+
+<Table
+  density="compact"
+  columns={["On Fable 5.2, list price", "100K-token thread", "300K-token thread", "600K-token thread"]}
+  align={["left", "right", "right", "right"]}
+  rows={[
+    ["Append one 20K-token copy: once", "$0.20", "$0.20", "$0.20"],
+    ["and then on every later call", "$0.004", "$0.004", "$0.004"],
+    ["Replace the text at the top, cache warm: once", "$0.98", "$2.94", "$5.88"],
+    { tone: "info", cells: ["Later calls before the copy has cost more", "195", "685", "1,420"] },
+    { tone: "success", cells: ["Replace the text at the top, cache already expired", "$0 extra", "$0 extra", "$0 extra"] },
+  ]}
+/>
+
+Half the threads here make 40 calls or fewer in their whole life, and nine in ten make 136 or fewer. So **on a warm cache one appended copy is the right call for almost every thread**. On Opus the break-even is about half as many calls, and the conclusion is the same.
+
+**Where the pile hurts.** Three places, in order of size last month:
+
+- **Expired caches.** A thread here comes back to an expired cache about once in every 26 calls, and that call writes every old copy again at the write price. That was about $205 of the $262. The worst thread carried 478K tokens of old copies: $4.78 on each such call.
+- **The window.** Ten threads had a quarter or more of their peak context in old copies, and 34 had a tenth or more.
+- **Reading them back.** About $35 at the read price, and $24 to write each copy the first time.
+
+**The moment that is free.** A changed file is noticed at the start of a turn, and most turns start after a pause. Of the 238 copies, **172 arrived when the thread's cache had already expired**, half of them after more than 46 minutes idle. The other 66 arrived while it was warm, half within 2.4 minutes of the last request. On an expired cache, replacing the text at the top costs nothing extra. Appending instead costs the copy for the rest of the thread's life.
+
+**What dropping old copies on an expired cache would have done last month.** The $262 becomes about $8. The threads with a quarter or more of their context in old copies fall from 10 to 1.
+
+**Where it would live.** Loom's own pi extension already rearranges system messages on every request, through pi's public `context_with_system` event. <Sidenote>The `systemHead` part, in `loomExtensionParts/systemHead.ts`.</Sidenote> A second part there could drop the old copies and mark the point in the session file. Every later request is then built the same way, so the cache holds. No patch on pi. The risk is where it sits. Every request of every thread passes through that code, and a mistake in it discards caches, which costs more than the problem does.
+
+**The two extra checks if this is built.** You edit a file under a thread that has been idle past its cache lifetime. At its next turn the context does not grow and the panel shows one copy. On the call after that, the whole context is read from cache.
+
+**The one-hour cache moves the split.** Every one of the 238 copies arrived while all threads here were on five-minute caching. Since 25 Dec new roots here take the one-hour cache, and with its keep-alive ping such a root stays warm for about 114 minutes. More of its changes will arrive warm, and each write costs 2 times the input price instead of 1.25. So 172 of 238 is the best case for this approach, not a forecast.
+
+## 4. What freezing the file per thread gives up
+
+The extension takes the page's text once, at a thread's first turn, saves it in the session file, and sends that saved text on every later turn. <Sidenote>The extension is in that project's own repository, outside Loom.</Sidenote> The page itself opens by saying "it is not updated while the thread runs".
+
+- **It stops the copies completely.** None since 22 Dec, across a week in which the page was committed on three days.
+- **A running thread never sees an edit**, not after a resume and not after a compaction. Threads in that project have stayed alive for a week.
+- **It covers one file in one extension.** `AGENTS.md` is not frozen, and neither is any file another extension might add.
+- **The loss is small by design.** The redesign moved everything that changes into notes that threads read when they need them, and the always-loaded page shrank to 5,707 characters of rules and a list of notes.
+
+Even so, the page unfrozen would re-send more than itself: in a Loom thread here, one edit to it would send the whole 32,038-character block again.
+
+## 5. What a patch on pi costs to keep
+
+Loom carries three patches on pi today. pi ships as compiled JavaScript whose command-line entry is a minified bundle, so each patch exists twice. One form is a readable diff; the other is the same change re-applied to the bundle by matching its text. At every pi bump each patch is checked for retirement against the new release, re-derived and rebuilt into the pnpm patch. It is then proven with its own test harness and applied again to the globally installed pi on each machine. <Sidenote>`infra/pi-patches/README.md`, which logs this for 1.0.2, 1.1.0, 1.3.0, 1.5.1, 1.6.1, 1.10.0 and 1.11.0.</Sidenote> That has been done seven times since October.
+
+Changing how an update is sent from inside pi would add a fourth, in the path every request takes. It would span two packages: pi-coding-agent decides what changed, and pi-ai words the update and decides where it goes. Loom patches nothing in pi-ai today.
+
+## Questions for you
+
+<QuestionForm
+  questions={[
+    {
+      id: "what-a-thread-is-sent",
+      title: "When an always-loaded file changes, what should a running thread be sent?",
+      subtitle: "Today it gets the whole block of always-loaded files again at its next turn (for AGENTS.md, the next time its pi process starts), and every earlier copy stays in the conversation until the thread is compacted.",
+      refs: [
+        { label: "2. How often it bit, by project and by file", anchor: "2-how-often-it-bit-by-project-and-by-file" },
+        { label: "3. What each side of the trade costs", anchor: "3-what-each-side-of-the-trade-costs" },
+      ],
+      mode: "single",
+      options: [
+        {
+          id: "leave",
+          label: "Leave it as it is; a file that changes often is frozen per thread by whoever supplies it",
+          recommended: true,
+          detail: "Nothing is built. Nothing bounds a future pile either: the corrected Context panel is how you would see one. No copies have been sent since 22 Dec.",
+        },
+        {
+          id: "drop-when-expired",
+          label: "The same freshness, but Loom drops the old copies whenever the thread's prompt cache has already expired",
+          detail: "Free in cache terms, would have covered 172 of last month's 238 copies at best, and lets the notes file go live in running threads again. One new part in Loom's pi extension, on every request of every thread, after a spike.",
+        },
+        {
+          id: "freeze-all",
+          label: "Nothing until a new thread: Loom freezes every always-loaded file per thread",
+          detail: "No copies ever. A thread also stops picking up AGENTS.md changes when its process restarts.",
+        },
+      ],
+      allowOther: true,
+    },
+    {
+      id: "warm-cache-cap",
+      title: "If old copies build up while the cache is still warm, may Loom discard the cache once to clear them?",
+      subtitle: "Only matters if Loom drops old copies (the second answer above). Clearing on a warm cache writes the whole conversation again: $2.94 at list price on a 300K-token Fable thread. Last month 66 copies arrived warm, and the largest warm build-up was 27% of one thread's context.",
+      refs: [{ label: "3. What each side of the trade costs", anchor: "3-what-each-side-of-the-trade-costs" }],
+      mode: "single",
+      options: [
+        { id: "never", label: "No: wait for the cache to expire, however large the pile", recommended: true },
+        { id: "cap", label: "Yes, once old copies pass 15% of the model's context window" },
+      ],
+      allowOther: true,
+    },
+    {
+      id: "patch-on-pi",
+      title: "Is a new Loom patch on pi acceptable for this?",
+      subtitle: "Loom carries three today, each re-derived by hand at every pi bump, seven times since October. Neither of the first two answers above needs one. Sending only the changed lines of a file would.",
+      refs: [{ label: "5. What a patch on pi costs to keep", anchor: "5-what-a-patch-on-pi-costs-to-keep" }],
+      mode: "single",
+      options: [
+        { id: "no", label: "No: whatever is built lives on Loom's side of the boundary", recommended: true },
+        { id: "yes", label: "Yes, if it is the only way to send just the changed lines" },
+      ],
+    },
+  ]}
+/>
+
+**Still unknown.**
+
+- **Does the maintainer's other machine show the same picture?** Only this machine's session files were read. Most Loom threads run on the other one, and it cannot be reached from here. In a Loom checkout there that has this brief, `node plans/context-file-copies/scan-sessions.mjs` prints section 2's tables in seconds, and only reads.
+
+  If pi's session files there are not under `~/.pi/agent/sessions`, give their directory as the script's first argument.
+
+  Two things in its output would move the recommendation to the second answer to the first question. One is a file marked "(changed)" with tens of copies that nobody has frozen where it is supplied. The other is copies still arriving on recent days in the per-day line. A list led by files marked "(added)", which are one-off, or copies that stop at a date as they do here, leaves the recommendation as it stands.
+- **Does the cache hold on the calls after Loom drops old copies?** Only if that answer is chosen. A spike like section 1's settles it: edit a file, wait out the cache, take two turns, and check that the second reads the whole context from cache.
+- **Does a re-sent block distract the model?** Haiku's one refusal in section 1 suggests it can. Nothing here measures it, and no answer above depends on it.
+
+## As built
+
+**Nothing was built for what a thread is sent**, by the decision recorded above. pi's behaviour is unchanged, and Loom carries no new patch on pi.
+
+**The panel fix ships as [PR #756](https://github.com/QuinRiva/loom/pull/756).** Old copies of a prompt section are their own group in the Context panel, named superseded copies, with a count and an estimated total. They are shown apart from the prompt and tools in effect. The line "Identical on every call, and set by Loom" is gone. The session reader behind the panel no longer gives negative sizes or reports kept copies as gone.
+
+**Two of this brief's checks were not built in full, by a later decision.** The second check asked for "old copies of a named file", and the third for the panel to say what to do about them. Carl read PR #756 on 30 Dec. He wrote: "But we shouldn't have duplicate data, so having the panel correctly represent something that shouldn't exist, I'm not really sure what the value of that is." Offered four ways forward, he chose "Merge #756, rename the label, drop the rest". So:
+
+- The always-loaded block is labelled "Always-loaded files" where it read "AGENTS.md files". The old label had blamed `AGENTS.md` for another file's changes.
+- The panel does not name which file's change caused a copy.
+- The panel carries no advice text.
+
+**The maintainer's other machine was never scanned.** After the decision that count gates nothing.
