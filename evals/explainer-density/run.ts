@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema";
 import { FetchHttpClient } from "effect/http";
 import {
   claudeProxy,
+  DEFAULT_MODEL,
   drawnUsd,
   expectedUsd,
   postMessages,
@@ -23,7 +24,7 @@ import { grade, type Grade } from "./grade.ts";
 const { values } = NodeUtil.parseArgs({
   options: {
     out: { type: "string" },
-    model: { type: "string", default: "claude-opus-5-5" },
+    model: { type: "string", default: DEFAULT_MODEL },
     "skills-ref": { type: "string", multiple: true },
     samples: { type: "string", default: "5" },
     concurrency: { type: "string", default: "5" },

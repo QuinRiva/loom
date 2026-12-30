@@ -22,7 +22,7 @@ pnpm review-adjudication --out runs/<name> --case tracker-sync,turn-cost --basel
 pnpm review-adjudication --side reviewer --out runs/<name>
 ```
 
-- Models: `claude-opus-5-5` (the coder preset), effort `high`, adaptive thinking, through Loom's local CLIProxyAPI pool (`localhost:8317`, key in `~/cli-proxy/.apikey`) or else `evals/shared/proxy.ts`. The grader is `claude-sonnet-5-5` (`--grader-model`).
+- Models: `DEFAULT_MODEL` in `evals/shared/claude.loom.ts`, the model pi threads default to (`--model`), effort `high`, adaptive thinking, through Loom's local CLIProxyAPI pool (`localhost:8317`, key in `~/cli-proxy/.apikey`) or else `evals/shared/proxy.ts`. The grader is `claude-sonnet-5-5` (`--grader-model`).
 - Flags: `--side coder|reviewer` (default coder), `--samples <n>` per case (default 3), `--case <ids>`, `--baseline <run dir>` adds the baseline's acted count and a fixed/broken column, `--concurrency <n>` (default 4), `--requests-only` writes `requests/` and calls no model (compare two commits' prompts), `--regrade` grades the saved samples again after a grader change.
 - A rerun into the same `--out` resumes: written samples are kept. The text under test is read at start, so a run in flight is not affected by an edit.
 - Output: `requests/<case>.json`, `samples/<case>-<n>.json` (the round report, thinking and grades), `results.ndjson` (one row per finding and sample) and `summary.md`.

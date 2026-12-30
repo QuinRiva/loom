@@ -11,7 +11,7 @@ cd evals
 pnpm explainer-density --out runs/<name> --skills-ref <base> --skills-ref <change> --skills-ref <base>
 ```
 
-- Model: `claude-opus-5-5` at effort `high` with adaptive thinking, as pi sends it. Override with `--model` and `--effort`; [Cost](../README.md#cost) says what a Fable run needs.
+- Model: `DEFAULT_MODEL` in `evals/shared/claude.loom.ts`, the model pi threads default to, at effort `high` with adaptive thinking, as pi sends it. Override with `--model` and `--effort`; [Cost](../README.md#cost) says what a Fable run needs.
 - Route: `claudeProxy` in `evals/shared/claude.loom.ts`: loom's local CLIProxyAPI pool (`localhost:8317`, key in `~/cli-proxy/.apikey`) when that key exists, which is how pi reaches Claude on the cockpit machine; otherwise the `vibeproxy` provider in `~/.codex/config.toml`. Either way a run costs proxy quota, not a key. Each call names this eval and the launching thread, so Loom counts the run against that thread.
 - Flags: `--samples <n>` per arm (default 5), `--concurrency <n>` (default 5).
 - Output: `samples/<arm>-<case>-<n>.mdx` (the section each sample wrote), `results.ndjson` (one graded row per sample) and `summary.md` (one row per arm).
