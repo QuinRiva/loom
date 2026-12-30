@@ -91,7 +91,7 @@ function groupBy<K>(items: ReadonlyArray<LoomContextItem>, key: (item: LoomConte
 const SECTION_LABEL: Record<string, string> = {
   addendum: "Work-model addendum",
   skills: "Skills list",
-  project_context: "AGENTS.md files",
+  project_context: "Always-loaded files",
   preamble: "Preamble and cwd",
   cwd: "Preamble and cwd",
 };

@@ -76,7 +76,7 @@ describe("superseded prompt copies", () => {
     expect(fixed.items.map((entry) => entry.id)).toEqual(["t2", "s4"]);
     expect(superseded).toMatchObject({ tokens: 4700, measured: false });
     expect(superseded.children?.map((row) => [row.label, row.items.length])).toEqual([
-      ["AGENTS.md files", 3],
+      ["Always-loaded files", 3],
       ["Tool definitions", 1],
     ]);
     expect(fixed.tokens + superseded.tokens + conversation.tokens).toBe(used);
@@ -84,7 +84,7 @@ describe("superseded prompt copies", () => {
 
   it("group as one repeat that leaves the current copy out", () => {
     expect(repeatGroups(buildComposition(report).window)).toMatchObject([
-      { kind: "superseded", tool: "AGENTS.md files", tokens: 4500, superseded: 4500 },
+      { kind: "superseded", tool: "Always-loaded files", tokens: 4500, superseded: 4500 },
     ]);
   });
 
