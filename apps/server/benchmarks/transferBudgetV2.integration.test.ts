@@ -154,6 +154,7 @@ const CLIENT_THREAD_SUBSCRIPTION = {
 type ShellResumeField = "afterSequence" | "httpSnapshotFallback" | "knownProjectIdentities";
 const CLIENT_SHELL_SUBSCRIPTION = {
   loom: true, // loom: the client opts in to goal items and snapshot goals
+  humanSteps: false, // loom: the steps list stays out of the measured wire
   requestCompletionMarker: true,
   omitIdleSubagents: true,
   omitOlderSettled: true,
