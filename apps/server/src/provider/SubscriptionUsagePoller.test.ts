@@ -32,7 +32,6 @@ import { UsageLimitSources } from "../usage/UsageLimitSources.ts";
 import {
   anthropicAccountPrefixes,
   hubReportsClaudeQuota,
-  SubscriptionUsagePoller,
   SubscriptionUsagePollerLive,
   toLimitsWindows,
 } from "./SubscriptionUsagePoller.ts";
@@ -263,7 +262,6 @@ const withPoller = (
 
     yield* Effect.gen(function* () {
       const settings = yield* ServerSettingsService;
-      yield* (yield* SubscriptionUsagePoller).start();
       yield* TestClock.adjust(Duration.zero);
       yield* body({
         cycle: Ref.set(telemetryRef, []).pipe(
@@ -297,6 +295,17 @@ const withPoller = (
       ),
     );
   });
+
+describe("SubscriptionUsagePollerLive", () => {
+  // The server only builds this layer: a start call it needs is one an upstream pull can drop.
+  it.effect("polls every arm once built, with nothing calling start", () =>
+    withPoller(({ telemetry }) =>
+      Effect.gen(function* () {
+        expect(yield* telemetry).toEqual(["carl@", "claudeAgent", "codex", "jacob@"]);
+      }),
+    ),
+  );
+});
 
 describe("the cliproxy hub stand-down", () => {
   it.effect("retracts both Anthropic arms' windows and feeds failover from the hub instead", () =>
