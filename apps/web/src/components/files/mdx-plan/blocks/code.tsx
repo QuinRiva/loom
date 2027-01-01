@@ -10,6 +10,7 @@ import type { BlockMdxConfig, PlanBlock, PlanBlockReadProps } from "../blockType
 import { type MarkdownView, useMarkdownView } from "../markdownView";
 import { useShikiHtml } from "../shiki";
 import { PlanMarkdownImage } from "./image";
+import { mermaidBlock } from "./mermaid";
 import { ModeButton, WrapToggle } from "./wrapToggle";
 
 /**
@@ -231,20 +232,18 @@ export const codeBlock: PlanBlock<CodeData> = {
 
 /** Markdown code fences (```json …```) compile to `<pre><code class="language-x">`;
  * render them as `<Code>` so they get the same highlighting, header and wrap toggle.
- * Never collapsed — a fence is shown in full, as authored. */
+ * Never collapsed — a fence is shown in full, as authored. A ```mermaid fence draws
+ * as `<Mermaid>`, as it does in chat; `planLint` checks it the same way. */
 export function PlanMarkdownPre({ children }: { children?: ReactNode }) {
   if (!isValidElement<{ className?: string; children?: ReactNode }>(children)) {
     return <pre>{children}</pre>;
   }
-  const { className, children: code } = children.props;
-  return (
-    <CodeRead
-      blockId={undefined}
-      data={{
-        code: String(code ?? "").replace(/\n$/, ""),
-        language: /language-(\S+)/.exec(className ?? "")?.[1] ?? "text",
-        maxLines: 0,
-      }}
-    />
+  const { className, children: body } = children.props;
+  const code = String(body ?? "").replace(/\n$/, "");
+  const language = /language-(\S+)/.exec(className ?? "")?.[1] ?? "text";
+  return language === "mermaid" ? (
+    <mermaidBlock.Read blockId={undefined} data={{ source: code }} />
+  ) : (
+    <CodeRead blockId={undefined} data={{ code, language, maxLines: 0 }} />
   );
 }
