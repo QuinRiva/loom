@@ -75,8 +75,8 @@ Nothing has to be installed first on either machine. The cockpit deploys, then s
    - Upstream's ledger is behind on both machines, so this boot again does not prove that a Loom migration runs when upstream's ledger is current. **S3's boot B** does, on an empty home wound back to 192 and 1078, through the `t3` command and through the server (section B.5, "The boot proof"). **Result: passes both ways.** From 192 / 1078, `t3 auth session list` and a server start each reached 192 / 1079 and logged `1079_LoomHumanSteps`. Issue #721 item 4 stays open.
 
 7. **At first boot Carl is asked nothing.** Browsers and linked machines stay signed in.
-   - `keybindings.json` gains two rules, Ctrl+Tab and Ctrl+Shift+Tab for the next and previous thread (#63808), because his file has only the stock rule for each. They act in the desktop app; a browser keeps those keys for itself. [sloth] 112 rules today, 114 after. [cockpit] probably the same. **S4:** first start with a copy of sloth's file. **Result:** ____
-   - `settings.json`: no startup rewrite was found by reading. **S4:** compare before and after. **Result:** ____
+   - `keybindings.json` gains two rules, Ctrl+Tab and Ctrl+Shift+Tab for the next and previous thread (#63808), because his file has only the stock rule for each. They act in the desktop app; a browser keeps those keys for itself. [sloth] 112 rules today, 114 after. [cockpit] probably the same. **S4:** first start with a copy of sloth's file. **Result:** 112 rules before, 114 after; exactly those two added, none changed.
+   - `settings.json`: no startup rewrite was found by reading. **S4:** compare before and after. **Result:** nothing that will happen on the live file. On the copy the server added the dev-only Replay provider and dropped the overrides of projects the slice left out.
 
 8. **What starts without anyone asking.**
    - **Usage reporting stays on, now with levels** (#56412): Settings, General, Privacy & telemetry, with Minimal as the default, Full and Off. Neither machine's service file sets a level; sloth's settings have none [sloth]. What Carl wants here is a question for him in the headline.
@@ -129,4 +129,4 @@ Advised, not required, and not part of the deploy. Node 26.15.0 fixed four fault
 
 **S3's results (2 Jan):** every row above is clear. `s3-record.md` has the figures. **Nothing for Carl to do before he deploys**, beyond item 4's 7 GB available on sloth.
 
-**S4's live pass, for the deploy:** ____
+**S4's live pass, for the deploy:** every journey passes (`s4-record.md`). Nothing new for Carl to do before he deploys.

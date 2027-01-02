@@ -102,7 +102,7 @@ package, and only that group is rerun.
 ### Hand-back eval, S4, final catch-up, shipper, post-deploy
 
 - [x] **eval** · `eval-summary.md` committed; no `error` rows; verdicts compared with pull 20's; cost and wall time in a DL row · no case that passed in pull 20 fails; $51, 19 min 29 s (DL-4965, DL-4966)
-- [ ] **s4** · §9's list run on one dev server through the wrapper; each unrun journey named with why and who can run it; the server stopped; `s4-record.md` written ·
+- [x] **s4** · §9's list run on one dev server through the wrapper; each unrun journey named with why and who can run it; the server stopped; `s4-record.md` written · all pass; one fix (DL-4970); three rows for after the merge (34 to 36)
 - [ ] **catch-up-final** · `git fetch origin`; merge if `main` moved, with that package's check and the tests beside; `git ls-remote origin refs/heads/main` equals the merged `origin/main` ·
 - [ ] **ship** · every other thread idle, no dev server; `git diff --cached` empty; `free -g`; `$W ship <cap> pnpm ship --merge-only …` under `bg_start`; on a refusal or a memory kill: stop and report (§8.1 row 1) ·
 - [ ] **post-deploy** · on sloth: `deploy.md`'s sloth lines read back; an outcome for every `follow-ups.md` row; one issue for what only the cockpit can read; the recap PR; `~/.cache/loom-pull21/` deleted ·
