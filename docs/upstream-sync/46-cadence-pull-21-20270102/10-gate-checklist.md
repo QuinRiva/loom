@@ -46,9 +46,9 @@ merge" need the merged tree or an install and were not run by S0.
 
 ### Gate 1 (nothing heavy)
 
-- [ ] **tree** · §13's `merge-tree` check: the files changed against the mechanical merge are Appendix B's 211 paths, §7.3's unmarked edits, the rewriters' files and the files a DL row names ·
-- [ ] **proofs** · `$R/tools/proofs.sh` and Appendix E's script rerun on the merge commit ·
-- [ ] **reads** · §7.5's list read; a verdict ·
+- [x] **tree** · §13's `merge-tree` check: the files changed against the mechanical merge are Appendix B's 211 paths, §7.3's unmarked edits, the rewriters' files and the files a DL row names · 777 files differ: Appendix B's 211, 519 whose imports alone changed, and 47 others, each a zone-file edit, an Appendix D row, a rewriter edit or a DL row
+- [x] **proofs** · `$R/tools/proofs.sh` and Appendix E's script rerun on the merge commit · 366 `ok`; Appendix E 216 of 217 (`UPSTREAM_BASE`, S3's); no marker; both rewriters 0 left; `names.cjs` over the 777 prints only the known unused test import
+- [x] **reads** · §7.5's list read; a verdict · clean (DL-4850)
 
 ### Integration tracks
 
