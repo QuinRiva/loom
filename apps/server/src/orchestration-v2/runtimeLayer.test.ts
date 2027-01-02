@@ -4919,7 +4919,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         yield* seedProject({
           projectId: ProjectId.make(`${threadId}:project`),
           title: "Queue recovery",
-          workspaceRoot: process.cwd(),
+          // loom: one active project per root (migration 1018) — seedProject bypasses ProjectService (DL-176)
+          workspaceRoot: `${process.cwd()}/.held-${release}`,
           defaultModelSelection: modelSelection,
           createdAt: DateTime.formatIso(yield* DateTime.now),
         });
@@ -5392,7 +5393,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         resends.filter((effect) => effect.status === "pending"),
         [],
       );
-    }),
+      // loom: effects due at one instant are claimed by id, and Loom's ids are digests
+    }).pipe(Effect.provide(Layer.fresh(layerTest))),
   );
 
   it.effect("[#69369] stops resuming a limited thread whose resume keeps crashing the server", () =>

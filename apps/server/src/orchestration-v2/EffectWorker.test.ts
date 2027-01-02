@@ -16,7 +16,10 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
-import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
+import {
+  UsageLimitSourceError, // loom:
+  type UsageLimitSourceSnapshot,
+} from "@t3tools/contracts/providerUsageLimits";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
 import * as UsageLimitSources from "../usage/UsageLimitSources.ts";
@@ -956,6 +959,9 @@ it.effect("a hub refill releases a held model before the reset it reported", () 
               streamChanges: Stream.fromPubSub(hubChanges),
               refresh: Effect.void,
               consumeResetCredit: () => Effect.die("unused"),
+              loginStart: () =>
+                Effect.fail(new UsageLimitSourceError({ detail: "no hub login here" })), // loom: the hub login dialog
+              loginFinish: () => Effect.succeed({ loggedIn: null }), // loom: the hub login dialog
             }),
           ),
         ),

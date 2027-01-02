@@ -44,6 +44,7 @@ import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
+import * as AgentPullRequestEnds from "./AgentPullRequestEnds.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -183,6 +184,7 @@ const openWith = (
     }).pipe(
       Layer.provide(
         Layer.mergeAll(
+          AgentPullRequestEnds.layer,
           registry,
           eventSink,
           IdAllocator.layer,
@@ -232,16 +234,27 @@ const openWith = (
         lastVisitedAt: null,
         deletedAt: null,
       };
+      const threads: ReadonlyArray<OrchestrationV2AppThread> =
+        loomStore === undefined
+          ? [thread]
+          : [
+              {
+                ...thread,
+                id: parent,
+                lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: parent },
+              },
+              thread,
+            ];
       yield* sink.write({
-        events: [
-          {
-            id: yield* ids.allocate.event({ threadId }),
-            type: "thread.created",
-            threadId,
+        events: yield* Effect.forEach(threads, (payload) =>
+          Effect.map(ids.allocate.event({ threadId: payload.id }), (id) => ({
+            id,
+            type: "thread.created" as const,
+            threadId: payload.id,
             occurredAt: now,
-            payload: thread,
-          },
-        ],
+            payload,
+          })),
+        ),
       });
       const opened = yield* (yield* ProviderSessionManager.ProviderSessionManagerV2).open({
         threadId,

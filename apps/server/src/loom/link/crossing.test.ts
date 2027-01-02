@@ -128,6 +128,7 @@ const launchingStubs = (launches: Array<ThreadLaunchService.ThreadLaunchInput>) 
                 resumed: false,
               };
             }).pipe(Effect.orDie),
+          admitChild: () => Effect.die("unused"),
           checkWorktreeBase: () => Effect.die("unused"),
           isNonGitProject: () => Effect.die("unused"),
           childWorktreeRepositories: () => Effect.die("unused"),
@@ -647,6 +648,7 @@ it.effect(
         environmentId: cockpitAsCallAsSeesIt,
         threadId: caller,
         title: "Backup audit",
+        receiverLabel: "sloth",
       });
       assert.isUndefined(message!.senderThreadId);
       // A user-role message, which the receiver's session profile reads to load its reply tools.

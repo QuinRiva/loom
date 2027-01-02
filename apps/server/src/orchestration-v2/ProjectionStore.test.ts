@@ -16012,24 +16012,21 @@ it.layer(layerTest)("ProjectionStoreV2", (it) => {
         SET updated_at = '2026-12-01T00:05:00.000Z' WHERE thread_id = ${threadId}
       `;
         assert.strictEqual(touchExplain.filter((row) => row.opcode === "Program").length, 0);
+        // loom: the CJK index alone; migration 1065 drops upstream's trigram one
         const countFts = Effect.gen(function* () {
-          const [trigram] = yield* sql<{ readonly count: number }>`
-          SELECT COUNT(*) AS count FROM orchestration_v2_message_search
-          WHERE rowid IN (SELECT rowid FROM orchestration_v2_projection_messages WHERE thread_id = ${threadId})
-        `;
           const [cjk] = yield* sql<{ readonly count: number }>`
           SELECT COUNT(*) AS count FROM orchestration_v2_message_cjk_search
           WHERE rowid IN (SELECT rowid FROM orchestration_v2_projection_messages WHERE thread_id = ${threadId})
         `;
-          return [trigram?.count ?? 0, cjk?.count ?? 0] as const;
+          return cjk?.count ?? 0;
         });
-        assert.deepStrictEqual(yield* countFts, [1, 1]);
+        assert.deepStrictEqual(yield* countFts, 1);
         yield* sql`UPDATE orchestration_v2_projection_threads SET archived_at = '2026-12-01T00:06:00.000Z' WHERE thread_id = ${threadId}`;
-        assert.deepStrictEqual(yield* countFts, [0, 0]);
+        assert.deepStrictEqual(yield* countFts, 0);
         yield* sql`UPDATE orchestration_v2_projection_threads SET archived_at = NULL WHERE thread_id = ${threadId}`;
-        assert.deepStrictEqual(yield* countFts, [1, 1]);
+        assert.deepStrictEqual(yield* countFts, 1);
         yield* sql`UPDATE orchestration_v2_projection_threads SET deleted_at = '2026-12-01T00:07:00.000Z' WHERE thread_id = ${threadId}`;
-        assert.deepStrictEqual(yield* countFts, [0, 0]);
+        assert.deepStrictEqual(yield* countFts, 0);
       }),
   );
 });

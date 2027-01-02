@@ -23,6 +23,7 @@ import * as Stream from "effect/Stream";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 
 import * as GitManager from "../git/GitManager.ts";
+import * as AgentPullRequestEnds from "../orchestration-v2/AgentPullRequestEnds.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { makeLoomChildThread } from "../orchestration-v2/Orchestrator.loom.ts";
@@ -172,12 +173,15 @@ it.layer(TestLayer)("Loom PR toolkit", (it) => {
         // subagent-lineage watch unread; upstream would have stopped this watch on its first pass.
         const reactor = yield* PullRequestWatchReactor.make.pipe(
           Effect.provide(
-            Layer.mock(PullRequestService.PullRequestService)({
-              pollsChecks: () => false,
-              withSharedProjectReads: (effect) => effect,
-              detail: () => Effect.die("no host in this test"),
-              activity: () => Effect.die("no host in this test"),
-            }),
+            Layer.merge(
+              AgentPullRequestEnds.layer,
+              Layer.mock(PullRequestService.PullRequestService)({
+                pollsChecks: () => false,
+                withSharedProjectReads: (effect) => effect,
+                detail: () => Effect.die("no host in this test"),
+                activity: () => Effect.die("no host in this test"),
+              }),
+            ),
           ),
         );
         yield* reactor.sweep;

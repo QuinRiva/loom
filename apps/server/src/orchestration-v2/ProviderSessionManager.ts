@@ -3988,6 +3988,7 @@ export const layerWithOptions = (
         return { persist, cancel };
       };
 
+      // oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- loom: kept as upstream wrote it; Effect.fn would put the session-long pump under a span.
       const startEventPump = (
         entry: LiveSessionEntry,
         sessionClosed: Deferred.Deferred<void>,

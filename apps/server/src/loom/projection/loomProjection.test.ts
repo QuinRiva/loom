@@ -228,6 +228,33 @@ it.layer(TestLayer)("Loom projector", (it) => {
     }),
   );
 
+  it.effect("a commit refused after the fold leaves no sidecar change and no event", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const store = yield* LoomStoreV2;
+      const threadId = ThreadId.make("refused-commit");
+      yield* seedThread({ threadId });
+      yield* writeEvents([yield* created(threadId, ThreadId.make("fold-parent"))]);
+      const before = yield* store.getWorkstream(threadId);
+      yield* sql`CREATE TRIGGER refuse_history BEFORE INSERT ON loom_thread_history
+        BEGIN SELECT RAISE(ABORT, 'refused'); END`;
+      const refused = yield* dispatch({
+        type: "thread.outcome.set",
+        commandId: CommandId.make("command:mcp:refused-1"),
+        threadId,
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+        outcome: "cancelled",
+      }).pipe(Effect.exit, Effect.ensuring(Effect.orDie(sql`DROP TRIGGER refuse_history`)));
+      assert.equal(refused._tag, "Failure");
+      assert.deepEqual(yield* store.getWorkstream(threadId), before);
+      assert.lengthOf(
+        yield* sql`SELECT 1 FROM orchestration_events
+          WHERE stream_id = ${threadId} AND event_type = 'thread.outcome-set'`,
+        0,
+      );
+    }),
+  );
+
   it.effect("records consult and peer-message edges and appends the send log once", () =>
     Effect.gen(function* () {
       const store = yield* LoomStoreV2;

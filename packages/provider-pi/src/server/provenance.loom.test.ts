@@ -1,6 +1,17 @@
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  expandAssistantCitationsForProvider,
+  serializeAssistantCitation,
+} from "@t3tools/shared/assistantCitations";
 import { describe, expect, it } from "vite-plus/test";
 
-import { AUTHOR_LABELS, authorLabel, isSlashCommand, labelledForModel } from "./provenance.loom.ts";
+import {
+  AUTHOR_LABELS,
+  authorLabel,
+  isSlashCommand,
+  labelledContextLength,
+  labelledForModel,
+} from "./provenance.loom.ts";
 
 const base = {
   messageId: "message:1",
@@ -135,5 +146,53 @@ describe("authorLabel — scheduled-task fires", () => {
     expect(fire("user", "thread:editor")).toBe(
       AUTHOR_LABELS.scheduledByAgent("scheduled-task:7c1e", "thread:editor"),
     );
+  });
+});
+
+// pi loads a skill named in the user's own words and ignores one named in handed-off history, so
+// the length it is told must land on the user's first word in the text pi receives.
+describe("labelledContextLength", () => {
+  const quote = (text: string) =>
+    serializeAssistantCitation({
+      version: 1,
+      environmentId: EnvironmentId.make("environment:local"),
+      threadId: ThreadId.make("thread:earlier"),
+      messageId: MessageId.make("message:earlier"),
+      text,
+      start: 0,
+      end: text.length,
+      prefix: "",
+      suffix: "",
+    });
+
+  it.each([
+    { name: "a root", hasParent: false, history: "$deploy it", own: "$review the diff" },
+    { name: "a child", hasParent: true, history: "$deploy it", own: "$review the diff" },
+    {
+      name: "a child with a quoted reply in the history",
+      hasParent: true,
+      history: `About ${quote("an old answer")}: $deploy it`,
+      own: "$review the diff",
+    },
+    {
+      name: "a child with quotes in the history and in the message",
+      hasParent: true,
+      history: `About ${quote("an old answer")}: $deploy it`,
+      own: `$review ${quote("a new answer")}`,
+    },
+  ])("lands on the user's first word in $name", ({ hasParent, history, own }) => {
+    const context = `Earlier conversation:\nUser: ${history}\n\nUser message:\n`;
+    const text = `${context}${own}`;
+    const labelled = labelledForModel({
+      ...base,
+      text,
+      createdBy: "user",
+      loom: { humanAuthored: true },
+      hasParent,
+    });
+    const sent = expandAssistantCitationsForProvider(labelled);
+    const length = labelledContextLength(labelled, text, context.length);
+    expect(sent.slice(0, length)).toMatch(/User message:\n$/);
+    expect(sent.slice(length)).toMatch(/^\$review /);
   });
 });

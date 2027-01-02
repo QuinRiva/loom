@@ -200,7 +200,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
     }).pipe(Effect.scoped, Effect.provide(layerT3Home)),
   );
 
-  // loom: the server's setup has a gate of its own since upstream #61921; the case above covers only the CLI's.
+  // loom: the server's setup has a gate of its own; the case above covers only the CLI's.
   it.effect(
     "a server start applies a pending Loom migration when upstream's ledger is current",
     () =>

@@ -11190,7 +11190,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
     ) {
       // Every rendered page and MCP app sets inline_work_output. A stopped recording does not, but
       // its result is a few short fields. Other tool outputs, gigabytes in a long thread, stay unread.
-      // loom: an image a tool returned is a file named by its `attachmentId` (#467), in either arm.
+      // loom: an image a tool returned is a file named by its `attachmentId`, in either arm.
       const hasRenderMarker = sql`CASE
         WHEN item.inline_work_output = 1 THEN item.payload_json LIKE '%htmlRender%'
           OR item.payload_json LIKE ${`%${MCP_APP_OUTPUT_KEY}%`}

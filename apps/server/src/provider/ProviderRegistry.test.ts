@@ -2086,6 +2086,7 @@ it.layer(
               refresh: Effect.succeed(restartProbe),
               streamChanges: Stream.empty,
               applyUsageLimits: () => Effect.void,
+              retractUsageLimits: () => Effect.void, // loom: usage-limit retraction
             },
             orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
             textGeneration: {} as ProviderInstance["textGeneration"],
@@ -2827,6 +2828,7 @@ it.layer(
                 refresh: Effect.succeed(snapshot),
                 streamChanges: Stream.empty,
                 applyUsageLimits: () => Effect.void,
+                retractUsageLimits: () => Effect.void, // loom: usage-limit retraction
               },
               orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
               textGeneration: {} as ProviderInstance["textGeneration"],
@@ -3207,6 +3209,7 @@ it.layer(
               }),
               streamChanges: Stream.fromPubSub(changes),
               applyUsageLimits: () => Effect.void,
+              retractUsageLimits: () => Effect.void, // loom: usage-limit retraction
             },
             orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
             textGeneration: {} as ProviderInstance["textGeneration"],

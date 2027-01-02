@@ -97,6 +97,7 @@ function makeInstance({
       refresh: notRefreshed(),
       streamChanges: provider ? SubscriptionRef.changes(provider) : Stream.empty,
       applyUsageLimits: notRefreshed,
+      retractUsageLimits: notRefreshed, // loom: usage-limit retraction
     },
     get orchestrationAdapter(): never {
       throw new Error("Auth routing must not start an adapter session.");

@@ -4425,6 +4425,8 @@ it.effect("control and workspace commands do not read finished runs or answered 
     const threadId = ThreadId.make("thread:control-guards-history");
     const workspaceRoot = process.cwd();
 
+    // loom: the thread is adopted back by a project on the same root, which migration 1018 forbids
+    yield* sql`DROP INDEX uq_projection_projects_active_workspace_root`;
     for (const projectId of [sourceProjectId, targetProjectId]) {
       yield* sql`INSERT INTO projection_projects (
           project_id, title, has_custom_title, workspace_root, default_model_selection_json,

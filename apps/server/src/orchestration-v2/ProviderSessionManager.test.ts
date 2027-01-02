@@ -4659,7 +4659,7 @@ it.effect.each(["release", "idle unload", "detach"] as const)(
         yield* sql`UPDATE orchestration_v2_projection_provider_threads
           SET payload_json = '{"pendingBackgroundTasks":[{}]}' WHERE provider_thread_id = ${finished.id}`;
         const ofSession = { providerThreadSessionId: providerSessionId };
-        assert.deepEqual(yield* read(ofSession), [native.id, parent.id]);
+        assert.deepEqual(yield* read(ofSession), [native.id, parent.id].toSorted()); // loom: ids are digests
         assert.deepEqual(
           yield* read({ ...ofSession, providerThreadsWithPendingBackgroundTasksOnly: true }),
           [parent.id],

@@ -69,6 +69,7 @@ const LaunchStub = Layer.effect(
             resumed: false,
           };
         }).pipe(Effect.orDie),
+      admitChild: () => Effect.die("unused"),
       checkWorktreeBase: () => Effect.die("unused"),
       isNonGitProject: () => Effect.die("unused"),
       childWorktreeRepositories: () => Effect.die("unused"),

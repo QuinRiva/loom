@@ -78,6 +78,7 @@ import { LoomLinkConsults } from "../../../loom/link/consultRegistry.ts";
 import { LoomThreadConsult } from "../../../loom/workstream/consult.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import { ProviderHealthRegistry } from "../../../provider/ProviderHealthRegistry.ts";
+import * as LaunchNotices from "../../LaunchNotices.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import type { McpCapability, McpInvocationScope } from "../../McpInvocationContext.ts";
 import * as McpSessionRegistry from "../../McpSessionRegistry.ts";
@@ -136,6 +137,7 @@ const stubServices = (stubs: McpServiceStubs) =>
     Layer.mock(PeerLinks.PeerLinks)({}),
     Layer.mock(PeerMcpClient.PeerMcpClient)({}),
     Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+    Layer.mock(LaunchNotices.LaunchNotices)({}),
     Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
     Layer.mock(DocumentText.DocumentText)({}),
     Layer.mock(EnvironmentThemeService)({}),

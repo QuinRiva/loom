@@ -32,6 +32,7 @@ import {
   gitManagerTestLayer,
   pullRequestServiceTestLayer,
 } from "../../testkit/PullRequestFixtures.ts";
+import * as LoomStore from "../loom/projection/LoomStore.ts"; // loom:
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -479,6 +480,10 @@ it.effect("a shared branch lookup settles only threads that linked the PR before
     const dependencies = Layer.mergeAll(
       PendingSettleScripts.layer,
       pullRequestServiceTestLayer(),
+      // loom: settlement reads a thread's workstream; these threads have none.
+      Layer.succeed(LoomStore.LoomStoreV2, {
+        getWorkstream: () => Effect.succeed(null),
+      } as never),
       gitManagerTestLayer({
         branchPullRequest: () =>
           Deferred.succeed(stale ? staleLookup : mergedLookup, undefined).pipe(

@@ -59,7 +59,7 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
 import * as PullRequestsHandlers from "./handlers.ts";
-import { PullRequestsToolkit } from "./tools.ts";
+import { PullRequestsToolkit, UNLINKED_PULL_REQUEST_NEXT } from "./tools.ts"; // loom: UNLINKED_PULL_REQUEST_NEXT
 
 const PROJECT_ID = ProjectId.make("project-1");
 const THREAD_ID = ThreadId.make("thread-1");
@@ -602,7 +602,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "t3tools/t3code",
           number: 5,
           wasLinked: true,
-          next: expect.stringContaining("settleThread:false"),
+          next: UNLINKED_PULL_REQUEST_NEXT, // loom: names no withheld tool
         });
         const missing = yield* harness.call("unlink_pull_request", {
           url: "https://github.com/t3tools/t3code/pull/9",
@@ -622,7 +622,7 @@ it.layer(layerBaseSupport)("pull requests toolkit", (it) => {
           repository: "t3tools/t3code",
           number: 5,
           wasLinked: true,
-          next: expect.stringContaining("settleThread:false"),
+          next: UNLINKED_PULL_REQUEST_NEXT, // loom: as above
         });
         expect(
           yield* harness

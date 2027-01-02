@@ -153,6 +153,7 @@ it.effect(
           Layer.mergeAll(
             IdAllocator.layer,
             NodeServices.layer,
+            layerNoLoomWorkstream, // loom:
             workspaceFoldersTestLayer({
               forThread: () =>
                 Effect.succeed({
@@ -535,6 +536,7 @@ it.effect.each([
         Layer.mergeAll(
           IdAllocator.layer,
           NodeServices.layer,
+          layerNoLoomWorkstream, // loom:
           workspaceFoldersTestLayer({
             // The scan ends only once the thread's folder has been checked beside it.
             forThread: () =>
@@ -587,6 +589,7 @@ it.effect("a turn takes its baseline when the folder recovers during the scan", 
         Layer.mergeAll(
           IdAllocator.layer,
           NodeServices.layer,
+          layerNoLoomWorkstream, // loom:
           workspaceFoldersTestLayer({
             forThread: () =>
               Deferred.succeed(scanStarted, undefined).pipe(
