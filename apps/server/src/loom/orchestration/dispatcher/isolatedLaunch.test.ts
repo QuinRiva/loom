@@ -499,15 +499,15 @@ it.layer(TestLayer)("isolated child launch", (it) => {
 
 // Its own server: recovery ends the runs of every thread on one.
 it.effect(
-  "a launch a restart cut is relaunched with its kickoff; a stopped one stays stopped",
+  "a launch a restart cut is relaunched with its kickoff, resumed after a Stop or not; a stopped one stays stopped",
   () =>
     Effect.gen(function* () {
       const { repo, remoteHead, run } = yield* makeRepository("restart");
       const { projectId, root, brief } = yield* seedProject("restart", repo);
-      const [cut, stopped] = ["cut", "stopped"].map((key) =>
-        ThreadId.make(`isolated-restart-${key}`),
-      );
-      for (const threadId of [cut!, stopped!]) {
+      const cut = ThreadId.make("isolated-restart-cut");
+      const resumed = ThreadId.make("isolated-restart-resumed");
+      const stopped = ThreadId.make("isolated-restart-stopped");
+      for (const threadId of [cut, resumed, stopped]) {
         yield* spawnChild({
           parentThreadId: root,
           threadId,
@@ -531,28 +531,53 @@ it.effect(
         });
         assert.equal((yield* projectionOf(threadId)).runs[0]?.status, "preparing");
       }
+      const runIdOf = (threadId: ThreadId) =>
+        Effect.map(projectionOf(threadId), (projection) => projection.runs[0]!.id);
+      for (const threadId of [resumed, stopped])
+        yield* dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make(`command:isolated-restart-stop:${threadId}`),
+          threadId,
+          runId: yield* runIdOf(threadId),
+        });
+      // Resumed as `workstream_prompt` does, its message queued behind the launch; then the server
+      // went down again before the second checkout was begun.
+      yield* dispatch(
+        controlMessage({
+          threadId: resumed,
+          id: "isolated-restart-prompt",
+          tier: "steered",
+          origin: "orchestrator",
+          text: "Carry on.",
+        }),
+      );
       yield* dispatch({
-        type: "run.interrupt",
-        commandId: CommandId.make("command:isolated-restart-stop"),
-        threadId: stopped!,
-        runId: (yield* projectionOf(stopped!)).runs[0]!.id,
+        type: "prepared-run.retry",
+        commandId: CommandId.make("command:isolated-restart-resume"),
+        threadId: resumed,
+        runId: yield* runIdOf(resumed),
       });
+      assert.equal((yield* projectionOf(resumed)).runs[0]?.status, "preparing");
       yield* (yield* ProviderRuntimeRecoveryService).reconcile("startup");
-      // Both end alike, so only the Stop's own record tells them apart.
-      for (const threadId of [cut!, stopped!])
+      // All end alike, so only a standing Stop's own record tells them apart.
+      for (const threadId of [cut, resumed, stopped])
         assert.equal((yield* projectionOf(threadId)).runs[0]?.status, "interrupted");
       yield* runPass;
-      const relaunched = (yield* projectionOf(cut!)).messages;
-      assert.deepEqual(
-        relaunched.map((message) => message.text),
-        [`Kickoff of ${cut}`, `Kickoff of ${cut}`],
-      );
-      yield* launched(cut!);
-      assert.equal(
-        yield* run((yield* shellOf(cut!)).worktreePath!, ["rev-parse", "HEAD"]),
-        remoteHead,
-      );
-      assert.lengthOf((yield* projectionOf(stopped!)).runs, 1);
-      assert.isNull((yield* shellOf(stopped!)).worktreePath);
+      for (const [threadId, queued] of [
+        [cut, []],
+        [resumed, ["Carry on."]],
+      ] as const) {
+        assert.deepEqual(
+          (yield* projectionOf(threadId)).messages.map((message) => message.text),
+          [`Kickoff of ${threadId}`, `Kickoff of ${threadId}`, ...queued],
+        );
+        yield* launched(threadId);
+        assert.equal(
+          yield* run((yield* shellOf(threadId)).worktreePath!, ["rev-parse", "HEAD"]),
+          remoteHead,
+        );
+      }
+      assert.lengthOf((yield* projectionOf(stopped)).runs, 1);
+      assert.isNull((yield* shellOf(stopped)).worktreePath);
     }).pipe(Effect.scoped, Effect.provide(TestLayer)),
 );

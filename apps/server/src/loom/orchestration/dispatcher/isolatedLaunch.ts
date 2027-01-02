@@ -188,14 +188,24 @@ export const followUpIsolatedLaunch = Effect.fn("loom.dispatcher.followUpIsolate
       return false;
     }
     // A restart ends a launch `interrupted` while its worktree is unbound, `cancelled` after; a
-    // Stop is also `interrupted`, and leaves the request item looked for below.
-    if ((shell.status !== "cancelled" && shell.status !== "interrupted") || !room) return false;
+    // Stop is also `interrupted`, and leaves the request item looked for below. Resuming a stopped
+    // launch reuses its run and marks that item `cancelled`.
+    const cutShort = (status: string | null | undefined) =>
+      status === "cancelled" || status === "interrupted";
+    if (!cutShort(shell.status) || !room) return false;
     const { runs, turnItems } = yield* orchestrator.getThreadRecords(
       row.threadId,
       ["runs", "turnItems"],
-      { runIds: [runId], turnItemRunIds: [runId], turnItemTypes: ["run_interrupt_request"] },
+      {
+        runIds: [runId],
+        turnItemRunIds: [runId],
+        turnItemTypes: ["run_interrupt_request"],
+        turnItemStatuses: ["completed"],
+      },
     );
     const run = runs.find((candidate) => candidate.id === runId);
+    // The pass's snapshot can predate a prompt that has already resumed the launch.
+    if (!cutShort(run?.status)) return false;
     if (run?.workspacePreparation === undefined || turnItems.length > 0) return false;
     const { messages } = yield* orchestrator.getThreadRecords(row.threadId, ["messages"], {
       messageIds: [run.userMessageId],
