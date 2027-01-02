@@ -1,6 +1,7 @@
 import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
 import { resolveViewedImageAsset } from "@t3tools/client-runtime/work-log/presentation";
-import { EnvironmentId, ThreadId, TurnItemId, type AssetResource } from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { imagePinTargetKey } from "@t3tools/shared/imagePins.loom";
 import { expect, it } from "vite-plus/test";
 

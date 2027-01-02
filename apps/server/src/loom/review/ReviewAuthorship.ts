@@ -4,6 +4,7 @@
  * back as `boundary` and are dropped, uncommitted ones carry the zero id, and every other line names
  * a branch commit whose `Loom-Thread` trailer names its thread. Nothing is recorded: git is the store.
  */
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   LoomReviewAuthorshipCommit,
   LoomReviewAuthorshipFile,
@@ -14,8 +15,7 @@ import type {
   LoomReviewEditsResult,
   LoomReviewLineHistoryInput,
   LoomReviewLineHistoryResult,
-} from "@t3tools/contracts";
-import { ThreadId } from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

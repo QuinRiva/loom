@@ -5,12 +5,10 @@
  */
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
-import type {
-  LoomMessageFields,
-  MessageId,
-  OrchestrationV2ConversationMessage,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts/orchestrationV2";
+import type { LoomMessageFields } from "@t3tools/contracts/orchestrationV2.loom";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails } from "../state/threads";
 

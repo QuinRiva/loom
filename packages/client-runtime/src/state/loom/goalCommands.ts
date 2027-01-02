@@ -4,8 +4,8 @@
  * callers never patch local state. The spend reads are query families: cost is a batched lookup,
  * never a shell field. `deploy` is the deploy subscription folded into one state (`./deploy.ts`).
  */
-import { LOOM_WS_METHODS } from "@t3tools/contracts";
-import type { Atom } from "effect/reactivity";
+import { LOOM_WS_METHODS } from "@t3tools/contracts/rpc.loom";
+import type * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../../connection/registry.ts";
 import {

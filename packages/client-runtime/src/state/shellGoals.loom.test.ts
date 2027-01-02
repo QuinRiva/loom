@@ -1,4 +1,5 @@
-import { GoalId, ProjectId, type LoomGoalShell } from "@t3tools/contracts";
+import { GoalId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalShell } from "@t3tools/contracts/orchestrationV2.loom";
 import { describe, expect, it } from "vite-plus/test";
 
 import { v2ShellSnapshot } from "./orchestrationV2TestFixtures.ts";

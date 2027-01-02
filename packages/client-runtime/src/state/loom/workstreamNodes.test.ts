@@ -1,9 +1,6 @@
-import {
-  type LoomThreadShellFields,
-  type OrchestrationV2ThreadShell,
-  RuntimeRequestId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { LoomThreadShellFields } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

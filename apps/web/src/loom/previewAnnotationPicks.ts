@@ -4,7 +4,7 @@
 // submit, or the tab or its page going away (main settles the pick then).
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { create } from "zustand";
 
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";

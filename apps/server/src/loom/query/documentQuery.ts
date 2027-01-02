@@ -7,17 +7,13 @@
  */
 import * as NodeCrypto from "node:crypto";
 
+import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   DOCUMENT_QUERY_ROLE,
-  DocumentQueryInput,
-  type DocumentQueryPromoteInput,
-  LOOM_WS_METHODS,
   type LoomThreadWorkstream,
-  LoomWsMethodError,
-  MessageId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
+import { LOOM_WS_METHODS, LoomWsMethodError } from "@t3tools/contracts/rpc.loom";
+import { DocumentQueryInput, type DocumentQueryPromoteInput } from "@t3tools/contracts/server";
 import {
   documentQueryPromoteId,
   documentQueryQuestionId as questionId,

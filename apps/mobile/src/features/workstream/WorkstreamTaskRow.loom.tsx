@@ -8,7 +8,7 @@ import {
   type WorkstreamNode,
   type WorkstreamNodeIndex,
 } from "@t3tools/client-runtime/state/loom/workstreamNodes";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { memo } from "react";
 import { Pressable, View } from "react-native";
 

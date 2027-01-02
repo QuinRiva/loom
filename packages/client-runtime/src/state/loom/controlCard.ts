@@ -8,7 +8,7 @@ import type {
   LoomControlItemKind,
   LoomControlNoticeKind,
   LoomMessageFields,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { fileBasename } from "@t3tools/shared/path";
 
 import type { ControlChannel } from "./controlBubble.ts";

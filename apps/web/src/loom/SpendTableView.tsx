@@ -3,7 +3,7 @@
  * state. `TopThreadSpend` feeds it; an opened row's children come from `renderOpened`, which
  * draws them with `SpendRows`. Sort and open rows are transient (tier 4) and shared by every level.
  */
-import type { LoomSpendGroupBy, LoomSpendProxyTotal } from "@t3tools/contracts";
+import type { LoomSpendGroupBy, LoomSpendProxyTotal } from "@t3tools/contracts/rpc.loom";
 import { formatUsd } from "@t3tools/shared/usageFormat";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useMessages } from "gt-react";

@@ -3,7 +3,7 @@
  * write format, and the contract is ROUND-TRIP IDENTITY (an unedited `goal_task_list` output
  * resubmitted verbatim changes nothing). Pure functions; id minting lives at the caller's edge.
  */
-import { GoalTaskId, type IsoDateTime } from "@t3tools/contracts";
+import { GoalTaskId, type IsoDateTime } from "@t3tools/contracts/baseSchemas";
 
 import { agentToolName } from "../../mcp/toolkits/workstream/families.ts";
 import type { LoomGoalTaskInput } from "../projection/LoomStore.ts";

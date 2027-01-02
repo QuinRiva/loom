@@ -3,7 +3,7 @@
  * `tokenUsage` counts are session totals, never read). The model slug splits at its first `/` as V1
  * stored it; `input_tokens` excludes cache buckets. A replayed event changes nothing.
  */
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

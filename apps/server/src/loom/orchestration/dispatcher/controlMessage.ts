@@ -6,16 +6,16 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- a pure, synchronous digest; Effect's Crypto is effectful.
 import * as NodeCrypto from "node:crypto";
 
-import {
-  CommandId,
-  type ControlPayload,
-  type LoomAttentionReason,
-  type LoomMessageOrigin,
-  MessageId,
-  type OrchestrationV2Notification,
-  type OrchestrationV2ServerCommand,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Notification,
+  OrchestrationV2ServerCommand,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
+  ControlPayload,
+  LoomAttentionReason,
+  LoomMessageOrigin,
+} from "@t3tools/contracts/orchestrationV2.loom";
 
 /** `steered` → `queue_after_active` (decision-bearing); `fyi` → `start_if_idle` (deferred while busy). */
 export type WakeTier = "steered" | "fyi";

@@ -3,7 +3,8 @@ import type {
   LeftForYouMachine,
   LeftForYouStep,
 } from "@t3tools/client-runtime/state/loom/humanSteps";
-import { EnvironmentId, type LoomHumanStepState, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomHumanStepState } from "@t3tools/contracts/orchestrationV2.loom";
 import { useState } from "react";
 import { describe, expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";

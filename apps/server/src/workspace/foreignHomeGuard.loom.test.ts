@@ -91,7 +91,11 @@ describe("foreign-home guard", () => {
           .removeWorktree({ cwd: repo, path: owned.worktree.path })
           .pipe(Effect.flip);
         assert.include(removal.detail ?? "", "foreign-home guard");
-        yield* driver.pruneWorktrees({ cwd: repo });
+        yield* driver.pruneWorktrees({ cwd: repo, path: owned.worktree.path });
+        const kept = yield* driver
+          .removeKeepingHead({ path: owned.worktree.path, branch: null }, Effect.void)
+          .pipe(Effect.flip);
+        assert.include(kept.detail ?? "", "foreign-home guard");
         setForeignDatabaseForTest(null);
 
         // Nothing moved: the checkout is still registered.

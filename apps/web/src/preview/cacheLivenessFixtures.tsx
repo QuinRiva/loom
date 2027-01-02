@@ -3,7 +3,7 @@
  * record and a working thread. Times are relative to when the fixture renders.
  */
 import { cacheLiveness } from "@t3tools/client-runtime/state/loom/cacheLiveness";
-import type { LoomCacheRetention, LoomCacheWarming } from "@t3tools/contracts";
+import type { LoomCacheRetention, LoomCacheWarming } from "@t3tools/contracts/orchestrationV2.loom";
 import { CircleCheckIcon } from "lucide-react";
 
 import { ThreadHoverCard } from "../components/ThreadHoverCard";

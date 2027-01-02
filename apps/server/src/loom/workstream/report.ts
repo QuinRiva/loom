@@ -3,7 +3,8 @@
  * event-sourced as `reportPath` so the parent reads it directly. The quiescence rail's synthesised
  * reports land beside them.
  */
-import type { OrchestrationV2ProviderFailure, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProviderFailure } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

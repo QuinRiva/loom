@@ -4,7 +4,7 @@
  * snapshot text: the stash dir also mirrors live turns' steers and pi overwrites the file. Same id as
  * the startup send, so the paths are exclusive; the file goes only if it still holds that text.
  */
-import { hasBlockingPendingRequest } from "@t3tools/contracts";
+import { hasBlockingPendingRequest } from "@t3tools/contracts/orchestrationV2.loom";
 import * as Effect from "effect/Effect";
 
 import {

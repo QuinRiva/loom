@@ -1,11 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import {
-  MessageId,
-  type OrchestrationV2TurnItem,
-  RunId,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import { MessageId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import { wakeNotification } from "../loom/orchestration/dispatcher/controlMessage.ts";

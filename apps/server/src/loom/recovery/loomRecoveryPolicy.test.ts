@@ -9,12 +9,12 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
-  type LoomMessageFields,
   MessageId,
-  type OrchestrationV2DomainEvent,
   ProviderSessionId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import type { LoomMessageFields } from "@t3tools/contracts/orchestrationV2.loom";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

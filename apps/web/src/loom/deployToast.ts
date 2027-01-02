@@ -1,4 +1,5 @@
-import type { EnvironmentId, LoomDeployChange, LoomDeployNotice } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LoomDeployChange, LoomDeployNotice } from "@t3tools/contracts/rpc.loom";
 
 /** A brand-new browser profile is not greeted by last week's deploy. */
 const NOTICE_MAX_AGE_MS = 24 * 60 * 60_000;

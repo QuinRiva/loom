@@ -4,13 +4,9 @@
  *
  * @module mcp/toolkits/workstream/handlers/list
  */
-import type {
-  GoalTaskId,
-  LoomGoalTask,
-  LoomThreadShellFields,
-  OrchestrationV2ThreadShell,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { GoalTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { LoomGoalTask, LoomThreadShellFields } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

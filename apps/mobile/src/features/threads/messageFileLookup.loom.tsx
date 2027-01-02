@@ -3,7 +3,7 @@ import {
   lookUpUnanchoredFile,
   type UnanchoredLookupResult,
 } from "@t3tools/client-runtime/unanchored-file-references";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useState, useSyncExternalStore } from "react";
 import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
 

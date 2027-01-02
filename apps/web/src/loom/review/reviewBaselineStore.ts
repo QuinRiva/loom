@@ -1,7 +1,8 @@
 // Loom's change-review baseline, beside upstream's `diffPanelStore`, never inside it. Tiers per
 // docs/architecture/loom-ui-state-tiers.md; there is no orphan sweep, so `removeThread` is parity.
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { LoomReviewSourceKind, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { LoomReviewSourceKind } from "@t3tools/contracts/rpc.loom";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 

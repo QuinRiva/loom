@@ -5,13 +5,9 @@
  */
 import { countGoalTasks } from "@t3tools/client-runtime/state/loom/goalTasks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type {
-  EnvironmentId,
-  GoalTaskId,
-  LoomGoalShell,
-  LoomGoalTask,
-  LoomGoalTaskEdit,
-} from "@t3tools/contracts";
+import type { EnvironmentId, GoalTaskId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalShell, LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
+import type { LoomGoalTaskEdit } from "@t3tools/contracts/rpc.loom";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 

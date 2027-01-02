@@ -5,14 +5,13 @@
  *
  * @module mcp/toolkits/workstream/modelSelection
  */
-import {
-  isProviderAvailable,
-  ModelSelection,
-  type ProfileUnsuitableFor,
-  type ServerProvider,
-  type TaskShape,
-  type WorkstreamModelProfile,
-} from "@t3tools/contracts";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
+import type {
+  ProfileUnsuitableFor,
+  TaskShape,
+  WorkstreamModelProfile,
+} from "@t3tools/contracts/settings.loom";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

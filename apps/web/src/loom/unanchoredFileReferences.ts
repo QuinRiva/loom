@@ -7,7 +7,7 @@ import {
   unanchoredLocateReference,
   type UnanchoredCandidate,
 } from "@t3tools/client-runtime/unanchored-file-references";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
 
 import type { PathExistence } from "~/components/chat/usePathExistence";

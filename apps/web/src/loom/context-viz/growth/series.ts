@@ -6,7 +6,7 @@ import type {
   LoomContextIdleGap,
   LoomContextItem,
   LoomContextReport,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/contextUsage.loom";
 
 export type GrowthClass = "fixed" | "superseded" | "loom_tooling" | "agent_guidance" | "task";
 

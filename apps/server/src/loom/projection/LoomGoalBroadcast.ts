@@ -5,15 +5,17 @@
  * the human, the same way. `ws.ts` merges them only for `loom: true` subscribers.
  */
 import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ShellSnapshot,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
   LoomCacheShellStreamItem,
   LoomConsultShellStreamItem,
   LoomGoal,
   LoomGoalShell,
   LoomGoalShellStreamItem,
   LoomHumanStepsShellStreamItem,
-  OrchestrationV2DomainEvent,
-  OrchestrationV2ShellSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

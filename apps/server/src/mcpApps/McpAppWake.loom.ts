@@ -1,9 +1,7 @@
-import {
-  McpAppRequestError,
-  ProviderDriverKind,
-  type OrchestrationV2ProviderThread,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { McpAppRequestError } from "@t3tools/contracts/mcpApps";
+import type { OrchestrationV2ProviderThread } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -65,6 +63,7 @@ export const makeMcpAppWake = (deps: {
                 }),
           }),
         ),
+        Effect.scoped,
         Effect.mapError(failed),
       );
     yield* Effect.logInfo("mcp-apps.session-woken", { threadId, providerSessionId });

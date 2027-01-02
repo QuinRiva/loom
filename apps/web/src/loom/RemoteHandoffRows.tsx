@@ -10,9 +10,11 @@ import {
   sideThreadOpenIntentOf,
   type SideThreadOpenIntent,
 } from "@t3tools/client-runtime/side-thread";
-import type { EnvironmentId, PeerLinkName, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PeerLinkName } from "@t3tools/contracts/peerLink";
 import { GitBranchIcon } from "lucide-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { memo, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { Badge } from "../components/ui/badge";

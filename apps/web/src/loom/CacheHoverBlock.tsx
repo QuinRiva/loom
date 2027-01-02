@@ -7,7 +7,7 @@ import {
   cacheWarmReadUsd,
   cacheWritePrice,
 } from "@t3tools/client-runtime/state/loom/cacheLiveness";
-import type { LoomThreadCache } from "@t3tools/contracts";
+import type { LoomThreadCache } from "@t3tools/contracts/orchestrationV2.loom";
 
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { cn } from "../lib/utils";

@@ -12,8 +12,8 @@ import {
   controlCardModel,
   type ControlCardModel,
 } from "@t3tools/client-runtime/state/loom/controlCard";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails } from "../../state/threads";
 

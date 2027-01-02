@@ -9,8 +9,8 @@ import {
   isRunning,
   type WorkstreamNodeIndex,
 } from "@t3tools/client-runtime/state/loom/workstreamNodes";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import * as Haptics from "expo-haptics";
 import { LegendList } from "@legendapp/list/react-native";
 import { View } from "react-native";

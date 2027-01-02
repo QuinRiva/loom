@@ -5,20 +5,18 @@
  * every report in its tree, `"all"` (the agent tool) sub-threads and tasks too, and with
  * `subThreadRows` each root's matching sub-threads as rows inside `limit`. See doc 38 §4.
  */
-import {
-  MessageId,
-  type OrchestrationSearchThreadsInput,
-  type OrchestrationSearchThreadsResult,
-  type OrchestrationThreadSearchSource,
-  type OrchestrationThreadSearchSubThreadMatch,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationSearchThreadsInput,
+  OrchestrationSearchThreadsResult,
+  OrchestrationThreadSearchSource,
+  OrchestrationThreadSearchSubThreadMatch,
+} from "@t3tools/contracts/threadSearch";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as SqlClient from "effect/sql/SqlClient";
-import type { SqlError } from "effect/sql/SqlError";
+import type * as SqlError from "effect/sql/SqlError";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
 import { THREAD_SEARCH_KIND_CODES } from "../persistence/threadSearchIndex.loom.ts";
@@ -280,7 +278,7 @@ export const makeThreadSearch = Effect.gen(function* () {
 
   const searchThreads = Effect.fn("ThreadSearch.searchThreads")(function* (
     input: OrchestrationSearchThreadsInput,
-  ): Effect.fn.Return<OrchestrationSearchThreadsResult, SqlError> {
+  ): Effect.fn.Return<OrchestrationSearchThreadsResult, SqlError.SqlError> {
     const { terms, hits, subHits, roots, fused } = yield* rank(input.query, input);
     const limit = input.limit ?? CANDIDATES;
     const subRows = withSubThreadRows(input);

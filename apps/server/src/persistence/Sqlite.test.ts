@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as CliError from "effect/cli/CliError";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../config.ts";
@@ -30,6 +31,29 @@ const makeRecordingSqliteClientLayer = () => {
   });
   return { opened, layer };
 };
+
+it.effect(
+  "starts each memory database at the migration head without the previous user's writes",
+  () =>
+    Effect.gen(function* () {
+      const inFreshDatabase = Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const head = yield* sql<{
+          readonly id: number;
+        }>`SELECT MAX(migration_id) AS id FROM effect_sql_migrations`;
+        assert.equal(head[0]?.id, BUILD_MIGRATION_HEAD);
+        const settings = yield* sql<{ readonly foreign_keys: number }>`PRAGMA foreign_keys`;
+        assert.equal(settings[0]?.foreign_keys, 1);
+
+        // A reused connection or an image captured at teardown would fail the next CREATE.
+        yield* sql`CREATE TABLE private_to_this_scope (id INTEGER PRIMARY KEY)`;
+        yield* sql`PRAGMA foreign_keys = OFF`;
+      }).pipe(Effect.provide(SqlitePersistence.layerMemory));
+
+      yield* inFreshDatabase;
+      yield* inFreshDatabase;
+    }).pipe(Effect.provide(NodeServices.layer)),
+);
 
 it.effect("upgrades an existing database on a read-write worker connection", () =>
   Effect.gen(function* () {
@@ -151,6 +175,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
       assert.equal(opened._tag, "Failure");
       if (opened._tag === "Failure") {
         assert.instanceOf(opened.failure, SqlitePersistence.ServerOwnsDatabaseError);
+        assert.equal(CliError.getUserMessage(opened.failure), opened.failure.message);
       }
     }).pipe(Effect.scoped, Effect.provide(layerT3Home)),
   );
@@ -173,6 +198,21 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("layerCliConfig",
         assert.instanceOf(opened.failure, SqlitePersistence.ServerOwnsDatabaseError);
       }
     }).pipe(Effect.scoped, Effect.provide(layerT3Home)),
+  );
+
+  // loom: the server's setup has a gate of its own; the case above covers only the CLI's.
+  it.effect(
+    "a server start applies a pending Loom migration when upstream's ledger is current",
+    () =>
+      Effect.gen(function* () {
+        const head = Math.max(...loomMigrationEntries.map(([id]) => id));
+        yield* migrateTo(undefined, head - 1);
+        assert.equal(yield* latestRecordedLoomMigrationId, head - 1);
+
+        yield* Effect.void.pipe(Effect.provide(SqlitePersistence.layerConfig));
+
+        assert.equal(yield* latestRecordedLoomMigrationId, head);
+      }).pipe(Effect.provide(layerT3Home)),
   );
 
   it.effect("rejects a newer schema before changing the journal mode or clearing statistics", () =>

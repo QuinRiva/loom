@@ -1,11 +1,9 @@
-import {
-  type ComposerContextRecord,
-  type LoomImagePin,
-  type LoomImagePinTarget,
-  type ReviewCommentContextRecord,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ComposerContextRecord,
+  ReviewCommentContextRecord,
+} from "@t3tools/contracts/composerContext";
+import type { LoomImagePin, LoomImagePinTarget } from "@t3tools/contracts/composerContext.loom";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -4,23 +4,21 @@
  * cache warming reaches the broadcast, a parked gate coder keeps warm, `workstream`-less is refused;
  * deployctl's restart warning needs an operate-scoped environment session.
  */
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   CommandId,
-  DOCUMENT_QUERY_ROLE,
   EventId,
   MessageId,
-  ProviderInstanceId,
   RuntimeRequestId,
-  type LoomDeployEvent,
-  type LoomDeployRestartReason,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { LoomDeployEvent, LoomDeployRestartReason } from "@t3tools/contracts/rpc.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -28,7 +26,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
-import { HttpBody, HttpClient, HttpRouter } from "effect/http";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../../config.ts";

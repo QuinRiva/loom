@@ -3,10 +3,14 @@
  * read per thread open and per finished turn, the last eight threads' reports kept. Each consumer
  * mounts `useContextUsageLoader` (two mounts cost one request) and reads with `useContextUsage`.
  */
-import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/models";
+import type {
+  EnvironmentThreadOutline,
+  EnvironmentThreadStructure,
+} from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import type { LoomContextReport, ScopedThreadRef } from "@t3tools/contracts";
+import type { LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as DateTime from "effect/DateTime";
 import { useEffect } from "react";
 import { create } from "zustand";
@@ -51,7 +55,7 @@ function write(key: string, entry: ContextUsageEntry) {
 }
 
 /** The active provider thread is pi's, so a session jsonl exists to read. */
-export function isPiThread(thread: EnvironmentThreadStructure | null): boolean {
+export function isPiThread(thread: EnvironmentThreadOutline | null): boolean {
   const projection = thread?.projection;
   return (
     projection?.providerThreads.find(

@@ -15,7 +15,7 @@ import type {
   LoomContextItem,
   LoomContextReport,
   LoomContextUserKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/contextUsage.loom";
 import { isProgressUpdate } from "@t3tools/provider-pi/server/loom";
 
 export const IMAGE_TOKENS = 1543;

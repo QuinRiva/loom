@@ -2,7 +2,8 @@
 // it loads the thread's report, joins it to the timeline, publishes the join for the row figures
 // and draws the scrollbar. Switched off it reads no store and makes no request.
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { LoomContextReport, ScopedThreadRef } from "@t3tools/contracts";
+import type { LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useEffect } from "react";
 
 import type { MessagesTimelineRow } from "../../../components/chat/MessagesTimeline.logic";

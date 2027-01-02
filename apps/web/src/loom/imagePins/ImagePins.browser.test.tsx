@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
@@ -187,7 +187,9 @@ describe("the pop-up inside the modal view", () => {
       await expect.element(commentBox()).toHaveFocus();
       await userEvent.keyboard("Too thick");
       const selector =
-        place === "the backdrop" ? '[data-slot="dialog-viewport"]' : '[data-slot="dialog-popup"]';
+        place === "the backdrop"
+          ? '[data-slot="dialog-viewport"]'
+          : '[data-slot="media-dialog-popup"]';
       const outside = () => page.elementLocator(document.querySelector(selector)!);
       await userEvent.click(outside(), { position: { x: 4, y: 4 } });
       await expect.element(commentBox()).not.toBeInTheDocument();

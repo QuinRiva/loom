@@ -24,7 +24,7 @@
 // cost far more plumbing than one boot-time fact is worth.
 import * as NodePath from "node:path";
 
-import type { ProviderInstanceConfig } from "@t3tools/contracts";
+import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 

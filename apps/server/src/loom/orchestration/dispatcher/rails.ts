@@ -3,14 +3,13 @@
  * deterministic, so a receipt makes each episode exactly-once; the FYI rails read "already told"
  * from the parent's stored control messages, never dispatcher state. No rail clears a hold.
  */
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  type ControlPayloadItem,
   DEFAULT_GATE_MAX_ROUNDS,
+  type ControlPayloadItem,
   type LoomAttentionReason,
   type LoomThreadWorkstream,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { deadlockedNodes } from "@t3tools/shared/workstreamDependencies";
 import {
   gateLoopTargetsOf,

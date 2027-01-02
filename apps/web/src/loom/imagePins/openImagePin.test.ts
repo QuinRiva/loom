@@ -1,4 +1,5 @@
-import { EnvironmentId, type LoomImagePinTarget, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { LoomImagePinTarget } from "@t3tools/contracts/composerContext.loom";
 import { expect, it } from "vite-plus/test";
 
 import { imagePinTarget } from "./imagePinTarget";

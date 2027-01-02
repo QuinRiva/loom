@@ -8,7 +8,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { resolveBundledPiCliPath, resolveLoomPiBinaryPath } from "./bundledPi.loom.ts";
 import { PiMaintenanceResolver as PI_UPDATE } from "./maintenance.ts";

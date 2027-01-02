@@ -1,4 +1,4 @@
-import { OrchestrationV2TurnItemJson } from "@t3tools/contracts";
+import { OrchestrationV2TurnItemJson } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";

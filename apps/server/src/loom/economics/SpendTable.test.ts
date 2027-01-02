@@ -4,10 +4,10 @@
  * for its share, and the remainder adds up.
  */
 import { assert, describe, it } from "@effect/vitest";
-import type { LoomTopSpendInput, LoomTopSpendResult } from "@t3tools/contracts";
+import type { LoomTopSpendInput, LoomTopSpendResult } from "@t3tools/contracts/rpc.loom";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import { makeLoomSpendTable } from "./SpendTable.ts";

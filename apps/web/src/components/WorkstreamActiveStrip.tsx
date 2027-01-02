@@ -1,5 +1,5 @@
 import type { WorkstreamRollup } from "@t3tools/client-runtime/state/loom/rollup";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useContext } from "react";
 
 import {

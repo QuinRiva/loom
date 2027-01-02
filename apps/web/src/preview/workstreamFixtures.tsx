@@ -7,14 +7,12 @@ import {
   workstreamRollupOf,
 } from "@t3tools/client-runtime/state/loom/rollup";
 import { workstreamIndexOf } from "@t3tools/client-runtime/state/loom/workstream";
+import { EventId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import {
   DOCUMENT_QUERY_ROLE,
-  EventId,
   type LoomThreadShellFields,
-  MessageId,
-  type OrchestrationV2ThreadShell,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { LOOM_SEED } from "@t3tools/shared/loomSeedFixture.loom";
 import { subtreeOf } from "@t3tools/shared/workstreamGraph";
 import * as DateTime from "effect/DateTime";

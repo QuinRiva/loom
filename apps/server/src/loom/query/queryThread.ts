@@ -4,15 +4,13 @@
  * question as the human's message with one `review-comment` record, the brief a deferred fork is
  * launched from, and the settling of live query threads a fresher one supersedes.
  */
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ReviewCommentContextRecord } from "@t3tools/contracts/composerContext";
+import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
 import {
-  CommandId,
   DOCUMENT_QUERY_ROLE,
   type LoomThreadWorkstream,
-  MessageId,
-  type OrchestrationV2ServerCommand,
-  type ReviewCommentContextRecord,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import {
   formatComposerContextReference,
   sanitizeComposerContextLabel,

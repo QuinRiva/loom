@@ -3,7 +3,7 @@
  * app's channel to every frame, so page messages after `ready` carry the token from `init`,
  * which only the top frame receives. Fields are only ever added, as optional ones.
  */
-import { ComposerContextId, ReviewCommentContextRecord } from "@t3tools/contracts";
+import { ComposerContextId, ReviewCommentContextRecord } from "@t3tools/contracts/composerContext";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

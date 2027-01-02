@@ -1,12 +1,14 @@
 import {
   ThreadId,
+  ProjectId,
   type EnvironmentId,
   type MessageId,
-  type OrchestrationSearchThreadsInput,
-  type OrchestrationThreadSearchSource,
-  type OrchestrationThreadSearchSubThreadMatch,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationSearchThreadsInput,
+  OrchestrationThreadSearchSource,
+  OrchestrationThreadSearchSubThreadMatch,
+} from "@t3tools/contracts/threadSearch";
 import * as Schema from "effect/Schema";
 
 import {

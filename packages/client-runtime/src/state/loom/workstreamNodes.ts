@@ -3,14 +3,14 @@
  * client adds its own. Three axes, never fused: ONE derived plan column (`deriveBoardColumn`),
  * with activity and attention (stored ∪ derived reasons) as overlays.
  */
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import {
-  type ContextMenuItem,
   DEFAULT_GATE_MAX_ROUNDS,
   type LoomThreadShellFields,
-  type ModelSelection,
-  type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { gateSourceFor, isWaitingInGate } from "@t3tools/shared/workstreamGraph";
 import * as DateTime from "effect/DateTime";
 

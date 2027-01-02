@@ -10,13 +10,9 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import {
-  GoalId,
-  GoalTaskId,
-  type LoomGoalTask,
-  type ReviewCommentContextRecord,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { GoalId, GoalTaskId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ReviewCommentContextRecord } from "@t3tools/contracts/composerContext";
+import type { LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
 import {
   formatComposerContextReference,
   projectComposerContextForProvider,

@@ -10,12 +10,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   LoomReviewAuthorshipCommit,
   LoomReviewAuthorshipThread,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
 import { authorOf } from "@t3tools/shared/reviewAuthorship.loom";
 import { useNavigate } from "@tanstack/react-router";
 import {

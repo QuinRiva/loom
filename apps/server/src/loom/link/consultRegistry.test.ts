@@ -3,7 +3,7 @@
  * unknown id reads `lost`, and a consult nobody polls for ten minutes is cancelled and forgotten.
  */
 import { assert, it } from "@effect/vitest";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

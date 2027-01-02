@@ -11,7 +11,8 @@ import * as NodeChildProcess from "node:child_process";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { LoomThreadShellFields, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadShellFields } from "@t3tools/contracts/orchestrationV2.loom";
 import { isEligibleToStart, type StartNode } from "@t3tools/shared/workstreamStart.loom";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";

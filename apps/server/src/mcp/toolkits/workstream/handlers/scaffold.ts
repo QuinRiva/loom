@@ -4,12 +4,9 @@
  * once the thread it gates is done; every other node starts unbriefed, waiting for `workstream_brief`.
  * The arm validates live siblings, cycles and unique non-UUID keys under the caller's lock.
  */
-import {
-  GoalTaskId,
-  type LoomScaffoldNode,
-  type ModelSelection,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { GoalTaskId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { LoomScaffoldNode } from "@t3tools/contracts/orchestrationV2.loom";
 import * as Effect from "effect/Effect";
 
 import { writeWorkstreamBrief } from "../../../../loom/workstream/brief.ts";

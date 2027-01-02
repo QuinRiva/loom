@@ -5,7 +5,7 @@
  * makes the handoff recoverable.
  */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   GitBranchIcon,
   HourglassIcon,

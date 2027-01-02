@@ -7,13 +7,13 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- the consult id is minted inline.
 import * as NodeCrypto from "node:crypto";
 
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   consultQuestionKey,
-  defaultInstanceIdForDriver,
   type LoomConsultShellStreamItem,
   type LoomLiveConsult,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
+import { defaultInstanceIdForDriver } from "@t3tools/contracts/providerInstance";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -28,7 +28,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { ServerConfig } from "../../config.ts";
 import { McpSessionRegistry } from "../../mcp/McpSessionRegistry.ts";

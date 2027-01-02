@@ -1,10 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  type OrchestrationSearchThreadsInput,
-  type OrchestrationThreadSearchMatch,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationSearchThreadsInput,
+  OrchestrationThreadSearchMatch,
+} from "@t3tools/contracts/threadSearch";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

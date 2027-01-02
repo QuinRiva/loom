@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { RefObject } from "react";
 
 import type { ChatComposerHandle } from "../../components/chat/ChatComposer";

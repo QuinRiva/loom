@@ -18,7 +18,7 @@ export function isSidebarUtilityPage(pathname: string) {
   return (
     pathname.startsWith("/projects/") ||
     /^\/left-for-you\/?$/.test(pathname) || // loom:
-    /^\/(pull-requests|issues|workflows)\/?$/.test(pathname)
+    /^\/(pull-requests|issues|workflows|wrapped)\/?$/.test(pathname)
   );
 }
 

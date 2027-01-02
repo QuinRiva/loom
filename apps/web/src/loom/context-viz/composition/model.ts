@@ -1,7 +1,7 @@
 // loom: the composition's tree (plan §5): what the latest call's window holds, fixed part,
 // superseded copies of it and conversation, category → tool → item; and Group repeats (Carl's rule:
 // same tool, tokens within 15% of that tool's median, at least three).
-import type { LoomContextItem, LoomContextReport } from "@t3tools/contracts";
+import type { LoomContextItem, LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 
 import { formatContextTokens } from "../format";
 

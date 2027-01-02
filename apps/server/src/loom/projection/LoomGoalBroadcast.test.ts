@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { GoalId, type LoomGoalShellStreamItem, ProjectId } from "@t3tools/contracts";
+import { GoalId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalShellStreamItem } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

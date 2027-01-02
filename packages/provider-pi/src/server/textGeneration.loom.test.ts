@@ -1,7 +1,7 @@
 // loom: Loom-only test (DL-190) — upstream's PiTextGeneration.test.ts covers the prompt; this pins extensions-on.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { PiSettings } from "../settings.ts";
 import { createModelSelection } from "@t3tools/shared/model";
 import * as Effect from "effect/Effect";

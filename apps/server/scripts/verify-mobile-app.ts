@@ -12,18 +12,21 @@ import {
   AuthAccessTokenType,
   AuthEnvironmentBootstrapTokenType,
   AuthTokenExchangeGrantType,
-  LoomMobileAppFile,
+} from "@t3tools/contracts/auth";
+import {
   ORCHESTRATION_PROTOCOL_HEADER,
   ORCHESTRATION_PROTOCOL_VERSION,
-  WsRpcGroup,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
+import { WsRpcGroup } from "@t3tools/contracts/rpc";
+import { LoomMobileAppFile } from "@t3tools/contracts/rpc.loom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { RpcClient, RpcSerialization } from "effect/rpc";
-import { Socket } from "effect/socket";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as Socket from "effect/socket/Socket";
 
 const { values } = NodeUtil.parseArgs({
   options: {

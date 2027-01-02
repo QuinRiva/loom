@@ -1,4 +1,4 @@
-import type { LoomMobileApk, LoomMobileAppState } from "@t3tools/contracts";
+import type { LoomMobileApk, LoomMobileAppState } from "@t3tools/contracts/rpc.loom";
 import { describe, expect, it } from "vite-plus/test";
 
 import { loomAppBuildView, pickServerState, readBuildStamp } from "./loomAppBuild.loom";

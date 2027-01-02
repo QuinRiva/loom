@@ -14,7 +14,7 @@ import * as NodeSqlite from "node:sqlite";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as NetService from "@t3tools/shared/Net";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
@@ -134,9 +134,17 @@ it.live(
       // The goal-continue chain moves with its root; the consulted tree outside it does not.
       assert.property(manifest.threads, "seed-thread-staged-root");
       assert.notProperty(manifest.threads, "seed-thread-needs-guidance-root");
-      // That tree shares the goal, which the export names.
+      // That tree and the finished roots share the goal, which the export names.
       assert.deepEqual(manifest.sharedGoals, [
-        { goalId: "seed-goal-0000", outsideRoots: ["seed-thread-needs-guidance-root"] },
+        {
+          goalId: "seed-goal-0000",
+          outsideRoots: [
+            "seed-thread-needs-guidance-root",
+            "seed-thread-finished-root",
+            "seed-thread-settled-root",
+            "seed-thread-archived-root",
+          ],
+        },
       ]);
       // The seed's turns left notes in the shared project root: captured, never committed there.
       const rootEntry = manifest.worktrees.find(

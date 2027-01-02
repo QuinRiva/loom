@@ -11,16 +11,15 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ReviewDiffFileContentsResult } from "@t3tools/contracts/review";
 import {
-  type EnvironmentId,
   LOOM_WS_METHODS,
   type LoomReviewChangeSource,
   type LoomReviewFileContentsInput,
-  type ReviewDiffFileContentsResult,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { resolveFileDiffPath } from "../../lib/diffRendering";

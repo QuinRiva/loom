@@ -1,7 +1,9 @@
-import { EnvironmentId, type LoomHumanStep, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomHumanStep } from "@t3tools/contracts/orchestrationV2.loom";
 import { describe, expect, it } from "vite-plus/test";
 import * as Layer from "effect/Layer";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { EnvironmentConnectionPhase } from "../../connection/presentation.ts";
 import type { EnvironmentCatalogState } from "../connections.ts";

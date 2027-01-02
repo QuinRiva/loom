@@ -1,7 +1,7 @@
 // loom: the Growth sub-view (plan §6): what the window holds by cause in one sentence and bar,
 // how it filled call by call, the step under the cursor, and the server's findings. Its controls
 // are component state (tier 4); per call by default, since a child thread is one turn.
-import type { LoomContextReport } from "@t3tools/contracts";
+import type { LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 import { type ReactNode, useState } from "react";
 
 import { Toggle, ToggleGroup } from "../../../components/ui/toggle-group";

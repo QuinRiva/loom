@@ -4,7 +4,7 @@ import {
   type ThreadSearchSubRow,
 } from "@t3tools/client-runtime/state/loom/threadSearch";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { M } from "gt-react";
 import { CornerDownRightIcon } from "lucide-react";
 

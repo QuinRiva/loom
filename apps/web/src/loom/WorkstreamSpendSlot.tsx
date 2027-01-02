@@ -1,4 +1,5 @@
-import type { EnvironmentId, LoomContextUsage, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomContextUsage } from "@t3tools/contracts/orchestrationV2.loom";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { createContext, useContext } from "react";
 

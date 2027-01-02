@@ -9,7 +9,7 @@ import * as NodeUtil from "node:util";
 import { createToolSearchExtension } from "@earendil-works/pi-coding-agent";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { LOOM_PREAMBLE, threadIdentityClause } from "../../apps/server/src/loom/prompt/prose.ts";
 import { addendumParts } from "../../apps/server/src/loom/prompt/sessionComposerLive.ts";

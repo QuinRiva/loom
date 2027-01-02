@@ -1,9 +1,5 @@
 import { isLinkablePathText } from "~/markdown-links";
-import {
-  FILE_PATH_PATTERN,
-  trimClosingDelimiters,
-  URL_PATTERN,
-} from "@t3tools/terminal-ghostty/links";
+import { extractTerminalLinks } from "@t3tools/terminal-ghostty/links";
 
 /**
  * Loom's loose path scanners for chat markdown: agents name files in bare prose and inside fenced
@@ -21,35 +17,20 @@ export interface TextPathSpan {
 }
 
 /**
- * Scan a plain string for path-like substrings with the terminal link patterns, so detection
- * matches the terminal exactly. URLs are excluded, trailing punctuation and unbalanced brackets
- * trimmed, and each candidate must pass {@link isLinkablePathText}.
+ * Scan a string for path-like substrings with the terminal's link finder, which ends a path at
+ * trailing punctuation and skips URLs. Its matches can overlap, so the earliest and then longest
+ * wins; a `#fragment` is not part of the file's name, and each must pass {@link isLinkablePathText}.
  */
 export function matchTextPathSpans(text: string): TextPathSpan[] {
-  const urlRanges: Array<readonly [number, number]> = [];
-  URL_PATTERN.lastIndex = 0;
-  for (const match of text.matchAll(URL_PATTERN)) {
-    const start = match.index ?? -1;
-    if (start >= 0) urlRanges.push([start, start + match[0].length]);
-  }
-
+  const found = extractTerminalLinks(text)
+    .flatMap(({ kind, start, end }) => {
+      if (kind !== "path") return [];
+      const path = text.slice(start, end).replace(/#.*$/u, "");
+      return isLinkablePathText(path) ? [{ text: path, start, end: start + path.length }] : [];
+    })
+    .toSorted((a, b) => a.start - b.start || b.end - a.end);
   const spans: TextPathSpan[] = [];
-  FILE_PATH_PATTERN.lastIndex = 0;
-  for (const match of text.matchAll(FILE_PATH_PATTERN)) {
-    const raw = match[0];
-    const rawStart = match.index ?? -1;
-    if (rawStart < 0 || raw.length === 0) continue;
-    // Skip anything overlapping a URL match (e.g. the `//host/path` tail).
-    if (urlRanges.some(([us, ue]) => rawStart < ue && us < rawStart + raw.length)) continue;
-
-    const trimmed = trimClosingDelimiters(raw, ""); // loom: no emphasis run in a scanned prose path
-    if (trimmed.length === 0) continue;
-    if (!isLinkablePathText(trimmed)) continue;
-
-    // trimClosingDelimiters only removes trailing characters, so the trimmed
-    // span still starts at the raw match index.
-    spans.push({ text: trimmed, start: rawStart, end: rawStart + trimmed.length });
-  }
+  for (const span of found) if (span.start >= (spans.at(-1)?.end ?? 0)) spans.push(span);
   return spans;
 }
 

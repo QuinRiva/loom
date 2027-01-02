@@ -5,7 +5,7 @@
  *
  * @module mcp/toolkits/workstream/handlers/outcome
  */
-import type { LoomGateWarningKind } from "@t3tools/contracts";
+import type { LoomGateWarningKind } from "@t3tools/contracts/orchestrationV2.loom";
 import { isMemberOfUnresolvedGate } from "@t3tools/shared/workstreamGraph";
 import * as Effect from "effect/Effect";
 

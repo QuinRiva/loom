@@ -2,7 +2,6 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
-  DOCUMENT_QUERY_ROLE,
   EnvironmentId,
   EventId,
   GoalId,
@@ -10,7 +9,8 @@ import {
   MessageId,
   ProjectId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -224,6 +224,33 @@ it.layer(TestLayer)("Loom projector", (it) => {
             event_version: 2,
           },
         ],
+      );
+    }),
+  );
+
+  it.effect("a commit refused after the fold leaves no sidecar change and no event", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const store = yield* LoomStoreV2;
+      const threadId = ThreadId.make("refused-commit");
+      yield* seedThread({ threadId });
+      yield* writeEvents([yield* created(threadId, ThreadId.make("fold-parent"))]);
+      const before = yield* store.getWorkstream(threadId);
+      yield* sql`CREATE TRIGGER refuse_history BEFORE INSERT ON loom_thread_history
+        BEGIN SELECT RAISE(ABORT, 'refused'); END`;
+      const refused = yield* dispatch({
+        type: "thread.outcome.set",
+        commandId: CommandId.make("command:mcp:refused-1"),
+        threadId,
+        createdAt: DateTime.formatIso(yield* DateTime.now),
+        outcome: "cancelled",
+      }).pipe(Effect.exit, Effect.ensuring(Effect.orDie(sql`DROP TRIGGER refuse_history`)));
+      assert.equal(refused._tag, "Failure");
+      assert.deepEqual(yield* store.getWorkstream(threadId), before);
+      assert.lengthOf(
+        yield* sql`SELECT 1 FROM orchestration_events
+          WHERE stream_id = ${threadId} AND event_type = 'thread.outcome-set'`,
+        0,
       );
     }),
   );

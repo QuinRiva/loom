@@ -1,11 +1,14 @@
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import type {
-  OrchestrationProjectShell,
   OrchestrationV2ShellSnapshot,
   OrchestrationV2ShellStreamItem,
   OrchestrationV2ThreadShell,
   OrchestrationV2ThreadShellPatch,
-} from "@t3tools/contracts";
-import { isLoomGoalShellStreamItem, type LoomGoalShellStreamItem } from "@t3tools/contracts"; // loom:
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  isLoomGoalShellStreamItem,
+  type LoomGoalShellStreamItem,
+} from "@t3tools/contracts/orchestrationV2.loom"; // loom:
 import { applyLoomGoalItem } from "./shellGoals.loom.ts"; // loom:
 import { sameData } from "./sameData.ts";
 

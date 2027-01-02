@@ -3,7 +3,8 @@
  * re-verify resume to the reviewer. The arm nests the result inside `thread.gate.rework` /
  * `thread.gate.reverify`; it is never dispatched bare.
  */
-import type { LoomThreadWorkstream, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 
 import type { GateLegComposer } from "../redrive.ts";
 import { formatReportExcerpt, reportItemFields, WORKSTREAM_CONTROL_PLANE_MARKER } from "./wakes.ts";

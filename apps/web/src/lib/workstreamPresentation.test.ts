@@ -1,5 +1,6 @@
 import { LOOM_SEED } from "@t3tools/shared/loomSeedFixture.loom";
-import { EventId, type OrchestrationV2ThreadShell, type ThreadId } from "@t3tools/contracts";
+import { EventId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 
 import { loomPreviewThreads } from "../preview/loomFixtures";

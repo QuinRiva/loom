@@ -1,15 +1,17 @@
 import {
   EventId,
   IsoDateTime,
+  NonNegativeInt,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "@t3tools/contracts/baseSchemas";
+import {
   LoomCancelReason,
   LoomGateWarningKind,
   LoomOutcome,
   LoomRouteKind,
-  NonNegativeInt,
-  ThreadId,
-  TrimmedNonEmptyString,
   WorkOutcomeRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
 

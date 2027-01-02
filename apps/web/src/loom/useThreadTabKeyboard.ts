@@ -5,7 +5,7 @@
  * a no-op, shielding a bound key from the browser; traversal and jump only when they resolve.
  */
 import { useAtomValue } from "@effect/atom-react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useEffect } from "react";
 
 import { isTerminalFocused } from "../lib/terminalFocus";

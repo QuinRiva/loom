@@ -1,0 +1,97 @@
+---
+kicker: "Decision batch · upstream pull 21 · 3,153 commits to 2 Jan 2027 · 4 decisions · updated 1:10 pm, 2 Jan"
+reader:
+  who: Carl, Loom's maintainer, ruling alone and between other things on what this week's upstream pull leaves to him
+  knows: Loom and upstream T3 Code as a user and maintainer; that sloth is short of memory; none of the runbook or the week's upstream changes
+  after_first_screen: nothing is waiting on him and nothing blocks the merge; there are four small choices, and the earlier question about pausing his downloads has gone away
+---
+
+# Pull 21: four small choices, none of them urgent
+
+Nothing in this week's upstream pull waits on you. The four choices below are settings or follow-up steps, and **the merge goes ahead whatever you pick**.
+
+**The question about pausing your downloads is gone.** The final check of the whole codebase needed 12.6 GB on the old code. Measured on the merged code today, it needs 5.3 GB, which fits on sloth with everything running.
+
+<Table
+  density="compact"
+  columns={["#", "Decision", "Recommended", "If you say nothing"]}
+  rows={[
+    ["1", "Usage data Loom sends to the makers of T3 Code", "Turn it off", "Left at the lowest level that still sends, close to today"],
+    ["2", "Where a file opens when you click it in chat", "Pop-up for files, side panel for documents", "The recommendation"],
+    ["3", "Upstream's new \"captains\", and the four agent tools that came this week", "Leave off and hidden", "The recommendation"],
+    ["4", "Move sloth's Loom to the newer Node, which has security fixes", "Yes, after the deploy", "Sloth stays on the older Node"]
+  ]}
+/>
+
+## 1. The choices
+
+<Card
+  id="card-telemetry"
+  eyebrow="1 · USAGE DATA"
+  heading="Should your Loom servers stop sending usage data to the makers of T3 Code?"
+  tone="neutral"
+  badge="recommend: off"
+  meta={["already happening today", "a setting, changeable any time"]}
+>
+  **Recommended: off.** Your servers already send anonymous events to `ingest.t3.codes`: which model ran, how long a turn took, token counts and the app version. Upstream says they never contain messages, file contents or project names. Upstream learns little from a modified app, and no Loom feature depends on it.
+
+  Until now, stopping it meant editing the service file. This pull adds a setting with three levels, **Off**, **Minimal** (the default, close to today) and **Full**, under Settings → General → "Privacy & telemetry".
+
+  **If you accept:** I switch it off on sloth after the deploy. You switch it off on the cockpit.
+
+  <ReviewChoice itemId="telemetry" label="1 · Turn usage data off" placeholder="To keep it, Reject and name the level: Minimal or Full…" />
+</Card>
+
+<Card
+  id="card-file-links"
+  eyebrow="2 · CLICKING A FILE IN CHAT"
+  heading="Should a clicked file open in a pop-up over the chat, or in the side panel as it does today?"
+  tone="neutral"
+  badge="recommend: pop-up for files"
+  meta={["you will notice this one", "a setting, per device"]}
+>
+  **Recommended: take upstream's pop-up for ordinary files, and keep plans and recaps in the side panel.** A quick look at a file then no longer replaces whatever you had open beside the chat. Reading a file side by side takes one more click, "Open in panel". Plans and recaps stay in the panel because you comment on them there.
+
+  You can switch it back under Settings → Chat → "Open file links in".
+
+  <ReviewChoice itemId="file-links" label="2 · Pop-up for files, side panel for plans and recaps" placeholder="Reject to keep everything in the side panel, as today…" />
+</Card>
+
+<Card
+  id="card-captains"
+  eyebrow="3 · UPSTREAM'S CAPTAINS"
+  heading="Upstream can now make one thread the captain that runs your other threads. Leave it off in Loom?"
+  tone="neutral"
+  badge="recommend: leave off"
+  meta={["off and hidden by default", "you see no change"]}
+>
+  **Recommended: leave it off.** It does the job Loom's orchestrator threads already do. In Loom it would also break. The chat shows only what a captain sends through a special tool, and Loom hides that tool from its agents, so the thread would seem to stop answering.
+
+  Four agent tools arrived this week and stay hidden too. Three exist only for captains (`message_user`, `user_status_update`, `t3_captain_thread`). The fourth, `t3_thread_delegation_claims`, is called by another server and not by an agent.
+
+  One idea looks worth borrowing later: an orchestrator keeping a one-line "where things stand" on its sidebar row.
+
+  <ReviewChoice itemId="captains" label="3 · Leave captains off and keep the four tools hidden" placeholder="Reject or Discuss if you want captains working in Loom, or the status line built…" />
+</Card>
+
+<Card
+  id="card-node"
+  eyebrow="4 · NODE ON SLOTH"
+  heading="After the deploy has settled, may I move sloth's Loom to Node 26.15.1?"
+  tone="neutral"
+  badge="recommend: yes"
+  meta={["one restart of Loom on sloth", "separate from the deploy"]}
+>
+  **Recommended: yes, as its own step.** Sloth's Loom runs on Node 26.13.1. Version 26.15.0 fixed four security faults rated high, and upstream now tests only on 26.15.1. The new Loom should run on the old Node, and the pull tests that before shipping, so this doesn't hold up the deploy.
+
+  The restart interrupts whatever is running on sloth, so I'll ask you for a moment first. The cockpit needs the same move.
+
+  <ReviewChoice itemId="node-sloth" label="4 · Move sloth to Node 26.15.1 after the deploy" placeholder="Reject to leave it, or say if you want it before the deploy…" />
+</Card>
+
+## 2. For your information
+
+- **Phone alerts can arrive later.** If you're using Loom on a computer when an agent finishes, your phone waits up to two minutes, and stays quiet if you read the thread in that time. Questions, approvals and failures still alert at once. The switch is Settings → General → "Hold phone alerts while you're at your computer".
+- **Five open pull requests wait until this ships**, because they touch files the merge rewrites: #727 (cutting Loom's own tests), #423 (file downloads), #705 (sidebar row items), #708 (thread deletion) and #681 (dev-server notes).
+- **Twelve Loom changes on `main` aren't running on sloth yet.** They will arrive with this pull's deploy unless you deploy `main` before then.
+- **Last week's after-deploy check left no trace on sloth.** If it ran on the cockpit, tell me. Otherwise this pull's check will cover what sloth can see of it.

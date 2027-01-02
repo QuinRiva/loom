@@ -1,4 +1,4 @@
-import type { ReviewCommentContextRecord } from "@t3tools/contracts";
+import type { ReviewCommentContextRecord } from "@t3tools/contracts/composerContext";
 import type { DocumentViewerInit } from "@t3tools/shared/documentViewerBridge.loom";
 
 import { anchorForBlockElement } from "~/components/files/mdx-plan/annotation/anchoring";

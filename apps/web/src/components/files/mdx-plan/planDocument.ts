@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 /**
  * Where the rendered document lives, so a block can resolve a document-relative path

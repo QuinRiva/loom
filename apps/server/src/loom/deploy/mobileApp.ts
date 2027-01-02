@@ -4,7 +4,7 @@
  * paths, and signs and resolves the session-less download link. None of it depends on whether this
  * server can deploy itself, so a dev server pointed at a hand-written file serves the same.
  */
-import { LoomMobileAppFile, LoomMobileAppState } from "@t3tools/contracts";
+import { LoomMobileAppFile, LoomMobileAppState } from "@t3tools/contracts/rpc.loom";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

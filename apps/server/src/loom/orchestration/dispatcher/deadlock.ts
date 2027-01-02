@@ -4,7 +4,8 @@
  * release one. `deadlockedNodes` (shared with the board's badge) decides; this module keys the
  * episode and composes the text.
  */
-import type { LoomThreadWorkstream, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import {
   type DependencyGateThread,
   describeUnsatisfiedDependency,

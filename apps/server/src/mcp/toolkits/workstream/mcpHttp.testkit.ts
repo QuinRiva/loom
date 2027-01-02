@@ -3,18 +3,21 @@
  * client per credential — the pattern of `toolkits/worktree/registration.test.ts`.
  * Services the toolkits need are stubbed by the caller.
  */
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Path from "effect/Path";
-import { ChildProcessSpawner } from "effect/process";
-import { HttpBody, HttpClient, HttpRouter } from "effect/http";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import * as AssetSigner from "../../../assets/AssetSigner.ts";
 import * as ServerSecretStore from "../../../auth/ServerSecretStore.ts";
@@ -75,6 +78,7 @@ import { LoomLinkConsults } from "../../../loom/link/consultRegistry.ts";
 import { LoomThreadConsult } from "../../../loom/workstream/consult.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import { ProviderHealthRegistry } from "../../../provider/ProviderHealthRegistry.ts";
+import * as LaunchNotices from "../../LaunchNotices.ts";
 import * as McpHttpServer from "../../McpHttpServer.ts";
 import type { McpCapability, McpInvocationScope } from "../../McpInvocationContext.ts";
 import * as McpSessionRegistry from "../../McpSessionRegistry.ts";
@@ -133,6 +137,7 @@ const stubServices = (stubs: McpServiceStubs) =>
     Layer.mock(PeerLinks.PeerLinks)({}),
     Layer.mock(PeerMcpClient.PeerMcpClient)({}),
     Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+    Layer.mock(LaunchNotices.LaunchNotices)({}),
     Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
     Layer.mock(DocumentText.DocumentText)({}),
     Layer.mock(EnvironmentThemeService)({}),

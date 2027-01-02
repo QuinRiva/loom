@@ -2,12 +2,12 @@
 import * as NodeChildProcess from "node:child_process";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { AuthEnvironmentMaintainScope } from "@t3tools/contracts/auth";
 import {
-  AuthEnvironmentMaintainScope,
   LOOM_WS_METHODS,
   type LoomDeployNotice,
   type LoomDeployStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

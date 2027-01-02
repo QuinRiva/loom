@@ -3,15 +3,12 @@
  * a deferred start that makes the child's own checkout, two at a time; a gate or fork moved into
  * that checkout; a restart-cut launch relaunched once; a failed launch flagged `error`.
  */
+import { CommandId, MessageId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  type LoomThreadWorkstream,
-  MessageId,
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type OrchestrationV2ServerCommand,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -150,7 +147,7 @@ export const launchIsolated = Effect.fn("loom.dispatcher.launchIsolated")(functi
 
 /**
  * An isolated child's launch after its kickoff: a failed one raises `error` once per run; one a
- * restart cancelled (not a Stop) is relaunched once; one preparing with no preparation in flight a
+ * restart cut (not a Stop) is relaunched once; one preparing with no preparation in flight a
  * minute apart is prepared again. Returns whether a launch started, for the two-at-a-time count.
  */
 export const followUpIsolatedLaunch = Effect.fn("loom.dispatcher.followUpIsolatedLaunch")(
@@ -190,13 +187,25 @@ export const followUpIsolatedLaunch = Effect.fn("loom.dispatcher.followUpIsolate
       });
       return false;
     }
-    if (shell.status !== "cancelled" || !room) return false;
+    // A restart ends a launch `interrupted` while its worktree is unbound, `cancelled` after; a
+    // Stop is also `interrupted`, and leaves the request item looked for below. Resuming a stopped
+    // launch reuses its run and marks that item `cancelled`.
+    const cutShort = (status: string | null | undefined) =>
+      status === "cancelled" || status === "interrupted";
+    if (!cutShort(shell.status) || !room) return false;
     const { runs, turnItems } = yield* orchestrator.getThreadRecords(
       row.threadId,
       ["runs", "turnItems"],
-      { runIds: [runId], turnItemRunIds: [runId], turnItemTypes: ["run_interrupt_request"] },
+      {
+        runIds: [runId],
+        turnItemRunIds: [runId],
+        turnItemTypes: ["run_interrupt_request"],
+        turnItemStatuses: ["completed"],
+      },
     );
     const run = runs.find((candidate) => candidate.id === runId);
+    // The pass's snapshot can predate a prompt that has already resumed the launch.
+    if (!cutShort(run?.status)) return false;
     if (run?.workspacePreparation === undefined || turnItems.length > 0) return false;
     const { messages } = yield* orchestrator.getThreadRecords(row.threadId, ["messages"], {
       messageIds: [run.userMessageId],

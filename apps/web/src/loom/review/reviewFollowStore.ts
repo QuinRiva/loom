@@ -4,7 +4,7 @@
  * author's own. Tiers per docs/architecture/loom-ui-state-tiers.md.
  */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { SelectedLineRange } from "@pierre/diffs";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";

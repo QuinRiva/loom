@@ -3,7 +3,8 @@
  * fuzzy sidebar name. Titles are non-unique, so an ambiguous name returns ranked candidates and
  * nothing runs; acting on the wrong thread is costly.
  */
-import { type OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

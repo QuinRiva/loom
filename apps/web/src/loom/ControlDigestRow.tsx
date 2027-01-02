@@ -5,7 +5,7 @@
  * generic verdict, so without live titles a three-child digest reads "Completed" three times.
  */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { MessageId, ThreadId } from "@t3tools/contracts";
+import type { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { memo, type ReactNode, use } from "react";
 

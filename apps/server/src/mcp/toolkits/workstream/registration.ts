@@ -9,7 +9,8 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 
 import { LINK_TOOLS, linkSessionOnly } from "../../../loom/link/linkTools.ts";
 import { DOCUMENT_QUERY_CLIENT_LABEL } from "../../../loom/query/queryPosture.ts";

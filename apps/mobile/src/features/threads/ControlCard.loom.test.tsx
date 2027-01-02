@@ -1,5 +1,6 @@
 import { controlCardModel } from "@t3tools/client-runtime/state/loom/controlCard";
-import { EnvironmentId, ThreadId, type ControlPayload } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ControlPayload } from "@t3tools/contracts/orchestrationV2.loom";
 import { act, type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vite-plus/test";

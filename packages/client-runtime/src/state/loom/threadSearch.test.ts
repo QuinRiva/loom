@@ -1,9 +1,5 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type OrchestrationThreadSearchSubThreadMatch,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationThreadSearchSubThreadMatch } from "@t3tools/contracts/threadSearch";
 import { expect, it } from "vite-plus/test";
 
 import {

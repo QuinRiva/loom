@@ -1,4 +1,4 @@
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 /** What the lineage walk reads from a thread: its V2 lineage parent and title. */
 export interface LineageThread {

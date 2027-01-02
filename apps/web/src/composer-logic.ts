@@ -1,10 +1,8 @@
 import "./composer-markdown-math";
 import type { ClientSettings } from "@t3tools/contracts/settings";
-import type {
-  AssistantCitation,
-  EnvironmentId,
-  ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import type { ComposerPathSearchTarget } from "@t3tools/client-runtime/state/threads";
 import {
@@ -17,6 +15,10 @@ import {
   type ComposerTrigger as SharedComposerTrigger,
 } from "@t3tools/shared/composerTrigger"; // loom: wrapped for the `!` trigger
 import {
+  continueComposerTrigger as continueSharedComposerTrigger,
+  resolveActiveComposerTrigger as resolveSharedActiveComposerTrigger,
+} from "@t3tools/client-runtime/composer-editor/trigger-continuation"; // loom: wrapped for the `!` trigger
+import {
   splitPromptIntoComposerSegments,
   type ComposerPromptSegment,
 } from "@t3tools/client-runtime/composer-editor/mentions";
@@ -28,10 +30,10 @@ import {
 } from "./keybindings";
 
 // loom: `thread` is the `!` thread-reference trigger (DL-750); the web composer wraps shared's detector.
-export type ComposerTriggerKind = SharedComposerTrigger["kind"] | "thread";
-export interface ComposerTrigger extends Omit<SharedComposerTrigger, "kind"> {
-  kind: ComposerTriggerKind;
-}
+export type ComposerTrigger =
+  | SharedComposerTrigger
+  | (Omit<SharedComposerTrigger, "kind"> & { kind: "thread" });
+export type ComposerTriggerKind = ComposerTrigger["kind"];
 // loom: `/handoff` and `/retro` are client-side intercepts (loom/composerIntercepts.ts).
 export type ComposerSlashCommand =
   | "model"
@@ -40,9 +42,20 @@ export type ComposerSlashCommand =
   | "btw"
   | "clear"
   | "fork"
+  | "captain"
+  | "wrapped"
   | "handoff"
   | "retro";
 export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
+
+/** Past a space, an `@` search that no name fits may be prose, so it shows no menu and owns no keys. */
+export function isComposerMenuShown(trigger: ComposerTrigger | null, itemCount: number): boolean {
+  // loom: the `!` query spans spaces, so its menu closes once nothing matches (DL-750).
+  if (trigger?.kind === "thread") return itemCount > 0;
+  return (
+    trigger !== null && (itemCount > 0 || trigger.kind !== "path" || !/\s/u.test(trigger.query))
+  );
+}
 
 export function isPathSuggestionCurrent(
   searchTarget: ComposerPathSearchTarget,
@@ -54,12 +67,35 @@ export function isPathSuggestionCurrent(
     trigger?.kind === "path" &&
     searchTarget.environmentId === environmentId &&
     searchTarget.cwd === cwd &&
-    searchTarget.query === trigger.query.trim()
+    // Past a space the menu only offers names that contain the query, whichever search found them.
+    (searchTarget.query === trigger.query.trim() || /\s/u.test(trigger.query))
   );
 }
 
 export function formatAssistantCitationForComposer(citation: AssistantCitation, comment = "") {
   return `${serializeAssistantCitation(withAssistantCitationComment(citation, comment))} `;
+}
+
+/**
+ * What else a send-and-next chord means in the same thread. A key bound only to send-and-next
+ * means nothing else and always leaves.
+ */
+export function sendAndNextChordMeanings(
+  input: Parameters<typeof composerSubmissionIntentForKey>[0],
+): { readonly sendsQueuedMessage: boolean; readonly followsUp: boolean } {
+  const sendsQueuedMessage =
+    resolveShortcutCommand(input.event, input.keybindings, {
+      ...(input.platform === undefined ? {} : { platform: input.platform }),
+      // The queued row resolves the chord it shows with this same context. Left out, editableFocus
+      // would be read from the focused composer.
+      context: { terminalFocus: false, editableFocus: false },
+    }) === "thread.steerQueuedMessage";
+  return {
+    sendsQueuedMessage,
+    followsUp:
+      sendsQueuedMessage ||
+      composerSubmissionIntentForKey({ ...input, isRunning: true }) === "alternate",
+  };
 }
 
 export function composerSubmissionIntentForKey(input: {
@@ -290,6 +326,40 @@ export function detectComposerTrigger(text: string, cursorInput: number): Compos
         rangeEnd: cursor,
       };
 }
+
+/** loom: client-runtime's continuation, then the `!` thread trigger it cannot see (DL-750). */
+export function continueComposerTrigger(input: {
+  readonly previous: {
+    readonly text: string | null;
+    readonly cursor: number;
+    readonly trigger: ComposerTrigger | null;
+  } | null;
+  readonly text: string;
+  readonly cursor: number;
+}): ComposerTrigger | null {
+  const { previous, text, cursor } = input;
+  const active = previous?.trigger ?? null;
+  const continued = continueSharedComposerTrigger({
+    previous: previous && { ...previous, trigger: active?.kind === "thread" ? null : active },
+    text,
+    cursor,
+  });
+  if (continued !== null) return continued;
+  const detected = detectComposerTrigger(text, cursor);
+  return detected?.kind === "thread" ? detected : null;
+}
+
+/** loom: client-runtime's check that the open trigger is still at the caret, `!` included (DL-750). */
+export function resolveActiveComposerTrigger(
+  active: ComposerTrigger | null,
+  text: string,
+  cursor: number,
+): ComposerTrigger | null {
+  if (active?.kind !== "thread") return resolveSharedActiveComposerTrigger(active, text, cursor);
+  const detected = detectComposerTrigger(text, cursor);
+  return detected?.kind === "thread" && detected.rangeStart === active.rangeStart ? detected : null;
+}
+
 export function pastedPathQueryLength(
   lineBefore: string,
   pasted: string,

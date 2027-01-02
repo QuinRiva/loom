@@ -6,13 +6,9 @@
  * @module loom/review/useLoomReviewSelection
  */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type {
-  LoomReviewDiffResult,
-  LoomReviewInterval,
-  ReviewDiffPreviewResult,
-  ReviewDiffPreviewSource,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ReviewDiffPreviewResult, ReviewDiffPreviewSource } from "@t3tools/contracts/review";
+import type { LoomReviewDiffResult, LoomReviewInterval } from "@t3tools/contracts/rpc.loom";
 import { useEffect, useState } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";

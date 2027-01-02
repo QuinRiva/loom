@@ -2,7 +2,8 @@
 // The orchestrator is P2's 58-turn report; the child is P1's reader over a one-turn, 75-call child
 // session, labels scrubbed the same way.
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { type EnvironmentId, LoomContextReport, ThreadId } from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";
 

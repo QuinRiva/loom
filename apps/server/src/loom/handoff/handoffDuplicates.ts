@@ -3,12 +3,9 @@
  * thread that looks like the same work. Advisory only: an error, timeout or missing Pi
  * text-generation instance finds nothing and the handoff proceeds.
  */
-import {
-  isProviderNativeSubagentThread,
-  type ProjectId,
-  TextGenerationError,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

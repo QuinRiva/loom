@@ -17,7 +17,7 @@ are numbered in the order they were written.
 ## A pull's runbook
 
 From pull 12 (`37-…`) on, a runbook is a directory, not a file. The latest is
-[`45-cadence-pull-20-20261221/`](45-cadence-pull-20-20261221/); a new pull's S0
+[`46-cadence-pull-21-20270102/`](46-cadence-pull-21-20270102/); a new pull's S0
 starts from its shape:
 
 ```

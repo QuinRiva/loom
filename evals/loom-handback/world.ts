@@ -3,7 +3,8 @@
  * notices and tools, query guard and cross-machine refusals, goal-tree rewrites and a root's
  * submit (plans/root-declares-finished). A base arm runs `world.ts` from its base.
  */
-import { GoalTaskId, type IsoDateTime, type LoomGoalTask, type ThreadId } from "@t3tools/contracts";
+import { GoalTaskId, type IsoDateTime, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
 import {
   humanStepsRefusal,
   routeWorkSubmit,

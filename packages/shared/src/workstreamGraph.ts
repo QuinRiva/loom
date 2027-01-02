@@ -1,14 +1,14 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   DEFAULT_GATE_MAX_ROUNDS,
   LOOM_HUMAN_STEP_MAX_CHARS,
+  RESERVED_OUTCOMES,
   type LoomAttentionReason,
   type LoomOutcome,
   type LoomThreadWorkstream,
-  RESERVED_OUTCOMES,
-  type ThreadId,
   type WorkOutcomeDecision,
   type WorkstreamRoute,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 
 /**
  * The single pure source of truth for the workstream graph (lineage, tree membership, the

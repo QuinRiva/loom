@@ -4,18 +4,15 @@
  * log over these tables, so every row effect is a set, first-write-wins or idempotent append, never
  * an increment; goal cascades never overwrite a goal written after the event (`updated_at`).
  */
+import { ProjectId, ThreadId, type GoalId, type IsoDateTime } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import {
   HANDOFF_DRAFTER_ROLE,
   isLoomDomainEvent,
-  type GoalId,
   type HandoffRemoteEnd,
-  type IsoDateTime,
   type LoomDomainEvent,
   type LoomThreadWorkstream,
-  type OrchestrationV2DomainEvent,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";

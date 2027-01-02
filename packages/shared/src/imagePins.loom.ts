@@ -1,9 +1,8 @@
 import type {
   ComposerContextId,
-  LoomImagePin,
-  LoomImagePinTarget,
   ReviewCommentContextRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
+import type { LoomImagePin, LoomImagePinTarget } from "@t3tools/contracts/composerContext.loom";
 
 import { toComposerContextId, toKindScopedComposerContextId } from "./composerContextReferences.ts";
 import { isWindowsAbsolutePath, normalizeProjectPathForComparison } from "./path.ts";

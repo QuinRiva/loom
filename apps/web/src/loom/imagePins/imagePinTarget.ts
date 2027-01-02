@@ -1,5 +1,6 @@
 import { mediaReferenceFileName, mediaUrlReference } from "@t3tools/client-runtime/media-reference";
-import type { AssetResource, LoomImagePinTarget } from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { LoomImagePinTarget } from "@t3tools/contracts/composerContext.loom";
 import { isImagePinCopyImageId } from "@t3tools/shared/imagePins.loom";
 
 import type { ExpandedImageItem } from "../../components/chat/ExpandedImagePreview";

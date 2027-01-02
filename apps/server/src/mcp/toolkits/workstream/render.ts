@@ -4,15 +4,14 @@
  *
  * @module mcp/toolkits/workstream/render
  */
+import type { GoalTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type {
-  GoalTaskId,
   LoomThreadShellFields,
-  OrchestrationThreadSearchMatch,
-  OrchestrationV2ThreadShell,
-  PeerLinkName,
-  ThreadId,
   WorkOutcomeDecision,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
+import type { PeerLinkName } from "@t3tools/contracts/peerLink";
+import type { OrchestrationThreadSearchMatch } from "@t3tools/contracts/threadSearch";
 import * as DateTime from "effect/DateTime";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { dependenciesSatisfied } from "@t3tools/shared/workstreamStart.loom";

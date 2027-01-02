@@ -6,7 +6,8 @@
  */
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { getBrowseDirectoryPath } from "@t3tools/client-runtime/state/projects";
-import type { AssetResource, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import {
   acceptDocumentViewerPageMessage,

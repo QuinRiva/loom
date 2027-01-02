@@ -2,7 +2,8 @@
  * Every live project's `.t3code/links.json` rules. Derived from disk, not event-sourced, so they
  * must not ride the cached project shell; the per-connection config snapshot picks up an edit on reload.
  */
-import type { ProjectId, ServerConfig } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { resolveReferenceLinks } from "@t3tools/shared/t3codeConfig";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";

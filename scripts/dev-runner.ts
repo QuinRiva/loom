@@ -17,8 +17,10 @@ import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Argument, Command, Flag } from "effect/cli";
-import { ChildProcess } from "effect/process";
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as ChildProcess from "effect/process/ChildProcess";
 
 import { defaultDevMemoryLimitBytes, enforceDevMemoryLimit } from "./lib/dev-memory-limit.ts";
 import { acquireDevRunnerLock } from "./lib/dev-runner-lock.ts";
@@ -348,7 +350,9 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   // loom: desktop dev keeps the base dir as its home, so upstream's live-home guard applies there:
   // the server stores an explicit home's state in userdata, which for ~/.t3 is the live install;
   // left implicit, dev state goes to ~/.t3/dev. Port-scoped homes are never the live one.
-  if (isDesktopMode && resolvedBaseDir === path.join(yield* HostProcess.HomeDirectory, ".t3")) {
+  const isLiveHome =
+    path.resolve(resolvedBaseDir) === path.resolve(yield* HostProcess.HomeDirectory, ".t3");
+  if (isDesktopMode && isLiveHome) {
     delete output.T3CODE_HOME;
   }
 
@@ -358,8 +362,10 @@ export const createDevRunnerEnv = Effect.fn("dev-runner.createDevRunnerEnv")(fun
   delete output.T3_BOOT_SERVICE_UNIT;
 
   // Each worktree has its own state, so a dev server would count as a new
-  // install of the developer's real accounts. Set it explicitly to opt in.
-  output.T3CODE_TELEMETRY_ENABLED = baseEnv.T3CODE_TELEMETRY_ENABLED ?? "false";
+  // install of the developer's real accounts. Set it or T3CODE_TELEMETRY_TIER to opt in.
+  if (!baseEnv.T3CODE_TELEMETRY_TIER?.trim()) {
+    output.T3CODE_TELEMETRY_ENABLED = baseEnv.T3CODE_TELEMETRY_ENABLED ?? "false";
+  }
 
   if (!isDesktopMode) {
     output.T3CODE_PORT = String(serverPort);

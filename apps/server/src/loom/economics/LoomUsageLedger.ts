@@ -4,7 +4,7 @@
  * `scriptCostUsd` is the `script` rows' part of `costUsd`. A read failure is a defect. `threadSpend`
  * also counts provider turns with no ledger row yet at the live `tokenUsage.costUsd` (cost only).
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

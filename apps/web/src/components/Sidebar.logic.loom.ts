@@ -10,7 +10,8 @@ import {
   isTopLevelRow,
   presentationParentsOf,
 } from "@t3tools/client-runtime/state/loom/sideThread";
-import { sideThreadOf, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { sideThreadOf } from "@t3tools/contracts/orchestrationV2.loom";
 
 import type { SidebarThreadSummary } from "../types";
 

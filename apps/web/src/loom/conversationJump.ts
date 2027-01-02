@@ -6,7 +6,7 @@
  */
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { LegendListRef } from "@legendapp/list/react";
-import type { RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import { type RefObject, useEffect, useRef } from "react";
 import { create } from "zustand";
 

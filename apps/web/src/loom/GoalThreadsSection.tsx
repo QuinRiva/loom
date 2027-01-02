@@ -6,7 +6,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { attentionLabel, rowAttentionOf } from "@t3tools/client-runtime/state/loom/rollup";
-import type { EnvironmentId, GoalId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, GoalId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";

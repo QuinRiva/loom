@@ -12,13 +12,8 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  type LoomReviewAuthorshipResult,
-  ProjectId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomReviewAuthorshipResult } from "@t3tools/contracts/rpc.loom";
 import { authorOf } from "@t3tools/shared/reviewAuthorship.loom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -1,7 +1,7 @@
 import type { ComposerThreadItem } from "@t3tools/client-runtime/composerThreadItems";
 import { isListedThread } from "@t3tools/client-runtime/state/loom/sideThread";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { basenameOfPath } from "../pierre-icons";
 
@@ -47,5 +47,6 @@ export const matchThreadMentionItems = (input: {
       ]
         .filter(Boolean)
         .join(" · "),
+      matchedByTypo: false,
     }));
 };

@@ -3,18 +3,17 @@
  * (`...(yield* makeLoomWsHandlers)`). The Rpc members are `packages/contracts/src/rpc.loom.ts`, the
  * scopes a marked block in `auth/RpcAuthorization.ts`. Goal writes publish on `LoomGoalBroadcast`.
  */
+import { GoalTaskId, type GoalId } from "@t3tools/contracts/baseSchemas";
+import type { LoomContextUsageInput } from "@t3tools/contracts/contextUsage.loom";
+import type { LoomGoal } from "@t3tools/contracts/orchestrationV2.loom";
+import type {
+  UsageLimitSourceLoginFinishInput,
+  UsageLimitSourceLoginStartInput,
+} from "@t3tools/contracts/providerUsageLimits";
 import {
-  type CodeQueryInput,
-  type DocumentQueryAuthorInput,
-  type DocumentQueryInput,
-  type DocumentQueryPromoteInput,
-  type GoalId,
-  GoalTaskId,
-  type HandoffDraftInput,
   LOOM_WS_METHODS,
+  LoomWsMethodError,
   type LoomConsultCancelInput,
-  type LoomContextUsageInput,
-  type LoomGoal,
   type LoomGoalTaskEditInput,
   type LoomGoalGetInput,
   type LoomGoalUpdateInput,
@@ -31,11 +30,15 @@ import {
   type LoomThreadShellInput,
   type LoomThreadSpendInput,
   type LoomTopSpendInput,
-  LoomWsMethodError,
-  type RetroDraftInput,
-  type UsageLimitSourceLoginFinishInput,
-  type UsageLimitSourceLoginStartInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
+import type {
+  CodeQueryInput,
+  DocumentQueryAuthorInput,
+  DocumentQueryInput,
+  DocumentQueryPromoteInput,
+  HandoffDraftInput,
+  RetroDraftInput,
+} from "@t3tools/contracts/server";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

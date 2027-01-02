@@ -5,13 +5,9 @@
  * alert a failure; failures are not reported for it.
  */
 import { useAtomValue } from "@effect/atom-react";
-import {
-  CommandId,
-  type EnvironmentId,
-  type LoomOutcome,
-  type OrchestrationV2Command,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import type { LoomOutcome } from "@t3tools/contracts/orchestrationV2.loom";
 
 import { uuidv4 } from "../../lib/uuid";
 import { orchestrationEnvironment } from "../../state/orchestration";

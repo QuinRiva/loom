@@ -5,7 +5,7 @@
  *
  * @module mcp/toolkits/workstream/handlers/prompt
  */
-import { CommandId, MessageId } from "@t3tools/contracts";
+import { CommandId, MessageId } from "@t3tools/contracts/baseSchemas";
 import { describeUnsatisfiedDependency } from "@t3tools/shared/workstreamDependencies";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { previewRuntimeTabId } from "../../browser/previewRuntimeTabId";
 import { usePreviewPanelInlineSize } from "../../hooks/usePreviewPanelInlineSize";
 import { useCarriedPanelWidth } from "../../loom/rightPanelWidth"; // loom: right-panel-carry
@@ -42,11 +42,10 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     layoutControls,
     ...tabs
   } = props;
-  const defaultWidth = useCarriedPanelWidth(widthStorageKey); // loom: right-panel-carry
+  useCarriedPanelWidth(widthStorageKey); // loom: right-panel-carry
   const inlineSize = usePreviewPanelInlineSize({
     container: workspaceLayoutElement,
     widthStorageKey,
-    defaultWidth, // loom: right-panel-carry
   });
   const previewState = useThreadPreviewState(threadRef);
   const resolvePreviewRuntimeTabId = (tabId: string) =>

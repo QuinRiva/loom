@@ -3,13 +3,8 @@ import type {
   LeftForYouMachine,
   LeftForYouStep,
 } from "@t3tools/client-runtime/state/loom/humanSteps";
-import {
-  EnvironmentId,
-  type LoomHumanStep,
-  type LoomHumanStepState,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomHumanStep, LoomHumanStepState } from "@t3tools/contracts/orchestrationV2.loom";
 import { useState } from "react";
 
 import { WorkspacePageContainer } from "../components/WorkspacePageContainer";

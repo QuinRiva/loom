@@ -4,13 +4,11 @@
  *
  * @module loomSeedFixture.loom
  */
-import {
-  type ControlPayload,
-  GoalId,
-  type LoomControlNoticeKind,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { GoalId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ControlPayload,
+  LoomControlNoticeKind,
+} from "@t3tools/contracts/orchestrationV2.loom";
 
 export const LOOM_SEED = {
   projectId: ProjectId.make("seed-project-0000"),

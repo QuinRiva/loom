@@ -4,7 +4,7 @@
  * OAuth login mints fresh `claude_device_ids`, so a changed id marks one. Stored by email in
  * `<stateDir>/hub-logins.json`, outside any release; no token leaves `cliproxyApi`.
  */
-import type { UsageLimitSourceRelogin } from "@t3tools/contracts";
+import type { UsageLimitSourceRelogin } from "@t3tools/contracts/providerUsageLimits";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

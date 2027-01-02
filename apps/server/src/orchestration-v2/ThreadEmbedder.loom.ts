@@ -6,7 +6,7 @@
  */
 import * as NodeCrypto from "node:crypto";
 
-import type { ThreadSearchEmbeddingSettings } from "@t3tools/contracts";
+import type { ThreadSearchEmbeddingSettings } from "@t3tools/contracts/settings.loom";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

@@ -3,7 +3,7 @@
  * shim first on PATH adding `Loom-Thread:` and `Pi-Session:` trailers to each `git commit`. Merge,
  * rebase and cherry-pick carry the name but no trailers.
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

@@ -1,10 +1,7 @@
-import {
-  DEFAULT_GATE_MAX_ROUNDS,
-  type LoomThreadHistoryEntry,
-  type LoomThreadOutcome,
-  type ModelSelection,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { DEFAULT_GATE_MAX_ROUNDS } from "@t3tools/contracts/orchestrationV2.loom";
+import type { LoomThreadHistoryEntry, LoomThreadOutcome } from "@t3tools/contracts/rpc.loom";
 import {
   ATTENTION_LABELS,
   COLUMN_SHORT_LABELS,

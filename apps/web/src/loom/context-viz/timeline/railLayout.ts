@@ -1,6 +1,6 @@
 // loom: context-viz, the scrollbar's map: the window's items in session order, each item's
 // [start, end) on the track, and the two lookups between the track and the rows.
-import type { LoomContextItem, LoomContextReport } from "@t3tools/contracts";
+import type { LoomContextItem, LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 
 import type { MessagesTimelineRow } from "../../../components/chat/MessagesTimeline.logic";
 import { formatContextTokens, formatItemTokens } from "../format";

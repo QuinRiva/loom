@@ -3,6 +3,7 @@
 import { AntigravityDriver } from "./Drivers/AntigravityDriver.ts";
 import { ClaudeDriver } from "./Drivers/ClaudeDriver.ts";
 import { CodexDriver } from "./Drivers/CodexDriver.ts";
+import { CopilotDriver } from "@t3tools/provider-copilot/server";
 import { CursorDriver } from "@t3tools/provider-cursor/server";
 import { OpenCodeDriver } from "@t3tools/provider-opencode/server/driver";
 import { MuseDriver } from "@t3tools/provider-muse/server/driver";
@@ -23,6 +24,7 @@ export type BuiltInUsageReadersEnv =
   | ProviderUsageReaderEnv<typeof AntigravityDriver>
   | ProviderUsageReaderEnv<typeof CursorDriver>
   | ProviderUsageReaderEnv<typeof PiDriver>
+  | ProviderUsageReaderEnv<typeof CopilotDriver>
   | ProviderUsageReaderEnv<typeof MuseDriver>;
 
 /** Order matters: aggregation keeps the first duplicate record. */
@@ -32,6 +34,7 @@ export const BUILT_IN_USAGE_DRIVERS: ReadonlyArray<
   ClaudeDriver,
   CodexDriver,
   PiDriver,
+  CopilotDriver,
   OpenCodeDriver,
   MuseDriver,
   AntigravityDriver,

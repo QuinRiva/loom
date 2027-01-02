@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@t3tools/contracts";
+import type { UsageProviderKind } from "@t3tools/contracts/usage";
 
 export function providerColors(scheme: "light" | "dark"): Record<UsageProviderKind, string> {
   return {
@@ -10,6 +10,7 @@ export function providerColors(scheme: "light" | "dark"): Record<UsageProviderKi
     antigravity: "#8c7bd1",
     // loom: the one saturated band, matching web's --primary in each scheme.
     pi: scheme === "dark" ? "#7aa2ff" : "#3d5afe",
+    githubCopilot: "#be62bb",
     muse: "#0866ff",
   };
 }

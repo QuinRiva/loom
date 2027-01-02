@@ -3,7 +3,11 @@
  * card renders; the caller publishes `snapshot()` when `apply` reports a change. Only tool
  * boundaries and `message_end` change it, never a streamed token.
  */
-import type { LoomActiveStep, LoomConsultStep, LoomLiveConsult } from "@t3tools/contracts";
+import type {
+  LoomActiveStep,
+  LoomConsultStep,
+  LoomLiveConsult,
+} from "@t3tools/contracts/orchestrationV2.loom";
 
 import { piRecordField, piRecordNumber, piRecordString } from "@t3tools/provider-pi/server/rpc";
 

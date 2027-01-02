@@ -4,12 +4,9 @@
  * keeps upstream's behaviour and logs a warning). Live hooks are `LoomPiAdapterHooksLive` in
  * `apps/server/src/loom/serverLayers.ts`; `PiAdapterV2.loom.test.ts` proves they reach the driver.
  */
-import type {
-  IsoDateTime,
-  LoomThreadCachePatch,
-  OrchestrationV2ProviderFailure,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { IsoDateTime, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProviderFailure } from "@t3tools/contracts/orchestrationV2";
+import type { LoomThreadCachePatch } from "@t3tools/contracts/orchestrationV2.loom";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

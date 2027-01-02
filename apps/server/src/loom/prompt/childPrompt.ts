@@ -2,7 +2,8 @@
  * A child's first-turn text: its brief in the kickoff wrapper (raw for a role-less child), led for
  * a `forkFrom` child by the copied-history clause. The dispatcher's kickoff is its only sender.
  */
-import type { LoomThreadWorkstream, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import { gateLoopTargetsOf } from "@t3tools/shared/workstreamGraph";
 import * as Effect from "effect/Effect";
 

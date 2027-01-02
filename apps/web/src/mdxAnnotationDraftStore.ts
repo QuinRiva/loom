@@ -1,4 +1,5 @@
-import type { PlanCommentAnchor, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PlanCommentAnchor } from "@t3tools/contracts/plan";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";

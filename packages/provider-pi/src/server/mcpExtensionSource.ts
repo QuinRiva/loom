@@ -7,6 +7,7 @@ import { SCRIPT_PUNCTUATION } from "@t3tools/shared/markdownLinks";
 export const PI_T3_MCP_EXTENSION_FILENAME = "pi-t3-mcp-extension.ts";
 
 export const T3_MCP_BROWSER_TOOLS_ENV = "T3_MCP_BROWSER_TOOLS";
+export const T3_CAPTAIN_ENV = "T3_CAPTAIN";
 
 export const T3_MCP_URL_ENV = "T3_MCP_URL";
 export const T3_MCP_BEARER_ENV = "T3_MCP_BEARER_TOKEN";
@@ -15,6 +16,8 @@ export const T3_PI_MCP_EXTENSION_PATH_ENV = "T3_PI_MCP_EXTENSION_PATH";
 export const PI_T3_SERVICE_TIER_COMMAND = "t3-service-tier";
 // loom: JSON array of unprefixed t3-code tool names the bridge registers `hidden` (Loom's withheld tools).
 export const T3_LOOM_HIDDEN_TOOLS_ENV = "T3_LOOM_HIDDEN_TOOLS"; // loom:
+// Tells the extension how much of the next prompt is handed-off history: "<history length> <prompt length>".
+export const PI_T3_INLINE_CONTEXT_COMMAND = "t3-inline-context";
 export const PI_T3_PREPARED_COMPACTION_COMMAND = "t3-prepared-compaction";
 // Pi reports no compaction settings over RPC, so the extension reports its model's compaction
 // point as this status whenever a turn starts or the model changes.
@@ -101,8 +104,10 @@ export const piMcpConfig = {
   TOKEN_ENV: T3_MCP_BEARER_ENV,
   RUNTIME_MODE_ENV: T3_PI_RUNTIME_MODE_ENV,
   EXTENSION_PATH_ENV: T3_PI_MCP_EXTENSION_PATH_ENV,
+  CAPTAIN_ENV: T3_CAPTAIN_ENV,
   LOOM_HIDDEN_TOOLS_ENV: T3_LOOM_HIDDEN_TOOLS_ENV, // loom: withheld tools
   SERVICE_TIER_COMMAND: PI_T3_SERVICE_TIER_COMMAND,
+  INLINE_CONTEXT_COMMAND: PI_T3_INLINE_CONTEXT_COMMAND,
   PREPARED_COMPACTION_COMMAND: PI_T3_PREPARED_COMPACTION_COMMAND,
   COMPACTION_POINT_STATUS: PI_T3_COMPACTION_POINT_STATUS,
   COMPACTION_POINT_COMMAND: PI_T3_COMPACTION_POINT_COMMAND,

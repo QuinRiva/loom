@@ -6,7 +6,9 @@
  * @module loom/review/useLoomAuthorship
  */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { LoomReviewAuthorshipResult, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { LoomReviewAuthorshipResult } from "@t3tools/contracts/rpc.loom";
 import type { AuthorGroup } from "./authorship";
 import { useLayoutEffect, useState } from "react";
 

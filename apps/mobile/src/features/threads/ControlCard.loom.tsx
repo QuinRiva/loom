@@ -10,7 +10,7 @@ import {
   type ControlCardModel,
   type ControlSeverity,
 } from "@t3tools/client-runtime/state/loom/controlCard";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
 import type { ReactNode } from "react";
 import { Pressable, View, type ColorValue } from "react-native";

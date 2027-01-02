@@ -23,9 +23,10 @@ import {
   type WorkstreamNodeIndex,
 } from "@t3tools/client-runtime/state/loom/workstreamNodes";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { threadEnvironment } from "../../state/threads";
 

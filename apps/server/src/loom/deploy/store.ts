@@ -5,7 +5,11 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import type { LoomDeployChange, LoomDeployNotice, LoomDeployStatus } from "@t3tools/contracts";
+import type {
+  LoomDeployChange,
+  LoomDeployNotice,
+  LoomDeployStatus,
+} from "@t3tools/contracts/rpc.loom";
 
 import { SERVICE_STATE_FILE } from "../../cloud/serviceProtocol.ts";
 

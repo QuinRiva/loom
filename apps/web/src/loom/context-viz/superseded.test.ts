@@ -1,4 +1,4 @@
-import type { LoomContextItem, LoomContextReport } from "@t3tools/contracts";
+import type { LoomContextItem, LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildComposition, repeatGroups } from "./composition/model";

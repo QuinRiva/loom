@@ -4,7 +4,7 @@
  * the hub. `last_refresh` is the fresher of the management list's and the auth file's, so a re-login
  * clears the warning and it survives a hub restart. Codex has no known clock: hub verdict only.
  */
-import type { UsageLimitSourceLogin } from "@t3tools/contracts";
+import type { UsageLimitSourceLogin } from "@t3tools/contracts/providerUsageLimits";
 import * as DateTime from "effect/DateTime";
 
 const HOUR = 60 * 60_000;

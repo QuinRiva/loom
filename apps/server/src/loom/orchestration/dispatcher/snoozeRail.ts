@@ -4,7 +4,7 @@
  * or approval is pending, or the turn ended unsafe to hide (attention flag, failed or interrupted
  * run, archived thread, wake time already past).
  */
-import { CommandId } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

@@ -3,6 +3,8 @@
 // without touching the stored record. Non-human messages get a bracketed author line (the human's
 // only in a child thread); self-framed origins and slash commands (pi must expand them) stay bare.
 
+import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
+
 /** The author labels, each the first line of the message it heads. */
 export const AUTHOR_LABELS = {
   /** A human-authored message in a thread that has a parent. */
@@ -108,4 +110,19 @@ export const labelledForModel = (message: AuthoredMessage): string => {
   return label === null || isSlashCommand(message.text)
     ? message.text
     : `${label}\n\n${message.text}`;
+};
+
+/**
+ * Where the user's own words start in the labelled text once citations are expanded:
+ * `inlineContextLength` counts the handed-off history ahead of them in the text as stored.
+ */
+export const labelledContextLength = (
+  labelled: string,
+  text: string,
+  inlineContextLength: number,
+): number => {
+  const before = labelled.slice(0, labelled.length - text.length + inlineContextLength);
+  const expanded = expandAssistantCitationsForProvider(before);
+  // Expansion appends one block to the end of whatever it is given; here the user's words follow.
+  return expanded === before ? before.length : expanded.lastIndexOf("\n\n<assistant_citations>\n");
 };

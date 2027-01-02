@@ -12,7 +12,7 @@ import {
   type WorkstreamNodeIndex,
   type WorkstreamNodeMenuAction,
 } from "@t3tools/client-runtime/state/loom/workstreamNodes";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";

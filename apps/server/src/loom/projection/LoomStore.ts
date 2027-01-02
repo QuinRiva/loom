@@ -7,28 +7,30 @@
 import {
   GoalId,
   GoalTaskId,
-  HandoffOrigin,
   IsoDateTime,
+  NonNegativeInt,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  HandoffOrigin,
   LoomGoal,
   LoomGoalTask,
   LoomHumanStep,
-  type LoomActiveStep,
-  type LoomCacheRetention,
   LoomCodeQuery,
   LoomContextUsage,
   LoomDocumentQuery,
   LoomThreadCache,
-  type LoomThreadCachePatch,
   LoomThreadConsultSummary,
-  type LoomThreadHistoryEntry,
   LoomThreadPeerMessageSummary,
   LoomThreadShellFields,
   LoomThreadWorkstream,
-  NonNegativeInt,
-  ProjectId,
-  ThreadId,
   WorkOutcomeRecord,
-} from "@t3tools/contracts";
+  type LoomActiveStep,
+  type LoomCacheRetention,
+  type LoomThreadCachePatch,
+} from "@t3tools/contracts/orchestrationV2.loom";
+import type { LoomThreadHistoryEntry } from "@t3tools/contracts/rpc.loom";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

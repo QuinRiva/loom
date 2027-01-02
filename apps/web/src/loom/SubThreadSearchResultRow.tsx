@@ -7,7 +7,7 @@ import {
   threadSearchMatchKey,
   type EnvironmentThreadSearchMatch,
 } from "@t3tools/client-runtime/state/thread-search";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { CornerDownRightIcon } from "lucide-react";
 
 import { ThreadSearchMatchExcerpt } from "~/components/ThreadSearchMatch";
@@ -103,13 +103,14 @@ export type SidebarThreadSearchRow<TThread> =
   | ThreadSearchSubRow;
 
 /**
- * The threads listed by title, then those listed for their messages with the roots that have no
- * shell among them in the order the server ranked them, each followed by its sub-thread rows.
+ * Upstream's list (`searchThreadList`): the threads listed by title, with the message match that
+ * leads among them, then those listed for their messages. Roots with no shell join that last part
+ * in the order the server ranked them, and each row is followed by its sub-thread rows.
  */
 export function sidebarThreadSearchRows<
   TThread extends { readonly environmentId: EnvironmentId; readonly id: ThreadId },
 >(
-  titleMatches: ReadonlyArray<TThread>,
+  results: ReadonlyArray<TThread>,
   contentMatches: ReadonlyArray<TThread>,
   shellless: ReadonlyArray<EnvironmentThreadSearchMatch>,
   messageOrder: ReadonlyArray<string>,
@@ -124,8 +125,10 @@ export function sidebarThreadSearchRows<
   const rank = new Map(messageOrder.map((key, index) => [key, index]));
   const byRank = (row: { readonly matchKey: string }) =>
     rank.get(row.matchKey) ?? Number.POSITIVE_INFINITY;
+  const forMessages = new Set(contentMatches);
+  const titled = results.findLastIndex((thread) => !forMessages.has(thread)) + 1;
   const messageRows = [
-    ...contentMatches.map(threadRow),
+    ...results.slice(titled).map(threadRow),
     ...shellless.map((match) => ({
       kind: "shellless" as const,
       key: scopedThreadKey(scopeThreadRef(match.environmentId, match.threadId)),
@@ -134,7 +137,7 @@ export function sidebarThreadSearchRows<
     })),
   ].toSorted((left, right) => byRank(left) - byRank(right));
   return withThreadSearchSubRows<SidebarThreadSearchRow<TThread>>(
-    [...titleMatches.map(threadRow), ...messageRows],
+    [...results.slice(0, titled).map(threadRow), ...messageRows],
     (row) => (row.kind === "thread" || row.kind === "shellless" ? row.matchKey : null),
     subRows,
   );

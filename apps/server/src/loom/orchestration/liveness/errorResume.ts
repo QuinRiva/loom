@@ -3,11 +3,11 @@
  * State A and the quiescence rail. A leaf module so `quiescence.ts` can import it without a cycle.
  */
 import {
-  type LoomThreadWorkstream,
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 
 import { WORKSTREAM_CONTROL_PLANE_MARKER } from "../dispatcher/wakes.ts";

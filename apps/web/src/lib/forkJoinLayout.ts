@@ -3,7 +3,7 @@
 // a wave's children sit in dependency columns to its right. A child that itself spawns gets
 // the same layout recursively, packed as a measured (w×h) block under its card.
 
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import type { WorkstreamNode } from "@t3tools/client-runtime/state/loom/workstreamNodes";
 

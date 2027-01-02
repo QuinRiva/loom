@@ -4,13 +4,13 @@
  * wake. One traversal yields both the model-visible text and the `controlPayload` items, so the two
  * cannot drift.
  */
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   ControlPayload,
   ControlPayloadItem,
   LoomControlItemKind,
   LoomThreadWorkstream,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- a pure, synchronous digest; Effect's Crypto is effectful.
 import * as NodeCrypto from "node:crypto";
 

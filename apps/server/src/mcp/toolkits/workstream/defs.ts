@@ -3,7 +3,7 @@
  * is the single source, so handler input types and the served JSON `parameters` cannot drift.
  * `ask_user_question` and `withdraw_question` are registered by Loom's pi extension, not here.
  */
-import { LoomCancelReason } from "@t3tools/contracts";
+import { LoomCancelReason } from "@t3tools/contracts/orchestrationV2.loom";
 import * as Effect from "effect/Effect";
 import type * as JsonSchema from "effect/JsonSchema";
 import * as Schema from "effect/Schema";

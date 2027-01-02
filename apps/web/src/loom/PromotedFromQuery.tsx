@@ -3,7 +3,8 @@
  * (plans/plan-query-threads/plan.mdx §2.5), shown in the chip's details in the author's
  * composer and in its sent message: "Promoted from Query: plan.mdx", the query thread's mention.
  */
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { MarkdownThreadLink } from "../components/chat/MarkdownThreadLink";
 

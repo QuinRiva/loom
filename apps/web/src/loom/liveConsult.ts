@@ -9,12 +9,8 @@ import {
   liveConsultKey,
   subscribeLiveConsults,
 } from "@t3tools/client-runtime/state/loom/consults";
-import {
-  consultQuestionKey,
-  type EnvironmentId,
-  type LoomLiveConsult,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { consultQuestionKey, type LoomLiveConsult } from "@t3tools/contracts/orchestrationV2.loom";
 import { useSyncExternalStore } from "react";
 
 const NONE: ReadonlyArray<LoomLiveConsult> = Object.freeze([]);

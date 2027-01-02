@@ -7,7 +7,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- the consult id is minted inline.
 import * as NodeCrypto from "node:crypto";
 
-import type { LoomLinkConsultPollResult } from "@t3tools/contracts";
+import type { LoomLinkConsultPollResult } from "@t3tools/contracts/loomLink.loom";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";

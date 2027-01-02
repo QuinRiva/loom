@@ -10,14 +10,10 @@ import {
   isSubRow,
   presentationParentsOf,
 } from "@t3tools/client-runtime/state/loom/sideThread";
-import {
-  sideThreadOf,
-  type EnvironmentId,
-  type SideThreadRole,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { sideThreadOf, type SideThreadRole } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { isRunning } from "@t3tools/client-runtime/state/loom/workstreamNodes";
 import { loomEnvironmentSnapshotAtom } from "../state/threads";

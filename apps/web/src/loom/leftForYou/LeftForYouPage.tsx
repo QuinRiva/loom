@@ -4,8 +4,8 @@ import {
   humanStepCommand,
   type LeftForYouClosed,
 } from "@t3tools/client-runtime/state/loom/humanSteps";
-import { CommandId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { useState } from "react";
 
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../../components/WorkspaceBreadcrumb";

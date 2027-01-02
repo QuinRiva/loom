@@ -1,7 +1,8 @@
 // loom: the Composition sub-view (plan §5): what the latest call's window holds, fixed part first,
 // then the older copies it superseded, in tokens or in what each thing has cost to keep. A call row
 // parks a conversation jump.
-import type { LoomContextItem, RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { LoomContextItem } from "@t3tools/contracts/contextUsage.loom";
 import { type ReactNode, useState } from "react";
 
 import { Toggle, ToggleGroup } from "../../../components/ui/toggle-group";

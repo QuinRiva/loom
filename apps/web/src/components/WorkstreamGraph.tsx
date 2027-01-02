@@ -4,7 +4,7 @@
 // colour only (theme tokens). No animation loops.
 
 import type { WorkstreamRollup } from "@t3tools/client-runtime/state/loom/rollup";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { GitBranchIcon, GitForkIcon, MaximizeIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,

@@ -8,13 +8,13 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
-  type IsoDateTime,
-  type ModelSelection,
-  ProviderInstanceId,
-  type ServerProvider,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+  type IsoDateTime,
+} from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

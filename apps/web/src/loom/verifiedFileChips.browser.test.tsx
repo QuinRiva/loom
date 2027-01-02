@@ -1,4 +1,5 @@
-import type { EnvironmentId, FilesystemEntryMetadata } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { FilesystemEntryMetadata } from "@t3tools/contracts/filesystem";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {

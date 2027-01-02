@@ -1,6 +1,6 @@
 /** The deadlock notice and its episode key, retyped onto the sidecar. */
 import { assert, describe, it } from "@effect/vitest";
-import { IsoDateTime, ThreadId } from "@t3tools/contracts";
+import { IsoDateTime, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { deadlockedNodes } from "@t3tools/shared/workstreamDependencies";
 
 import { buildDeadlockMessage, deadlockEpisode } from "./deadlock.ts";

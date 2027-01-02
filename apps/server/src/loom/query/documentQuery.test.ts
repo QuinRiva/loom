@@ -7,14 +7,10 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  DOCUMENT_QUERY_ROLE,
-  type DocumentQueryInput,
-  type IsoDateTime,
-  ProjectId,
-  ProviderDriverKind,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId, type IsoDateTime } from "@t3tools/contracts/baseSchemas";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { DocumentQueryInput } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";

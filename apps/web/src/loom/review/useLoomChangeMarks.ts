@@ -5,11 +5,9 @@
  * comparison refreshes, never per streaming tick or file watch.
  */
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type {
-  LoomReviewChangeSource,
-  ReviewDiffPreviewSource,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
+import type { LoomReviewChangeSource } from "@t3tools/contracts/rpc.loom";
 import type { FileDiffMetadata } from "@pierre/diffs";
 import { useEffect } from "react";
 import { create } from "zustand";

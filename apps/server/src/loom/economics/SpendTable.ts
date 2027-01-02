@@ -4,12 +4,12 @@
  * its share of time inside the period. A thread's off-turn calls (`loom_off_turn_usage`) add in whole,
  * scripts and consults also as shares. Not a layer: a new service needs a mock in upstream's ws.test.
  */
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   LoomSpendRow,
   LoomTopSpendInput,
   LoomTopSpendResult,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

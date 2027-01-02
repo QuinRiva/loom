@@ -3,12 +3,9 @@
  * candidates), forked from the target's strong `nativeThreadRef` and recorded on the asker.
  * `linked_consult_thread` (`linked.ts`) asks a thread on a linked machine and records it the same way.
  */
-import {
-  CommandId,
-  type OrchestrationV2ThreadShell,
-  type PeerLinkName,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { PeerLinkName } from "@t3tools/contracts/peerLink";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

@@ -18,18 +18,16 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   CommandId,
   GoalTaskId,
-  type LoomMessageFields,
   MessageId,
-  type OrchestrationV2Notification,
-  PI_DEFAULT_MODEL,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
-  type ThreadId,
   TurnItemId,
-  type WorkstreamRoute,
-} from "@t3tools/contracts";
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import { PI_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import type { OrchestrationV2Notification } from "@t3tools/contracts/orchestrationV2";
+import type { LoomMessageFields, WorkstreamRoute } from "@t3tools/contracts/orchestrationV2.loom";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Console from "effect/Console";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

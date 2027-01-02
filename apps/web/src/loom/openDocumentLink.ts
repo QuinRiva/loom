@@ -6,7 +6,8 @@
  */
 import { useContext } from "react";
 import { RegistryContext } from "@effect/atom-react";
-import type { DocumentQueryAuthorResult, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { DocumentQueryAuthorResult } from "@t3tools/contracts/server";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   type DocumentFollowTarget,

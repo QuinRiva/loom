@@ -2,7 +2,8 @@
  * `loom.contextUsage`: a thread's pi session file, read on demand and attributed, with its findings.
  * A plain function, not a service: it holds no state, and it is the seam an MCP tool would call.
  */
-import type { LoomContextReport, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

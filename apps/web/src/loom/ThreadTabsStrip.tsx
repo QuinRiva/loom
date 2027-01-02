@@ -16,11 +16,13 @@ import { restrictToHorizontalAxis, restrictToFirstScrollableAncestor } from "@dn
 import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ContextMenuItem, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import { type MouseEvent as ReactMouseEvent, useEffect, useRef } from "react";
 
-import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
-import { ThreadStatusLabel } from "~/components/ThreadStatusIndicators";
+import { resolveThreadStatusPill, type ThreadStatusPill } from "~/components/Sidebar.logic";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
@@ -29,6 +31,7 @@ import { buildThreadRouteParams } from "~/threadRoutes";
 import { cn } from "~/lib/utils";
 import { readLocalApi } from "~/localApi";
 import { useUiStateStore } from "~/uiStateStore";
+import { useMessages } from "gt-react";
 import { X } from "lucide-react";
 
 import { selectActiveGroup, useThreadTabsStore } from "./threadTabsStore";
@@ -45,6 +48,30 @@ interface TabModel {
   isPreview: boolean;
   isActive: boolean;
   environmentLabel: string | null;
+}
+
+/** A thread's status as a dot alone; its tooltip and accessible name say what it means. */
+function ThreadStatusDot({ status }: { status: ThreadStatusPill }) {
+  const m = useMessages();
+  const label = m(status.label);
+  return (
+    <SharedTooltipTrigger
+      render={
+        <span
+          role="img"
+          aria-label={label}
+          className={`inline-flex size-3.5 shrink-0 items-center justify-center ${status.colorClass}`}
+        />
+      }
+      label={label}
+    >
+      <span
+        className={`size-[9px] rounded-full ${status.dotClass} ${
+          status.pulse ? "motion-safe:animate-status-pulse" : ""
+        }`}
+      />
+    </SharedTooltipTrigger>
+  );
 }
 
 export function ThreadTabsStrip({ activeRouteRef }: { activeRouteRef: ScopedThreadRef | null }) {
@@ -243,7 +270,7 @@ function ThreadTab({
               className="flex min-w-0 flex-1 items-center gap-1.5"
               onClick={onActivate}
             >
-              {status ? <ThreadStatusLabel status={status} compact /> : null}
+              {status ? <ThreadStatusDot status={status} /> : null}
               <span className={cn("truncate", model.isPreview && "italic")}>{label}</span>
             </button>
           }

@@ -4,22 +4,24 @@
  * Loom's hidden link tools behind its real link authentication (its consult fork stubbed). Also pins the upstream failure wordings
  * `describeLinkFailure` matches, so an upstream rewording fails here rather than reaching agents.
  */
-import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { assert, it } from "@effect/vitest";
+import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
 import {
-  type AuthMcpClientAccess,
   CommandId,
   EnvironmentId,
   GoalId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   LOOM_LINK_NOTIFY_TOOL,
   LOOM_LINK_SEARCH_TOOL,
   LoomLinkNotifyResult,
   LoomLinkSearchResult,
-  MessageId,
-  type PeerLinkName,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/loomLink.loom";
+import type { PeerLinkName } from "@t3tools/contracts/peerLink";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -126,6 +128,7 @@ const launchingStubs = (launches: Array<ThreadLaunchService.ThreadLaunchInput>) 
                 resumed: false,
               };
             }).pipe(Effect.orDie),
+          admitChild: () => Effect.die("unused"),
           checkWorktreeBase: () => Effect.die("unused"),
           isNonGitProject: () => Effect.die("unused"),
           childWorktreeRepositories: () => Effect.die("unused"),
@@ -645,6 +648,7 @@ it.effect(
         environmentId: cockpitAsCallAsSeesIt,
         threadId: caller,
         title: "Backup audit",
+        receiverLabel: "sloth",
       });
       assert.isUndefined(message!.senderThreadId);
       // A user-role message, which the receiver's session profile reads to load its reply tools.

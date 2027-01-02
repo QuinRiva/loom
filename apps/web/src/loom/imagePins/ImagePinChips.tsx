@@ -1,4 +1,5 @@
-import type { LoomImagePinReviewContext, ReviewCommentContextRecord } from "@t3tools/contracts";
+import type { ReviewCommentContextRecord } from "@t3tools/contracts/composerContext";
+import type { LoomImagePinReviewContext } from "@t3tools/contracts/composerContext.loom";
 import { toKindScopedComposerContextId } from "@t3tools/shared/composerContextReferences";
 import { useGT, useMessages } from "gt-react";
 import { MapPinIcon } from "lucide-react";

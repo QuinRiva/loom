@@ -11,13 +11,13 @@ import {
   CommandId,
   EventId,
   GoalId,
-  HANDOFF_DRAFTER_ROLE,
-  LOOM_WS_METHODS,
   ProjectId,
-  ProviderDriverKind,
   ProviderThreadId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { HANDOFF_DRAFTER_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { LOOM_WS_METHODS } from "@t3tools/contracts/rpc.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

@@ -5,13 +5,9 @@
  * upstream's `UsagePage.tsx` places; `SpendTableView` draws.
  */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type {
-  EnvironmentId,
-  GoalId,
-  LoomTopSpendInput,
-  ThreadId,
-  UsageSummaryInput,
-} from "@t3tools/contracts";
+import type { EnvironmentId, GoalId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomTopSpendInput } from "@t3tools/contracts/rpc.loom";
+import type { UsageSummaryInput } from "@t3tools/contracts/usage";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 

@@ -2,9 +2,10 @@ import type {
   EnvironmentRegistry,
   EnvironmentSupervisor,
 } from "@t3tools/client-runtime/connection";
-import { EnvironmentId, WS_METHODS } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "@effect/vitest";
 import { vi } from "vite-plus/test";
 
@@ -116,7 +117,7 @@ describe("saved .mdx edits", () => {
       const read = () =>
         AtomRegistry.getResult(appAtomRegistry, preview, { suspendOnWaiting: true });
       yield* read();
-      setProjectFileQueryData(environmentId, "/repo", path, "fixed word");
+      setProjectFileQueryData(environmentId, "/repo", path, "fixed word", server.contents);
       server.contents = "fixed word";
       expect(confirmProjectFileQueryData(environmentId, "/repo", path, "fixed word")).toBe(true);
       yield* read();

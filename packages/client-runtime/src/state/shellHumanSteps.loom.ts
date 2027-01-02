@@ -1,4 +1,7 @@
-import type { LoomHumanStep, LoomHumanStepsShellStreamItem } from "@t3tools/contracts";
+import type {
+  LoomHumanStep,
+  LoomHumanStepsShellStreamItem,
+} from "@t3tools/contracts/orchestrationV2.loom";
 import * as Option from "effect/Option";
 
 /** The open steps one server last sent. Kept beside the shell snapshot, never in its cache. */

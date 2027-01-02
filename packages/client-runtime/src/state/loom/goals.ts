@@ -3,15 +3,13 @@
  * The snapshot carries only its threads' goals; any other is asked for with `loom.goal.get`,
  * and a later write to it arrives on the goal stream and joins the snapshot.
  */
-import {
-  type EnvironmentId,
-  type GoalId,
-  LOOM_WS_METHODS,
-  type LoomGoalShell,
-  type OrchestrationV2ShellSnapshot,
-} from "@t3tools/contracts";
+import type { EnvironmentId, GoalId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
+import type { LoomGoalShell } from "@t3tools/contracts/orchestrationV2.loom";
+import { LOOM_WS_METHODS } from "@t3tools/contracts/rpc.loom";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../../connection/registry.ts";
 import { createEnvironmentRpcQueryAtomFamily } from "../runtime.ts";

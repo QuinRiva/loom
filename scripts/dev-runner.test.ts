@@ -13,7 +13,7 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import {
   createDevRunnerEnv,
@@ -323,6 +323,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         // An explicit ~/.t3 would put state in the live userdata. Browser dev scopes it by port;
         // desktop dev leaves it implicit, which selects ~/.t3/dev.
         assert.equal(yield* homeFor("~/.t3"), scoped(path.join("/home/dev", ".t3")));
+        assert.equal(yield* homeFor("~/.t3/", "dev:desktop"), undefined);
         assert.equal(yield* homeFor("/home/dev/.t3/", "dev:desktop"), undefined);
       }),
     );

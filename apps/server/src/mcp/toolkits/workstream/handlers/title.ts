@@ -3,7 +3,7 @@
  * rename tool needs the `orchestration` capability a Loom credential lacks). An explicit title clears
  * any in-flight title regeneration so it is not overwritten.
  */
-import { CommandId } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import type { WorkstreamCaller } from "../authorisation.ts";

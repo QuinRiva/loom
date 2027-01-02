@@ -3,7 +3,7 @@
  * gets a synthesised report and a `quiescent` submit, routed to `yield` before any rework
  * interception so a quiet gate coder is parked, never looped to its reviewer.
  */
-import { CommandId } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import { isParked, isWaitingInGate } from "@t3tools/shared/workstreamGraph";
 import * as DateTime from "effect/DateTime";

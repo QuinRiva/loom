@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   FILESYSTEM_METADATA_BATCH_LIMIT,
-  type EnvironmentId,
   type FilesystemEntryMetadata,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/filesystem";
 import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 
 import { createBatchedLookupStore } from "~/loom/batchedLookupStore";

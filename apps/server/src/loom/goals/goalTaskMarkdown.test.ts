@@ -2,7 +2,8 @@
  * Parsing `renderGoalTaskTree` output reproduces the tree exactly, so `goal_task_list` output
  * resubmitted to `goal_tasks_rewrite` is a no-op; the rest covers the strict-on-meaning parse rules.
  */
-import { GoalId, GoalTaskId, type LoomGoalTask } from "@t3tools/contracts";
+import { GoalId, GoalTaskId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
 import { describe, expect, it } from "@effect/vitest";
 
 import {

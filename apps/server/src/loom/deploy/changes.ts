@@ -1,7 +1,8 @@
 // What a deploy changed, for the "Loom updated" notice: the first-parent PR merges between two
 // shas, with the `Loom-Summary:`, `Loom-Kind:` and `Loom-Thread:` trailers `pnpm ship` writes.
 // Ported from the bridge repository's deploy/changes.ts. Nothing here may fail or slow a deploy.
-import type { LoomDeployChange, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomDeployChange } from "@t3tools/contracts/rpc.loom";
 
 import { run } from "./store.ts";
 

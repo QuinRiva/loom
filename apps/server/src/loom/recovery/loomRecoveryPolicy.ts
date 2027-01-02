@@ -4,15 +4,12 @@
  * thread's queued runs cancelled, one owed a human held, a live held control wake resumed), then
  * one dispatcher pass. Threads without a sidecar row keep upstream's rule.
  */
+import { CommandId, MessageId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import {
-  CommandId,
   hasBlockingPendingRequest,
   type LoomThreadWorkstream,
-  MessageId,
-  type OrchestrationV2ThreadProjection,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

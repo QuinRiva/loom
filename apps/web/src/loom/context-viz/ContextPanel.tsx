@@ -1,6 +1,6 @@
 // loom: the Context right-panel tab (plan §3.5): a header over whichever of Composition and Growth
 // is switched on. The sub-view choice is tier 4, forgotten on close; the tab mounts the loader.
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { memo, useState } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";

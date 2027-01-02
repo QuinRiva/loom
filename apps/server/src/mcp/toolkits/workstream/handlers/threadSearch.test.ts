@@ -4,7 +4,7 @@
  * child, with the child's report path.
  */
 import { assert, it } from "@effect/vitest";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import { LoomStoreV2 } from "../../../../loom/projection/LoomStore.ts";

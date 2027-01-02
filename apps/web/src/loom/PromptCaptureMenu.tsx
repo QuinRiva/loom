@@ -1,4 +1,5 @@
-import type { LoomPromptCaptureResult, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomPromptCaptureResult } from "@t3tools/contracts/rpc.loom";
 import { BugIcon } from "lucide-react";
 import { useContext, useEffect, useState } from "react";
 

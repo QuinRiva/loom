@@ -4,7 +4,7 @@
  * the placeholder until a child opens over it. It installs no Android workspace Back, so Back pops.
  */
 import { useAtomValue } from "@effect/atom-react";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { StackActions, type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { Platform, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

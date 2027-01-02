@@ -4,7 +4,8 @@
  * rejected as a rewrite submission rather than silently destructive, and a finished subtree
  * collapsed to its own line survives a whole-tree rewrite.
  */
-import { GoalId, GoalTaskId, type LoomGoalTask } from "@t3tools/contracts";
+import { GoalId, GoalTaskId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
 import { describe, expect, it } from "@effect/vitest";
 
 import { parseGoalTaskMarkdown, resolveGoalTaskRewrite } from "./goalTaskMarkdown.ts";

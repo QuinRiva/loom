@@ -1,4 +1,4 @@
-import type { LoomImagePin } from "@t3tools/contracts";
+import type { LoomImagePin } from "@t3tools/contracts/composerContext.loom";
 import { IMAGE_ATTACHMENT_MAX_EDGE } from "@t3tools/client-runtime/image-attachment-size";
 
 import { IMAGE_PIN_COLOR, imagePinHeadDiameter } from "../pinGeometry";

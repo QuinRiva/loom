@@ -6,7 +6,7 @@ import * as Path from "effect/Path";
 import type * as Schema from "effect/Schema";
 import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
-import type { SqlError } from "effect/sql/SqlError";
+import type * as SqlError from "effect/sql/SqlError";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
 import {
@@ -18,7 +18,11 @@ import {
 } from "./LoomMigrations.ts";
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 
-type MigrationBody = Effect.Effect<void, SqlError | Schema.SchemaError, SqlClient.SqlClient>;
+type MigrationBody = Effect.Effect<
+  void,
+  SqlError.SqlError | Schema.SchemaError,
+  SqlClient.SqlClient
+>;
 
 /** Upstream's lane with bodies: `Migrations.ts` exports only the manifest, so load each module by its file name. */
 const migrationEntries: ReadonlyArray<readonly [id: number, name: string, body: MigrationBody]> =

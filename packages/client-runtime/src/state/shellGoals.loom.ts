@@ -1,4 +1,5 @@
-import type { LoomGoalShellStreamItem, OrchestrationV2ShellSnapshot } from "@t3tools/contracts";
+import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
+import type { LoomGoalShellStreamItem } from "@t3tools/contracts/orchestrationV2.loom";
 
 /**
  * Applies one Loom goal item to the shell snapshot's `goals`, keyed by goal id.

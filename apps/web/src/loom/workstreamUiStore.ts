@@ -2,7 +2,7 @@
 // docs/architecture/loom-ui-state-tiers.md). No orphan sweep (the client has no catch-up-complete
 // signal); `removeThread` exists for parity with the upstream per-thread stores.
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 

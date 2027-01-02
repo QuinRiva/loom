@@ -6,13 +6,13 @@
  */
 import {
   CommandId,
-  DOCUMENT_QUERY_ROLE,
   GoalId,
   type ProjectId,
   type RunId,
-  TextGenerationError,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { slugify } from "@t3tools/shared/String";

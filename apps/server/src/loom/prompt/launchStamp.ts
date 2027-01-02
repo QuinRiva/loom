@@ -4,7 +4,7 @@
  * instruction files that composed a thread's prompt, as hashes, since the prompt-debug sidecar
  * holding the text is pruned after 30 days.
  */
-import type { IsoDateTime, ThreadId } from "@t3tools/contracts";
+import type { IsoDateTime, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";

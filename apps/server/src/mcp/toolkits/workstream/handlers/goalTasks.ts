@@ -5,13 +5,8 @@
  *
  * @module mcp/toolkits/workstream/handlers/goalTasks
  */
-import {
-  type GoalId,
-  GoalTaskId,
-  type IsoDateTime,
-  type LoomGoalTask,
-  type LoomThreadWorkstream,
-} from "@t3tools/contracts";
+import { GoalTaskId, type GoalId, type IsoDateTime } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalTask, LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

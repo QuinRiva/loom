@@ -3,18 +3,14 @@
  * client has on, as one list. Open steps arrive on each machine's shell stream; done and dismissed
  * ones are read when asked for. Only the human changes a step, and no agent is told.
  */
-import {
-  type CommandId,
-  type EnvironmentId,
-  LOOM_WS_METHODS,
-  type LoomHumanStep,
-  type LoomHumanStepState,
-  type OrchestrationV2Command,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { CommandId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import type { LoomHumanStep, LoomHumanStepState } from "@t3tools/contracts/orchestrationV2.loom";
+import { LOOM_WS_METHODS } from "@t3tools/contracts/rpc.loom";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentConnectionPhase } from "../../connection/presentation.ts";
 import type { EnvironmentRegistry } from "../../connection/registry.ts";

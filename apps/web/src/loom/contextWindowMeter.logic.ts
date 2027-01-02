@@ -1,6 +1,7 @@
 // loom: the composer context meter's logic, Loom-owned since upstream deleted the meter
 // (runbook 41 §6.1). The meter is English-only like every Loom surface.
-import type { ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import { getDisplayModelName, type ModelEsque } from "~/components/chat/providerIconUtils";
 

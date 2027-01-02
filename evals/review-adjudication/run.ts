@@ -5,7 +5,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { LOOM_PREAMBLE, workstreamChildPrompt } from "../../apps/server/src/loom/prompt/prose.ts";
 import { buildGateReworkMessage } from "../../apps/server/src/loom/orchestration/dispatcher/gateLegs.ts";

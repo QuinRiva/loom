@@ -5,9 +5,21 @@
  *
  * @module orchestration-v2/Orchestrator.loom
  */
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
+  latestProviderTurnForAttempt,
+  type OrchestrationV2AppThread,
+  type OrchestrationV2Command,
+  type OrchestrationV2ContextSourcePoint,
+  type OrchestrationV2ConversationMessage,
+  type OrchestrationV2DomainEvent,
+  type OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
+import {
   DOCUMENT_QUERY_ROLE,
+  isOpenQuestion,
+  LOOM_ASK_REQUEST_PREFIX,
+  RESERVED_OUTCOMES,
   type LoomAttentionReason,
   type LoomCancelReason,
   type LoomCommand,
@@ -16,19 +28,8 @@ import {
   type LoomMessageFields,
   type LoomOutcomeSetCause,
   type LoomThreadWorkstream,
-  latestProviderTurnForAttempt,
-  isOpenQuestion,
-  LOOM_ASK_REQUEST_PREFIX,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2Command,
-  type OrchestrationV2ContextSourcePoint,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2Run,
-  RESERVED_OUTCOMES,
-  ThreadId,
   type WorkstreamRoute,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import {
   describeUnsatisfiedDependency,
   findDependencyCycle,

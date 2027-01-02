@@ -5,7 +5,7 @@
  * pastes back what claude.ai shows. The browser talks only to Loom and claude.ai, so it works remotely.
  */
 import { useAtomValue } from "@effect/atom-react";
-import type { UsageLimitSourceLoginStartResult } from "@t3tools/contracts";
+import type { UsageLimitSourceLoginStartResult } from "@t3tools/contracts/providerUsageLimits";
 import {
   hubAccountLogin,
   type LoginAlert,

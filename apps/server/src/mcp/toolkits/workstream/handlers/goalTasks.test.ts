@@ -5,7 +5,7 @@
  * refusal of a rewrite that would undo what another writer changed since the caller's read.
  */
 import { assert, it } from "@effect/vitest";
-import { CommandId, GoalId, GoalTaskId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { CommandId, GoalId, GoalTaskId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as PubSub from "effect/PubSub";

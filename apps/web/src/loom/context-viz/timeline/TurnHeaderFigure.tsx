@@ -1,7 +1,7 @@
 // loom: the "Worked for" header's figure (plan §4): the window at the turn's start and end, what it
 // added and its share of the window, what that was by kind, and a Heaviest menu that jumps to the
 // turn's largest items, rows or not (a system prompt re-sent mid-thread has none).
-import type { RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import { ChevronDownIcon } from "lucide-react";
 
 import { Button } from "../../../components/ui/button";

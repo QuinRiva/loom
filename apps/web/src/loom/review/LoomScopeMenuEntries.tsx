@@ -3,7 +3,8 @@
  * "Since your message" (the live interval), "Earlier" (closed intervals that changed something in
  * an enabled source kind, newest first, each with a jump to its message) and the Sources toggle.
  */
-import type { LoomReviewInterval, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { LoomReviewInterval } from "@t3tools/contracts/rpc.loom";
 import { CheckIcon, MessageSquareIcon } from "lucide-react";
 import { useEffect } from "react";
 

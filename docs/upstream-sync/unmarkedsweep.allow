@@ -43,3 +43,10 @@ package.json
 # pull 14 (DL-1654): JSON cannot carry a marker. Loom's MCP tool-list budget counts
 # the workstream toolkit its agents see; a later pull re-measures and takes the value.
 apps/server/src/provider/agentContextBudget.json
+
+# pull 21 (DL-4736): JSON cannot carry a marker. The contracts manifest holds Loom's seven subpath
+# exports and the Slack bridge's root export; each translation catalogue holds one Loom string,
+# "Waiting for an earlier call" (ad2a2ee898d34102).
+packages/contracts/package.json
+apps/web/src/i18n/translations/
+apps/mobile/src/i18n/translations/

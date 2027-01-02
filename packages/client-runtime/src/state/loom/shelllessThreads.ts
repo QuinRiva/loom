@@ -3,16 +3,16 @@
  * `loom.threadShell` for each opened one and the answer joins the environment's snapshot.
  * A live shell for the same id always wins (an unarchive brings it back on the stream).
  */
-import {
-  type EnvironmentId,
-  LOOM_WS_METHODS,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadShell,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { LOOM_WS_METHODS } from "@t3tools/contracts/rpc.loom";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../../connection/registry.ts";
 import { createEnvironmentRpcQueryAtomFamily } from "../runtime.ts";

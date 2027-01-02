@@ -2,14 +2,13 @@ import { useAtomValue } from "@effect/atom-react";
 import type { ToastManagerAddOptions } from "@base-ui/react/toast";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { deployWords, type DeployToastWords } from "@t3tools/client-runtime/state/loom/deploy";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   LoomDeployChange,
   LoomDeployEvent,
   LoomDeployNotice,
   LoomDeployStatus,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 

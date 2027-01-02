@@ -16,14 +16,20 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   EnvironmentId,
   NodeId,
-  ProviderInstanceId,
   ProviderSessionId,
   RunAttemptId,
   RunId,
   ThreadId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
+  LoomOpenSessionFields,
+  LoomThreadCachePatch,
+} from "@t3tools/contracts/orchestrationV2.loom";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -31,7 +37,8 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import { threadErrorSummary } from "@t3tools/shared/orchestrationV2ThreadError";
@@ -53,7 +60,6 @@ import { controlMessage } from "../../loom/orchestration/dispatcher/controlMessa
 import { AUTHOR_LABELS } from "@t3tools/provider-pi/server/loom";
 import { loomMessageFields } from "../Orchestrator.loom.ts";
 import { EMPTY_LOOM_OPEN_SESSION_FIELDS } from "../../loom/prompt/sessionComposer.ts";
-import type { LoomOpenSessionFields, LoomThreadCachePatch } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
@@ -551,6 +557,7 @@ describe("PiAdapterV2 (loom) — quota errors", () => {
           lastErrorClass: summary.lastErrorClass,
           latestRunId: runId,
           usageLimitResetAt: summary.usageLimitResetAt,
+          lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: THREAD_ID },
           archivedAt: null,
           settledOverride: null,
           pendingRuntimeRequest: null,
@@ -1001,6 +1008,7 @@ describe("PiAdapterV2 (loom) — author labels", () => {
           lastErrorClass: "usage_limit",
           latestRunId: runId,
           usageLimitResetAt: resetAt,
+          lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: THREAD_ID },
           archivedAt: null,
           settledOverride: null,
           pendingRuntimeRequest: null,

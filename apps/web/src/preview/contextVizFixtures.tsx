@@ -4,7 +4,8 @@
  * P3 to P5 append their fixtures to `CONTEXT_VIZ_PREVIEW_GROUP.fixtures`.
  */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { type EnvironmentId, LoomContextReport, ThreadId } from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 import * as Schema from "effect/Schema";
 import { type ReactNode, useState } from "react";
 

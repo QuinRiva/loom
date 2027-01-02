@@ -1,12 +1,7 @@
 /** The shared wake vocabulary, ported from V1's `WorkstreamDispatcher.test.ts` and retyped. */
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EventId,
-  IsoDateTime,
-  ThreadId,
-  type WorkOutcomeRecord,
-  type WorkstreamRoute,
-} from "@t3tools/contracts";
+import { EventId, IsoDateTime, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { WorkOutcomeRecord, WorkstreamRoute } from "@t3tools/contracts/orchestrationV2.loom";
 
 import {
   buildChildWakeMessage,

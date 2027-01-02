@@ -3,7 +3,8 @@
  * gate's exhausted round cap, or the quiescence rail's synthesised `quiescent` submit) hands its
  * turn to the parent. V1's `yielded` lane is the stored `awaiting_orchestrator` attention.
  */
-import type { ControlPayload, ControlPayloadItem, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ControlPayload, ControlPayloadItem } from "@t3tools/contracts/orchestrationV2.loom";
 
 import { type DigestExtra, digestItems } from "./digest.ts";
 import {

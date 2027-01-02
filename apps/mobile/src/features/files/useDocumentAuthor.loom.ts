@@ -7,7 +7,7 @@
 import { documentFollowTarget } from "@t3tools/client-runtime/state/loom/documentAuthor";
 import { createLoomCommandAtoms } from "@t3tools/client-runtime/state/loom/goalCommands";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useEffect, useState } from "react";
 
 import { connectionAtomRuntime } from "../../connection/runtime";

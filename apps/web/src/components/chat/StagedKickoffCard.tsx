@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { PencilIcon, RocketIcon } from "lucide-react";
 
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import ChatMarkdown from "../ChatMarkdown";
 import { useProjectAbsoluteFileQuery } from "../files/projectFilesQueryState";
 import { Button } from "../ui/button";

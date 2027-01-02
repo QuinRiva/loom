@@ -4,7 +4,7 @@
  * quiet threads'. No outbox kind and messages older than {@link FRESH_WINDOW} are ignored: a late
  * capture would record agent progress as the baseline. Relayed Slack replies count as human.
  */
-import type { OrchestrationV2DomainEvent } from "@t3tools/contracts";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";

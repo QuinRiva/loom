@@ -1,4 +1,7 @@
-import { ComposerContextId, type ReviewCommentContextRecord } from "@t3tools/contracts";
+import {
+  ComposerContextId,
+  type ReviewCommentContextRecord,
+} from "@t3tools/contracts/composerContext";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 

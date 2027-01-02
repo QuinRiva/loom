@@ -7,12 +7,12 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
-  type LoomAttentionReason,
   MessageId,
   RunId,
   ScheduledTaskId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { LoomAttentionReason } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";

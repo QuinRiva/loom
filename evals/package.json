@@ -7,6 +7,7 @@
     "mcp-tool-use:trim-capture": "node mcp-tool-use/trim-capture.ts",
     "mcp-tool-use:regrade": "node mcp-tool-use/regrade.ts",
     "mcp-tool-use:compare": "node mcp-tool-use/compare-arms.ts",
+    "thread-search": "node thread-search/run.ts",
     "thread-titles": "node --env-file-if-exists=../.env thread-titles/run.ts",
     "pr-content": "node --env-file-if-exists=../.env pr-content/run.ts",
     "prompt-suggestions": "node prompt-suggestions/run.ts",
@@ -16,8 +17,7 @@
     "loom-handback": "node --env-file-if-exists=../.env loom-handback/run.ts",
     "loom-handback:regrade": "node loom-handback/regrade.ts",
     "review-adjudication": "node --env-file-if-exists=../.env review-adjudication/run.ts",
-    "workflow-authoring": "node --env-file-if-exists=../.env workflow-authoring/run.ts",
-    "test": "vp test run --config ../vite.config.ts --dir ."
+    "workflow-authoring": "node --env-file-if-exists=../.env workflow-authoring/run.ts"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "catalog:",

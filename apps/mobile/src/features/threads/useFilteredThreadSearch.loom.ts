@@ -11,13 +11,19 @@ import type {
   ThreadSearchScope,
 } from "@t3tools/client-runtime/state/thread-search";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { useMemo, useState } from "react";
 
-import { scopedThreadKey } from "../../lib/scopedEntities";
+import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useThreadSearch } from "../../state/queries";
 import { environmentThreadShells } from "../../state/threads";
-import { requestThreadMessageJump } from "./threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
+import {
+  threadListSearchShelllessItems,
+  threadListWithSearchSubRows,
+  type ThreadListRowItem,
+} from "./threadList";
 
 /**
  * The search field's switches and one workstream's unfolded sub-thread rows. Both are transient
@@ -92,6 +98,31 @@ export function useThreadSearchRows(
     subRows,
     unfold: (root: EnvironmentThreadSearchMatch) => setUnfolded({ root, key: null }),
   };
+}
+
+/**
+ * Home's list with the search's rows: hits with no shell here (archived, or older settled) after
+ * the list's own, and each listed top-level thread's sub-thread rows under it. A hook, because Home
+ * memoizes on the result, and the compiler skips a component that memoizes on a list built inline.
+ */
+export function useThreadListItemsWithSearch(
+  items: ReadonlyArray<ThreadListRowItem>,
+  { shellless, subRows }: Pick<ReturnType<typeof useThreadSearchRows>, "shellless" | "subRows">,
+  query: string,
+  projectRefs: ReadonlyArray<ScopedProjectRef> | null,
+): ReadonlyArray<ThreadListRowItem> {
+  const searching = query.trim().length > 0;
+  return useMemo(() => {
+    if (!searching) return items;
+    const projectKeys =
+      projectRefs === null
+        ? null
+        : new Set(projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)));
+    return threadListWithSearchSubRows(
+      [...items, ...threadListSearchShelllessItems(shellless, projectKeys)],
+      subRows,
+    );
+  }, [items, projectRefs, searching, shellless, subRows]);
 }
 
 /** The palette's search: `useThreadSearch` with the switches. */

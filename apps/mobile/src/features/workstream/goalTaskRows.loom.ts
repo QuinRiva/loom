@@ -4,7 +4,8 @@
  * ticking over never re-runs it. Keys stay put when a neighbour is ticked.
  */
 import { countGoalTasks } from "@t3tools/client-runtime/state/loom/goalTasks";
-import type { LoomGoalTask, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
 
 export type TaskFilter = "todo" | "all";
 

@@ -1,4 +1,4 @@
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 
 /**
  * loom: a `mcp__t3-code__consult_thread` or `mcp__t3-code__linked_consult_thread` call, which the

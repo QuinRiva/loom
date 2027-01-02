@@ -5,23 +5,27 @@
  * @module preview/loomFixtures
  */
 import {
-  type ControlPayload,
   EnvironmentId,
   GoalTaskId,
-  type LoomGoalShell,
-  type LoomGoalTask,
-  type LoomThreadShellFields,
   MessageId,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2ShellSnapshot,
-  type OrchestrationV2ThreadShell,
-  ProviderInstanceId,
   RuntimeRequestId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { FilesystemEntryMetadata } from "@t3tools/contracts/filesystem";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2ShellSnapshot,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
+  ControlPayload,
+  LoomGoalShell,
+  LoomGoalTask,
+  LoomThreadShellFields,
+} from "@t3tools/contracts/orchestrationV2.loom";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import { LOOM_SEED, loomSeedControlMessages } from "@t3tools/shared/loomSeedFixture.loom";
-import type { FilesystemEntryMetadata } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
 const T = LOOM_SEED.threads;

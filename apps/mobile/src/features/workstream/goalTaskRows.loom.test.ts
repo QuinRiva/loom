@@ -1,4 +1,5 @@
-import { GoalId, GoalTaskId, type LoomGoalTask, ThreadId } from "@t3tools/contracts";
+import { GoalId, GoalTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

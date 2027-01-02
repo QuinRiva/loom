@@ -7,7 +7,9 @@ const NARROW_HEADER_LABEL = "@max-[36rem]/thread-header:sr-only";
  * one click away; and, while the fork waits behind a mid-turn author, one muted row.
  */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { DOCUMENT_QUERY_ROLE, type ScopedThreadRef, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
 import { ClockIcon, FileTextIcon, GitForkIcon, UserRoundIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 

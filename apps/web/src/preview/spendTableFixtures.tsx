@@ -3,7 +3,11 @@
  * cannot reach on real data: script and consult shares, the proxy's lines, a difference below zero
  * and a proxy-log reader that has fallen behind. Rows open in place; the controls are live.
  */
-import type { LoomSpendGroupBy, LoomSpendProxyTotal, LoomSpendRow } from "@t3tools/contracts";
+import type {
+  LoomSpendGroupBy,
+  LoomSpendProxyTotal,
+  LoomSpendRow,
+} from "@t3tools/contracts/rpc.loom";
 import { useState } from "react";
 
 import { type SpendPeriod, SpendRows, SpendTableView } from "../loom/SpendTableView";

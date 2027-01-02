@@ -4,7 +4,8 @@
  * `goal_tasks_rewrite` scope is a no-op, or unusable as a submission: elided views carry
  * bullet-less marker lines that `parseGoalTaskMarkdown` rejects.
  */
-import type { GoalTaskId, IsoDateTime, LoomGoalTask } from "@t3tools/contracts";
+import type { GoalTaskId, IsoDateTime } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
 
 import type { LoomGoalTaskInput } from "../projection/LoomStore.ts";
 import type { GoalTaskRewriteConflict } from "./goalTaskMarkdown.ts";

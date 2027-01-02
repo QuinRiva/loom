@@ -4,7 +4,8 @@
  * thread the waiting row while its fork is deferred. They vanish once the conversation starts as
  * rendered or the human types. ChatView owns the send: Launch goes through its composer path.
  */
-import { DOCUMENT_QUERY_ROLE, type ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
 
 import { StagedBriefPreviewCard } from "../components/chat/StagedBriefPreviewCard";
 import { StagedKickoffCard } from "../components/chat/StagedKickoffCard";
