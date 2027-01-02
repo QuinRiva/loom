@@ -63,19 +63,19 @@ merge" need the merged tree or an install and were not run by S0.
 
 ### S3, in this order (every heavy step through the wrapper; times and peaks copied from `heavy.log`)
 
-- [ ] **catch-up** · `git fetch origin`; `origin/main` merged in if it moved (never rebased); a DL row either way; no duplicate Loom migration id ·
-- [ ] **install** · `$W s3-install 5G vp i`; `git status --short pnpm-lock.yaml` prints nothing ·
-- [ ] **final-pass** · the loop below: every workspace checked, in thirteen runs whose paths together are the whole tree; each exits 0 ·
-- [ ] **knip** · `$W s3-knip 6G vp run knip:check` exits 0, or its findings fixed and the owning package's check rerun once (pull 20: three unused exports) ·
-- [ ] **build** · the deploy's own line on the service's Node: `PATH="$HOME/.local/share/loom-home/node-v26.13.1-linux-x64/bin:/usr/local/bin:/usr/bin:/bin" LOOM_PULL_NODE=/nonexistent $W s3-build 6G pnpm exec vp run --no-cache --filter t3 build` exits 0 (`LOOM_PULL_NODE=/nonexistent` keeps the wrapper from putting 26.15.1 in front) ·
-- [ ] **suites** · each suite once, from its package directory, `VITEST_MAX_WORKERS=4`, smallest first: `packages/contracts`, `provider-core`, `provider-pi`, `shared`, `scripts`, `evals`, `packages/client-runtime`, `apps/desktop`, `apps/web` (unit, then browser), `apps/mobile`, then `apps/server` under `bg_start`. No relay or stage variable set (§13). Pull 20's sizes on the cockpit: server 705 files in 66 minutes on 16 cores; the other eleven about 8 minutes together. Nobody has timed them here: record each ·
-- [ ] **host-only** · a failure is tolerated only when named with its proof: the two `PeerLinks.test.ts` host-name cases and the desktop WSL case failed on the cockpit for the host's reasons (pull 20's follow-up 59); whether they fail on sloth is not known ·
-- [ ] **audits** · `unmarkedsweep.sh` and `unmarkedsweep.sh --report`; `python3 docs/upstream-sync/pull7-tools/lostdecls.py origin/main acf6a7af00a8fcd76aad98a350a33bca03e21563`: every Loom-added name lost is one a DL row drops on purpose ·
-- [ ] **boot-slice** · "S3's boots", boot A ·
-- [ ] **boot-ledger** · "S3's boots", boot B ·
-- [ ] **bridge-root** · light: `node -p 'require("./packages/contracts/package.json").exports["."]'` prints `./src/slackBridge.loom.ts`, and from a scratch folder linked to the merged checkout `node --input-type=module -e 'import("@t3tools/contracts").then(m => console.log(Object.keys(m).length))'` prints a count and no error, as the cockpit's Slack bridge imports it (`deploy.md` item 9; DL-4536) ·
-- [ ] **base** · `docs/upstream-sync/UPSTREAM_BASE` holds `acf6a7af00a8fcd76aad98a350a33bca03e21563` ·
-- [ ] **deploy-slots** · `deploy.md`'s **S3:** slots filled ·
+- [x] **catch-up** · `git fetch origin`; `origin/main` merged in if it moved (never rebased); a DL row either way; no duplicate Loom migration id · nothing to merge (DL-4945)
+- [x] **install** · `$W s3-install 5G vp i`; `git status --short pnpm-lock.yaml` prints nothing · 3 s; unchanged
+- [x] **final-pass** · the loop below: every workspace checked, in thirteen runs whose paths together are the whole tree; each exits 0 · one whole-tree check in place of the thirteen (DL-4990): exit 0 before the suites and again on the final tree, 46 s, 5.3 GiB
+- [x] **knip** · `$W s3-knip 6G vp run knip:check` exits 0, or its findings fixed and the owning package's check rerun once (pull 20: three unused exports) · exit 0, twice
+- [x] **build** · the deploy's own line on the service's Node: `PATH="$HOME/.local/share/loom-home/node-v26.13.1-linux-x64/bin:/usr/local/bin:/usr/bin:/bin" LOOM_PULL_NODE=/nonexistent $W s3-build 6G pnpm exec vp run --no-cache --filter t3 build` exits 0 (`LOOM_PULL_NODE=/nonexistent` keeps the wrapper from putting 26.15.1 in front) · exit 0 on v26.13.1, 51 s, 4.8 GiB at most
+- [x] **suites** · each suite once, from its package directory, `VITEST_MAX_WORKERS=4`, smallest first: `packages/contracts`, `provider-core`, `provider-pi`, `shared`, `scripts`, `evals`, `packages/client-runtime`, `apps/desktop`, `apps/web` (unit, then browser), `apps/mobile`, then `apps/server` under `bg_start`. No relay or stage variable set (§13). Pull 20's sizes on the cockpit: server 705 files in 66 minutes on 16 cores; the other eleven about 8 minutes together. Nobody has timed them here: record each · all twelve green after the fixes; the server suite 14 min 16 s; table in `s3-record.md`
+- [x] **host-only** · a failure is tolerated only when named with its proof: the two `PeerLinks.test.ts` host-name cases and the desktop WSL case failed on the cockpit for the host's reasons (pull 20's follow-up 59); whether they fail on sloth is not known · one file, the desktop `libsecret` helper; none of the cockpit's three fail here (DL-4953)
+- [x] **audits** · `unmarkedsweep.sh` and `unmarkedsweep.sh --report`; `python3 docs/upstream-sync/pull7-tools/lostdecls.py origin/main acf6a7af00a8fcd76aad98a350a33bca03e21563`: every Loom-added name lost is one a DL row drops on purpose · both sweeps clean; 7 Loom-added names gone, each by an existing ruling
+- [x] **boot-slice** · "S3's boots", boot A · passes: 192 / 1079, 0.91 s of migrations, first 200 at 5.4 s
+- [x] **boot-ledger** · "S3's boots", boot B · passes: 192 / 1079 through the command and through the server
+- [x] **bridge-root** · light: `node -p 'require("./packages/contracts/package.json").exports["."]'` prints `./src/slackBridge.loom.ts`, and from a scratch folder linked to the merged checkout `node --input-type=module -e 'import("@t3tools/contracts").then(m => console.log(Object.keys(m).length))'` prints a count and no error, as the cockpit's Slack bridge imports it (`deploy.md` item 9; DL-4536) · the path prints; 2,649 names
+- [x] **base** · `docs/upstream-sync/UPSTREAM_BASE` holds `acf6a7af00a8fcd76aad98a350a33bca03e21563` · done
+- [x] **deploy-slots** · `deploy.md`'s **S3:** slots filled · filled
 
 ```sh
 # S3's final pass: thirteen runs whose paths together are every workspace and the root. Not run by S0.

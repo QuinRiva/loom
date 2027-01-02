@@ -433,7 +433,7 @@ p 0 'E4: the test asks threadList for no moved name'     "grep -c 'resolveThread
 p 0 'the shared list file stays upstream whole'          "grep -ci loom packages/client-runtime/src/state/threadListLayout.ts"
 # search
 p 1 'HomeScreen 1, 3: the search switches'               "grep -c 'const searchSwitches = useThreadSearchSwitches(props.searchQuery)' $F/home/HomeScreen.tsx"
-p 2 'HomeScreen 2: the search rows join the list'        "grep -cE '(threadListSearchShelllessItems|threadListWithSearchSubRows)\(' $F/home/HomeScreen.tsx"
+p 1 'HomeScreen 2: the search rows join the list (DL-4949)' "grep -cF 'useThreadListItemsWithSearch(' $F/home/HomeScreen.tsx"
 p 2 'HomeScreen 2: the new-build banner'                 "grep -cE 'LoomAppUpdateNotice.loom\"|<LoomAppUpdateNotice />' $F/home/HomeScreen.tsx"
 p 1 'HomeScreen 3: upstream name map, declared once'     "grep -c 'const projectDisplayNameByKey = useMemo' $F/home/HomeScreen.tsx"
 p 1 'Sidebar 3: the switches are built'                  "grep -A3 'const searchFilterChips' $H/ThreadNavigationSidebar.tsx | grep -c '<ThreadSearchFilterChips'"

@@ -200,7 +200,7 @@ It was run on `origin/main` on 2 January: 216 checks, 13 not met, and the 13 are
 | D14 | LoomLinkClient matches upstream's messages | DL-3143, DL-3525, DL-3636 |  |  | as R142 |
 | D15 | Guards on `copyCheckpointRef*` and `saveIndexRefresh` | DL-3145, DL-4018, DL-4019 |  |  | as R111 |
 | D16 | `workflow_`/`cluster_` prefixes | DL-3146 |  |  | as R112 |
-| D17 | `t3` commands as feedback subjects; Codex replay ids | DL-3148 | `apps/server/src/feedback/FeedbackReport.ts` `loom` =5<br>`packages/effect-codex-app-server/src/replay.ts` `loom` =1 | `FeedbackReport.ts`: merged silently; `replay.ts`: merged silently | restated |
+| D17 | `t3` commands as feedback subjects; Codex replay ids | DL-3148 | `apps/server/src/feedback/FeedbackReport.ts` `loom` =5<br>`packages/effect-codex-app-server/src/replay.ts` `loom` =6 | `FeedbackReport.ts`: merged silently; `replay.ts`: merged silently | restated |
 | D18 | No Loom code in `apps/mobile-nitro`; optional `key` | DL-3171 |  |  | restated. 0 Loom lines in `apps/mobile-nitro/src`. |
 | D19 | Fake environment answers `loom.threadShell` | DL-3176 | `apps/web/test/fakeEnvironment.ts` `threadShell` =1 | `fakeEnvironment.ts`: conflicted b08, in @476 | restated. `@476`. |
 | D20 | Goal-only change reaches the saved list | DL-3230, DL-4021 | `packages/client-runtime/src/state/environmentShells.ts` `snapshot\.goals === lastPersisted` =1 | `environmentShells.ts`: conflicted b09, outside the hunks | restated. Outside every hunk. Still no test; Gate 1 and S4 carry it. |
@@ -259,10 +259,10 @@ It was run on `origin/main` on 2 January: 216 checks, 13 not met, and the 13 are
 | R167 | Pi's turn end closes only calls upstream does not keep open | DL-3571 | `packages/provider-pi/src/server/adapter.ts` `!openTools.has\(toolCallId\)` =2 | `adapter.ts`: conflicted b04, outside the hunks | restated. Upstream adds neighbouring maps in `@377`. |
 | R168 | Hidden models stay listed flagged, except the started thread's kept model | DL-3603, DL-913 | `apps/web/src/modelSelection.ts` `excluded: true` =1<br>`apps/web/src/modelSelection.ts` `isHidden: true` ≥1 | `modelSelection.ts`: conflicted b08, in @162 | **amended (DL-4562)**. Upstream now drops hidden models from the composer's @ suggestions by reading `isHidden` (#69941). Loom flags them `excluded`, which that file does not read, so they would go on being suggested. In `@162` Loom's line sets `isHidden: true` on every hidden model, and `excluded: true` on all but the started thread's own. |
 | R169 | `IdAllocator.test.ts` bound is 44 for Loom's digest | DL-3670 | `packages/provider-core/src/server/IdAllocator.test.ts` `44` =1 | `IdAllocator.test.ts`: merged silently | restated |
-| R170 | One active project per root in upstream's watch tests | DL-3672 | `apps/server/src/orchestration-v2/PullRequestWatchReactor.test.ts` `loom` =2 | `PullRequestWatchReactor.test.ts`: merged silently | restated |
+| R170 | One active project per root in upstream's watch tests | DL-3672 | `apps/server/src/orchestration-v2/PullRequestWatchReactor.test.ts` `loom` =3 | `PullRequestWatchReactor.test.ts`: merged silently | restated |
 | R171 | Pull 19's five re-homed Loom tests | DL-3673, DL-4007, DL-4047 |  |  | restated. #727 deletes four of them. |
 | R172 | Deferred projection writes flush before Loom's hook | DL-3537, DL-3675 |  |  | as R53 |
-| R173 | Replay harness types carry Loom's identity error | DL-3680 | `apps/server/testkit/ProviderReplayHarness.ts` `loom` =3 | `ProviderReplayHarness.ts`: conflicted b03, in @17, @247, @284 | restated. `@20`. |
+| R173 | Replay harness types carry Loom's identity error | DL-3680 | `apps/server/testkit/ProviderReplayHarness.ts` `loom` =4 | `ProviderReplayHarness.ts`: conflicted b03, in @17, @247, @284 | restated. `@20`. |
 | R174 | Isolated checkout dies on an impossible base-ref error | DL-3681 | `apps/server/src/loom/workstream/isolatedCheckout.ts` `orDie` =1 | `isolatedCheckout.ts`: not touched | restated |
 | R175 | `GitWorkflowService`'s `Pick` keeps Loom's `remoteStatuses` | DL-3683 | `apps/server/src/git/GitWorkflowService.ts` `remoteStatuses` =4 | `GitWorkflowService.ts`: merged silently | restated |
 | R176 | Loom's ledger test reconciles without upstream's history check | DL-3685 | `apps/server/src/persistence/LoomMigrations.test.ts` `loom` =28 | `LoomMigrations.test.ts`: not touched | restated |
