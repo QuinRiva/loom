@@ -402,7 +402,9 @@ export function useCommandPaletteThreadItems(input: {
       locked: hasInteractedWithResults || messageSearch.isSettled,
       canLead: (value) => {
         const item = messageItemByValue.get(value);
-        return !item?.secondary && isMessageWordMatch(item?.threadContentMatch.quality);
+        // loom: a heading over its sub-thread rows has no match of its own, so it never leads
+        if (!item?.threadContentMatch) return false;
+        return !item.secondary && isMessageWordMatch(item.threadContentMatch.quality);
       },
     },
   );

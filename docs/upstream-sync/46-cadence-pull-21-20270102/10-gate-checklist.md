@@ -13,36 +13,36 @@ merge" need the merged tree or an install and were not run by S0.
 
 ### S1 lead, opening
 
-- [ ] **preflight** · `free -g` shows at least 6 GB available; `git fetch origin main`; `git ls-remote origin refs/heads/main` and `git rev-parse origin/main` print the same sha (2 Jan: `70ca769739…`); `git cat-file -t acf6a7af00a8fcd76aad98a350a33bca03e21563` prints `commit`; `node -v` under the prefix prints `v26.15.1` ·
-- [ ] **conflict-set** · after §1's merge command, `git diff --name-only --diff-filter=U | sort | diff - <(sort .artifacts/pull21-measure/unmerged.txt)` prints nothing (211 paths; 2 UD) ·
-- [ ] **b01** · B.1's ordered steps 6 to 12 done and its proofs print their values; no marker in B.1's paths ·
-- [ ] **contracts-root** · `packages/contracts/src/index.ts` is gone and `src/slackBridge.loom.ts` exists; the `exports` map holds the seven Loom subpaths and the root (DL-4535, DL-4536) ·
-- [ ] **lockfile** · `git checkout --theirs pnpm-lock.yaml`, then `$W s1-install 5G vp i` until two passes print the same `sha256sum pnpm-lock.yaml`; B.1 step 14's four checks (after the merge) ·
-- [ ] **lanes-ready** · `mkdir -p .artifacts/pull21-s1/check`; `subscription_usage` read; packages, core and chat lanes launched; server and sidebar as slots free ·
+- [x] **preflight** · `free -g` shows at least 6 GB available; `git fetch origin main`; `git ls-remote origin refs/heads/main` and `git rev-parse origin/main` print the same sha (2 Jan: `70ca769739…`); `git cat-file -t acf6a7af00a8fcd76aad98a350a33bca03e21563` prints `commit`; `node -v` under the prefix prints `v26.15.1` · 11 GB available; both print `70ca769739`; v26.15.1
+- [x] **conflict-set** · after §1's merge command, `git diff --name-only --diff-filter=U | sort | diff - <(sort .artifacts/pull21-measure/unmerged.txt)` prints nothing (211 paths; 2 UD) · 211, 2 UD
+- [x] **b01** · B.1's ordered steps 6 to 12 done and its proofs print their values; no marker in B.1's paths · done, every file as the scratch resolution
+- [x] **contracts-root** · `packages/contracts/src/index.ts` is gone and `src/slackBridge.loom.ts` exists; the `exports` map holds the seven Loom subpaths and the root (DL-4535, DL-4536) · done
+- [x] **lockfile** · `git checkout --theirs pnpm-lock.yaml`, then `$W s1-install 5G vp i` until two passes print the same `sha256sum pnpm-lock.yaml`; B.1 step 14's four checks (after the merge) · stable on the second pass, `d902351155fc…` (DL-4730, DL-4731)
+- [x] **lanes-ready** · `mkdir -p .artifacts/pull21-s1/check`; `subscription_usage` read; packages, core and chat lanes launched; server and sidebar as slots free · done
 
 ### S1 lanes (each lane, for its own zone files)
 
-- [ ] **packages** · B.9 then B.10 resolved; `$R/tools/proofs.sh $R/b09-packages.md $R/b10-mobile.md` prints no `BAD` line; the phone's list rules are in `apps/mobile/src/features/threads/threadList.ts` and `thread-list-items.tsx`, and `threadListLayout.ts` has no Loom line (DL-4710) ·
-- [ ] **core** · B.3's 20 source paths resolved and its 22 unmarked edits made; `$R/tools/proofs.sh $R/b03-server-core.md` prints 41 `ok` (trial: 12 `ok`, 29 `BAD`) ·
-- [ ] **chat** · B.6 and B.7 resolved; `$R/tools/proofs.sh $R/b06-web-chat.md $R/b07-web-panels.md` prints no `BAD` line (trial: 28 and 21 fail) ·
-- [ ] **server** · B.4, B.5 and B.3's tests resolved; `$R/tools/proofs.sh $R/b04-providers-pi.md $R/b05-server-platform.md $R/b03-tests.md` prints no `BAD` or `FAIL` line ·
-- [ ] **sidebar** · B.8 resolved; `$R/tools/proofs.sh $R/b08-web-sidebar-settings.md` prints no `BAD` line ·
-- [ ] **each lane's hand-back** · resolved, new and unmarked-edited files listed; every difference from the scratch resolution (§7.2) explained; `vp fmt` run on the files it touched; no git write ·
+- [x] **packages** · B.9 then B.10 resolved; `$R/tools/proofs.sh $R/b09-packages.md $R/b10-mobile.md` prints no `BAD` line; the phone's list rules are in `apps/mobile/src/features/threads/threadList.ts` and `thread-list-items.tsx`, and `threadListLayout.ts` has no Loom line (DL-4710) · 33 and 41 `ok`
+- [x] **core** · B.3's 20 source paths resolved and its 22 unmarked edits made; `$R/tools/proofs.sh $R/b03-server-core.md` prints 41 `ok` (trial: 12 `ok`, 29 `BAD`) · 42 `ok`, one proof added (DL-4732)
+- [x] **chat** · B.6 and B.7 resolved; `$R/tools/proofs.sh $R/b06-web-chat.md $R/b07-web-panels.md` prints no `BAD` line (trial: 28 and 21 fail) · 43 and 37 `ok`, one proof corrected (DL-4791)
+- [x] **server** · B.4, B.5 and B.3's tests resolved; `$R/tools/proofs.sh $R/b04-providers-pi.md $R/b05-server-platform.md $R/b03-tests.md` prints no `BAD` or `FAIL` line · 33, 29 and 5 `ok`
+- [x] **sidebar** · B.8 resolved; `$R/tools/proofs.sh $R/b08-web-sidebar-settings.md` prints no `BAD` line · 45 `ok` after the lead's `git rm`
+- [x] **each lane's hand-back** · resolved, new and unmarked-edited files listed; every difference from the scratch resolution (§7.2) explained; `vp fmt` run on the files it touched; no git write · DL-4750 to DL-4833
 
 ### S1 lead, closing
 
-- [ ] **b02** · B.2's hunks resolved; `AGENTS.md` is Loom's file with B.2's lines only ·
-- [ ] **appendix-d** · every row of Appendix D's D.2 made by its owner or by the lead (the Loom-only files upstream's moves broke: `LoomLinkClient.ts` first, which otherwise stops the server from starting) ·
-- [ ] **rewriters** · `node $R/tools/contractsbarrel.mjs . --write` then `node $R/tools/effectbarrels.mjs . --write`; D.1's proof greps print their values (no import of the contracts root outside `slackBridge.loom.ts`; no Effect sub-barrel import); a second run of each changes nothing (trial: 512 and 74 files rewritten, 0 not rewritable) ·
-- [ ] **proofs** · `$R/tools/proofs.sh` (every zone file) prints no `BAD` or `FAIL` line; Appendix E's script fails only on rows a DL row explains ·
-- [ ] **names** · `git diff --name-only HEAD | node --max-old-space-size=900 $R/tools/names.cjs .` prints nothing unexplained (trial, silently merged files only: five undeclared names, each an unmarked edit of a zone file) ·
-- [ ] **markers** · `git grep -lE '^(<<<<<<<|>>>>>>>) ' -- . ':!docs/upstream-sync' ':!patches'` prints nothing; `git diff --check` clean outside `patches/` ·
-- [ ] **ledger** · `cmp <(git show acf6a7af00a8fcd76aad98a350a33bca03e21563:apps/server/src/persistence/Migrations.ts) apps/server/src/persistence/Migrations.ts` prints nothing; `grep -c '^  \[10[0-9][0-9],' apps/server/src/persistence/LoomMigrations.ts` unchanged from `origin/main` (head 1079) ·
-- [ ] **commit** · everything staged except the rulings directory; one merge commit, `--no-verify`, with §1's two parents; `git diff --cached` empty after it ·
-- [ ] **sweep** · `docs/upstream-sync/pull7-tools/unmarkedsweep.sh` clean against `origin/main` evaluated on the new base (light; pull 20: 284 s) ·
-- [ ] **doclint** · `node apps/web/scripts/lint-plan.mjs recaps/pull20-rulings/recap.mdx; echo "exit $?"` exits 0 (after the merge) ·
-- [ ] **first-pass** · §13's loop: eleven package checks and this runbook's `tools/` through the wrapper, each output saved under `.artifacts/pull21-s1/check/`; a DL row with, per package, the error count by rule, the seconds and the peak memory (not gated) ·
-- [ ] **trial-removed** · `git worktree remove --force /home/quinriva/.t3/loom-home/worktrees/loom/t3-a8aeb433-pull21-trial` ·
+- [x] **b02** · B.2's hunks resolved; `AGENTS.md` is Loom's file with B.2's lines only · done; `AGENTS.md` and `README.md` are Loom's, unchanged
+- [x] **appendix-d** · every row of Appendix D's D.2 made by its owner or by the lead (the Loom-only files upstream's moves broke: `LoomLinkClient.ts` first, which otherwise stops the server from starting) · seven `ok`; D.3 prints nothing
+- [x] **rewriters** · `node $R/tools/contractsbarrel.mjs . --write` then `node $R/tools/effectbarrels.mjs . --write`; D.1's proof greps print their values (no import of the contracts root outside `slackBridge.loom.ts`; no Effect sub-barrel import); a second run of each changes nothing (trial: 512 and 74 files rewritten, 0 not rewritable) · 509 and 74; second run 0
+- [x] **proofs** · `$R/tools/proofs.sh` (every zone file) prints no `BAD` or `FAIL` line; Appendix E's script fails only on rows a DL row explains · 366 `ok`; Appendix E 216 of 217 (`UPSTREAM_BASE`, S3's)
+- [x] **names** · `git diff --name-only HEAD | node --max-old-space-size=900 $R/tools/names.cjs .` prints nothing unexplained (trial, silently merged files only: five undeclared names, each an unmarked edit of a zone file) · two lines, both upstream's (DL-4734)
+- [x] **markers** · `git grep -lE '^(<<<<<<<|>>>>>>>) ' -- . ':!docs/upstream-sync' ':!patches'` prints nothing; `git diff --check` clean outside `patches/` · clean
+- [x] **ledger** · `cmp <(git show acf6a7af00a8fcd76aad98a350a33bca03e21563:apps/server/src/persistence/Migrations.ts) apps/server/src/persistence/Migrations.ts` prints nothing; `grep -c '^  \[10[0-9][0-9],' apps/server/src/persistence/LoomMigrations.ts` unchanged from `origin/main` (head 1079) · identical; 79 entries
+- [x] **commit** · everything staged except the rulings directory; one merge commit, `--no-verify`, with §1's two parents; `git diff --cached` empty after it · `9341d460b3`
+- [x] **sweep** · `docs/upstream-sync/pull7-tools/unmarkedsweep.sh` clean against `origin/main` evaluated on the new base (light; pull 20: 284 s) · clean after DL-4736 (94 s)
+- [x] **doclint** · `node apps/web/scripts/lint-plan.mjs recaps/pull20-rulings/recap.mdx; echo "exit $?"` exits 0 (after the merge) · exit 0
+- [x] **first-pass** · §13's loop: eleven package checks and this runbook's `tools/` through the wrapper, each output saved under `.artifacts/pull21-s1/check/`; a DL row with, per package, the error count by rule, the seconds and the peak memory (not gated) · DL-4737
+- [x] **trial-removed** · `git worktree remove --force /home/quinriva/.t3/loom-home/worktrees/loom/t3-a8aeb433-pull21-trial` · done
 
 ### Gate 1 (nothing heavy)
 

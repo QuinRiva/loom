@@ -1,6 +1,6 @@
 // Shared by contractsbarrel.mjs and effectbarrels.mjs: load oxc, list the sources of a checkout,
 // apply span edits, print the summary. Plain Node, no install needed.
-import { execFileSync } from "node:child_process";
+import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -34,13 +34,15 @@ const SKIP_DIRS = new Set(["node_modules", ".git", ".repos", ".t3", ".artifacts"
 function sources() {
   let top = "";
   try {
-    top = execFileSync("git", ["-C", ROOT, "rev-parse", "--show-toplevel"], { stdio: "pipe" })
+    top = NodeChildProcess.execFileSync("git", ["-C", ROOT, "rev-parse", "--show-toplevel"], {
+      stdio: "pipe",
+    })
       .toString()
       .trim();
   } catch {}
   if (top === NodeFS.realpathSync(ROOT)) {
     const args = ["-C", ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard"];
-    const all = execFileSync("git", args, { maxBuffer: 1 << 28 })
+    const all = NodeChildProcess.execFileSync("git", args, { maxBuffer: 1 << 28 })
       .toString()
       .split("\0");
     return [...new Set(all)].filter((f) => SOURCE.test(f) && !f.startsWith(".repos/")).sort();
@@ -49,8 +51,9 @@ function sources() {
   const visit = (dir) => {
     for (const e of NodeFS.readdirSync(NodePath.join(ROOT, dir), { withFileTypes: true })) {
       const rel = dir ? `${dir}/${e.name}` : e.name;
-      if (e.isDirectory()) SKIP_DIRS.has(e.name) || visit(rel);
-      else if (SOURCE.test(e.name)) out.push(rel);
+      if (e.isDirectory()) {
+        if (!SKIP_DIRS.has(e.name)) visit(rel);
+      } else if (SOURCE.test(e.name)) out.push(rel);
     }
   };
   visit("");

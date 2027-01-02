@@ -1057,7 +1057,8 @@ export const layer: Layer.Layer<
           updatedAt: now,
         };
         const item: OrchestrationV2TurnItem = {
-          ...Struct.omit(delivered, ["role", "streaming", "createdAt"]),
+          // loom: a message's `loom` is its author; a turn item's is another field
+          ...Struct.omit(delivered, ["role", "streaming", "createdAt", "loom"]),
           id: idAllocator.derive.userTurnItem({ messageId: message.id }),
           providerThreadId: run.providerThreadId,
           providerTurnId: null,

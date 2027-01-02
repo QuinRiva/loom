@@ -1,6 +1,6 @@
 # 46: Cadence pull 21 (base `a2c6aa2394` → upstream `main` `acf6a7af00`, 2027-01-02)
 
-**Status: S1's merge commit is made (2 Jan) and all 366 scripted proofs pass on it (DL-4730 to DL-4736). Next: the first measured pass, then Gate 1 and the two integration tracks.**
+**Status: S1 done (2 Jan). Merge commit `9341d460b3`; all 366 scripted proofs pass; the first measured pass took 91 seconds and peaked at 4.6 GiB (DL-4737). Next: Gate 1, then the two integration tracks, which work from `.artifacts/pull21-s1/check/`.**
 
 This is the runbook for pull 21. It is the first pull run on **sloth**, a
 22 GB machine shared with the house's services, and not on the cockpit VM, so
