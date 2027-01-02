@@ -11,15 +11,15 @@ import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import type * as Scope from "effect/Scope";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientError } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
 
-import {
-  ProviderInstanceId,
-  type ProviderUsageSource,
-  type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { ProviderInstanceId, type ProviderUsageSource } from "@t3tools/contracts/providerInstance";
+import type {
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+} from "@t3tools/contracts/providerUsageLimits";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 
 import { usageSourceAccounts } from "@t3tools/shared/usageLimits"; // loom
 import { encodeUsageWindowId, usageWindowAccountPrefix } from "@t3tools/shared/usageWindowId";

@@ -1,6 +1,7 @@
 // A call Loom's pi extension holds for an earlier call of its message says so in both web labels;
 // another provider's `waiting` item, which waits for a person, keeps its own.
-import { RunId, ThreadId, TurnItemId, type OrchestrationV2TurnItem } from "@t3tools/contracts";
+import { RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 

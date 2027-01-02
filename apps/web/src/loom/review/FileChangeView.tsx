@@ -12,7 +12,8 @@ import {
 } from "@pierre/diffs";
 import type { EditorFocusOptions } from "@pierre/diffs/edit";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { Columns2Icon, EyeIcon, FileCode2Icon, PencilIcon, Rows3Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -36,7 +37,10 @@ import {
   type FilePendingListener,
   useFileSaveSession,
 } from "../../components/files/fileSaveSessions";
-import { setProjectFileQueryData } from "../../components/files/projectFilesQueryState";
+import {
+  getUnsavedProjectFile,
+  setProjectFileQueryData,
+} from "../../components/files/projectFilesQueryState";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { createGitDiffFileContentsLoader } from "../../lib/diffFileContents";
@@ -412,13 +416,21 @@ export function FileChangeView({
     editTarget?.onPendingChange(relativePath, pending);
     setUnsaved(pending);
   });
+  const setDraft = (contents: string) =>
+    setProjectFileQueryData(
+      saveTarget.environmentId,
+      saveTarget.cwd,
+      path,
+      contents,
+      editTarget?.working ?? contents,
+    );
   // Publishing re-renders the whole Files surface (70 to 100 ms a keystroke on 770 lines), so the
   // save takes every keystroke and the rest of the app hears at a pause.
   const publish = (contents: string, diff: FileDiffMetadata | null) => {
     clearTimeout(pendingRef.current?.timer);
     pendingRef.current = null;
     setTyped({ text: contents, diff });
-    setProjectFileQueryData(saveTarget.environmentId, saveTarget.cwd, path, contents);
+    setDraft(contents);
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- typing not yet published when the view closes reaches the Files surface, so the editor opens on it
   useEffect(
@@ -437,6 +449,10 @@ export function FileChangeView({
     onChange: (contents: string) => {
       // The editor reporting the file it was given, not typing.
       if (!writable || (!unsaved && contents === editTarget.working)) return;
+      // A save writes only a published draft, and the draft names the text it may replace, so the
+      // first keystroke is published at once and the rest at a pause.
+      if (getUnsavedProjectFile(saveTarget.environmentId, saveTarget.cwd, path) === null)
+        publish(contents, null);
       changeFileSaveSession(saveTarget, contents);
       clearTimeout(pendingRef.current?.timer);
       const counted = () => {
@@ -448,8 +464,7 @@ export function FileChangeView({
       };
       pendingRef.current = {
         timer: setTimeout(() => publish(contents, counted()), PUBLISH_PAUSE_MS),
-        publish: () =>
-          setProjectFileQueryData(saveTarget.environmentId, saveTarget.cwd, path, contents),
+        publish: () => setDraft(contents),
       };
     },
     onComplete: (diff: FileDiffMetadata, contents: string) => {

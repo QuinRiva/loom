@@ -3,7 +3,8 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import type { LoomDeployChange, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomDeployChange } from "@t3tools/contracts/rpc.loom";
 import { describe, expect, it } from "vite-plus/test";
 
 import { composeHeadline, pickThread } from "./changes.ts";

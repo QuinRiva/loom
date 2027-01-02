@@ -3,49 +3,16 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./client": {
-      "types": "./src/client.ts",
-      "import": "./src/client.ts"
-    },
-    "./settings": {
-      "types": "./src/settings.ts",
-      "import": "./src/settings.ts"
-    },
-    "./server": {
-      "types": "./src/server.ts",
-      "import": "./src/server.ts"
-    },
-    "./server/driver": {
-      "types": "./src/server/driver.ts",
-      "import": "./src/server/driver.ts"
-    },
-    "./server/usage": {
-      "types": "./src/server/usage.ts",
-      "import": "./src/server/usage.ts"
-    },
-    "./server/adapter": {
-      "types": "./src/server/adapter.ts",
-      "import": "./src/server/adapter.ts"
-    },
-    "./server/rpc": {
-      "types": "./src/server/rpc.ts",
-      "import": "./src/server/rpc.ts"
-    },
-    "./server/mcpInjection": {
-      "types": "./src/server/mcpInjection.ts",
-      "import": "./src/server/mcpInjection.ts"
-    },
-    "./server/mcpExtensionSource": {
-      "types": "./src/server/mcpExtensionSource.ts",
-      "import": "./src/server/mcpExtensionSource.ts"
-    },
-    "./server/loom": {
-      "types": "./src/server/loom.ts",
-      "import": "./src/server/loom.ts"
-    }
-  },
-  "scripts": {
-    "test": "vp test run --config ../../vite.config.ts --dir ."
+    "./client": "./src/client.ts",
+    "./settings": "./src/settings.ts",
+    "./server": "./src/server.ts",
+    "./server/driver": "./src/server/driver.ts",
+    "./server/usage": "./src/server/usage.ts",
+    "./server/adapter": "./src/server/adapter.ts",
+    "./server/rpc": "./src/server/rpc.ts",
+    "./server/mcpInjection": "./src/server/mcpInjection.ts",
+    "./server/mcpExtensionSource": "./src/server/mcpExtensionSource.ts",
+    "./server/loom": "./src/server/loom.ts"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "catalog:",

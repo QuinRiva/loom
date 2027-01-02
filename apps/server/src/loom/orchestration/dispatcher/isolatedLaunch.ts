@@ -3,15 +3,12 @@
  * a deferred start that makes the child's own checkout, two at a time; a gate or fork moved into
  * that checkout; a restart-cut launch relaunched once; a failed launch flagged `error`.
  */
+import { CommandId, MessageId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  type LoomThreadWorkstream,
-  MessageId,
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   type OrchestrationV2ServerCommand,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

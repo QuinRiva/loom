@@ -1,6 +1,7 @@
 // The join on real data: the 58-turn orchestrator's report (P1's reader over its session file,
 // labels scrubbed) against that thread's own timeline items.
-import { LoomContextReport, type RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import { LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";

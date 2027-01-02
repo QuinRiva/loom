@@ -2,7 +2,8 @@
 // and writes its root's key, so moving inside a workstream never resizes the panel. A workstream
 // never sized takes the width of the one shown last, and keeps it from then on.
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect } from "react";
 

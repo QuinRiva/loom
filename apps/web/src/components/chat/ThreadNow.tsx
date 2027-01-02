@@ -9,15 +9,16 @@ import {
   type ReactNode,
 } from "react";
 
-import type { ThreadSyncPhase } from "@t3tools/client-runtime/state/threads";
-import { threadErrorText } from "@t3tools/client-runtime/state/threads"; // loom: sync-error diagnostic
+import {
+  threadErrorText,
+  type ThreadSyncError,
+  type ThreadSyncPhase,
+} from "@t3tools/client-runtime/state/threads";
 
-import type { ScopedThreadRef } from "@t3tools/contracts";
-import { useThreadError } from "../../state/entities"; // loom: sync-error diagnostic
 import { observeResize } from "~/lib/observeResize";
 import { threadSyncLabel } from "../../threadSync";
 import { cn } from "~/lib/utils";
-import { useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
 interface ThreadNowDisclosureState {
   readonly open: boolean;
@@ -77,7 +78,6 @@ function ThreadNowLine({
     <ThreadNowDisclosureContext value={{ open, setOpen, panelId }}>
       <div className="mx-auto w-full max-w-(--chat-content-max-width)">
         <div
-          role={announce ? "alert" : undefined}
           className={cn(lineClassName, "items-baseline", open && item.details && "pb-0.5")}
           data-thread-now-line="true"
         >
@@ -87,7 +87,13 @@ function ThreadNowLine({
           >
             {item.icon}
           </span>
-          <span ref={textRef} className="min-w-0 truncate">
+          {/* Actions stay outside the alert: their timer would be announced every second. */}
+          <span
+            role={announce ? "alert" : undefined}
+            dir="auto"
+            ref={textRef}
+            className="min-w-0 truncate"
+          >
             {item.title}
             {item.description ? (
               <>
@@ -110,17 +116,16 @@ function ThreadNowLine({
 
 export function ThreadSyncStatus({
   phase,
-  threadRef,
+  loadError,
+  syncError, // loom: sync-error diagnostic
 }: {
   readonly phase: ThreadSyncPhase;
-  readonly threadRef: ScopedThreadRef; // loom: the thread whose detail subscription this reports on
+  /** Why the thread has no messages to show; null once any have loaded. */
+  readonly loadError: ThreadSyncError | null;
+  readonly syncError: ThreadSyncError | null; // loom: why a resync failed with messages on screen
 }) {
+  const gt = useGT();
   const m = useMessages();
-  // loom: upstream reports "failed" only once detail exists, so a failed first load still
-  // reads "Loading messages...". The same atom is set by a failure that retries 250ms later
-  // and by one that parks, so show the diagnostic beside the label rather than claiming the
-  // load is terminal.
-  const syncError = useThreadError(threadRef);
   return (
     <div
       className={cn(lineClassName, "pb-0")}
@@ -128,11 +133,22 @@ export function ThreadSyncStatus({
       data-composer-sync-status={phase}
     >
       {phase === "failed" ? <CircleAlertIcon aria-hidden /> : <RefreshCwIcon aria-hidden />}
-      <span className="truncate">{threadSyncLabel(phase, m)}</span>
-      {/* loom: the failed attempt's diagnostic, so the spinner is not the only signal. */}
-      {syncError === null ? null : (
-        <span className="min-w-0 truncate text-muted-foreground/70">
-          {threadErrorText(syncError, m)}
+      {loadError === null ? (
+        <>
+          <span className="truncate">{threadSyncLabel(phase, m)}</span>
+          {/* loom: the failed resync's reason; an error object is never rendered itself (DL-4240) */}
+          {syncError === null ? null : (
+            <span className="min-w-0 truncate text-muted-foreground/70">
+              {threadErrorText(syncError, m)}
+            </span>
+          )}
+        </>
+      ) : (
+        <span dir="auto" className="min-w-0 wrap-break-word">
+          {gt`Could not load conversation`}{" "}
+          <span className="ms-0.5 text-muted-foreground/60 light:text-muted-foreground/80">
+            {threadErrorText(loadError, m)}
+          </span>
         </span>
       )}
     </div>

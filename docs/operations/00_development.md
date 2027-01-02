@@ -48,11 +48,13 @@ With `origin` on the mirror, use `src` instead of `gh`. PRs into `main` still me
 
 - `vp run dev` (server + web), `vp run dev:desktop` (Electron), `vp run dev:server`, `vp run dev:web`. See [apps/mobile/README.md](../../apps/mobile/README.md) for mobile.
 - To hot reload a trusted worktree in the desktop app you already have open, run `vp run dev:web` in that worktree and paste its **Local** URL into **View → Use Custom Frontend…**. This starts only Vite. The checkout needs the desktop frontend plugin in its Vite config and a compatible desktop bridge and server API. Leave T3 Connect settings unset to inherit the desktop build’s public configuration. See [custom frontends](../user/custom-frontends.md) for LAN and Tailscale setup, verification and recovery.
-- Pass flags directly after the task name (e.g. `vp run dev --home-dir /tmp/t3code-dev`, `--browser`).
+- Pass flags after the task name. Use `vp run dev --help` for options and `vp run dev --dry-run` to check the selected ports and base directory without starting a server.
 - **State and ports:** <!-- loom: port-scoped dev home and unguarded seed (DL-1500, DL-1608) --> `vp run dev` keeps its state in a per-port home, `<base>/dev-instances/<port>`. In a linked worktree the base is the worktree's own `.t3`, even when `T3CODE_HOME` is set; in the main checkout it is `T3CODE_HOME`, else `~/.t3`. An explicit `--home-dir` replaces the base in both cases. `vp run dev:desktop` uses the base itself. The first start in a worktree seeds its empty database through `migrate-dev-db` from a read-only slice of `$T3CODE_HOME/userdata/statev2.sqlite` (else `~/.t3`), with no size limit: it copies recent projects and their stopped threads, not the whole file. `--no-seed` or `T3CODE_DEV_SEED=0` skips seeding. Never point a dev server at `~/.t3/userdata`. Read actual ports from `[dev-runner]` output (`T3CODE_PORT_OFFSET` / `T3CODE_DEV_INSTANCE` override).
 - **Resource monitor:** First start builds `native/resource-monitor` via Cargo when missing; without Rust, dev starts without process telemetry.
 - **Sharing:** `vp run dev --share` exposes the web port over Tailscale and prints a pairing URL. Add `--built` to serve `apps/web/dist` via `vp build --watch` (no HMR, faster over slow links). Never set `VITE_HTTP_URL` or `VITE_WS_URL` in dev—Vite proxies `/api` and `/ws` single-origin.
 - **Startup profiling:** `vp run profile:startup` captures the first 20 s of Node processes under `.t3/startup-profiles/<timestamp>`.
+
+<!-- loom: upstream's "Dev state" section is left out: its homes and its 500 MiB seed limit are not Loom's. See "State and ports" above, and "Test data" in AGENTS.md for a refresh. -->
 
 ### Measure history reads locally
 

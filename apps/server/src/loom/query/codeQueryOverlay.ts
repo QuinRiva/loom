@@ -4,7 +4,8 @@
  * prefix and a warm cache is read) and the sentence naming each question's commit.
  * Edit under `llm-instruction-change`, not in passing; `evals/loom-handback` holds its cases.
  */
-import type { LoomReviewAuthorshipCommit, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomReviewAuthorshipCommit } from "@t3tools/contracts/rpc.loom";
 
 export const buildCodeQueryOverlay = (input: {
   readonly authorThreadId: ThreadId;

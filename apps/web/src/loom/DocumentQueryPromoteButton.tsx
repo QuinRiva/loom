@@ -5,16 +5,14 @@
  */
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import {
   DOCUMENT_QUERY_ROLE,
-  type EnvironmentId,
   type LoomDocumentQueryQuestion,
-  type OrchestrationV2Run,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { isDocumentQueryPromoteMessage } from "@t3tools/shared/documentQuery.loom";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { ArrowUpFromLineIcon } from "lucide-react";
 import { useState } from "react";
 

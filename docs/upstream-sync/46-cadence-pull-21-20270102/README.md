@@ -1,6 +1,6 @@
 # 46: Cadence pull 21 (base `a2c6aa2394` → upstream `main` `acf6a7af00`, 2027-01-02)
 
-**Status: S0 done (2 Jan): this runbook, measured on a trial merge; nothing is merged. Next: the runbook's review gate, Carl's rulings batch from §8.1 (no row blocks S1), then the S1 lead opens. Later sessions replace this line with their state.**
+**Status: S1's merge commit is made (2 Jan) and all 366 scripted proofs pass on it (DL-4730 to DL-4736). Next: the first measured pass, then Gate 1 and the two integration tracks.**
 
 This is the runbook for pull 21. It is the first pull run on **sloth**, a
 22 GB machine shared with the house's services, and not on the cockpit VM, so

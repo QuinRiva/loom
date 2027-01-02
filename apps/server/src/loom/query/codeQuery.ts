@@ -4,20 +4,19 @@
  * author from the commit (`ReviewAuthorship.commitAuthor`, then `authorOf`); one live query thread
  * per author run, superseded once the author has run again. The author thread is never written.
  */
+import { CommandId, MessageId, ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
+import { COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS } from "@t3tools/contracts/composerContext";
 import {
-  COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
-  CodeQueryInput,
-  CommandId,
   DOCUMENT_QUERY_ROLE,
   LOOM_CODE_QUERY_EXCERPT_MAX,
+  type LoomThreadWorkstream,
+} from "@t3tools/contracts/orchestrationV2.loom";
+import {
   LOOM_WS_METHODS,
   LoomReviewAuthorshipCommit,
-  type LoomThreadWorkstream,
   LoomWsMethodError,
-  MessageId,
-  type RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
+import { CodeQueryInput } from "@t3tools/contracts/server";
 import { documentQueryQuestionId as questionId } from "@t3tools/shared/documentQuery.loom";
 import { authorOf } from "@t3tools/shared/reviewAuthorship.loom";
 import * as SecureRandom from "effect/crypto/SecureRandom";

@@ -1,11 +1,11 @@
 import {
   GoalTaskId,
-  type LoomThreadShellFields,
   MessageId,
   ProjectId,
   RuntimeRequestId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadShellFields } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import * as Struct from "effect/Struct";
 import {

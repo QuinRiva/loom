@@ -16,17 +16,13 @@ import {
   workstreamIndexOf,
 } from "@t3tools/client-runtime/state/loom/workstream";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadShell,
-  ProjectId,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { Link } from "@tanstack/react-router";
 import { CheckIcon } from "lucide-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { ProjectFavicon, type ProjectFaviconProject } from "../components/ProjectFavicon";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";

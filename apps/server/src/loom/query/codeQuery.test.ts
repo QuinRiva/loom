@@ -12,16 +12,13 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  type CodeQueryInput,
-  CommandId,
   DOCUMENT_QUERY_ROLE,
   LoomCodeQueryQuestion,
-  MessageId,
-  ProjectId,
-  ProviderDriverKind,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { CodeQueryInput } from "@t3tools/contracts/server";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { splitDocumentQueryKickoff } from "@t3tools/shared/documentQuery.loom";
 import * as Effect from "effect/Effect";

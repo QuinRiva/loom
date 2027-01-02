@@ -1,9 +1,6 @@
-import {
-  ProjectId,
-  ThreadId,
-  type LoomThreadShellFields,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { LoomThreadShellFields } from "@t3tools/contracts/orchestrationV2.loom";
 
 import { v2ThreadShell } from "../orchestrationV2TestFixtures.ts";
 

@@ -2,7 +2,7 @@
 // real-git restore harness (ProviderTurnStartWorkspace.test.ts); re-homed in pull 19 (DL-3512).
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { EventId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";

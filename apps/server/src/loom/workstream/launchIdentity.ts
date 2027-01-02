@@ -3,7 +3,8 @@
  * Later composes return these bytes so a relaunch keeps its cached prefix; a fork launches once
  * from its source's record. The session-profile route serves the recorded profile.
  */
-import { ModelSelection, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

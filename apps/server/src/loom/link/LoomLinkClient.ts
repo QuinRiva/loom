@@ -3,12 +3,9 @@
  * an agent names and calls its hidden `loom_link_*` tool through upstream's `PeerMcpClient`. Every
  * failure reads as a §5.2 sentence, or in upstream's own words when none matches.
  */
-import {
-  LOOM_LINK_CONSULT_TOOL,
-  LOOM_LINK_SEARCH_TOOL,
-  type OrchestratorMcpFailure,
-  type PeerLinkName,
-} from "@t3tools/contracts";
+import { LOOM_LINK_CONSULT_TOOL, LOOM_LINK_SEARCH_TOOL } from "@t3tools/contracts/loomLink.loom";
+import type { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { PeerLinkName } from "@t3tools/contracts/peerLink";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as Schema from "effect/Schema";
@@ -45,19 +42,11 @@ export const linkFailure = {
 };
 
 /**
- * Upstream's wording for each failure, as `PeerMcpClient` and `PeerLinks.resolve` report it only as
- * a code and a sentence. `crossing.test.ts` pins each one, so a rewording fails CI.
+ * Upstream's wording for the failures `PeerMcpClient` reports only as a code and a sentence.
+ * `crossing.test.ts` pins each one, so a rewording fails CI.
  */
-const UPSTREAM_TRANSPORT_LOST = new Set([
-  PeerMcpClient.transportFailure.sessionNotStarted.message,
-  PeerMcpClient.transportFailure.replyLost.message,
-]);
 const UPSTREAM_NO_LONGER_ACCEPTS = "The linked environment no longer accepts this link.";
 const UPSTREAM_OFF_THERE = "The linked environment has linked environments turned off";
-const UPSTREAM_UNREACHABLE = / did not answer at /;
-// A 5xx from the address: a machine shutting down, a tunnel timing out, or a relay whose machine is away.
-const UPSTREAM_GATEWAY =
-  /^The linked environment's address answered HTTP 5\d\d instead of T3 Code\./;
 
 /**
  * What the agent reads for an upstream failure calling `tool` on `machine`. Any other failure, such
@@ -66,11 +55,10 @@ const UPSTREAM_GATEWAY =
 export const describeLinkFailure = (
   machine: string,
   tool: string,
-  failure: Pick<OrchestratorMcpFailure, "code" | "message">,
+  failure: OrchestratorMcpFailure,
 ): string =>
-  UPSTREAM_TRANSPORT_LOST.has(failure.message) ||
-  UPSTREAM_UNREACHABLE.test(failure.message) ||
-  UPSTREAM_GATEWAY.test(failure.message)
+  // Silent, no session, no reply, or a 5xx from its address (shutting down, or a tunnel or relay alone).
+  PeerMcpClient.isPeerTransportFailure(failure)
     ? linkFailure.didNotAnswer(machine, tool)
     : failure.message.startsWith(UPSTREAM_NO_LONGER_ACCEPTS)
       ? linkFailure.noLongerAccepts(machine)

@@ -1,4 +1,4 @@
-import type { ComposerContextId, ComposerContextRecord } from "@t3tools/contracts";
+import type { ComposerContextId, ComposerContextRecord } from "@t3tools/contracts/composerContext";
 
 import { asKnownContextRecord } from "../../lib/composerContextRecords";
 import type { ChatImageAttachment } from "../../types";

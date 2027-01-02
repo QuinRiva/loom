@@ -10,7 +10,8 @@ import type {
 } from "@pierre/diffs";
 import { EditProvider, type CodeViewHandle, type CodeViewProps } from "@pierre/diffs/react"; // loom: inline diff editing
 import { Editor, type EditorFocusOptions } from "@pierre/diffs/edit"; // loom: inline diff editing
-import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { QuoteIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode, type Ref } from "react";

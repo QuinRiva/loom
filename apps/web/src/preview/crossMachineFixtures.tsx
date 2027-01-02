@@ -4,7 +4,7 @@
  * consult card, the notice from another machine and the "Started by" chip of a handed-off root.
  */
 import { controlCardModel } from "@t3tools/client-runtime/state/loom/controlCard";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useState } from "react";
 
 import ChatMarkdown from "../components/ChatMarkdown";

@@ -1,9 +1,8 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   LoomConsultShellStreamItem,
   LoomLiveConsult,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 
 /**
  * Live consults from `consult.updated` items, kept off the shell snapshot (persisted on every write)

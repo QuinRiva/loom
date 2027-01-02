@@ -1,14 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  GoalId,
-  GoalTaskId,
-  LOOM_WS_METHODS,
-  type LoomGoalTask,
-  type LoomGoalTaskEdit,
-  ProjectId,
-} from "@t3tools/contracts";
+import { GoalId, GoalTaskId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
+import { LOOM_WS_METHODS, type LoomGoalTaskEdit } from "@t3tools/contracts/rpc.loom";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";

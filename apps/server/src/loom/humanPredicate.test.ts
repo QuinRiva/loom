@@ -4,13 +4,8 @@
  * message and a `runtime-request.respond` fall-through answer are stamped human and get the human grace.
  */
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  MessageId,
-  type OrchestrationV2ConversationMessage,
-  RuntimeRequestId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 

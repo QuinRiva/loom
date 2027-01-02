@@ -8,7 +8,7 @@ import {
   type LoomDeployEvent,
   type LoomDeployNotice,
   type LoomDeployStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";

@@ -3,7 +3,7 @@
  * system prompt, so the replayed author identity stays the request prefix (a warm cache).
  * Model-read text the human reviewed: edit under `llm-instruction-change`, not in passing.
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 export const buildDocumentQueryOverlay = (input: {
   readonly filePath: string;

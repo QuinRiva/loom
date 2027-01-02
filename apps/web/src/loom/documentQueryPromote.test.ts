@@ -1,11 +1,6 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  DOCUMENT_QUERY_ROLE,
-  type EnvironmentId,
-  MessageId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { MessageId, RunId, ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { useComposerDraftStore } from "../composerDraftStore";

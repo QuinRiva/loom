@@ -3,7 +3,10 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { LOOM_CACHE_HORIZON_MS, type LoomCacheRetention } from "@t3tools/contracts";
+import {
+  LOOM_CACHE_HORIZON_MS,
+  type LoomCacheRetention,
+} from "@t3tools/contracts/orchestrationV2.loom";
 
 /**
  * Per-thread Anthropic prompt-cache retention: pi marks breakpoints `ttl: "1h"` when its env has

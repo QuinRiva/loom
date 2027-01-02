@@ -2,14 +2,15 @@
 // the "Pi default" sentinel that defers to pi's own settings.json (driver plan §5a, DR-9).
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { PI_DEFAULT_MODEL } from "@t3tools/contracts";
+import { PI_DEFAULT_MODEL } from "@t3tools/contracts/model";
 import { noCompatibilityPolicy } from "@t3tools/provider-core/server/compatibility";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { checkPiProviderStatus, discoverPiCommandsForCwd } from "./status.ts";
 

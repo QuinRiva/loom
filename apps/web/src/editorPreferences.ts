@@ -1,10 +1,9 @@
 import {
   AuthOrchestrationOperateScope,
-  EDITORS,
-  EditorId,
   EnvironmentAuthorizationError,
-  EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EDITORS, EditorId } from "@t3tools/contracts/editor";
 import {
   mapAtomCommandResult,
   type AtomCommandFailure,
@@ -14,10 +13,11 @@ import { parseFileUrlHref, splitFilePathPosition } from "@t3tools/shared/fileLin
 import { safeDecodeURIComponent } from "@t3tools/shared/markdownLinks";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages, msg } from "gt-react";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
 import { markedTextEnglish, type MarkedText } from "@t3tools/client-runtime/errors";
+import { readEnvironment } from "./state/environments";
 import { shellEnvironment } from "./state/shell";
 import { useAtomCommand } from "./state/use-atom-command";
 // loom: client-side editor launch for remote (SSH) hosts
@@ -49,6 +49,7 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
   "PreferredEditorUnavailableError",
   {
     environmentId: EnvironmentId,
+    environmentName: Schema.String,
     targetPath: Schema.String,
     availableEditorIds: Schema.Array(EditorId),
   },
@@ -58,8 +59,9 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
   }
 
   get i18nMessage(): MarkedText {
+    // The variable stays `environmentId`: its name is part of the translation key.
     return [
-      msg`No available editor can open ${{ targetPath: this.targetPath }} in environment ${{ environmentId: this.environmentId }}.`,
+      msg`No available editor can open ${{ targetPath: this.targetPath }} in environment ${{ environmentId: this.environmentName }}.`,
     ];
   }
 }
@@ -144,6 +146,7 @@ export function useOpenInPreferredEditor(
         Cause.fail(
           new PreferredEditorUnavailableError({
             environmentId,
+            environmentName: readEnvironment(environmentId)?.label.trim() || environmentId,
             targetPath,
             availableEditorIds: availableEditors,
           }),

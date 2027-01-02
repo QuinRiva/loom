@@ -3,7 +3,7 @@
  * one it directly parents. Registration requires the caller for every tool, so a handler cannot
  * forget it. Goal-tool branch scoping lives in `loom/goals/goalTaskTree.ts`.
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

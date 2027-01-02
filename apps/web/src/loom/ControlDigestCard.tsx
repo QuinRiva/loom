@@ -4,7 +4,8 @@
  * nothing; expanding shows per-item detail and the raw payload. Everything comes from the persisted
  * message except sender titles; no router or timeline context, so `/preview` can mount it directly.
  */
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { ArrowUpRightIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState, type ReactElement, type ReactNode } from "react";

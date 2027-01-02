@@ -5,7 +5,8 @@
  * every tool item sits where those ordinals put it; otherwise the turn's prose is withheld.
  */
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
-import type { LoomContextItem, LoomContextReport, RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { LoomContextItem, LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 import * as DateTime from "effect/DateTime";
 
 export type ContextJoinThread = Pick<

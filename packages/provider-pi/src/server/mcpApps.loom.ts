@@ -4,7 +4,7 @@
  * the event queue, since capture waits inside the event pump. Also the capture of a panel tool's
  * page and the panel notes a prompt carries.
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

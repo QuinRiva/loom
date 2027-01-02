@@ -8,7 +8,7 @@ import {
 } from "@t3tools/client-runtime/state/loom/threadSearch";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useState } from "react";
 
 import { useAnyEnvironmentHiding, useThreadRefs } from "../state/entities";

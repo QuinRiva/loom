@@ -3,7 +3,7 @@
  * stays on the stack in both postures; posture decides only where it is drawn. Openers dispatch
  * the pure transforms through `rootNavigationRef`, so callers need no navigation prop.
  */
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { rootNavigationRef, whenRootNavigationReady } from "../../lib/rootNavigation";
 import { scopedThreadKey } from "../../lib/scopedEntities";

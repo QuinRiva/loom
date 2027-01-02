@@ -4,7 +4,8 @@
  * from the proxy's log, and compares now with the same moment in earlier weeks for
  * `mcp__t3-code__subscription_usage`.
  */
-import type { ThreadId, UsageLimitSourceSnapshot } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { UsageLimitSourceSnapshot } from "@t3tools/contracts/providerUsageLimits";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

@@ -6,7 +6,7 @@
 import type {
   OrchestrationV2ContextSourcePoint,
   OrchestrationV2ProviderThread,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 /** The bound provider thread a run-less source forks from, if it has one. */
 export const runlessForkSource = (source: {

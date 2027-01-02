@@ -3,11 +3,11 @@
  * a thread only when it carries exactly one `Loom-Thread` trailer and that thread is held here.
  * Everything else shows what is known and offers no Query, because no author beats a guess.
  */
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   LoomReviewAuthorshipCommit,
   LoomReviewAuthorshipThread,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
 
 export type ReviewAuthor =
   | { readonly kind: "thread"; readonly thread: LoomReviewAuthorshipThread }

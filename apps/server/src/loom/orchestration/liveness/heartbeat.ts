@@ -4,7 +4,8 @@
  * printing tool stays alive), `provider-turn.updated`, `run-attempt.updated`, and the model writing
  * a tool call. A `user_message` item is no beat: the stall nudge itself writes one.
  */
-import type { OrchestrationV2DomainEvent, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";

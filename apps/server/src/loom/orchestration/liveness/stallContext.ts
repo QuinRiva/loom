@@ -2,7 +2,8 @@
  * The last meaningful thing a State-C stalled run did, read from its projected turn items, so the
  * recovery nudge can say what happened instead of re-prompting blind.
  */
-import type { OrchestrationV2TurnItem, RunId, ThreadId } from "@t3tools/contracts";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 
 import { OrchestratorV2 } from "../../../orchestration-v2/Orchestrator.ts";

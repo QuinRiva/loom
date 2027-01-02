@@ -3,15 +3,15 @@
  * (`LoomThreadWorkstream`). V1's plan lane is derived here (`workstreamLane`); fan-in and isolation
  * are gone (shared checkout only).
  */
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   ControlPayloadItem,
   LoomAttentionReason,
   LoomGoalTask,
   LoomOutcome,
-  ThreadId,
   WorkOutcomeRecord,
   WorkstreamRoute,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { type StartNode, dependenciesSatisfied } from "@t3tools/shared/workstreamStart.loom";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";

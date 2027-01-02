@@ -6,15 +6,16 @@
  */
 import {
   CommandId,
-  type ControlPayload,
+  MessageId,
   type GoalId,
   type IsoDateTime,
-  type LoomThreadWorkstream,
-  MessageId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ServerCommand,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ServerCommand,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ControlPayload, LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import { descendantsOf } from "@t3tools/shared/workstreamGraph";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";

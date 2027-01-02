@@ -1,4 +1,6 @@
-import type { DocumentQueryInput, PlanCommentAnchor } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PlanCommentAnchor } from "@t3tools/contracts/plan";
+import type { DocumentQueryInput } from "@t3tools/contracts/server";
 import {
   Eye,
   GripVertical,
@@ -24,7 +26,6 @@ import {
   reviewChoiceDraftKey,
   useMdxAnnotationDraftStore,
 } from "~/mdxAnnotationDraftStore";
-import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
   type MdxAnchorReviewCommentContext,
   type ReviewCommentContext,

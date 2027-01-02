@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, type LoomImagePinTarget, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomImagePinTarget } from "@t3tools/contracts/composerContext.loom";
 import { isImagePinCopyImageId } from "@t3tools/shared/imagePins.loom";
 import { expect, it, vi } from "vite-plus/test";
 

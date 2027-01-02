@@ -4,14 +4,10 @@
 // provider-native `/goal` status chip upstream renders.
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import type {
-  ContextMenuItem,
-  ContextMenuSource,
-  EnvironmentId,
-  LocalApi,
-  LoomGoalShell,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/contracts/ipc";
+import type { LoomGoalShell } from "@t3tools/contracts/orchestrationV2.loom";
 
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { useRightPanelStore } from "../rightPanelStore";

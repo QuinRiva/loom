@@ -3,7 +3,7 @@
  * in the thread header returns to the reviewing thread, and the ✕ on the Diff panel's "from" label
  * stops following and stays. Either deletes the follow, so this thread's own panel is as it was.
  */
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, XIcon } from "lucide-react";
 

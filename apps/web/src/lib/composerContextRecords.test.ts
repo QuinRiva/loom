@@ -1,12 +1,10 @@
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  MessageId,
   OrchestrationMessageContext,
   ReviewCommentContextRecord, // loom: the mdx-anchor wire case
-  ThreadId,
   type PreviewAnnotationContextRecord,
-  type PreviewAnnotationPayload,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import * as Schema from "effect/Schema";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import {

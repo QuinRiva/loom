@@ -1,8 +1,6 @@
-import {
-  DOCUMENT_QUERY_ROLE,
-  type DocumentQueryAuthorResult,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
+import type { DocumentQueryAuthorResult } from "@t3tools/contracts/server";
 
 /** The author's thread and the document as it names it, where a review of the document belongs. */
 export interface DocumentFollowTarget {

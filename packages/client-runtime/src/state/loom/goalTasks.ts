@@ -2,7 +2,8 @@
  * The goal-task rules web's Tasks panel and the phone's Tasks tab must agree on: how many tasks
  * are done, and which threads own a task. Types only, so a script can load it with plain `node`.
  */
-import type { GoalId, LoomGoalTask } from "@t3tools/contracts";
+import type { GoalId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
 
 /** Done/total over a nested task tree. */
 export function countGoalTasks(tasks: ReadonlyArray<LoomGoalTask>): {

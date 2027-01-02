@@ -8,7 +8,7 @@ import {
   LOOM_CACHE_HORIZON_MS,
   type LoomCacheRetention,
   type LoomThreadCache,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 
 const MINUTE_MS = 60_000;
 

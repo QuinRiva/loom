@@ -1,4 +1,5 @@
-import { ThreadId, type LoomReviewAuthorshipResult } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomReviewAuthorshipResult } from "@t3tools/contracts/rpc.loom";
 import { describe, expect, it } from "vite-plus/test";
 
 import { authorshipOf } from "./authorship";

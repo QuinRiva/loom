@@ -5,15 +5,13 @@
  *
  * @module mcp/toolkits/workstream/handlers/childNode
  */
+import { GoalTaskId, type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   DEFAULT_GATE_MAX_ROUNDS,
-  GoalTaskId,
-  type LoomThreadWorkstream,
   MAX_GATE_MAX_ROUNDS,
-  type ProjectId,
-  type ThreadId,
+  type LoomThreadWorkstream,
   type WorkstreamRoute,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import * as Effect from "effect/Effect";
 
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";

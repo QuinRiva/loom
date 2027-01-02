@@ -4,7 +4,8 @@
  * purpose: the pi call it serves dies with the server. A `Context.Reference` whose cached default is
  * the registry, so no layer must provide it (tests may provide a fresh one).
  */
-import type { OrchestrationV2UserInputQuestion, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2UserInputQuestion } from "@t3tools/contracts/orchestrationV2";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";

@@ -3,13 +3,13 @@
 // published as `TimelineHost` would publish it. Turn 52 is the mockup's "+34.6K" turn.
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
-  type EnvironmentId,
-  LoomContextReport,
-  type MessageId,
-  type OrchestrationV2ProjectedTurnItem,
-  type RunId,
   ThreadId,
-} from "@t3tools/contracts";
+  type EnvironmentId,
+  type MessageId,
+  type RunId,
+} from "@t3tools/contracts/baseSchemas";
+import { LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { type ReactNode, useState } from "react";

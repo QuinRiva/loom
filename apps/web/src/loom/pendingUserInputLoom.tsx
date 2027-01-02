@@ -4,7 +4,7 @@
  */
 
 import { useNowMinute } from "../hooks/useNowMinute";
-import { formatElapsedDurationLabel } from "../timestampFormat";
+import { parseTimestampDate } from "../timestampFormat";
 
 /**
  * S4 — a question's age on the shared minute clock: undefined when
@@ -13,9 +13,14 @@ import { formatElapsedDurationLabel } from "../timestampFormat";
  * resolution, so it reads up to a minute low.
  */
 function useMinuteAge(iso: string): string | null | undefined {
-  const label = formatElapsedDurationLabel(iso, Date.parse(`${useNowMinute()}:00Z`));
-  if (label === "") return undefined;
-  return label === "just now" || label.endsWith("s") ? null : label;
+  const nowMs = Date.parse(`${useNowMinute()}:00Z`);
+  const asked = parseTimestampDate(iso);
+  if (asked === null) return undefined;
+  const minutes = Math.floor((nowMs - asked.getTime()) / 60_000);
+  if (minutes < 1) return null;
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
 /** The sidebar Input label's suffix: how long the question has waited ("· 3h"). */

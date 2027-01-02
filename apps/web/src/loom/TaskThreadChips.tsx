@@ -7,7 +7,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { anchoredThreadsByTask as anchoredThreadsByTaskOf } from "@t3tools/client-runtime/state/loom/goalTasks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, GoalId } from "@t3tools/contracts";
+import type { EnvironmentId, GoalId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import {
   BotIcon,

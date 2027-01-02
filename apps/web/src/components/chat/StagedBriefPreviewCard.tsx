@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { FileTextIcon } from "lucide-react";
 
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import ChatMarkdown from "../ChatMarkdown";
 import { useProjectAbsoluteFileQuery } from "../files/projectFilesQueryState";
 import { StagedCard } from "./StagedCard";

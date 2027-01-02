@@ -2,7 +2,7 @@
 // the Workstream graph and the Context tab, and the one-shot auto-open seed. Hoisted out of the
 // upstream-owned ChatView and RightPanelTabs so each carries one marked
 // call/prop. Goal tasks (shortcut G) is RightPanelTabs' `onAddTasks` entry.
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { Layers, type LucideIcon, Network } from "lucide-react";
 import { useEffect } from "react";
 

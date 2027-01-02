@@ -1,4 +1,4 @@
-import type { PlanCommentAnchor, PlanCommentTargetKind } from "@t3tools/contracts";
+import type { PlanCommentAnchor, PlanCommentTargetKind } from "@t3tools/contracts/plan";
 
 /**
  * Serialises a DOM `Range` into a portable {@link PlanCommentAnchor} and re-resolves

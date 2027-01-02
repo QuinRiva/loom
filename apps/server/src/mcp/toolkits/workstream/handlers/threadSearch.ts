@@ -3,7 +3,8 @@
  * title and the report of the thread that matched (the sub-thread when one did, else the root).
  * `linked_thread_search` (`linked.ts`) runs the same search on a linked machine.
  */
-import { type LoomLinkSearchInput, ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { LoomLinkSearchInput } from "@t3tools/contracts/loomLink.loom";
 import * as Effect from "effect/Effect";
 
 import * as LoomStore from "../../../../loom/projection/LoomStore.ts";

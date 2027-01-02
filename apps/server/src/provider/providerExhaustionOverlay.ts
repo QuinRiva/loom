@@ -3,7 +3,7 @@
  * stream serves, as `status: "warning"` with a reason. Model-scoped marks are ignored: one model
  * does not make the provider unavailable. Pure, so it serves both the stream and the initial load.
  */
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import { ACCOUNT_WIDE_SCOPE, type ExhaustionMark, isActive } from "./ProviderHealthRegistry.ts";
 

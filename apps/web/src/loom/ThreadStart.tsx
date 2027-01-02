@@ -10,7 +10,8 @@ import {
   threadStartOf,
   threadStartOriginOf,
 } from "@t3tools/client-runtime/state/loom/threadOrigin";
-import type { EnvironmentId, HandoffRemoteEnd, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { HandoffRemoteEnd } from "@t3tools/contracts/orchestrationV2.loom";
 import { useNavigate } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import { BotIcon } from "lucide-react";

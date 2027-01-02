@@ -5,10 +5,11 @@
  */
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, GoalId, LoomGoalShell } from "@t3tools/contracts";
+import type { EnvironmentId, GoalId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalShell } from "@t3tools/contracts/orchestrationV2.loom";
 import { useNavigate } from "@tanstack/react-router";
 import { ListChecksIcon } from "lucide-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import type { SyntheticEvent } from "react";
 
 import { cn } from "../lib/utils";

@@ -4,8 +4,8 @@
  * header shows a sub-thread's root and how many sub-threads wait on the human.
  */
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { Pressable, View } from "react-native";
 
 import { RenderErrorBoundary } from "../../components/RenderErrorBoundary";

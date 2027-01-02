@@ -1,12 +1,7 @@
 /** Brief-needed eligibility, clock, ladder and notice, ported from V1's tests and retyped onto the sidecar. */
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EventId,
-  IsoDateTime,
-  type LoomThreadWorkstream,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EventId, IsoDateTime, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import { isBriefNeeded, isEligibleToStart } from "@t3tools/shared/workstreamStart.loom";
 
 import { emptyWorkstream } from "../../projection/LoomStore.ts";

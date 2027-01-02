@@ -5,8 +5,8 @@
  */
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { threadFamilyRead } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect } from "react";
 import { View } from "react-native";
 

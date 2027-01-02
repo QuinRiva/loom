@@ -1,4 +1,5 @@
-import type { ComposerContextId, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ComposerContextId } from "@t3tools/contracts/composerContext";
 import {
   imagePinCloseUpsFileName,
   imagePinCloseUpsImageId,

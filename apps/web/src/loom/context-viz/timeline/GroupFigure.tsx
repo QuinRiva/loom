@@ -1,6 +1,6 @@
 // loom: a collapsed tool group's header figure (plan §4): the group's total as a stacked hairline
 // and `largest 26.4K move1.py`, from the group's own native ids.
-import type { LoomContextItem } from "@t3tools/contracts";
+import type { LoomContextItem } from "@t3tools/contracts/contextUsage.loom";
 
 import { cn } from "../../../lib/utils";
 import { formatContextTokens, formatItemTokens } from "../format";

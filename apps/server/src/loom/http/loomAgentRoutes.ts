@@ -6,20 +6,21 @@
  */
 import {
   AuthEnvironmentMaintainScope,
-  type AuthEnvironmentScope,
   AuthOrchestrationOperateScope,
-  DOCUMENT_QUERY_ROLE,
-  LoomCacheWarming,
-  LoomDeployRestartReason,
-  type ThreadId,
-} from "@t3tools/contracts";
+  type AuthEnvironmentScope,
+} from "@t3tools/contracts/auth";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DOCUMENT_QUERY_ROLE, LoomCacheWarming } from "@t3tools/contracts/orchestrationV2.loom";
+import { LoomDeployRestartReason } from "@t3tools/contracts/rpc.loom";
 import { gateKeepAliveCounterpart } from "@t3tools/shared/workstreamGraph";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as EnvironmentAuth from "../../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../../config.ts";

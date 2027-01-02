@@ -11,15 +11,12 @@ import {
   resolveSideThreadOpenTarget,
   type SideThreadOpenIntent,
 } from "@t3tools/client-runtime/side-thread";
-import type {
-  EnvironmentId,
-  ScopedThreadRef,
-  SideThreadOpenTarget,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { SideThreadOpenTarget } from "@t3tools/contracts/settings";
 import { useNavigate } from "@tanstack/react-router";
 import { MessagesSquareIcon } from "lucide-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { createContext, use } from "react";
 
 import { ContextChip, ContextChipLabel } from "../components/ContextChip";

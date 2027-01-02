@@ -18,7 +18,7 @@ import {
   subscribeCacheState,
 } from "@t3tools/client-runtime/state/loom/cacheState";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import type { LoomThreadCache } from "@t3tools/contracts";
+import type { LoomThreadCache } from "@t3tools/contracts/orchestrationV2.loom";
 import { SnowflakeIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 

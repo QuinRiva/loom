@@ -1,12 +1,13 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, type LoomImagePinTarget, MessageId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomImagePinTarget } from "@t3tools/contracts/composerContext.loom";
 import {
   imagePinCommentFields,
   imagePinCopyImageId,
   imagePinTargetKey,
 } from "@t3tools/shared/imagePins.loom";
 import { ensureInlineContextReferences } from "@t3tools/client-runtime/composer-editor/inline-context-references";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { expect, it, vi } from "vite-plus/test";
 
 import * as chatViewLogic from "../../components/ChatView.logic";

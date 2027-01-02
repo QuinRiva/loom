@@ -1,7 +1,7 @@
 // loom: the growth view's findings (plan §6): one card per rule the server fired, then the task's
 // size as plain sums by kind, the fixed overhead and superseded copies of it. Clicking a card lights
 // its items on the chart.
-import type { LoomContextFinding, LoomContextReport } from "@t3tools/contracts";
+import type { LoomContextFinding, LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 
 import { formatContextTokens, formatShare, paletteInk, plural } from "../format";
 import type { LitGroup } from "./BiggestStep";

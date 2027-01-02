@@ -2,7 +2,10 @@
  * Who started the latest turn and who spoke in it, read from runs and user messages only. A leaf
  * module (contract types alone) so the decider can import it without pulling the dispatcher in.
  */
-import type { OrchestrationV2ConversationMessage, OrchestrationV2Run } from "@t3tools/contracts";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
 
 /**
  * A message that continues the turn before it rather than starting one (DL-482): upstream's

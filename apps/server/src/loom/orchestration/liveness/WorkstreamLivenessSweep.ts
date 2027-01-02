@@ -4,13 +4,8 @@
  * (exempt), stalled (frozen heartbeat: one nudge per episode, then `error`), or spinning or
  * slow-tool (FYI advisories). Ladders live in memory and restart from scratch at sweep start.
  */
-import {
-  CommandId,
-  type LoomThreadWorkstream,
-  type OrchestrationV2ThreadShell,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -21,7 +16,10 @@ import * as Schedule from "effect/Schedule";
 import type * as Scope from "effect/Scope";
 
 import { CommandReceiptStoreV2 } from "../../../orchestration-v2/CommandReceiptStore.ts";
-import { isNativeMaintenanceCommand } from "../../../orchestration-v2/CommandPolicy.ts";
+import {
+  isNativeMaintenanceCommand,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import { loomStandingRow } from "../../../orchestration-v2/Orchestrator.loom.ts";
 import { OrchestratorV2 } from "../../../orchestration-v2/Orchestrator.ts";
 import { ProviderSessionManagerV2 } from "../../../orchestration-v2/ProviderSessionManager.ts";

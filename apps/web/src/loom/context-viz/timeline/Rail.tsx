@@ -4,7 +4,7 @@
 // through the window, a click lands on the item's row, hover names it. Fine pointers only.
 import type { LegendListRef } from "@legendapp/list/react";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { LoomContextReport } from "@t3tools/contracts";
+import type { LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 import { type RefObject, useRef, useState } from "react";
 
 import type { MessagesTimelineRow } from "../../../components/chat/MessagesTimeline.logic";

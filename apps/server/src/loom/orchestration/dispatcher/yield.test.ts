@@ -1,6 +1,6 @@
 /** The yield wake, ported from V1's `buildYieldWakeMessage` / `buildYieldPayload` tests and retyped. */
 import { assert, describe, it } from "@effect/vitest";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { buildYieldPayload, buildYieldWakeMessage } from "./yield.ts";
 

@@ -7,8 +7,9 @@ import { useAtomValue } from "@effect/atom-react";
 import { createLoomCommandAtoms } from "@t3tools/client-runtime/state/loom/goalCommands";
 import { createLoomGoalAtoms } from "@t3tools/client-runtime/state/loom/goals";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, GoalId, LoomGoalShell } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, GoalId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalShell } from "@t3tools/contracts/orchestrationV2.loom";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";

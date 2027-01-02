@@ -5,14 +5,13 @@
  */
 import { useAtomValue } from "@effect/atom-react";
 import type { FileDiffMetadata } from "@pierre/diffs";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import {
   DOCUMENT_QUERY_ROLE,
-  type EnvironmentId,
   type LoomCodeQueryQuestion,
-  type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/orchestrationV2.loom";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadShells } from "../../state/threads";
 import type { LineAuthor } from "./authorship";

@@ -15,10 +15,10 @@ import {
   workstreamRollupOf,
 } from "@t3tools/client-runtime/state/loom/rollup";
 import { workstreamIndexOf } from "@t3tools/client-runtime/state/loom/workstream";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronRightIcon, NetworkIcon } from "lucide-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { type SyntheticEvent, useState } from "react";
 
 import { Popover, PopoverPopup, PopoverTrigger } from "../components/ui/popover";

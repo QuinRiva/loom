@@ -1,6 +1,6 @@
 /** The wake id and tier table (Phase 3 plan "Wake tiers, ids and modes"), as built. */
 import { assert, describe, it } from "@effect/vitest";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import {
   attentionCommandId,

@@ -1,7 +1,7 @@
 // loom: a timeline row's context figure (plan §4): what the row added to the window, on one linear
 // scale per session, amber when large for its turn, with the whole-file chip and a hover card.
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { LoomContextItem } from "@t3tools/contracts";
+import type { LoomContextItem } from "@t3tools/contracts/contextUsage.loom";
 import { type ReactNode, use } from "react";
 
 import { TimelineRowCtx } from "../../../components/chat/timelineRowContext";

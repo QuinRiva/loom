@@ -2,7 +2,7 @@
 // docs/architecture/loom-ui-state-tiers.md). Each write prunes the thread's entry to the questions
 // still pending, so answered and dismissed ones do not accumulate.
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 

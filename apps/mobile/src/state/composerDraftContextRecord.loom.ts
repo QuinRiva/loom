@@ -3,7 +3,10 @@
  * the answer exists while its chip is in the draft text, and removing the chip un-answers it.
  * The record arrives built by web's code in the document viewer; the app only stores it.
  */
-import type { ComposerContextId, ReviewCommentContextRecord } from "@t3tools/contracts";
+import type {
+  ComposerContextId,
+  ReviewCommentContextRecord,
+} from "@t3tools/contracts/composerContext";
 import {
   collectComposerContextReferences,
   formatComposerContextReference,

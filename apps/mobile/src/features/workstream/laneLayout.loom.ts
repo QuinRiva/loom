@@ -5,7 +5,7 @@
  * node. The rules are §3 of plans/mobile-workstream-view/plan.mdx.
  */
 import type { WorkstreamNode } from "@t3tools/client-runtime/state/loom/workstreamNodes";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 
 export type LaneNode = Pick<
   WorkstreamNode,

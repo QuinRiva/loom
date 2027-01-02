@@ -3,7 +3,7 @@
  * `kickoffBriefPath`. A brief may be overwritten while a kickoff reads it, so writes are atomic
  * (temp sibling renamed into place).
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

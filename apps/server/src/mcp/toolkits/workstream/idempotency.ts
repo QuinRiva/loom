@@ -6,7 +6,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- a pure digest, no service needed.
 import * as NodeCrypto from "node:crypto";
 
-import { CommandId, ThreadId } from "@t3tools/contracts";
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 

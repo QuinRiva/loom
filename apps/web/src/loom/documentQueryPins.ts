@@ -5,17 +5,15 @@
  * annotation layer re-renders only when a question is asked or a query thread leaves.
  */
 import { useAtomValue } from "@effect/atom-react";
-import {
-  DOCUMENT_QUERY_ROLE,
-  type DocumentQueryAuthorResult,
-  type EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  type PlanCommentAnchor,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
+import type { PlanCommentAnchor } from "@t3tools/contracts/plan";
+import type { DocumentQueryAuthorResult } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadShells } from "../state/threads";
 import { loomCommands } from "./loomGoalState";

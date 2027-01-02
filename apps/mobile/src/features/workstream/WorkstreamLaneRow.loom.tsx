@@ -3,7 +3,7 @@
  * left edge, then the row's text. Vertical runs are percentage lines so they stretch with the
  * row; bends, arrowheads and glyphs sit in a fixed band around the dot (§3 of the plan).
  */
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { memo } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Circle, Line, Path, Polygon, Rect } from "react-native-svg";

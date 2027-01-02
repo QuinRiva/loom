@@ -1,4 +1,4 @@
-import type { PlanCommentAnchor } from "@t3tools/contracts";
+import type { PlanCommentAnchor } from "@t3tools/contracts/plan";
 
 /**
  * Renders a {@link PlanCommentAnchor} into the agent-facing text the composer-context provider

@@ -1,6 +1,6 @@
 # Loom glossary
 
-Loom's own terms. T3 Code's shared vocabulary (environment, thread, turn, orchestration, providers and checkpoints) is in [00_glossary.md](./00_glossary.md).
+Loom's own terms. T3 Code's shared vocabulary (environment, project, thread, turn, command, event, projection, checkpoint) is in the opening paragraph and "How it works" of [AGENTS.md](../../AGENTS.md).
 
 <!-- loom: side threads -->
 

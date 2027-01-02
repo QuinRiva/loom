@@ -1,4 +1,5 @@
-import { DOCUMENT_QUERY_ROLE, HANDOFF_DRAFTER_ROLE, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DOCUMENT_QUERY_ROLE, HANDOFF_DRAFTER_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
 import { describe, expect, it } from "vite-plus/test";
 
 import { workstreamFields, workstreamShell } from "./loomTestFixtures.ts";

@@ -11,7 +11,7 @@ import * as NodeUtil from "node:util";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ThreadSearchEmbeddingSettings } from "@t3tools/contracts";
+import { ThreadSearchEmbeddingSettings } from "@t3tools/contracts/settings.loom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

@@ -5,14 +5,11 @@
  * Mounted by the author's ChatView.
  */
 import { useAtomValue } from "@effect/atom-react";
-import {
-  DOCUMENT_QUERY_ROLE,
-  type EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect } from "react";
 
 import { useComposerDraftStore } from "../composerDraftStore";

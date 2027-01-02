@@ -1,4 +1,4 @@
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { assert, describe, it } from "@effect/vitest";
 
 import { LEGACY_REPORT_HEAD_LIMIT, reportResponse, synthesisedReportFileName } from "./report.ts";

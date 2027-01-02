@@ -1,4 +1,6 @@
-import { DOCUMENT_QUERY_ROLE, type DocumentQueryAuthorResult, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
+import type { DocumentQueryAuthorResult } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { documentFollowTarget } from "./documentAuthor.ts";

@@ -2,7 +2,8 @@
 // each row selects only its own item, so a join rebuilt by a projection change re-renders nothing
 // whose figure did not change. Jumps read the latest rows and handlers the host saw.
 import type { LegendListRef } from "@legendapp/list/react";
-import type { LoomContextItem, RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { LoomContextItem } from "@t3tools/contracts/contextUsage.loom";
 import { create } from "zustand";
 
 import type { MessagesTimelineRow } from "../../../components/chat/MessagesTimeline.logic";

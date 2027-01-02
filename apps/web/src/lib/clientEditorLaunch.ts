@@ -1,4 +1,4 @@
-import { isClientLaunchEditor, zedRemoteEditorUrl, type EditorId } from "@t3tools/contracts";
+import { isClientLaunchEditor, zedRemoteEditorUrl, type EditorId } from "@t3tools/contracts/editor";
 
 /**
  * Client-launched editors open via the browser's URL handler on the operator's

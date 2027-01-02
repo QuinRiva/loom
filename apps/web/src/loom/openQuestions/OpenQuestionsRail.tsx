@@ -3,7 +3,8 @@
  * with its own answer field. While the composer draft is non-empty every row is minimised unless
  * expanded since; an explicit minimise persists per question (`openQuestionsUiStore`).
  */
-import type { RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
+import type { RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   CheckIcon,
@@ -364,7 +365,7 @@ function ExpandedQuestion({
                   </span>
                   <span className="pointer-events-none flex h-5 shrink-0 items-center">
                     {question.multiSelect ? (
-                      <CheckboxMark checked={selected} variant="contrast" />
+                      <CheckboxMark checked={selected} />
                     ) : selected ? (
                       <CheckIcon aria-hidden className="size-3.5" />
                     ) : null}

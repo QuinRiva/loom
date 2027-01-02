@@ -1,4 +1,5 @@
-import { type LoomHumanStep, ProjectId, ThreadId } from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomHumanStep } from "@t3tools/contracts/orchestrationV2.loom";
 import { describe, expect, it } from "@effect/vitest";
 
 import * as Story from "../testkit/story/Story.ts";

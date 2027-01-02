@@ -2,13 +2,9 @@
 // sidecar-bearing V2 shell of one environment as `WorkstreamNode`s, and the
 // graph's node controls dispatched as Loom commands through upstream's V2
 // `orchestration.dispatchCommand` (no Loom ws method).
-import {
-  CommandId,
-  type EnvironmentId,
-  type LoomOutcome,
-  type OrchestrationV2Command,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import type { LoomOutcome } from "@t3tools/contracts/orchestrationV2.loom";
 import { workstreamRollupOf } from "@t3tools/client-runtime/state/loom/rollup";
 import { workstreamIndexOf } from "@t3tools/client-runtime/state/loom/workstream";
 

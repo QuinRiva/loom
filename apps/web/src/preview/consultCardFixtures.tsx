@@ -4,12 +4,12 @@
  * a finished card after a reload (no live figures). Times are relative to the
  * moment the fixture renders, so the elapsed figures tick as in the app.
  */
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   consultQuestionKey,
   type LoomConsultStep,
   type LoomLiveConsult,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { useState } from "react";
 
 import ChatMarkdown from "../components/ChatMarkdown";

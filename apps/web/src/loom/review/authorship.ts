@@ -3,7 +3,8 @@
  * (plans/diff-author-query/plan.mdx §3–§4). Pure: runs to the author of a line, colour slots, and
  * the files each author has lines in. Who may be named is `authorOf`'s rule, applied once here.
  */
-import type { LoomReviewAuthorshipResult, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomReviewAuthorshipResult } from "@t3tools/contracts/rpc.loom";
 import { authorOf } from "@t3tools/shared/reviewAuthorship.loom";
 
 /** Six theme-aware author colours; a seventh thread shares a slot and its chip's name tells them apart. */

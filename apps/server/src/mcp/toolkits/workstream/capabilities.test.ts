@@ -5,12 +5,9 @@
  * and served the PR toolkit and Loom's own.
  */
 import { expect, it } from "@effect/vitest";
-import {
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  type OrchestrationV2ServerCommand,
-} from "@t3tools/contracts";
+import { ProjectId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 
 import { v2PullRequestThread } from "../../../../testkit/PullRequestFixtures.ts";

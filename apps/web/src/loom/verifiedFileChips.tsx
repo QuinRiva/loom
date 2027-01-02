@@ -3,7 +3,7 @@ import {
   needsWorkspaceBasenameLookup,
   stripRepeatedWorkspacePrefix,
 } from "@t3tools/client-runtime/workspace-basename-lookup";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -19,7 +19,11 @@ import { useTheme } from "~/hooks/useTheme";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
-import { resolveInlineCodeFileLinkMeta, type MarkdownFileLinkMeta } from "~/markdown-links";
+import {
+  resolveInlineCodeFileLinkMeta,
+  resolveMarkdownFileLinkMeta,
+  type MarkdownFileLinkMeta,
+} from "~/markdown-links";
 import { basenameOfPath } from "~/pierre-icons";
 import { useThreadShell } from "~/state/entities";
 import { buildThreadRouteParams } from "~/threadRoutes";
@@ -229,14 +233,24 @@ function UnanchoredFileChip(props: {
 }
 
 /**
- * The directories one message names, as a content key: a streaming message
- * rebuilds its meta maps per token, and a string keeps the renderer below (and
- * so every span) unchanged until the directories themselves change.
+ * The directories one message names, as a content key: a string keeps the renderer below (and so
+ * every span) unchanged until the directories themselves change. `sourcesKey` is ChatMarkdown's
+ * list of the message's link targets and code spans.
  */
-export const messageDirectoryBasesKey = (
-  inlineCodeMetas: ReadonlyMap<string, MarkdownFileLinkMeta>,
-  linkMetas: ReadonlyMap<string, MarkdownFileLinkMeta>,
-) => collectMessageDirectoryBases([...inlineCodeMetas.values(), ...linkMetas.values()]).join("\n");
+export function messageDirectoryBasesKey(
+  sourcesKey: string,
+  cwd: string | undefined,
+  baseDir: string | undefined,
+  homeDirectory: string | undefined,
+): string {
+  const [hrefs, spans] = JSON.parse(sourcesKey) as [string[], string[]];
+  return collectMessageDirectoryBases(
+    [
+      ...spans.map((span) => resolveInlineCodeFileLinkMeta(span, cwd, baseDir, homeDirectory)),
+      ...hrefs.map((href) => resolveMarkdownFileLinkMeta(href, cwd, baseDir, homeDirectory)),
+    ].filter((meta) => meta !== null),
+  ).join("\n");
+}
 
 /**
  * Renderer for unanchored inline-code spans, bound to one message's directory

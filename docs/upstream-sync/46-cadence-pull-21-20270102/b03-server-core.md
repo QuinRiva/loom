@@ -448,6 +448,7 @@ p 1 'U5 imported fork, turn start'               "grep -c 'sourcePoint.providerT
 p 1 'U7 no joined steers for pi'                 "grep -c 'session.driver !== \"pi\" &&' $V/ProviderTurnStartService.ts"
 p 1 'U12 oversized folder'                       "grep -c 'VcsCheckpointSizeLimitError: () => Effect.void' $V/CheckpointService.ts"
 p 2 'U16 fork names its source'                  "grep -c 'readonly sourceThreadId?: ThreadId; // loom' $V/ContextHandoffService.ts"
+p 1 'U16 a side chat passes its source (DL-4770)' "grep -c 'sideChatFork ? { sourceThreadId: sourceProjection.thread.id }' $V/Orchestrator.ts"
 p 0 'U19 refused-message note'                   "grep -c 'send it again with t3_thread_send' $V/NotificationMailbox.ts"
 p 0 'U20, U21 pull request notes'                "grep -c t3_thread_organize $V/pullRequestWatch.ts"
 p 0 'U22 unlinked note'                          "grep -A1 'UNLINKED_PULL_REQUEST_NEXT =' $S/mcp/toolkits/pullRequests/tools.ts | grep -c pull_request_merge"

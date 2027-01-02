@@ -1,4 +1,4 @@
-import type { PlanCommentAnchor } from "@t3tools/contracts";
+import type { PlanCommentAnchor } from "@t3tools/contracts/plan";
 import { createContext } from "react";
 
 import type { MdxAnchorReviewCommentContext } from "~/reviewCommentContext";

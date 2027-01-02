@@ -3,10 +3,10 @@
  * dispatcher's synthesised `quiescent` submit.
  */
 import type {
-  LoomThreadWorkstream,
   OrchestrationV2Run,
   OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import { isParked } from "@t3tools/shared/workstreamGraph";
 import * as DateTime from "effect/DateTime";
 

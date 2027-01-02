@@ -2,7 +2,7 @@
  * loom: the Usage page spend table's Workstream / Goal / Thread choice, a client-wide preference
  * (tier 2 in docs/architecture/loom-ui-state-tiers.md). The period, sort and open rows are tier 4.
  */
-import type { LoomSpendGroupBy } from "@t3tools/contracts";
+import type { LoomSpendGroupBy } from "@t3tools/contracts/rpc.loom";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 

@@ -1,7 +1,7 @@
 // loom: Loom's pi adapter behaviours, on upstream's AdapterHarness (re-homed from adapter.test.ts,
 // pull 19 DL-3512): background jobs, a tool call that dies with Pi, and pi's refused Compact.
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";

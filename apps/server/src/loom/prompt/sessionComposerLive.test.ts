@@ -4,7 +4,7 @@
  * identity, first-launch fork replay and its drafter exceptions, the child readership clause, cache
  * retention, the extension path and the relocation clause.
  */
-import { layerDigest } from "@effect/platform-node/NodeCrypto";
+import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
@@ -13,10 +13,13 @@ import {
   EventId,
   GoalId,
   GoalTaskId,
-  HANDOFF_DRAFTER_ROLE,
   ProjectId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import {
+  HANDOFF_DRAFTER_ROLE,
+  type LoomOpenSessionFields,
+} from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -64,7 +67,6 @@ import {
   threadIdentityClause,
 } from "./prose.ts";
 import { agentGitEnv } from "../workstream/agentGitIdentity.ts";
-import type { LoomOpenSessionFields } from "@t3tools/contracts";
 import type { LoomSessionComposerShape } from "./sessionComposer.ts";
 import { LOOM_REPO_ROOT } from "./roleOverlay.ts";
 import { loomHiddenToolsEnv, makeLoomSessionComposer } from "./sessionComposerLive.ts";
@@ -92,7 +94,7 @@ const composerDeps = (rootCacheLongShare: number) =>
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-loom-composer-" })),
     Layer.provideMerge(ServerSettings.layerTest({ rootCacheLongShare })),
     Layer.provideMerge(NodeServices.layer),
-    Layer.provide(layerDigest),
+    Layer.provide(PlatformNodeCrypto.layerDigest),
   );
 
 /** The running config's Loom directories, as the identity clause names them. */

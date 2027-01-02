@@ -3,15 +3,15 @@
  * runner writes the notice before it starts a server (read once, at startup); the engine and the
  * runner write the status; `loom-deploy back` POSTs `/loom/deploy/restarting`.
  */
+import type { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import {
-  type AuthSessionId,
-  type LoomDeployEvent,
   LoomDeployNotice,
-  type LoomDeployRestartReason,
   LoomDeployStatus,
+  type LoomDeployEvent,
+  type LoomDeployRestartReason,
   type LoomMobileApkUrlResult,
   type LoomMobileAppState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/rpc.loom";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

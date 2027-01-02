@@ -4,18 +4,16 @@
  * folder a persistent private index (`add -f -A`, files under 5 MB). Restore never reads
  * `refs/t3/loom-review/`; a `…/live` ref exists only beside a row, so deletion always finds it.
  */
-import {
-  CheckpointRef,
-  type LoomReviewChangeCounts,
-  type LoomReviewDiffInput,
-  type LoomReviewDiffResult,
-  type LoomReviewFileContentsInput,
-  type LoomReviewIntervalsResult,
-  type LoomReviewSource,
-  MessageId,
-  type ReviewDiffFileContentsResult,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CheckpointRef, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ReviewDiffFileContentsResult } from "@t3tools/contracts/review";
+import type {
+  LoomReviewChangeCounts,
+  LoomReviewDiffInput,
+  LoomReviewDiffResult,
+  LoomReviewFileContentsInput,
+  LoomReviewIntervalsResult,
+  LoomReviewSource,
+} from "@t3tools/contracts/rpc.loom";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Cache from "effect/Cache";
 import * as Clock from "effect/Clock";

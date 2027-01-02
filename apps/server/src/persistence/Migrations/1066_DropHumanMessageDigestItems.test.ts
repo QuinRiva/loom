@@ -1,7 +1,5 @@
-import {
-  type LoomControlItemKind,
-  OrchestrationV2ConversationMessageJson,
-} from "@t3tools/contracts";
+import { OrchestrationV2ConversationMessageJson } from "@t3tools/contracts/orchestrationV2";
+import type { LoomControlItemKind } from "@t3tools/contracts/orchestrationV2.loom";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

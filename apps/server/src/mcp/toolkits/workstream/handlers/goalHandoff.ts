@@ -5,13 +5,12 @@
  *
  * @module mcp/toolkits/workstream/handlers/goalHandoff
  */
+import { GoalId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  GoalId,
   HANDOFF_DRAFTER_ROLE,
   type HandoffRemoteEnd,
   type LoomThreadWorkstream,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

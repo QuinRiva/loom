@@ -4,22 +4,25 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
+import type {
+  LoomOpenSessionFields,
+  LoomThreadWorkstream,
+} from "@t3tools/contracts/orchestrationV2.loom";
 import {
-  EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2AppThread,
   type ProviderInstanceConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import { TestClock } from "effect/testing";
-import { HttpServer } from "effect/http";
+import * as TestClock from "effect/testing/TestClock";
+import * as HttpServer from "effect/http/HttpServer";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as ServerConfig from "../config.ts";
@@ -29,7 +32,6 @@ import {
   LoomSessionComposer,
   LoomSessionComposerError,
 } from "../loom/prompt/sessionComposer.ts";
-import type { LoomOpenSessionFields, LoomThreadWorkstream } from "@t3tools/contracts";
 import { LoomSessionComposerLive } from "../loom/serverLayers.ts";
 import { WORK_MODEL_ADDENDUM } from "../loom/prompt/prose.ts";
 import { agentGitEnv } from "../loom/workstream/agentGitIdentity.ts";

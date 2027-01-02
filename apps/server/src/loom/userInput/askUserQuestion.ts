@@ -3,16 +3,13 @@
  * and its answer arrives as upstream's answer message. A blocking ask also opens a live waiter, which
  * this reactor settles, closing the request when a human message lands or the asking run ends.
  */
-import {
-  CommandId,
-  isOpenQuestion,
-  LOOM_ASK_REQUEST_PREFIX,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2RuntimeRequest,
-  type OrchestrationV2UserInputQuestion,
-  RuntimeRequestId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, RuntimeRequestId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2UserInputQuestion,
+} from "@t3tools/contracts/orchestrationV2";
+import { isOpenQuestion, LOOM_ASK_REQUEST_PREFIX } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

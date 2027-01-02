@@ -1,5 +1,5 @@
 import type { ThreadSearchFilters } from "@t3tools/client-runtime/state/loom/threadSearch";
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { MouseEvent, ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";

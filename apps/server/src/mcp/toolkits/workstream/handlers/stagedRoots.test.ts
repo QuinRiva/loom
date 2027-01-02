@@ -4,7 +4,8 @@
  * is written only by goal_continue. The duplicate judge answers per `judgeMode`.
  */
 import { assert, it } from "@effect/vitest";
-import { CommandId, GoalId, ProjectId, TextGenerationError, ThreadId } from "@t3tools/contracts";
+import { CommandId, GoalId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

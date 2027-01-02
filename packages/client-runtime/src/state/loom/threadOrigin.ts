@@ -1,9 +1,9 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type {
   HandoffRemoteEnd,
   LoomThreadShellFields,
-  OrchestrationV2ThreadShell,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 
 /**
  * Whose words opened a root the human did not write: `agent` (an orchestrator's `goal_handoff`, or a

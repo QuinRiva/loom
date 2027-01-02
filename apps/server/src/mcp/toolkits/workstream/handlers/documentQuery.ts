@@ -3,7 +3,8 @@
  * thread records ONE comment for the author; the passage or lines come from the named question, so
  * the model writes only the words. The author's client seeds it as a composer chip; promoting never closes.
  */
-import { CommandId, DOCUMENT_QUERY_ROLE } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Effect from "effect/Effect";
 

@@ -4,7 +4,11 @@
  * recorded there too, and upstream's test would count them as sharing it for ever. For the
  * isolated child that owns the checkout, another Loom thread there does not count while at rest.
  */
-import type { OrchestrationV2Run, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 
 import type { LoomStoreV2 } from "../loom/projection/LoomStore.ts";

@@ -3,7 +3,8 @@
  * ported from V1 onto the sidecar row. V1's `planned` hold is the `held` flag, which no agent tool
  * writes, so the notice's deliberate-deferral move is a dependency on the work the brief waits for.
  */
-import type { LoomThreadWorkstream, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import {
   dependenciesSatisfied,
   isBriefNeeded,

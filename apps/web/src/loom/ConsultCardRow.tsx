@@ -3,15 +3,11 @@ import {
   turnItemDetailRevision,
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
-import {
-  type EnvironmentId,
-  type LoomConsultStep,
-  type LoomLiveConsult,
-  type OrchestrationV2ProjectedTurnItem,
-  ProviderInstanceId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { LoomConsultStep, LoomLiveConsult } from "@t3tools/contracts/orchestrationV2.loom";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { compactDynamicToolOutput } from "@t3tools/shared/toolOutput";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import * as DateTime from "effect/DateTime";

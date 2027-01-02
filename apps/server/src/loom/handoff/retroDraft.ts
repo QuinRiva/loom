@@ -8,14 +8,10 @@
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import {
-  CommandId,
-  LOOM_WS_METHODS,
-  LoomWsMethodError,
-  type OrchestrationV2ThreadShell,
-  ThreadId,
-  type WorkOutcomeCounts,
-} from "@t3tools/contracts";
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { WorkOutcomeCounts } from "@t3tools/contracts/orchestrationV2.loom";
+import { LOOM_WS_METHODS, LoomWsMethodError } from "@t3tools/contracts/rpc.loom";
 import { slugify } from "@t3tools/shared/String";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

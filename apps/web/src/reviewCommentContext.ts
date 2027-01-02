@@ -1,11 +1,10 @@
-import {
-  LoomImagePin, // loom: pins on images
-  PlanCommentAnchor,
-  PullRequestContextMetadata,
-  ThreadId, // loom: query-thread link on promoted mdx-anchor comments
-  type PullRequestReviewPosition,
-} from "@t3tools/contracts";
 import type { FileDiffMetadata, SelectedLineRange, SelectionSide } from "@pierre/diffs";
+import type { TextDocument } from "@pierre/diffs/edit";
+import { PullRequestContextMetadata } from "@t3tools/contracts/composerContext";
+import type { PullRequestReviewPosition } from "@t3tools/contracts/pullRequest";
+import { LoomImagePin } from "@t3tools/contracts/composerContext.loom"; // loom: pins on images
+import { PlanCommentAnchor } from "@t3tools/contracts/plan"; // loom:
+import { ThreadId } from "@t3tools/contracts/baseSchemas"; // loom: query-thread link on promoted mdx-anchor comments
 import * as Schema from "effect/Schema";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import {
@@ -95,20 +94,55 @@ export function formatReviewCommentFence(language: string, contents: string): st
 
 export { inferReviewCommentFenceLanguage };
 
+/** Lines break where the editor breaks them: at `\n`, `\r\n` and a lone `\r`. */
+export function fileLineRange(contents: string, startLine: number, endLine: number): string[] {
+  return contents.split(/\r\n|\r|\n/, Math.min(endLine, 0xffffffff)).slice(startLine - 1);
+}
+
+/** Whether the lines a file comment points at still hold the code it quotes. */
+export function fileReviewCommentMatches(
+  comment: ReviewCommentContext,
+  contents: string,
+): comment is LineReviewCommentContext {
+  if (comment.kind !== "line") return false; // loom: only a line comment quotes the file's lines
+  const lines = fileLineRange(contents, comment.startIndex + 1, comment.endIndex + 1);
+  return (
+    lines.length === comment.endIndex - comment.startIndex + 1 && lines.join("\n") === comment.diff
+  );
+}
+
+type FileCommentDocument = Pick<
+  TextDocument,
+  "lineCount" | "offsetAt" | "getLineLength" | "getTextSlice"
+>;
+
+/** Rebuilding comments on every edit can use the editor's line index and LF-normalized text. */
+function fileCommentDiff(
+  contents: string | FileCommentDocument,
+  startLine: number,
+  endLine: number,
+) {
+  if (typeof contents === "string") return fileLineRange(contents, startLine, endLine).join("\n");
+  if (startLine > contents.lineCount) return "";
+  const last = Math.min(endLine, contents.lineCount) - 1;
+  const quote = contents.getTextSlice(
+    contents.offsetAt({ line: startLine - 1, character: 0 }),
+    contents.offsetAt({ line: last, character: contents.getLineLength(last) }),
+  );
+  // Draft comments can outlive the editor. Detach slices that would keep its file buffer alive.
+  return ` ${quote}`.slice(1);
+}
+
 export function buildFileReviewComment(input: {
   id: string;
   filePath: string;
   startLine: number;
   endLine: number;
   text: string;
-  contents: string;
+  contents: string | FileCommentDocument;
 }): LineReviewCommentContext {
   const startLine = Math.max(1, Math.min(input.startLine, input.endLine));
   const endLine = Math.max(startLine, Math.max(input.startLine, input.endLine));
-  // Lines break where the editor breaks them: at `\n`, `\r\n` and a lone `\r`.
-  const selectedLines = input.contents
-    .split(/\r\n|\r|\n/, Math.min(endLine, 0xffffffff))
-    .slice(startLine - 1);
   const trimmedText = input.text.trim();
   const sectionId = `file:${input.filePath}`;
   return {
@@ -126,7 +160,7 @@ export function buildFileReviewComment(input: {
     // oxlint-disable-next-line t3code/no-untranslated-copy -- stored in the review comment record sent to the agent
     rangeLabel: startLine === endLine ? `L${startLine}` : `L${startLine} to L${endLine}`,
     text: trimmedText,
-    diff: selectedLines.join("\n"),
+    diff: fileCommentDiff(input.contents, startLine, endLine),
     fenceLanguage: inferReviewCommentFenceLanguage(input.filePath),
   };
 }
@@ -606,7 +640,12 @@ function relocateDiffReviewCommentUncached(
     : null;
   if (inPlace && quoted(inPlace.diff) === quoted(comment.diff)) return inPlace;
   const rows = buildDiffReviewLines(fileDiff, !fileDiff.isPartial);
-  const found = findDiffExcerpt(rows, comment.diff, comment.startIndex);
+  const found = findDiffExcerpt(
+    rows,
+    comment.diff,
+    comment.startIndex,
+    comment.endIndex - comment.startIndex + 1,
+  );
   if (!found) return null;
   const start = getDiffReviewSelectionPoint(rows[found.startIndex]!);
   const end = getDiffReviewSelectionPoint(rows[found.endIndex]!);

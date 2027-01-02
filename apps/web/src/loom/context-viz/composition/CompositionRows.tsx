@@ -1,6 +1,10 @@
 // loom: the composition's rows: the category → tool → item tree, the largest items, the cache on the
 // latest call and what could be reclaimed. Every figure follows the In window | Cost to keep lens.
-import type { LoomContextFinding, LoomContextItem, LoomContextReport } from "@t3tools/contracts";
+import type {
+  LoomContextFinding,
+  LoomContextItem,
+  LoomContextReport,
+} from "@t3tools/contracts/contextUsage.loom";
 import { ChevronRightIcon } from "lucide-react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 

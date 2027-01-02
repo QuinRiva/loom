@@ -3,13 +3,14 @@
  * tools-off `pi --mode rpc` launch as `PiTextGeneration`, on the project's text-generation instance,
  * which must be Pi. Extensions stay on because cliproxy is extension-registered.
  */
-import { type ProjectId, TextGenerationError } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import { PiSettings } from "@t3tools/provider-pi/settings";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { ServerConfig } from "../../config.ts";
 import {

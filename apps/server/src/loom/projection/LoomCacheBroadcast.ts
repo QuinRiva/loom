@@ -4,7 +4,11 @@
  * then published as an unsequenced `cache.updated` item after the write, so a client never holds a
  * row a fresh snapshot lacks. Dependency-free so it can sit below the provider-instance registry.
  */
-import type { LoomCacheShellStreamItem, LoomThreadCachePatch, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  LoomCacheShellStreamItem,
+  LoomThreadCachePatch,
+} from "@t3tools/contracts/orchestrationV2.loom";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

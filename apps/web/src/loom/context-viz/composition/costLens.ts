@@ -5,7 +5,7 @@ import {
   cacheModelPrice,
   cacheWritePrice,
 } from "@t3tools/client-runtime/state/loom/cacheLiveness";
-import type { LoomContextItem, LoomContextReport } from "@t3tools/contracts";
+import type { LoomContextItem, LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
 
 import { formatCostUsd } from "../../costFormat";
 

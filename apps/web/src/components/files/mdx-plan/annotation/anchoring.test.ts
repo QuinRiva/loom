@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { OrchestrationMessageContext } from "@t3tools/contracts";
+import { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import * as Schema from "effect/Schema";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 

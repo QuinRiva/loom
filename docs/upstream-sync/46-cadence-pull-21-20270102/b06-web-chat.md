@@ -464,7 +464,7 @@ p 1 'U11 Author thread button: chat view'         "grep -A1 'onOpenOrigin={openO
 p 1 'U12 hosted origin import'                    "grep -c '^import { configuredHostedAppUrl }' $C/MarkdownThreadLink.tsx"
 p 2 'U12 copied links still open here'            "grep -cE 'formatHostedThreadLink\(.*shareOrigin\(\)' $C/MarkdownThreadLink.tsx"
 # ChatMarkdown.tsx
-p 1 'ChatMarkdown 1: documents in the panel'      "grep -c 'if (isMdxPreviewFile(target)) openDocumentLink(threadRef, target' $M"
+p 1 'ChatMarkdown 1: documents in the panel'      "grep -A1 'if (isMdxPreviewFile(target))$' $M | grep -c 'openDocumentLink(threadRef, target'"
 p 1 'ChatMarkdown 1: other files upstream way'    "grep -c 'else openFileLink(threadRef, target, fileLinkMeta.line);' $M"
 p 3 'ChatMarkdown 2: verified chips'              "grep -cE '^    (fileLinkChip: verifiedFileLinkChip|unanchoredInlineCodeChip), // loom' $M"
 p 1 'ChatMarkdown 4: issue links try the PR'      "grep -A2 'changeRequestUrlFromReferenceAutolink(href)' $M | grep -c '^          : null;'"

@@ -3,7 +3,9 @@
  * shows in a flat list, a sidebar, and the thread tabs, and how the archive nests threads. Shared so
  * web and mobile read one rule.
  */
-import { sideThreadOf, type OrchestrationV2ThreadShell, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { sideThreadOf } from "@t3tools/contracts/orchestrationV2.loom";
 
 type Shell = Pick<OrchestrationV2ThreadShell, "id" | "lineage" | "workstream">;
 

@@ -4,7 +4,7 @@
  * shows delivered after the last mirror. Only a restart that cut the stamped run delivers it.
  * Never fails: errors log, and a missing or unreadable stash reads as nothing.
  */
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

@@ -1,12 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import {
-  EventId,
-  GoalId,
-  GoalTaskId,
-  type LoomThreadWorkstream,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EventId, GoalId, GoalTaskId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";

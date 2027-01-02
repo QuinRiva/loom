@@ -1,8 +1,9 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { DocumentQueryAuthorResult } from "@t3tools/contracts";
-import { ComposerContextId, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
+import type { DocumentQueryAuthorResult } from "@t3tools/contracts/server";
 import type { DocumentViewerAppMessage } from "@t3tools/shared/documentViewerBridge.loom";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { act, forwardRef, type ReactNode, useImperativeHandle } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vite-plus/test";

@@ -7,7 +7,7 @@ import type {
 } from "@t3tools/client-runtime/state/loom/humanSteps";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { LoomHumanStepState } from "@t3tools/contracts";
+import type { LoomHumanStepState } from "@t3tools/contracts/orchestrationV2.loom";
 import { Link } from "@tanstack/react-router";
 import { useMessages } from "gt-react";
 import { type ReactNode, useId, useState } from "react";

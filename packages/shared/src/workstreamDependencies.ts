@@ -1,4 +1,5 @@
-import type { LoomOutcome, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomOutcome } from "@t3tools/contracts/orchestrationV2.loom";
 import { isTerminal } from "./workstreamGraph.ts";
 
 /**

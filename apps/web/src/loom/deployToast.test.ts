@@ -1,4 +1,5 @@
-import type { EnvironmentId, LoomDeployChange, LoomDeployNotice } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LoomDeployChange, LoomDeployNotice } from "@t3tools/contracts/rpc.loom";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

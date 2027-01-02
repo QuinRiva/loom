@@ -4,14 +4,13 @@
  * no reset time and no fallback (a known reset with no fallback stays upstream's). Command ids are
  * deterministic per thread and failed run, so a receipted step replays as a no-op.
  */
-import {
-  CommandId,
-  type ModelSelection,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationV2ThreadShell,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ServerCommand,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import { isParked } from "@t3tools/shared/workstreamGraph";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";

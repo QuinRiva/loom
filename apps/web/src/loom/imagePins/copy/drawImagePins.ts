@@ -1,4 +1,4 @@
-import type { LoomImagePin } from "@t3tools/contracts";
+import type { LoomImagePin } from "@t3tools/contracts/composerContext.loom";
 
 import { IMAGE_PIN_COLOR, imagePinHeadDiameter, pinHeadOffset, pinPath } from "../pinGeometry";
 

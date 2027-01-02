@@ -4,14 +4,9 @@
  * group, keeping the transcript in `workstream-consults/`.
  */
 import { assert, describe, it } from "@effect/vitest";
-import {
-  consultQuestionKey,
-  type LoomLiveConsult,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { consultQuestionKey, type LoomLiveConsult } from "@t3tools/contracts/orchestrationV2.loom";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

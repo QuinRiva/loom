@@ -8,10 +8,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
 import { createLoomCommandAtoms } from "@t3tools/client-runtime/state/loom/goalCommands";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, LoomMobileApk, LoomMobileAppState } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LoomMobileApk, LoomMobileAppState } from "@t3tools/contracts/rpc.loom";
 import Constants from "expo-constants";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
 import { Linking } from "react-native";
 

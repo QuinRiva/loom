@@ -3,7 +3,8 @@
  * a pulse; an UNBOUND child the top-level overview; the root the open plan and full shaping
  * guidance (only when its tree has tasks). Each says it is a snapshot `goal_task_list` reads live.
  */
-import type { GoalTaskId, LoomGoal } from "@t3tools/contracts";
+import type { GoalTaskId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoal } from "@t3tools/contracts/orchestrationV2.loom";
 
 import { agentToolName as t } from "../../mcp/toolkits/workstream/families.ts";
 import {

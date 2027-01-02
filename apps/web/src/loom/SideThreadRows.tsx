@@ -6,12 +6,12 @@
  */
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   DOCUMENT_QUERY_ROLE,
   HANDOFF_DRAFTER_ROLE,
-  type ScopedThreadRef,
   type SideThreadRole,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { useParams } from "@tanstack/react-router";
 import { GitForkIcon, type LucideIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { memo, type KeyboardEvent, type PointerEvent } from "react";

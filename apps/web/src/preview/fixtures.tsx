@@ -1,11 +1,9 @@
 import { type ReactNode, useEffect, useState } from "react";
 
-import { EnvironmentId, ThreadId, type FilesystemEntryMetadata } from "@t3tools/contracts";
-import type {
-  DocumentQueryAuthorResult,
-  RuntimeRequestId,
-  UserInputQuestion,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { FilesystemEntryMetadata } from "@t3tools/contracts/filesystem";
+import type { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
+import type { DocumentQueryAuthorResult } from "@t3tools/contracts/server";
 import {
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,

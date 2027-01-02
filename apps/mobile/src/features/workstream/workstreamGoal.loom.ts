@@ -13,14 +13,9 @@ import {
   buildWorkstreamNodes,
   type WorkstreamNode,
 } from "@t3tools/client-runtime/state/loom/workstreamNodes";
-import type {
-  EnvironmentId,
-  GoalId,
-  LoomGoalShell,
-  LoomGoalTask,
-  ThreadId,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, GoalId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalShell, LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";

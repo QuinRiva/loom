@@ -1,18 +1,11 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-  type LoomThreadShellFields,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadShellFields } from "@t3tools/contracts/orchestrationV2.loom";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadShellFixture } from "../../test-fixtures";
-import {
-  buildThreadListItems,
-  resolveThreadListRowStatus,
-  resolveThreadListStatus,
-} from "./threadList";
+import { buildThreadListItems } from "./threadList";
 
 const NOW = "2026-06-02T00:00:00.000Z";
 const running = {
@@ -41,12 +34,6 @@ function workingThread(id: string, flagged: boolean): EnvironmentThreadShell {
 }
 
 describe("Loom attention on phone thread rows (3d-3)", () => {
-  it("shows a Loom flag in place of Working", () => {
-    expect(resolveThreadListStatus(workingThread("plain", false))).toBe("working");
-    expect(resolveThreadListStatus(workingThread("flagged", true))).toBe("needs_guidance");
-    expect(resolveThreadListRowStatus(workingThread("flagged", true))).toBe("needs_guidance");
-  });
-
   it("keeps a flagged working thread in the inbox, off the Working shelf", () => {
     const layout = buildThreadListItems({
       threads: [workingThread("plain", false), workingThread("flagged", true)],

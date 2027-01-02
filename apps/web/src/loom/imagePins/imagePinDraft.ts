@@ -1,4 +1,4 @@
-import type { LoomImagePin, LoomImagePinTarget } from "@t3tools/contracts";
+import type { LoomImagePin, LoomImagePinTarget } from "@t3tools/contracts/composerContext.loom";
 import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   imagePinCommentFields,

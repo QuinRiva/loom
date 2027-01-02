@@ -4,16 +4,14 @@
  * then the kickoff. V2's bare `thread.fork` would leave no sidecar row, and the role is what
  * `goal_handoff`, the composer's overlay and the reactor key on. The source is never touched.
  */
-import {
-  CommandId,
-  type GoalId,
-  LoomWsMethodError,
-  type OrchestrationV2ServerCommand,
-  HANDOFF_DRAFTER_ROLE,
-  type OrchestrationV2Run,
-  type OrchestrationV2ThreadShell,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, ThreadId, type GoalId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ServerCommand,
+  OrchestrationV2Run,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { HANDOFF_DRAFTER_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
+import { LoomWsMethodError } from "@t3tools/contracts/rpc.loom";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,4 +1,5 @@
-import type { EnvironmentId, LoomThreadHistoryEntry, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomThreadHistoryEntry } from "@t3tools/contracts/rpc.loom";
 import { ExternalLinkIcon, FileTextIcon, LocateFixedIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 

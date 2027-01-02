@@ -4,14 +4,15 @@
  * composes with its overlay; a `handoff-drafter` replays its source's record (or composes fresh); a
  * `document-query` thread replays its author's current record every launch, plus `T3_LOOM_QUERY_FORK`.
  */
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import {
   DOCUMENT_QUERY_ROLE,
   HANDOFF_DRAFTER_ROLE,
   LOOM_CACHE_HORIZON_MS,
   type LoomThreadWorkstream,
-  type OrchestrationV2AppThread,
-  ThreadId,
-} from "@t3tools/contracts";
+  type LoomOpenSessionFields,
+} from "@t3tools/contracts/orchestrationV2.loom";
 import {
   MERGE_AUTHORITY_CEILING_ENV,
   resolveMergeAuthority,
@@ -75,7 +76,6 @@ import {
   LoomSessionComposerError,
   type LoomSessionComposerShape,
 } from "./sessionComposer.ts";
-import type { LoomOpenSessionFields } from "@t3tools/contracts";
 import { T3_LOOM_HIDDEN_TOOLS_ENV } from "@t3tools/provider-pi/server/mcpExtensionSource";
 import { CAPABILITIES, withheldFrom } from "../../mcp/toolkits/workstream/families.ts";
 

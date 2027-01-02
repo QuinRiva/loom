@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { LoomCacheRetention, LoomCacheWarming } from "@t3tools/contracts";
+import type { LoomCacheRetention, LoomCacheWarming } from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 
 import {

@@ -4,7 +4,7 @@
  * Notifications, delegated completions, human-held queues and human-queued messages stay queued.
  * One id per queued run; a refusal (turn ended) just leaves the message to start the next turn.
  */
-import { CommandId } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import { isPromotableLoomQueuedRun } from "../../../orchestration-v2/Orchestrator.loom.ts";

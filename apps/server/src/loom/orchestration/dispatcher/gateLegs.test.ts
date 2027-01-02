@@ -1,6 +1,6 @@
 /** The gate-leg composer, ported from V1's gate resume-message tests and retyped. */
 import { assert, describe, it } from "@effect/vitest";
-import { IsoDateTime, ProjectId, ThreadId } from "@t3tools/contracts";
+import { IsoDateTime, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { emptyWorkstream } from "../../projection/LoomStore.ts";
 import {

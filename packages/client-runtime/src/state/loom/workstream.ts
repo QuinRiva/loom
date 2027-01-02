@@ -3,11 +3,9 @@
  * and the derived board column. Columns are derived, never stored; yielded is not a column but the
  * `awaiting_orchestrator` attention reason.
  */
-import type {
-  LoomThreadShellFields,
-  OrchestrationV2ThreadShell,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { LoomThreadShellFields } from "@t3tools/contracts/orchestrationV2.loom";
 import { isEligibleToStart, type StartNode } from "@t3tools/shared/workstreamStart.loom";
 
 export type WorkstreamBoardColumn =

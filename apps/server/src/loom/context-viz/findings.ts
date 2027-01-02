@@ -2,7 +2,7 @@
  * The three arithmetic rules over tool names and token counts (plans/context-viz-experiment/plan.mdx
  * §2.2), in the order the views list them. Text rules (truncation footers, repeats) are deferred.
  */
-import type { LoomContextFinding, LoomContextItem } from "@t3tools/contracts";
+import type { LoomContextFinding, LoomContextItem } from "@t3tools/contracts/contextUsage.loom";
 
 const WRITE_TOOL_SUFFIXES = new Set(["add", "update", "rewrite", "set", "submit", "edit", "write"]);
 const READ_TOOLS = new Set(["read", "read_full", "Read"]);

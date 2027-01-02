@@ -3,7 +3,7 @@
  * once the child and every thread working in its checkout or gating it are finished and at rest,
  * one attempt per finish to remove it, which keeps it when anything in it could be lost.
  */
-import type { LoomThreadWorkstream } from "@t3tools/contracts";
+import type { LoomThreadWorkstream } from "@t3tools/contracts/orchestrationV2.loom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

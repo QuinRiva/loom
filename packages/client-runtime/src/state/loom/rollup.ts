@@ -4,12 +4,12 @@
  * reasons ∪ derived ones). A surface that wants one glyph composes them itself, as
  * `workstreamBadgeTone` does for the sidebar badge.
  */
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import type {
   LoomAttentionReason,
   LoomThreadShellFields,
-  OrchestrationV2ThreadShell,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { deadlockedNodes } from "@t3tools/shared/workstreamDependencies";
 import * as DateTime from "effect/DateTime";
 import { isBriefNeeded } from "@t3tools/shared/workstreamStart.loom";

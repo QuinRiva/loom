@@ -3,14 +3,13 @@
  * `createdBy: "agent"`, as the dispatcher writes, so imports render, settle and count as human the
  * same way. An undecodable payload is dropped and the card falls back to raw text.
  */
+import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import {
   ControlPayload,
   LoomMessageOrigin,
   type LoomMessageFields,
-  type OrchestrationV2TurnItem,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

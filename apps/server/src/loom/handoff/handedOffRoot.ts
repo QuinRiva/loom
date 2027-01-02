@@ -3,14 +3,10 @@
  * and a root in a fresh worktree, the goal set before the first message. A likely duplicate refuses
  * unless the check is skipped; a failed check proceeds, and a landed hand-off's retry skips it.
  */
-import {
-  type CommandId,
-  type GoalId,
-  type HandoffRemoteOrigin,
-  type OrchestrationV2LinkOrigin,
-  type Project,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { CommandId, GoalId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2LinkOrigin } from "@t3tools/contracts/orchestrationV2";
+import type { HandoffRemoteOrigin } from "@t3tools/contracts/orchestrationV2.loom";
+import type { Project } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 
 import { LoomToolError } from "../../mcp/toolkits/workstream/defs.ts";

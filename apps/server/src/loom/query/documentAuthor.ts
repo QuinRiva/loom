@@ -6,15 +6,13 @@
  */
 import * as NodePath from "node:path";
 
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   DOCUMENT_QUERY_ROLE,
-  type DocumentQueryAuthorInput,
   type DocumentQueryAuthorSource,
-  LOOM_WS_METHODS,
-  LoomWsMethodError,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
+import { LOOM_WS_METHODS, LoomWsMethodError } from "@t3tools/contracts/rpc.loom";
+import type { DocumentQueryAuthorInput } from "@t3tools/contracts/server";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

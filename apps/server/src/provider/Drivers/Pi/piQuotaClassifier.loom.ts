@@ -5,7 +5,7 @@
  *
  * @module provider/Drivers/Pi/piQuotaClassifier
  */
-import type { IsoDateTime } from "@t3tools/contracts";
+import type { IsoDateTime } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import type { ClassifiedPiFailure, PiFailureSelection } from "@t3tools/provider-pi/server/loom";
 

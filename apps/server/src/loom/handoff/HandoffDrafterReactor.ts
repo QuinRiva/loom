@@ -4,15 +4,16 @@
  * `needs_guidance` on the source if it has a live Loom row, else the drafter. Re-sends a fork a
  * mid-turn source deferred; a query thread (either subject) gets only that leg. Deterministic `server:` ids.
  */
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ServerCommand,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import {
-  CommandId,
   DOCUMENT_QUERY_ROLE,
   HANDOFF_DRAFTER_ROLE,
   type LoomThreadWorkstream,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { makeCoalescingWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";

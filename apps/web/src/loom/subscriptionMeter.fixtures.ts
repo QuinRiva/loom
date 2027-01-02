@@ -4,14 +4,11 @@
  * and tests draw exactly what the live meter would. Minutes are from local midnight; `rate` is the
  * 5-hour burn in points per hour; weekly resets are hours from now.
  */
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-  UsageLimitSourceId,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 
 import { derivePools, meterAccounts, type MeterView, type ReadingRing } from "./subscriptionMeter";

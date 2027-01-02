@@ -6,13 +6,12 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { LOOM_SEED } from "@t3tools/shared/loomSeedFixture.loom";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  type LoomMessageFields,
-  type LoomThreadShellFields,
-  type OrchestrationV2ThreadShell,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type {
+  LoomMessageFields,
+  LoomThreadShellFields,
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { useState } from "react";
 
 import { useComposerDraftStore } from "../composerDraftStore";

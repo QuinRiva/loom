@@ -3,7 +3,7 @@
  * thread or the control plane talking, never the human: every client labels it and gives it its
  * channel's accent instead of rendering it as the human's own message.
  */
-import type { LoomMessageFields, LoomMessageOrigin } from "@t3tools/contracts";
+import type { LoomMessageFields, LoomMessageOrigin } from "@t3tools/contracts/orchestrationV2.loom";
 
 export type ControlChannel = "inter-thread" | "control-plane";
 

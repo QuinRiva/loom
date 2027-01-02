@@ -4,7 +4,8 @@
  * be reviewed with its author (plans/document-comments-to-author/plan.mdx §3). Derived from the
  * cached author lookup on each render; holds no state.
  */
-import type { DocumentQueryAuthorResult, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { DocumentQueryAuthorResult } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import { documentFollowTarget } from "@t3tools/client-runtime/state/loom/documentAuthor";
 

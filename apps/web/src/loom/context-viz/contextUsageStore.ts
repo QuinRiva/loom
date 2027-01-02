@@ -6,7 +6,8 @@
 import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import type { LoomContextReport, ScopedThreadRef } from "@t3tools/contracts";
+import type { LoomContextReport } from "@t3tools/contracts/contextUsage.loom";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as DateTime from "effect/DateTime";
 import { useEffect } from "react";
 import { create } from "zustand";

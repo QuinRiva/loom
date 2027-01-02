@@ -4,7 +4,8 @@
  * row names those threads and the shown files their edit tools changed; it hides nothing, since a
  * command's edit has no record and hiding by record would sometimes hide the thread's own work.
  */
-import type { RunId, ScopedThreadRef } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import { useEnvironmentQuery } from "../../state/query";

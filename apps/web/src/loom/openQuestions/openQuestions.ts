@@ -2,7 +2,7 @@
  * loom: Loom asks (`loom-ask:` ids) are rendered by the open-questions rail, never by upstream's
  * composer panel, which keeps serving native provider questions.
  */
-import { LOOM_ASK_REQUEST_PREFIX } from "@t3tools/contracts";
+import { LOOM_ASK_REQUEST_PREFIX } from "@t3tools/contracts/orchestrationV2.loom";
 
 import type { PendingUserInput } from "../../session-logic";
 

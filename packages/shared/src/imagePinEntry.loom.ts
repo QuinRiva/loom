@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, LoomImagePinReviewContext } from "@t3tools/contracts";
+import type { ComposerContextRecord } from "@t3tools/contracts/composerContext";
+import type { LoomImagePinReviewContext } from "@t3tools/contracts/composerContext.loom";
 
 // Apart from `imagePins.loom.ts`, which imports the module that calls this.
 

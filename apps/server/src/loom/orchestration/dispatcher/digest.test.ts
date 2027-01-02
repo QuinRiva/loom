@@ -1,15 +1,11 @@
 /** The FYI digest, ported from V1's `WorkstreamDispatcher.test.ts` and retyped (items carry seam-6 kinds). */
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EventId,
-  GoalId,
-  GoalTaskId,
-  IsoDateTime,
-  type LoomGoalTask,
-  ThreadId,
-  type WorkOutcomeRecord,
-  type WorkstreamRoute,
-} from "@t3tools/contracts";
+import { EventId, GoalId, GoalTaskId, IsoDateTime, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  LoomGoalTask,
+  WorkOutcomeRecord,
+  WorkstreamRoute,
+} from "@t3tools/contracts/orchestrationV2.loom";
 
 import {
   buildDigestPayload,

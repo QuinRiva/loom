@@ -6,16 +6,16 @@
  */
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import {
   HANDOFF_DRAFTER_ROLE,
   type LoomThreadShellFields,
   type HandoffDestination,
-  type OrchestrationV2ThreadShell,
-  type PeerLinkName,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
+import type { PeerLinkName } from "@t3tools/contracts/peerLink";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { MessagesTimelineRow } from "~/components/chat/MessagesTimeline.logic";
 import { loomEnvironmentSnapshotAtom } from "~/state/threads";

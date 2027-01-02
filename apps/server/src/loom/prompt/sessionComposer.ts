@@ -3,7 +3,8 @@
  * extensions and env on every provider spawn. Kept import-light because upstream files import it;
  * the production composer is `sessionComposerLive.ts`.
  */
-import { type LoomOpenSessionFields, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { LoomOpenSessionFields } from "@t3tools/contracts/orchestrationV2.loom";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

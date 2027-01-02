@@ -1,12 +1,11 @@
 import "~/index.css";
 import "./documentViewer.css";
 
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   OrchestrationMessageContext,
   type ReviewCommentContextRecord,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
 import {
   formatComposerContextReference,
   projectComposerContextForProvider,

@@ -1,4 +1,4 @@
-import type { LoomImagePinTarget } from "@t3tools/contracts";
+import type { LoomImagePinTarget } from "@t3tools/contracts/composerContext.loom";
 import {
   imagePinCloseUpsImageId,
   imagePinCommentFields,

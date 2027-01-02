@@ -4,7 +4,11 @@
  * and Settings → About, so the two cannot disagree. "Quiet when current; a notice on the home screen
  * only when you must act or an update failed."
  */
-import type { LoomMobileApk, LoomMobileAppState, LoomMobileBuild } from "@t3tools/contracts";
+import type {
+  LoomMobileApk,
+  LoomMobileAppState,
+  LoomMobileBuild,
+} from "@t3tools/contracts/rpc.loom";
 
 /** The commit this APK was built from, written by the deploy's APK build; absent on a hand build. */
 export interface LoomBuildStamp {

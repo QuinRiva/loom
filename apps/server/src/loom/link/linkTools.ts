@@ -3,8 +3,8 @@
  * `loom_link_*` tools, only for another Loom server's full-access link, taking and returning JSON
  * typed in `loomLink.loom.ts`. A refusal's message is passed on to the calling machine's agent.
  */
+import { GoalId } from "@t3tools/contracts/baseSchemas";
 import {
-  GoalId,
   LOOM_LINK_CONSULT_TOOL,
   LOOM_LINK_HANDOFF_TOOL,
   LOOM_LINK_NOTIFY_TOOL,
@@ -17,11 +17,11 @@ import {
   LoomLinkNotifyResult,
   LoomLinkSearchInput,
   LoomLinkSearchResult,
-  type OrchestrationV2ThreadShell,
-  PI_DEFAULT_MODEL,
-  type Project,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/loomLink.loom";
+import { PI_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { Project } from "@t3tools/contracts/project";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import * as Context from "effect/Context";

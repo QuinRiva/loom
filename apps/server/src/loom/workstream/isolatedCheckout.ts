@@ -3,7 +3,7 @@
  * plan §3-5): made fresh at launch when the disk has room, removed when nothing in it could be
  * lost. The server creates and removes it; it never commits, merges, stashes or pushes.
  */
-import type { Project } from "@t3tools/contracts";
+import type { Project } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

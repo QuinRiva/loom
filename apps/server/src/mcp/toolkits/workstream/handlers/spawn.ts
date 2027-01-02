@@ -5,7 +5,7 @@
  *
  * @module mcp/toolkits/workstream/handlers/spawn
  */
-import { GoalTaskId } from "@t3tools/contracts";
+import { GoalTaskId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import { writeWorkstreamBrief } from "../../../../loom/workstream/brief.ts";

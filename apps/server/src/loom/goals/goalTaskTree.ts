@@ -3,7 +3,8 @@
  * diffs and rewrites work over a flat list in tree order), and branch scoping: a thread anchored to
  * a task owns that task and its subtree.
  */
-import type { GoalTaskId, LoomGoalTask } from "@t3tools/contracts";
+import type { GoalTaskId } from "@t3tools/contracts/baseSchemas";
+import type { LoomGoalTask } from "@t3tools/contracts/orchestrationV2.loom";
 
 import { agentToolName } from "../../mcp/toolkits/workstream/families.ts";
 

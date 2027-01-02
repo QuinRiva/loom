@@ -1,9 +1,9 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   LoomAttentionReason,
   LoomOutcome,
-  ThreadId,
   WorkOutcomeDecision,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2.loom";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

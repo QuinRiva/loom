@@ -4,15 +4,14 @@
  * `isPassTrigger`, a 60 s tick and once at startup. Every `server:` dispatch goes through
  * `PassContext.dispatch`; nothing is persisted, so "already told" is read back from stored state.
  */
-import {
-  CommandId,
-  type ControlPayload,
-  DEFAULT_SERVER_SETTINGS,
-  type ControlPayloadItem,
-  type LoomThreadWorkstream,
-  type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type {
+  ControlPayload,
+  ControlPayloadItem,
+  LoomThreadWorkstream,
+} from "@t3tools/contracts/orchestrationV2.loom";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { makeCoalescingWorker } from "@t3tools/shared/DrainableWorker";
 import { isEligibleToStart } from "@t3tools/shared/workstreamStart.loom";
 import * as Cause from "effect/Cause";

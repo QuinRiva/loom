@@ -1,5 +1,5 @@
 import type { ThreadStart } from "@t3tools/client-runtime/state/loom/threadOrigin";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { BotIcon, ChevronRightIcon, CornerLeftUpIcon, GitForkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 

@@ -1,5 +1,5 @@
 import type { WorkstreamRollup } from "@t3tools/client-runtime/state/loom/rollup";
-import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts";
+import { DOCUMENT_QUERY_ROLE } from "@t3tools/contracts/orchestrationV2.loom";
 import { descendantsOf } from "@t3tools/shared/workstreamGraph";
 import { forwardRef, useContext } from "react";
 

@@ -4,7 +4,7 @@
  *
  * @module mcp/toolkits/workstream/handlers/stop
  */
-import { CommandId } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 
 import { authoriseTarget, type WorkstreamCaller } from "../authorisation.ts";

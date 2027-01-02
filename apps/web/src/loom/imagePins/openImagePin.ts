@@ -1,10 +1,9 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   ComposerContextRecord,
-  EnvironmentId,
-  LoomImagePin,
-  LoomImagePinTarget,
   ReviewCommentContextRecord,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/composerContext";
+import type { LoomImagePin, LoomImagePinTarget } from "@t3tools/contracts/composerContext.loom";
 import { mediaUrlReference } from "@t3tools/client-runtime/media-reference";
 import { msg } from "gt-react";
 
