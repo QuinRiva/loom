@@ -64,7 +64,7 @@ import {
 } from "~/hooks/useSettings";
 import { isModelPickerOpen } from "~/modelPickerVisibility";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { environmentThreadDetails } from "~/state/threads";
+import { environmentThreadDetails, environmentThreadShells } from "~/state/threads"; // loom: shells
 import {
   composerFileNeedsReattach,
   DraftId,
@@ -93,6 +93,7 @@ import {
   answerRpc,
   dispatchedCommands,
   installFakeEnvironment,
+  pushRunningShell, // loom:
   pushThreadEvent,
   rejectPendingCommand,
   threadWithHistory,
@@ -1932,13 +1933,23 @@ it("a tool call's start and finish reach the timeline without rendering the chat
   command("warm-up", 2, "running");
   command("warm-up", 2, "completed");
   await vi.waitFor(() => expect(delivered()).toContainEqual(["warm-up", "completed"]));
+  // loom: the row turns running before the count starts; only its item count moves after that.
+  const shellItemCount = () =>
+    appAtomRegistry.get(
+      environmentThreadShells.threadShellAtom(scopeThreadRef(ENVIRONMENT_ID, thread.id)),
+    )?.itemCount;
+  pushRunningShell(thread.id, 2);
+  await vi.waitFor(() => expect(shellItemCount()).toBe(2));
+  await act(() => {});
   const renders = vi.mocked(deriveTimelineWorking);
   renders.mockClear();
 
   for (const [index, id] of ["first", "second"].entries()) {
     command(id, index + 3, "running");
+    pushRunningShell(thread.id, index + 3); // loom: Loom's surface hook once read the live row
     command(id, index + 3, "completed");
   }
+  await vi.waitFor(() => expect(shellItemCount()).toBe(4)); // loom:
   await vi.waitFor(() => expect(delivered()).toContainEqual(["second", "completed"]));
   await expect.element(page.getByText("Ran ls")).toBeVisible();
   expect(renders, "ChatView rendered for a tool status change").not.toHaveBeenCalled();

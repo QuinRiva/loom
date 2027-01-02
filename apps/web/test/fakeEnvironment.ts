@@ -704,6 +704,22 @@ export function pushThreadEvent(event: OrchestrationV2DomainEvent): void {
   Effect.runSync(Queue.offer(subscriber, { kind: "event", sequence, event }));
 }
 
+// loom: a running thread's sidebar row, which the server restates as its item count moves.
+export function pushRunningShell(threadId: ThreadId, itemCount: number): void {
+  const thread = threads.find((candidate) => candidate.id === threadId);
+  if (thread === undefined || shellSubscriber === null) throw new Error(`No shell for ${threadId}`);
+  sequence += 1;
+  const row = { ...shellOf(thread), status: "running" as const, itemCount };
+  Effect.runSync(
+    Queue.offer(shellSubscriber, {
+      kind: "thread.updated",
+      sequence,
+      location: "active",
+      thread: { ...row, activeRunId: row.latestRunId, visibleItemCount: itemCount },
+    }),
+  );
+}
+
 export async function rejectPendingCommand(message: string): Promise<void> {
   const pending = pendingDispatches.shift();
   if (!pending) throw new Error("No pending command");
