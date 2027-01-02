@@ -10,13 +10,20 @@ export const WRITE = argv.includes("--write");
 export const ROOT = NodePath.resolve(argv.find((a) => !a.startsWith("--")) ?? ".");
 
 // The first root with an install wins: OXC_ROOT, the checkout, the current directory, the running release.
-const ROOTS = [process.env.OXC_ROOT, ROOT, process.cwd(), `${NodeOS.homedir()}/loom-releases/current`];
+const ROOTS = [
+  process.env.OXC_ROOT,
+  ROOT,
+  process.cwd(),
+  `${NodeOS.homedir()}/loom-releases/current`,
+];
 export function installed(pattern) {
   for (const root of ROOTS.filter(Boolean)) {
     const hit = NodeFS.globSync(`node_modules/.pnpm/${pattern}`, { cwd: root }).sort().at(-1);
     if (hit) return NodePath.join(root, hit);
   }
-  throw new Error(`no install holds ${pattern}; set OXC_ROOT to a checkout or release that has one`);
+  throw new Error(
+    `no install holds ${pattern}; set OXC_ROOT to a checkout or release that has one`,
+  );
 }
 const oxc = installed("oxc-parser@*/node_modules/oxc-parser/src-js/index.js");
 const { parseSync } = await import(oxc);
@@ -27,11 +34,15 @@ const SKIP_DIRS = new Set(["node_modules", ".git", ".repos", ".t3", ".artifacts"
 function sources() {
   let top = "";
   try {
-    top = execFileSync("git", ["-C", ROOT, "rev-parse", "--show-toplevel"], { stdio: "pipe" }).toString().trim();
+    top = execFileSync("git", ["-C", ROOT, "rev-parse", "--show-toplevel"], { stdio: "pipe" })
+      .toString()
+      .trim();
   } catch {}
   if (top === NodeFS.realpathSync(ROOT)) {
     const args = ["-C", ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard"];
-    const all = execFileSync("git", args, { maxBuffer: 1 << 28 }).toString().split("\0");
+    const all = execFileSync("git", args, { maxBuffer: 1 << 28 })
+      .toString()
+      .split("\0");
     return [...new Set(all)].filter((f) => SOURCE.test(f) && !f.startsWith(".repos/")).sort();
   }
   const out = [];
@@ -50,7 +61,8 @@ export function walk(node, visit, parent = null, key = "") {
   if (Array.isArray(node)) for (const n of node) walk(n, visit, parent, key);
   else if (node && typeof node === "object") {
     if (typeof node.type === "string") visit(node, parent, key);
-    for (const k in node) if (k !== "type") walk(node[k], visit, node.type ? node : parent, node.type ? k : key);
+    for (const k in node)
+      if (k !== "type") walk(node[k], visit, node.type ? node : parent, node.type ? k : key);
   }
 }
 
@@ -94,7 +106,10 @@ export function applyEdits(text, edits) {
  * One blocked form leaves the whole file as it was.
  */
 export function run({ name, mentions, ignore = () => false, transform }) {
-  const changed = [], blocked = [], conflicted = [], notes = [];
+  const changed = [],
+    blocked = [],
+    conflicted = [],
+    notes = [];
   for (const file of sources()) {
     if (ignore(file)) continue;
     const abs = NodePath.join(ROOT, file);
@@ -112,7 +127,9 @@ export function run({ name, mentions, ignore = () => false, transform }) {
     const ast = parse(file, text);
     const line = (at) => text.slice(0, at).split("\n").length;
     if (ast.errors.length) {
-      blocked.push(`${file}:${line(ast.errors[0].labels?.[0]?.start ?? 0)} does not parse: ${ast.errors[0].message}`);
+      blocked.push(
+        `${file}:${line(ast.errors[0].labels?.[0]?.start ?? 0)} does not parse: ${ast.errors[0].message}`,
+      );
       continue;
     }
     const r = transform({ file, text, ast });
@@ -131,7 +148,8 @@ export function run({ name, mentions, ignore = () => false, transform }) {
     changed.push(file);
     if (WRITE) NodeFS.writeFileSync(abs, next);
   }
-  const list = (title, rows) => rows.length && console.log(`\n${title}\n${rows.map((r) => `  ${r}`).join("\n")}`);
+  const list = (title, rows) =>
+    rows.length && console.log(`\n${title}\n${rows.map((r) => `  ${r}`).join("\n")}`);
   list(WRITE ? "rewritten" : "would rewrite", changed);
   list("left as they are, by design", notes);
   list("SKIPPED, conflict markers", conflicted);

@@ -73,7 +73,7 @@ on 2 Jan, and its swap is full.
   names for a package, then runs that package's check once. Nobody runs a
   check to see whether one edit helped.
 - **The first measured pass** (S1 lead, closing, straight after the merge
-  commit) is the only time every package is checked before S3, and it is the
+  commit) is the only time every Loom-touched package is checked before S3, and it is the
   measurement of what each package costs on this machine. It runs smallest
   first and saves each output, which the integration tracks work from instead
   of producing their own:
@@ -81,14 +81,20 @@ on 2 Jan, and its swap is full.
   ```sh
   mkdir -p .artifacts/pull21-s1/check
   for p in packages/contracts packages/shared packages/provider-core packages/provider-pi \
-           packages/client-runtime scripts evals apps/desktop apps/mobile apps/web apps/server; do
+           packages/client-runtime scripts evals docs/upstream-sync/46-cadence-pull-21-20270102/tools \
+           apps/desktop apps/mobile apps/web apps/server; do
     $R/tools/heavy.sh "first-pass $p" 8G vp run check "$p" > ".artifacts/pull21-s1/check/$(echo $p | tr / _).txt" 2>&1
   done
   tail -n 12 ~/.cache/loom-pull21/heavy.log     # seconds and peak per package: copy into a DL row
   ```
 
   (`vp run check <path>` also runs the marketing site's own type check each
-  time; that is upstream's script and costs seconds.) The other provider and
+  time; that is upstream's script and costs seconds.) This runbook's `tools/`
+  is in the loop because its six JavaScript files are linted and formatted
+  like any other: S0 formatted them with the pinned formatter borrowed from
+  the running release and cut their comments to the comment rule's four
+  lines, but could not run the linter, so a finding there is the lead's to
+  fix before the ship meets it. The other provider and
   source-control packages carry no Loom line and are first checked in S3. If
   `apps/server` or `apps/web` is killed at 8G, the lead raises that one cap by
   2G once, and if it is killed again records it and leaves it to the

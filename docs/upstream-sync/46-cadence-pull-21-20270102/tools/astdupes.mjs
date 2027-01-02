@@ -7,9 +7,12 @@ import * as NodePath from "node:path";
 // oxc-parser comes from this worktree's install, or from OXC_ROOT (any checkout or release with one,
 // e.g. ~/loom-releases/current) when this worktree has none.
 const root = process.env.OXC_ROOT ?? process.cwd();
-const main = NodeFS.globSync("node_modules/.pnpm/oxc-parser@*/node_modules/oxc-parser/src-js/index.js", {
-  cwd: root,
-})
+const main = NodeFS.globSync(
+  "node_modules/.pnpm/oxc-parser@*/node_modules/oxc-parser/src-js/index.js",
+  {
+    cwd: root,
+  },
+)
   .sort()
   .at(-1);
 const { parseSync } = await import(new URL(main, `file://${root}/`).href);

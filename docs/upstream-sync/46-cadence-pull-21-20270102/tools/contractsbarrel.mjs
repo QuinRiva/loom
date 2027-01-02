@@ -1,9 +1,7 @@
-// Rewrites every import of the deleted `@t3tools/contracts` barrel (#64051) into imports of the
-// subpath that declares each name, in upstream's shape: one import per subpath, sorted by subpath,
-// values before `type` names, `import type` when nothing is a value, merged into an import the file
-// already has. Run from the worktree root, after packages/contracts/package.json is resolved:
+// Rewrites each import of the deleted `@t3tools/contracts` root into imports of the subpath that
+// declares each name, in upstream's shape (Appendix D, D.1). Reports only, unless --write.
 //   node docs/upstream-sync/46-cadence-pull-21-20270102/tools/contractsbarrel.mjs <checkout> [--write]
-// Without --write it only reports. Exits 1 while any file is left for a person.
+// Exits 1 while any file is left for a person.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { ROOT, named, parse, run, statementSpan, walk } from "./codemod-lib.mjs";
@@ -24,13 +22,17 @@ const home = (name, file, how) => {
   if (at.get(file) !== "declares") at.set(file, how);
 };
 const modules = NodeFS.readdirSync(SRC).filter(
-  (f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "index.ts" && f !== "slackBridge.loom.ts",
+  (f) =>
+    f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "index.ts" && f !== "slackBridge.loom.ts",
 );
 const programs = new Map(
   modules.map((f) => {
     const { program, errors } = parse(f, NodeFS.readFileSync(NodePath.join(SRC, f), "utf8"));
     // A module that does not parse would read as one that exports nothing.
-    if (errors.length) throw new Error(`packages/contracts/src/${f} does not parse (${errors[0].message}): resolve it first`);
+    if (errors.length)
+      throw new Error(
+        `packages/contracts/src/${f} does not parse (${errors[0].message}): resolve it first`,
+      );
     return [f, program.body];
   }),
 );
@@ -39,7 +41,9 @@ function exportsOf(file, add, seen = new Set()) {
   seen.add(file);
   const body = programs.get(file) ?? [];
   const imported = new Set(
-    body.filter((n) => n.type === "ImportDeclaration").flatMap((n) => n.specifiers.map((s) => s.local.name)),
+    body
+      .filter((n) => n.type === "ImportDeclaration")
+      .flatMap((n) => n.specifiers.map((s) => s.local.name)),
   );
   for (const n of body) {
     if (n.type === "ExportAllDeclaration") {
@@ -50,7 +54,8 @@ function exportsOf(file, add, seen = new Set()) {
       for (const s of n.specifiers)
         add(s.exported.name, n.source || imported.has(s.local.name) ? "forwards" : "declares");
       const d = n.declaration;
-      for (const id of [d?.id, ...(d?.declarations ?? []).map((v) => v.id)]) if (id) add(id.name, "declares");
+      for (const id of [d?.id, ...(d?.declarations ?? []).map((v) => v.id)])
+        if (id) add(id.name, "declares");
     }
   }
 }
@@ -65,7 +70,9 @@ function locate(name) {
     if (files.length > 1) return { why: `\`${name}\` is in two modules: ${files.join(", ")}` };
     if (files.length) return { sub: subpathOf.get(files[0]) };
   }
-  return { why: `\`${name}\` is declared in ${at[0][0]}, which has no subpath in packages/contracts/package.json` };
+  return {
+    why: `\`${name}\` is declared in ${at[0][0]}, which has no subpath in packages/contracts/package.json`,
+  };
 }
 
 const specText = (s) => {
@@ -75,7 +82,9 @@ const specText = (s) => {
 };
 function statement(keyword, names, sub, sort) {
   const types = names.every((n) => n.isType);
-  const ordered = sort ? [...names.filter((n) => !n.isType), ...names.filter((n) => n.isType)] : names;
+  const ordered = sort
+    ? [...names.filter((n) => !n.isType), ...names.filter((n) => n.isType)]
+    : names;
   const shared = names.every((n) => n.comment === names[0].comment) ? names[0].comment : null;
   return named(
     types ? `${keyword} type` : keyword,
@@ -89,7 +98,8 @@ function statement(keyword, names, sub, sort) {
 }
 
 function transform({ text, ast }) {
-  const edits = [], blocked = [];
+  const edits = [],
+    blocked = [];
   const body = ast.program.body;
   const block = (at, why) => blocked.push({ at, why });
   const hasComment = (n) => ast.comments.some((c) => c.start >= n.start && c.end <= n.end);
@@ -98,7 +108,10 @@ function transform({ text, ast }) {
     const by = [];
     for (const s of node.specifiers) {
       if (s.type === "ImportNamespaceSpecifier" || s.type === "ImportDefaultSpecifier") {
-        block(s.start, `\`${text.slice(s.start, s.end)}\` takes the whole barrel: import the modules it reads`);
+        block(
+          s.start,
+          `\`${text.slice(s.start, s.end)}\` takes the whole barrel: import the modules it reads`,
+        );
         continue;
       }
       const name = (s.imported ?? s.local).name;
@@ -123,7 +136,8 @@ function transform({ text, ast }) {
     if (!span) block(n.start, "shares its line with other code");
     else if (hasComment(n)) block(n.start, "holds a comment between the braces");
     else if (n.type === "ExportAllDeclaration") block(n.start, "re-exports the whole barrel");
-    else if (n.type === "ImportDeclaration" && !n.specifiers.length) block(n.start, "side-effect import of the barrel");
+    else if (n.type === "ImportDeclaration" && !n.specifiers.length)
+      block(n.start, "side-effect import of the barrel");
     else spans.set(n, span);
   }
   const wanted = Map.groupBy(
@@ -133,7 +147,9 @@ function transform({ text, ast }) {
   const fresh = [];
   for (const [sub, names] of [...wanted].sort(([a], [b]) => (a < b ? -1 : 1))) {
     // A name imported twice in one file is one name; the value form wins.
-    const unique = [...Map.groupBy(names, (n) => n.text).values()].map((g) => g.find((n) => !n.isType) ?? g[0]);
+    const unique = [...Map.groupBy(names, (n) => n.text).values()].map(
+      (g) => g.find((n) => !n.isType) ?? g[0],
+    );
     const old = body.find(
       (n) =>
         n.type === "ImportDeclaration" &&
@@ -147,7 +163,10 @@ function transform({ text, ast }) {
     }
     const span = statementSpan(text, old);
     if (!span || hasComment(old)) {
-      block(old.start, `cannot merge ${unique.map((n) => n.text).join(", ")} into this import: it holds a comment or shares its line`);
+      block(
+        old.start,
+        `cannot merge ${unique.map((n) => n.text).join(", ")} into this import: it holds a comment or shares its line`,
+      );
       continue;
     }
     const kept = old.specifiers.map((s) => ({
@@ -165,9 +184,15 @@ function transform({ text, ast }) {
   });
   for (const n of body) {
     if (n.type !== "ExportNamedDeclaration" || !spans.has(n)) continue;
-    const by = [...Map.groupBy(group(n, spans.get(n).comment), (x) => x.sub)].sort(([a], [b]) => (a < b ? -1 : 1));
+    const by = [...Map.groupBy(group(n, spans.get(n).comment), (x) => x.sub)].sort(([a], [b]) =>
+      a < b ? -1 : 1,
+    );
     const { start, end } = spans.get(n);
-    edits.push({ start, end, text: by.map(([sub, names]) => statement("export", names, sub, true)).join("\n") });
+    edits.push({
+      start,
+      end,
+      text: by.map(([sub, names]) => statement("export", names, sub, true)).join("\n"),
+    });
   }
 
   // import("@t3tools/contracts") in its three forms, and vi.mock and friends.
@@ -177,10 +202,12 @@ function transform({ text, ast }) {
     const subs = new Set(found.map((f) => f.sub));
     if (subs.size === 1 && found[0].sub)
       edits.push({ start: source.start, end: source.end, text: `"${BARE}/${found[0].sub}"` });
-    else if (subs.size > 1) block(at, `one import() of names from ${[...subs].join(" and ")}: split it`);
+    else if (subs.size > 1)
+      block(at, `one import() of names from ${[...subs].join(" and ")}: split it`);
   };
   const awaitedImport = (n) => {
-    while (n?.type === "ParenthesizedExpression" || n?.type === "AwaitExpression") n = n.argument ?? n.expression;
+    while (n?.type === "ParenthesizedExpression" || n?.type === "AwaitExpression")
+      n = n.argument ?? n.expression;
     return n?.type === "ImportExpression" && n.source.value === BARE ? n : null;
   };
   const read = new Set(); // import() calls whose names were found
@@ -188,7 +215,11 @@ function transform({ text, ast }) {
     if (n.type === "VariableDeclarator" && n.id.type === "ObjectPattern" && awaitedImport(n.init)) {
       if (n.id.properties.some((p) => p.type !== "Property" || p.computed)) return;
       read.add(awaitedImport(n.init));
-      respecify(awaitedImport(n.init).source, n.id.properties.map((p) => p.key.name), n.start);
+      respecify(
+        awaitedImport(n.init).source,
+        n.id.properties.map((p) => p.key.name),
+        n.start,
+      );
     } else if (n.type === "MemberExpression" && !n.computed && awaitedImport(n.object)) {
       read.add(awaitedImport(n.object));
       respecify(awaitedImport(n.object).source, [n.property.name], n.start);
@@ -200,7 +231,10 @@ function transform({ text, ast }) {
       if (q) respecify(n.source, [q.name], n.start);
       else block(n.start, "typeof import() of the whole barrel: name the module");
     } else if (n.type === "CallExpression" && n.arguments[0]?.value === BARE) {
-      block(n.start, `${text.slice(n.callee.start, n.callee.end)}("${BARE}"): name the module it replaces`);
+      block(
+        n.start,
+        `${text.slice(n.callee.start, n.callee.end)}("${BARE}"): name the module it replaces`,
+      );
     }
   });
   return { edits, blocked };

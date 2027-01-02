@@ -194,7 +194,7 @@ Size is in units of pull 15's whole S1 (121 hunks outside the lockfile, 701 `loo
 - `apps/web/src/components/ThreadSearchMatch.tsx` · sidebar lane · 2 hunk(s): [7/2c·L2@9] [16/10c@75]
 - `apps/web/src/components/ThreadStatusIndicators.tsx` · sidebar lane · 1 hunk(s): [8/1c·L1@1212]
 - `apps/web/src/components/settings/AddProviderInstanceDialog.environment.browser.test.tsx` T · sidebar lane · 2 hunk(s): [9/6c·L1@128] [1/1c@164]
-- `apps/web/src/components/settings/ProviderInstanceCard.tsx` · sidebar lane · 0 hunk(s) · **UD** (Loom edited, upstream deleted): 
+- `apps/web/src/components/settings/ProviderInstanceCard.tsx` · sidebar lane · 0 hunk(s) · **UD** (Loom edited, upstream deleted):
 - `apps/web/src/components/settings/ProviderModelsSection.tsx` · sidebar lane · 6 hunk(s): [47/18c·L4@111] [4/4c·L1@307] [21/8c·L1@373] [33/15c·L1@430] [27/1c@496] [109/1c·L1@699]
 - `apps/web/src/components/settings/ProviderSettingsPanel.tsx` · sidebar lane · 2 hunk(s): [11/1c·L1@704] [34/0o·L5@1253]
 - `apps/web/src/components/settings/SettingsPanels.tsx` · sidebar lane · 2 hunk(s): [7/1c·L6@108] [2/1c·L1@2693]
@@ -230,7 +230,7 @@ Size is in units of pull 15's whole S1 (121 hunks outside the lockfile, 701 `loo
 - `packages/client-runtime/src/state/shellReducer.ts` · packages lane · 1 hunk(s): [3/1c·L2@7]
 - `packages/client-runtime/src/state/threadSearch.ts` · packages lane · 1 hunk(s): [5/1c·L1@27]
 - `packages/client-runtime/src/work-log/presentation.test.ts` T · packages lane · 1 hunk(s): [6/6c@3]
-- `packages/contracts/src/index.ts` · packages lane · 0 hunk(s) · **UD** (Loom edited, upstream deleted): 
+- `packages/contracts/src/index.ts` · lead, opening (B.1 step 7: kept as `slackBridge.loom.ts`) · 0 hunk(s) · **UD** (Loom edited, upstream deleted)
 - `packages/contracts/src/orchestrationV2.ts` · packages lane · 1 hunk(s): [5/8c·L2@4518]
 - `packages/contracts/src/project.ts` · packages lane · 1 hunk(s): [7/2c·L1@491]
 - `packages/contracts/src/scheduledTask.ts` · packages lane · 1 hunk(s): [2/2c·L1@304]

@@ -40,7 +40,7 @@ merge" need the merged tree or an install and were not run by S0.
 - [ ] **commit** · everything staged except the rulings directory; one merge commit, `--no-verify`, with §1's two parents; `git diff --cached` empty after it ·
 - [ ] **sweep** · `docs/upstream-sync/pull7-tools/unmarkedsweep.sh` clean against `origin/main` evaluated on the new base (light; pull 20: 284 s) ·
 - [ ] **doclint** · `node apps/web/scripts/lint-plan.mjs recaps/pull20-rulings/recap.mdx; echo "exit $?"` exits 0 (after the merge) ·
-- [ ] **first-pass** · §13's loop: eleven package checks through the wrapper, each output saved under `.artifacts/pull21-s1/check/`; a DL row with, per package, the error count by rule, the seconds and the peak memory (not gated) ·
+- [ ] **first-pass** · §13's loop: eleven package checks and this runbook's `tools/` through the wrapper, each output saved under `.artifacts/pull21-s1/check/`; a DL row with, per package, the error count by rule, the seconds and the peak memory (not gated) ·
 - [ ] **trial-removed** · `git worktree remove --force /home/quinriva/.t3/loom-home/worktrees/loom/t3-a8aeb433-pull21-trial` ·
 
 ### Gate 1 (nothing heavy)
