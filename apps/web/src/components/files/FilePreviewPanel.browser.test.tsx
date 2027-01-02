@@ -218,7 +218,7 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
 
 import { __resetClientSettingsPersistenceForTests } from "~/hooks/useSettings";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import { buildFileReviewComment } from "~/reviewCommentContext";
+import { buildFileReviewComment, type LineReviewCommentContext } from "~/reviewCommentContext"; // loom: the line kind
 import { shouldTypeToFocusComposer } from "~/components/chat/composerFocusRedirect";
 import FilePreviewPanel from "./FilePreviewPanel";
 import { resetRememberedScrollsForTests } from "./rememberedScroll.loom"; // loom:
@@ -667,7 +667,12 @@ describe("source file scroll", () => {
     await vi.waitFor(() => expect(scroller()?.scrollTop).toBeGreaterThan(1000));
     // A wheel event is how the user takes the scroll position over from the reveal.
     scroller()!.dispatchEvent(new WheelEvent("wheel"));
+    // loom: Loom's own memory of the place records on the event, a frame after the offset changes
+    const scrolled = new Promise((resolve) =>
+      scroller()!.addEventListener("scroll", resolve, { once: true }),
+    );
     scroller()!.scrollTop = 9000;
+    await scrolled;
     await vi.waitFor(() => expect(scroller()?.scrollTop).toBe(9000));
 
     await screen.rerender(<div />);
@@ -1655,7 +1660,9 @@ describe("source file highlight quoting", () => {
     await using screen = await render(show(openedOnOriginal ? original : changed));
     const annotation = () => screen.container.querySelector("[data-diff-comment-annotation]");
     const reviewComment = () =>
-      useComposerDraftStore.getState().getComposerDraft(thread)?.reviewComments[0];
+      useComposerDraftStore.getState().getComposerDraft(thread)?.reviewComments[0] as
+        | LineReviewCommentContext // loom: a comment can also be on a plan or an image
+        | undefined;
     const typeOnLine = async (line: number, key: string, loaded: string) => {
       const editor = await vi.waitFor(() => {
         const content = screen.container

@@ -347,6 +347,7 @@ function storedServerConfig(cwd: string, environmentId = ENVIRONMENT_ID) {
       issues: [],
       providers: [],
       availableEditors: [],
+      remoteEditorSshHost: null, // loom: client-launched editor SSH host
       observability: {
         logsDirectoryPath: "/tmp/logs",
         localTracingEnabled: false,
@@ -522,6 +523,10 @@ describe("mobile SQLite environment cache store", () => {
           kind: "command" as const,
           createdAt: NOW,
         },
+        // loom: an open question carries a time too
+        openQuestions: [
+          { id: RuntimeRequestId.make("question-1"), header: "Which door?", createdAt: NOW },
+        ],
         latestVisibleMessage: {
           id: MessageId.make("message-1"),
           role: "assistant" as const,

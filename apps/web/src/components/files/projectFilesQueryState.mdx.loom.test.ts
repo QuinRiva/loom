@@ -117,7 +117,7 @@ describe("saved .mdx edits", () => {
       const read = () =>
         AtomRegistry.getResult(appAtomRegistry, preview, { suspendOnWaiting: true });
       yield* read();
-      setProjectFileQueryData(environmentId, "/repo", path, "fixed word");
+      setProjectFileQueryData(environmentId, "/repo", path, "fixed word", server.contents);
       server.contents = "fixed word";
       expect(confirmProjectFileQueryData(environmentId, "/repo", path, "fixed word")).toBe(true);
       yield* read();

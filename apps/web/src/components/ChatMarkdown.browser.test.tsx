@@ -1064,11 +1064,13 @@ describe("ChatMarkdown workspace file opens", () => {
       AsyncResult.success({ entries: [{ path: "packages/app/SRC/utils.ts", kind: "file" }] }),
     );
     using openFile = vi.spyOn(useRightPanelStore.getState(), "openFile");
+    using _found = foundChipTargets(); // loom: an unanchored path links once the host finds it
     await using screen = await renderText("`src/utils.ts`", {
       cwd: "C:\\chat",
       threadRef,
       agentDirectories: () => ({ worked: [], git: () => ["C:\\other"] }),
     });
+    await vi.waitFor(() => expect(screen.container.querySelector("a")).not.toBeNull()); // loom
     await act(async () => screen.container.querySelector("a")!.click());
 
     await vi.waitFor(() => expect(openFile).toHaveBeenCalledOnce());

@@ -91,6 +91,7 @@ function InterruptedChat(props: {
   return (
     <RegistryContext value={appAtomRegistry}>
       <ChatComposer
+        embedded={false}
         composerRef={composerRef}
         composerDraftTarget={threadRef}
         environmentId={environmentId}
@@ -151,6 +152,10 @@ function InterruptedChat(props: {
         pullRequestRepository={null}
         threadPullRequests={undefined}
         onComposerOverlayHeightChange={none}
+        onPromptEdit={none}
+        indirectUploadRoute={null}
+        scriptKeybindings={[]}
+        threadOwesWork={() => false}
         permissionsShownInStrip={false}
         promptRef={promptRef}
         composerImagesRef={imagesRef}

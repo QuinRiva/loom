@@ -47,7 +47,14 @@ describe("a model setting over several environments", () => {
       providerInstances: { [claude]: { driver: provider.driver, enabled: false } },
     });
     const hidden = target("Studio", {
-      providerModelPreferences: { [claude]: { hiddenModels: ["opus"], modelOrder: [] } },
+      providerModelPreferences: {
+        [claude]: {
+          selectedModels: [], // loom: the allow-list
+          showOnlySelectedModels: false, // loom:
+          hiddenModels: ["opus"],
+          modelOrder: [],
+        },
+      },
     });
     const custom = target("Studio", {
       providerInstances: {

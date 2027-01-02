@@ -585,6 +585,7 @@ describe("v2 thread shell lists", () => {
                   questions: [],
                   dismissible: true,
                   responseCapability: "message",
+                  blocking: true, // loom:
                 },
               ]
             : [],

@@ -380,7 +380,12 @@ describe("ScheduledTasksSettings", () => {
     state.settings = {
       ...state.settings,
       providerModelPreferences: {
-        [selection.instanceId]: { hiddenModels: [hidden], modelOrder: [] },
+        [selection.instanceId]: {
+          selectedModels: [], // loom: the allow-list
+          showOnlySelectedModels: false, // loom:
+          hiddenModels: [hidden],
+          modelOrder: [],
+        },
       },
     };
     await using _screen = await render(<ScheduledTasksSettings taskId={task.id} />);

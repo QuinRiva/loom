@@ -247,7 +247,9 @@ describe("EnvironmentProviderSettings routing", () => {
   it("shows the Pi slot by default", async () => {
     await setup();
     await using _screen = await render(panel());
-    await expect.element(page.getByRole("button", { name: "Select Pi" })).toBeVisible();
+    await expect
+      .element(page.getByRole("navigation").getByRole("button", { name: /^Pi/ }))
+      .toBeVisible();
   });
 
   it("does not substitute another account when the requested instance was removed", async () => {
