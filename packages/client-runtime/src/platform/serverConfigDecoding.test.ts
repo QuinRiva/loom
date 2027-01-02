@@ -102,6 +102,7 @@ const storedConfig = (providers: ReadonlyArray<unknown>, extra: object = {}) =>
       issues: [],
       providers,
       availableEditors: [],
+      remoteEditorSshHost: null, // loom: client-launched editor SSH host
       observability: {
         logsDirectoryPath: "/tmp/logs",
         localTracingEnabled: false,

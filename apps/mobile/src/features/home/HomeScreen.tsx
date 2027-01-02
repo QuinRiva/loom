@@ -73,6 +73,7 @@ import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspace
 import {
   openThreadSearchTarget,
   threadSearchSwitchScope,
+  useThreadListItemsWithSearch,
   useThreadSearchRows,
   useThreadSearchSwitches,
 } from "../threads/useFilteredThreadSearch.loom";
@@ -114,8 +115,6 @@ import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import {
   isThreadListRowItem,
   threadListRowsAreEqual, // loom: compares the search rows too
-  threadListSearchShelllessItems, // loom
-  threadListWithSearchSubRows, // loom
   type ThreadListRowItem,
 } from "../threads/threadList";
 import { ShelllessSearchResultRow } from "../threads/ShelllessSearchResultRow.loom"; // loom
@@ -608,27 +607,13 @@ export function HomeScreen(props: HomeScreenProps) {
     selectedThreadKey,
     toggledGroupKeys,
   });
-  // loom: search hits with no shell here (archived, or older settled) follow the list's rows.
-  // Each listed top-level thread's sub-thread rows follow it.
-  const threadListItems: ReadonlyArray<ThreadListRowItem> =
-    props.searchQuery.trim().length === 0
-      ? threadListShellItems
-      : threadListWithSearchSubRows(
-          [
-            ...threadListShellItems,
-            ...threadListSearchShelllessItems(
-              filteredSearch.shellless,
-              scopedProjectGroup === null
-                ? null
-                : new Set(
-                    scopedProjectGroup.projectRefs.map((ref) =>
-                      scopedProjectKey(ref.environmentId, ref.projectId),
-                    ),
-                  ),
-            ),
-          ],
-          filteredSearch.subRows,
-        );
+  // loom: search hits with no shell here, and sub-thread rows, join the list's rows
+  const threadListItems = useThreadListItemsWithSearch(
+    threadListShellItems,
+    filteredSearch,
+    props.searchQuery,
+    scopedProjectGroup?.projectRefs ?? null,
+  );
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
   const { onSelectThread, onNewThreadInProject } = props;

@@ -19,6 +19,7 @@ const decodeRow = Schema.decodeUnknownEffect(OrchestrationV2ThreadShellJson);
 
 const { modelSelection, group, tags, opens, pendingBackgroundTasks, providerInstanceHistory } =
   OrchestrationV2ThreadShellJson.fields;
+const { openQuestions, workstream } = OrchestrationV2ThreadShellJson.fields; // loom: its two shell fields
 // Common fields that only their own codec can read.
 const fieldDecoders = Object.entries({
   modelSelection: Schema.decodeUnknownOption(modelSelection),
@@ -27,6 +28,9 @@ const fieldDecoders = Object.entries({
   opens: Schema.decodeUnknownOption(opens),
   pendingBackgroundTasks: Schema.decodeUnknownOption(pendingBackgroundTasks),
   providerInstanceHistory: Schema.decodeUnknownOption(providerInstanceHistory),
+  // loom: both have decoding defaults, without these every Loom row takes the slow codec
+  openQuestions: Schema.decodeUnknownOption(openQuestions),
+  workstream: Schema.decodeUnknownOption(workstream),
 });
 
 /**

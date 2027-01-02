@@ -111,6 +111,8 @@ describe("sandboxed frames — app theme", () => {
       return { root, iframe };
     };
     const load = (iframe: HTMLIFrameElement, contentHeight: number) => {
+      // The frame's own window makes the observer, and the test DOM gives a frame none.
+      Object.assign(iframe.contentWindow!, { ResizeObserver });
       iframe.contentDocument!.documentElement.getBoundingClientRect = () =>
         ({ height: contentHeight }) as DOMRect;
       act(() => iframe.dispatchEvent(new Event("load")));

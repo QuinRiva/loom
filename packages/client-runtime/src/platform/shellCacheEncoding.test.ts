@@ -1,4 +1,10 @@
-import { CommandId, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  EnvironmentId,
+  ProjectId,
+  RuntimeRequestId, // loom: an open question's id
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import {
   OrchestrationV2ThreadShellJson,
   type OrchestrationV2ShellSnapshot,
@@ -13,6 +19,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
 import { vi } from "vite-plus/test";
 
+import { workstreamFields } from "../state/loom/loomTestFixtures.ts"; // loom: a sub-thread's row
 import {
   ORCHESTRATION_CACHE_SCHEMA_VERSION,
   StoredOrchestrationShellSnapshot,
@@ -194,6 +201,7 @@ describe("stored shell cache decoding", () => {
     titleRegeneration: null,
     providerInstanceHistory: [PROVIDER_INSTANCE_ID],
     pendingBackgroundTasks: [],
+    openQuestions: [], // loom: on every stored row
     group: { id: "pair", name: "Pinned pair" },
     opens: { openedAt: 1, score: 2, picks: [{ query: "fix", at: 1 }] },
     lastError: null,
@@ -232,6 +240,38 @@ describe("stored shell cache decoding", () => {
         Effect.ensuring(Effect.sync(() => trim.mockRestore())),
       );
       expect(stored.snapshot.threads).toHaveLength(64);
+      expect(trims, "schema id normalizations across 64 rows").toBeLessThan(64);
+    }),
+  );
+
+  // loom: a sub-thread's row, whose Loom fields have decoding defaults only their codec fills in
+  it.effect("reads cached rows with a workstream and an open question without the row schema", () =>
+    Effect.gen(function* () {
+      const question = {
+        id: RuntimeRequestId.make("loom-ask:1"),
+        header: "Parser",
+        createdAt: NOW,
+      };
+      const workstream = workstreamFields(THREAD_ID, { role: "coder", blockedBy: [THREAD_ID] });
+      const encoded = encodeOriginal({
+        schemaVersion: ORCHESTRATION_CACHE_SCHEMA_VERSION,
+        environmentId: ENVIRONMENT_ID,
+        snapshot: {
+          ...SHELL_SNAPSHOT,
+          threads: Array.from({ length: 64 }, (_, index) => ({
+            ...thread(index),
+            openQuestions: [question],
+            workstream,
+          })),
+        },
+      });
+      yield* expectSameDecode(encoded);
+      const parsed = JSON.parse(JSON.stringify(encoded));
+      const trim = vi.spyOn(String.prototype, "trim");
+      const trims = yield* decodeStoredShellRows(parsed).pipe(
+        Effect.map(() => trim.mock.calls.length),
+        Effect.ensuring(Effect.sync(() => trim.mockRestore())),
+      );
       expect(trims, "schema id normalizations across 64 rows").toBeLessThan(64);
     }),
   );
