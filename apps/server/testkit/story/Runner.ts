@@ -629,6 +629,9 @@ const run = Effect.fn("Story.run")(function* (
   return yield* Effect.gen(function* () {
     for (const [index, step] of steps.entries()) {
       current = index + 1;
+      // loom: rows of one instant list by id, and Loom's digest ids (IdAllocator.ts deriveId) sort
+      // arbitrarily, so each command gets its own instant, as it has in the app
+      if (step._tag === "When") yield* TestClock.adjust("1 millis");
       yield* Effect.raceFirst(
         execute(step, current).pipe(
           Effect.catchDefect((defect) =>

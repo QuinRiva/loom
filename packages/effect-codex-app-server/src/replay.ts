@@ -164,6 +164,10 @@ function normalizeContextHandoffText(value: string): string {
   return `${value.slice(0, headerEndIndex + 2)}<dynamic-summary>${value.slice(userMessageIndex)}`;
 }
 
+// loom: Loom's message ids are `message:<uuid>`; upstream's recordings scope the uuid by thread.
+const loomMessageId = (recorded: string) =>
+  recorded.replace(/^message:.*:([0-9a-f-]{36})$/u, "message:$1");
+
 function normalizeReplayFrame(value: unknown): unknown {
   if (typeof value === "string") {
     return normalizeContextHandoffText(value);
@@ -197,12 +201,9 @@ function normalizeReplayFrame(value: unknown): unknown {
     }
   }
 
-  // loom: Loom's message ids are `message:<uuid>`; upstream's recordings scope the uuid by thread.
+  // loom:
   if (typeof normalized.clientUserMessageId === "string") {
-    normalized.clientUserMessageId = normalized.clientUserMessageId.replace(
-      /^message:.*:([0-9a-f-]{36})$/u,
-      "message:$1",
-    );
+    normalized.clientUserMessageId = loomMessageId(normalized.clientUserMessageId);
   }
 
   if (
@@ -335,6 +336,10 @@ function normalizeLegacyInboundFrame(value: unknown): unknown {
   const normalized = Object.fromEntries(
     Object.entries(record).map(([key, entry]) => [key, normalizeLegacyInboundFrame(entry)]),
   );
+  // loom: Codex echoes the id a steer was sent with
+  if (typeof normalized.clientId === "string") {
+    normalized.clientId = loomMessageId(normalized.clientId);
+  }
   if (
     typeof normalized.id === "string" &&
     "modelProvider" in normalized &&

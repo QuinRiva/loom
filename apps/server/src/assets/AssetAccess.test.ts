@@ -1667,6 +1667,7 @@ it.layer(layerOrchestrator, { excludeTestServices: true })("AssetAccess", (it) =
       expect(yield* resolveAsset(suffix.slice(0, separator), suffix.slice(separator + 1))).toEqual({
         kind: "file",
         path: canonicalExternalIcon,
+        mutable: true, // loom: workspace-backed
       });
 
       const nonImageError = yield* issueAssetUrl({

@@ -1506,6 +1506,17 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
       const sweep = yield* Effect.forkChild(reactor.sweep);
       yield* Deferred.await(slowRead);
       yield* TestClock.adjust("1 minute");
+      // loom: the wake lands some event-loop turns later in Loom, so await it; the slow read still sleeps
+      yield* (yield* EventSink.EventSinkV2)
+        .stream({ threadId: merged.threadId, afterSequence: 0 })
+        .pipe(
+          Stream.filter(
+            ({ event }) =>
+              event.type === "message.updated" && event.payload.notification !== undefined,
+          ),
+          Stream.take(1),
+          Stream.runDrain,
+        );
       const duringSlowRead = yield* wakes;
       yield* TestClock.adjust("5 minutes");
       yield* Fiber.join(sweep);

@@ -1355,8 +1355,8 @@ it.effect("a one-time run whose worktree fetch cannot reach the remote is tried 
       ["config", "user.email", "schedule@example.test"],
       ["config", "user.name", "Schedule"],
       ["commit", "--allow-empty", "-m", "initial"],
+      // loom: no remote-tracking ref, which a failed fetch would otherwise start the run from
       ["remote", "add", "origin", "https://example.invalid/x.git"],
-      ["update-ref", "refs/remotes/origin/main", "HEAD"],
     ]) {
       yield* git.execute({ operation: "schedule-test", cwd: repo, args });
     }

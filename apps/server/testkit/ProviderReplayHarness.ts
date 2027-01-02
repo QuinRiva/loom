@@ -323,6 +323,7 @@ export function layerWithRegistry<Error>(
           // Replays were recorded without prompt suggestions, which ask the provider for more.
           promptSuggestionsEnabled: false,
           responseStreamingMode: options.responseStreamingMode ?? "turn",
+          autoResumeLimitedThreads: false, // loom: on by default in Loom; upstream's stories expect off
           ...(options.continueThreadsAfterServerUpdate === undefined
             ? {}
             : { continueThreadsAfterServerUpdate: options.continueThreadsAfterServerUpdate }),

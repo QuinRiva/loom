@@ -335,7 +335,8 @@ describe("Regressions: Provider turn startup", () => {
 
       Story.when(Thread.snooze(thread, INDEFINITE_SNOOZE_UNTIL)),
       Story.when(wake),
-      Story.turnStarts(thread, /has a conflict\n\nThis thread is snoozed[\s\S]*unsnooze/),
+      // loom: Loom's note names no tool, since Loom threads lack upstream's (DL-4513)
+      Story.turnStarts(thread, /has a conflict\n\nThis thread is snoozed with no end time/),
       Story.projection(thread, (projection) => {
         assert.isNotNull(projection.thread.snoozedUntil);
       }),

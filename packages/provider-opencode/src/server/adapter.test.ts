@@ -2261,17 +2261,19 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
           ev.user("msg_child_resume", child, 5),
           ev.status("busy", child),
         );
+        // loom: provider thread ids are digests (IdAllocator.ts deriveId), so none contains "ses_child"
+        const rootThreadId = thread.currentProviderThread().id;
         yield* harness.awaitEventOf(
           "provider_turn.updated",
           (e) =>
             e.providerTurn.status === "running" &&
-            e.providerTurn.providerThreadId.includes(child) &&
+            e.providerTurn.providerThreadId !== rootThreadId &&
             e.providerTurn.ordinal === 2,
         );
         const turns = harness
           .eventsOf("provider_turn.updated")
           .map((e) => e.providerTurn)
-          .filter((t) => t.status === "running" && t.providerThreadId.includes(child));
+          .filter((t) => t.status === "running" && t.providerThreadId !== rootThreadId);
         assert.equal(new Set(turns.map((t) => t.providerThreadId)).size, 1);
         assert.deepEqual(
           turns.map((t) => t.ordinal),

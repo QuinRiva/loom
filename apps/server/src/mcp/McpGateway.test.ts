@@ -364,6 +364,10 @@ const handlerFor = (
           Layer.provide(McpSignInNotices.layer.pipe(Layer.provide(layerServices))),
           Layer.provide(
             ServerSettings.ServerSettingsService.layerTest({
+              // loom: pi is the only built-in driver, so this instance has to be configured
+              providerInstances: {
+                [antigravity]: { driver: ProviderDriverKind.make("antigravity"), enabled: true },
+              },
               mcpServers: Object.fromEntries(
                 options.servers.map((server) => [
                   server.name,
