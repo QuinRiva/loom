@@ -11,7 +11,7 @@ been seen working.
 - **One dev server, through the wrapper, under `bg_start`:**
   `$R/tools/heavy.sh s4-dev 6G vp run dev --memory-limit-gb 5`. It holds the
   pull's heavy lock until it is stopped, so nothing else heavy runs during
-  S4. Read the ports and the pairing URL from its output (`[dev-runner]`,
+  S4 (journey 32's one short command is the named exception, §13). Read the ports and the pairing URL from its output (`[dev-runner]`,
   `pairingUrl:`). Its home is the port-scoped directory under
   `.t3/dev-instances/`, seeded from a read-only slice of sloth's real data on
   first start. Stop it by stopping the background job.
@@ -22,7 +22,9 @@ been seen working.
   journey names pi, and then pi's cheapest model.
 - **A journey that fails** goes to the integration track that owns the file,
   as a fix with the test beside it and that package's check; the journey is
-  rerun once. A journey that cannot be run is named in `s4-record.md` with
+  rerun once. The dev server holds the heavy lock, so **stop it before any
+  check or test a fix needs** and start it again after: collect the failures
+  of a group, stop, fix and check, restart, rerun. A journey that cannot be run is named in `s4-record.md` with
   why and who can run it.
 - Do not press the composer's microphone (a 731 MB model download).
 
@@ -79,7 +81,7 @@ been seen working.
 
 30. Open a terminal and run `sleep 60`: the tab shows the running command and stops showing it when it ends (DL-4620).
 31. In a worktree thread, `git switch` in the terminal: the branch and its pull request change within a second or two and the server log shows no fetch; then Refresh: same branch, right counts (DL-4614, DL-4616).
-32. Start a second server on the running dev server's home (`$R/tools/heavy.sh s4-second 3G node apps/server/src/bin.ts serve --base-dir <that home> --port <free>`): it is refused before it touches anything (DL-4611).
+32. Start a second server on the running dev server's home, beside the dev server: `HEAVY_UNDER=s4-dev $R/tools/heavy.sh s4-second 1G node apps/server/src/bin.ts serve --base-dir <that home> --port <free>`. It is refused before it touches anything (DL-4611). `HEAVY_UNDER` is what lets it run while S4's own `s4-dev` holds the lock (§13); without it the command would wait an hour for that lock and give up. If it is *not* refused, stop it at once by stopping its wrapper and report.
 33. Have an agent schedule a task and let it fire: the message names the thread that wrote the prompt (DL-4625).
 34. On the dev server's copied database, restore a checkpoint in a thread whose checkout belongs to the live home: it is refused, and no `t3-index-` folder appears in that repository (DL-4550).
 

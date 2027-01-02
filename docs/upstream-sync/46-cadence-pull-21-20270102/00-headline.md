@@ -61,7 +61,7 @@ rides on it:
    **The runbook was tested as a whole before it was signed**: each research
    thread resolved its zone by script from its own rows, and S0 overlaid all
    of them on a copy of the trial and ran the rewriters: no conflict marker
-   left in any of the 211 paths, all 364 scripted proofs holding, no
+   left in any of the 211 paths, all 365 scripted proofs holding, no
    undeclared name. Nothing there was type-checked or run, which is what the
    sessions after S1 are for.
 5. **The machine.** Sloth has 22 GB shared with the house. The whole-codebase

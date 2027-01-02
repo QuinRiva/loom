@@ -171,7 +171,7 @@ server and sidebar lanes as the first two hand back.
   `deploy`; each holds its resolved files and the script that made them).
   Those copies were made by script from the same rows to test them. S0
   overlaid all eight on a copy of the trial, ran the two rewriters, and ran
-  every check there: no marker left in any of the 211 paths, all 364 proofs
+  every check there: no marker left in any of the 211 paths, all 365 proofs
   `ok`, Appendix E's script at 216 of 217 (the one is `UPSTREAM_BASE`, which
   S3 advances), no undeclared name (`.artifacts/pull21-measure/assembled/`;
   Appendix A has the command). So the rows of the eleven zone files are
@@ -295,11 +295,11 @@ the rows. So the gate runs the proofs and reads where proofs cannot reach.
    two rewriters changed (`git diff --stat` shows only import lines in them)
    and the files a DL row names. Any other file was edited by hand with no
    record.
-2. **`$R/tools/proofs.sh`**: every zone file's scripted proofs, 364 checks.
+2. **`$R/tools/proofs.sh`**: every zone file's scripted proofs, 365 checks.
    On the merge commit none may print `BAD` or `FAIL`. (On the unresolved
    trial 210 of them fail, which is how S0 knew each bites; on S0's overlay
    of the research threads' scratch resolutions, with the rewriters run, all
-   364 pass.)
+   365 pass.)
 3. **Appendix E's script**: 217 checks of the standing rulings. A failure is a
    defect unless a DL row of S1 explains it. The expected counts are already
    those the zone files' resolutions give (Appendix E's introduction lists

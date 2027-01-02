@@ -65,8 +65,8 @@ python3 $R/tools/localorphans.py $T > $O/localorphans.txt     # 3 lines (Appendi
 
 # The whole runbook tested at once: every scratch resolution overlaid on a copy of the trial, the two rewriters, every proof
 bash $O/assign/assemble.sh                                    # 253 files changed by the eight scratch resolutions; markers left in 0 files; contractsbarrel rewritten 509, effectbarrels 75, second runs 0;
-                                                              # proofs: 364 ok, 0 not ok (b01 29, b02 29, b03 41 and 5, b04 32, b05 29, b06 43, b07 37, b08 45, b09 33, b10 41); Appendix E 217 checks, 1 not met (UPSTREAM_BASE); names: nothing
-(cd $T && ../t3-a8aeb433-7b70ddd1f79c8966/$R/tools/proofs.sh | grep -E '^b')   # on the unresolved trial: 154 ok, 210 not ok
+                                                              # proofs: 365 ok, 0 not ok (b01 29, b02 29, b03 41 and 5, b04 33, b05 29, b06 43, b07 37, b08 45, b09 33, b10 41); Appendix E 217 checks, 1 not met (UPSTREAM_BASE); names: nothing
+(cd $T && ../t3-a8aeb433-7b70ddd1f79c8966/$R/tools/proofs.sh | grep -E '^b')   # on the unresolved trial: 155 ok, 210 not ok
 
 # Loom's own week, open PRs, open post-pull issues
 git log --first-parent --oneline a23313f1bf..origin/main | wc -l      # 13 merges since pull 20's own (#738): #739 … #760

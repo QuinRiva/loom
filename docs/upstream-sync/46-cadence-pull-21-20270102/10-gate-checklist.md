@@ -5,8 +5,9 @@ session appends its measured result after the last `·` when it ticks the box.
 Lines are grouped by session in the order sessions meet them. The per-hunk
 proofs are not repeated here: they are the "Scripted proofs" block of each
 zone file, run all at once by `tools/proofs.sh`, and Appendix E's script for
-the standing rulings. `R` is this runbook's directory, `H` is
-`$R/tools/heavy.sh`; every command that runs `node`, `pnpm` or `vp` carries
+the standing rulings. `R` is this runbook's directory, `W` is
+`$R/tools/heavy.sh`, the wrapper (B.5's boot block uses `H` for a home
+directory, so the two never share a name); every command that runs `node`, `pnpm` or `vp` carries
 §13's Node prefix (the wrapper adds it itself). Commands marked "after the
 merge" need the merged tree or an install and were not run by S0.
 
@@ -16,7 +17,7 @@ merge" need the merged tree or an install and were not run by S0.
 - [ ] **conflict-set** · after §1's merge command, `git diff --name-only --diff-filter=U | sort | diff - <(sort .artifacts/pull21-measure/unmerged.txt)` prints nothing (211 paths; 2 UD) ·
 - [ ] **b01** · B.1's ordered steps 6 to 12 done and its proofs print their values; no marker in B.1's paths ·
 - [ ] **contracts-root** · `packages/contracts/src/index.ts` is gone and `src/slackBridge.loom.ts` exists; the `exports` map holds the seven Loom subpaths and the root (DL-4535, DL-4536) ·
-- [ ] **lockfile** · `git checkout --theirs pnpm-lock.yaml`, then `$H s1-install 5G vp i` until two passes print the same `sha256sum pnpm-lock.yaml`; B.1 step 14's four checks (after the merge) ·
+- [ ] **lockfile** · `git checkout --theirs pnpm-lock.yaml`, then `$W s1-install 5G vp i` until two passes print the same `sha256sum pnpm-lock.yaml`; B.1 step 14's four checks (after the merge) ·
 - [ ] **lanes-ready** · `mkdir -p .artifacts/pull21-s1/check`; `subscription_usage` read; packages, core and chat lanes launched; server and sidebar as slots free ·
 
 ### S1 lanes (each lane, for its own zone files)
@@ -63,10 +64,10 @@ merge" need the merged tree or an install and were not run by S0.
 ### S3, in this order (every heavy step through the wrapper; times and peaks copied from `heavy.log`)
 
 - [ ] **catch-up** · `git fetch origin`; `origin/main` merged in if it moved (never rebased); a DL row either way; no duplicate Loom migration id ·
-- [ ] **install** · `$H s3-install 5G vp i`; `git status --short pnpm-lock.yaml` prints nothing ·
+- [ ] **install** · `$W s3-install 5G vp i`; `git status --short pnpm-lock.yaml` prints nothing ·
 - [ ] **final-pass** · the loop below: every workspace checked, in thirteen runs whose paths together are the whole tree; each exits 0 ·
-- [ ] **knip** · `$H s3-knip 6G vp run knip:check` exits 0, or its findings fixed and the owning package's check rerun once (pull 20: three unused exports) ·
-- [ ] **build** · the deploy's own line on the service's Node: `PATH="$HOME/.local/share/loom-home/node-v26.13.1-linux-x64/bin:/usr/local/bin:/usr/bin:/bin" LOOM_PULL_NODE=/nonexistent $H s3-build 6G pnpm exec vp run --no-cache --filter t3 build` exits 0 (`LOOM_PULL_NODE=/nonexistent` keeps the wrapper from putting 26.15.1 in front) ·
+- [ ] **knip** · `$W s3-knip 6G vp run knip:check` exits 0, or its findings fixed and the owning package's check rerun once (pull 20: three unused exports) ·
+- [ ] **build** · the deploy's own line on the service's Node: `PATH="$HOME/.local/share/loom-home/node-v26.13.1-linux-x64/bin:/usr/local/bin:/usr/bin:/bin" LOOM_PULL_NODE=/nonexistent $W s3-build 6G pnpm exec vp run --no-cache --filter t3 build` exits 0 (`LOOM_PULL_NODE=/nonexistent` keeps the wrapper from putting 26.15.1 in front) ·
 - [ ] **suites** · each suite once, from its package directory, `VITEST_MAX_WORKERS=4`, smallest first: `packages/contracts`, `provider-core`, `provider-pi`, `shared`, `scripts`, `evals`, `packages/client-runtime`, `apps/desktop`, `apps/web` (unit, then browser), `apps/mobile`, then `apps/server` under `bg_start`. No relay or stage variable set (§13). Pull 20's sizes on the cockpit: server 705 files in 66 minutes on 16 cores; the other eleven about 8 minutes together. Nobody has timed them here: record each ·
 - [ ] **host-only** · a failure is tolerated only when named with its proof: the two `PeerLinks.test.ts` host-name cases and the desktop WSL case failed on the cockpit for the host's reasons (pull 20's follow-up 59); whether they fail on sloth is not known ·
 - [ ] **audits** · `unmarkedsweep.sh` and `unmarkedsweep.sh --report`; `python3 docs/upstream-sync/pull7-tools/lostdecls.py origin/main acf6a7af00a8fcd76aad98a350a33bca03e21563`: every Loom-added name lost is one a DL row drops on purpose ·
@@ -78,7 +79,7 @@ merge" need the merged tree or an install and were not run by S0.
 
 ```sh
 # S3's final pass: thirteen runs whose paths together are every workspace and the root. Not run by S0.
-R=docs/upstream-sync/46-cadence-pull-21-20270102; H=$R/tools/heavy.sh; mkdir -p .artifacts/pull21-s3/check
+R=docs/upstream-sync/46-cadence-pull-21-20270102; W=$R/tools/heavy.sh; mkdir -p .artifacts/pull21-s3/check
 g1="packages/contracts packages/shared"
 g2="packages/provider-core packages/provider-pi packages/provider-testing packages/effect-acp packages/effect-codex-app-server"
 g3="$(ls -d packages/provider-* | grep -vE 'provider-(core|pi|testing)$' | tr '\n' ' ')"
@@ -90,7 +91,7 @@ g13="$(git ls-files | cut -d/ -f1 | sort -u | grep -vxE 'apps|packages|scripts|e
 # coverage: every workspace directory is in exactly one group (prints nothing when it is)
 comm -3 <(ls -d apps/* packages/* | sort) <(echo $g1 $g2 $g3 $g4 $g5 $g7 $g8 $g9 $g10 $g11 $g12 | tr ' ' '\n' | grep -E '^(apps|packages)/' | sort)
 i=0; for g in "$g1" "$g2" "$g3" "$g4" "$g5" "$g6" "$g7" "$g8" "$g9" "$g10" "$g11" "$g12" "$g13"; do i=$((i+1))
-  $H "s3-final-$i" 8G vp run check $g > .artifacts/pull21-s3/check/g$i.txt 2>&1; echo "g$i exit $?"; done
+  $W "s3-final-$i" 8G vp run check $g > .artifacts/pull21-s3/check/g$i.txt 2>&1; echo "g$i exit $?"; done
 ```
 
 Use for each group the cap its packages needed in the integration tracks'
@@ -103,7 +104,7 @@ package, and only that group is rerun.
 - [ ] **eval** · `eval-summary.md` committed; no `error` rows; verdicts compared with pull 20's; cost and wall time in a DL row ·
 - [ ] **s4** · §9's list run on one dev server through the wrapper; each unrun journey named with why and who can run it; the server stopped; `s4-record.md` written ·
 - [ ] **catch-up-final** · `git fetch origin`; merge if `main` moved, with that package's check and the tests beside; `git ls-remote origin refs/heads/main` equals the merged `origin/main` ·
-- [ ] **ship** · every other thread idle, no dev server; `git diff --cached` empty; `free -g`; `$H ship <cap> pnpm ship --merge-only …` under `bg_start`; on a refusal or a memory kill: stop and report (§8.1 row 1) ·
+- [ ] **ship** · every other thread idle, no dev server; `git diff --cached` empty; `free -g`; `$W ship <cap> pnpm ship --merge-only …` under `bg_start`; on a refusal or a memory kill: stop and report (§8.1 row 1) ·
 - [ ] **post-deploy** · on sloth: `deploy.md`'s sloth lines read back; an outcome for every `follow-ups.md` row; one issue for what only the cockpit can read; the recap PR; `~/.cache/loom-pull21/` deleted ·
 
 ### S3's boots
@@ -118,7 +119,7 @@ deleted at the end.
 - **Boot A: the first boot on real data.** Cut a slice of sloth's live
   database with the **running** release's own tool, so that it is at the old
   ledgers (173 and 1078) and the merged build has everything to do:
-  `$H s3-slice 3G node ~/loom-releases/current/apps/server/scripts/migrate-dev-db.ts --source ~/.t3/loom-home/userdata/statev2.sqlite --base-dir ~/.cache/loom-pull21/slice --projects 20 --threads-per-project 100`
+  `$W s3-slice 3G node ~/loom-releases/current/apps/server/scripts/migrate-dev-db.ts --source ~/.t3/loom-home/userdata/statev2.sqlite --base-dir ~/.cache/loom-pull21/slice --projects 20 --threads-per-project 100`
   (read-only on the live file; the merged tree's `migrate-dev-db` would run
   upstream's migrations itself and leave the boot nothing to prove). Start
   that command with the service's path in front and

@@ -282,6 +282,7 @@ c U2 1 "grep -c 'export const labelledContextLength' $A/provenance.loom.ts"
 c a15-passive 1 "grep -c 'PI_PASSIVE_EXTENSIONS: .1.' $A/adapter.ts"
 c a15-models 1 "grep -c 'extensionFreeModels: input.extensionFreeModels' $A/adapter.ts"
 c U3 after "awk '/yield\* reportLiveUsage\(turn, recordField\(message/{r=NR} /turn\.costUsd \+=/{c=NR} END{print (r && c>r) ? \"after\" : \"before\"}' $A/adapter.ts"
+c U3-once 1 "grep -c 'turn\.costUsd +=' $A/adapter.ts"
 c d1-bundled 1 "grep -c 'binaryPath: resolveLoomPiBinaryPath(' $A/driver.ts"
 c d1-home 1 "grep -A1 'binaryPath: resolveLoomPiBinaryPath(' $A/driver.ts | grep -c 'expandHomePath(config.binaryPath'"
 c d3-templates 2 "grep -c 'promptTemplates, // loom:' $A/driver.ts"
@@ -316,6 +317,7 @@ What each `reads` proof prints elsewhere. "Dropped" is the file with upstream's 
 | `U2` | U2 | 1 | 0 | 0 |
 | `a15-passive` | `adapter` 15 | 1 | 1 | 0 |
 | `U3` | U3 | after | before | before |
+| `U3-once` | U3: the statement was moved, not copied (a pasted second copy counts each message's cost twice and `U3` alone still says `after`) | 1 | 1 | 1 |
 | `d1-bundled` | `driver` 1 | 1 | 1 | 0 |
 | `d1-home` | `driver` 1 | 1 | 0 | 0 |
 | `d3-templates` | `driver` 3 | 2 | 2 | 1 |

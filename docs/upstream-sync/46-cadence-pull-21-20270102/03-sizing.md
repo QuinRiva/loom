@@ -23,7 +23,7 @@ because stories, test kits and the benchmark are included here.
 | Hunks that are only the contracts import line | about 40 | a one-line conflict at the top of a file; the 39 conflicted files that import the barrel |
 | `loom:` lines in conflicted files | 1,859 | pull 20: 1,381 |
 | Rows Gate 1 would read | 150, and 61 of the unmarked edits | pull 20: 139. This pull the gate runs the proofs and reads a subset (§7.5) |
-| Scripted proofs | 364 checks in eleven zone files | on the unresolved trial 210 fail; on S0's overlay of all eight scratch resolutions on a copy of the trial (253 files changed, then the two rewriters: 509 and 75 files) all 364 hold, no marker is left, Appendix E's script is at 216 of 217, and no name is undeclared. Nothing there was type-checked |
+| Scripted proofs | 365 checks in eleven zone files | on the unresolved trial 210 fail; on S0's overlay of all eight scratch resolutions on a copy of the trial (253 files changed, then the two rewriters: 509 and 75 files) all 365 hold, no marker is left, Appendix E's script is at 216 of 217, and no name is undeclared. Nothing there was type-checked |
 | Edits outside any marker that S1 makes | 121 in the zone files, plus Appendix D's rows for Loom-only files | lead 4 (B.1) and 8 (B.2), core 22, server 26, chat 31, sidebar 14, packages 16. Pull 20: 118. About forty are reads upstream narrowed under an untouched Loom line (§6) |
 | Files rewritten by the two import rewriters | 512 and 74 on the trial; 509 and 75 on the overlaid tree | every rewritten name exists where it now points; a second run changes nothing; on the trial 39 and 6 conflicted files are skipped for the lanes (Appendix D) |
 | New upstream files that must receive Loom lines | 5 | §7.4 |

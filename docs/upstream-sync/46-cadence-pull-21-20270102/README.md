@@ -29,7 +29,7 @@ own database and host. The research threads' findings stay on disk in this
 worktree for the whole pull (`.artifacts/pull21-measure/findings/`,
 gitignored), with the scratch resolutions they tested their rows on
 (`.artifacts/pull21-measure/resolved/`; overlaid together on a copy of the
-trial they leave no marker and pass all 364 scripted proofs, §7.2); no instruction a session needs lives
+trial they leave no marker and pass all 365 scripted proofs, §7.2); no instruction a session needs lives
 only there.
 
 **Who reads what first.** Carl: §0 and the table in §8.1. An S1 coder: its
@@ -134,27 +134,27 @@ seem to give a task to two sessions, this table and §7.3 decide.
 | Hand-back eval (after S3's suites; one run) | [`../README.md`](../README.md) "Before the shipper"; `evals/README.md` Cost; `evals/loom-handback/README.md`; pull 20's [`eval-summary.md`](../45-cadence-pull-20-20261221/eval-summary.md) and §6.8 of its `06-seams.md` for the stale check and the header | In S3's tree at S3's final commit, `subscription_usage` read first, through the wrapper: the stale check of the base requests; the request diff (`--requests-only`, no model call) against `origin/main`'s; then `cd evals && pnpm loom-handback --out runs/pull-21` on the eval's default model; `eval-summary.md` here: the header filled in, then the run's `summary.md` verbatim | `eval-summary.md` committed; no `error` rows; verdicts compared with pull 20's; a case that passed last pull and fails now is rerun alone at `--samples 20` before anyone acts; a DL row (DL-4965 to DL-4969) with cost and wall time. Pull 20's run cost $45 and 19.5 minutes |
 | S4: one live pass (after the eval; it holds the heavy lock while its dev server runs) | [`09-verification.md`](09-verification.md); §6; §10; writes `s4-record.md` | On S3's tree: `vp run dev` through the wrapper; one `Replay (dev)` turn first; then §9's list, the journeys that prove this pull's silent-loss risks first; fixes for what fails go to the track that owns the file, with that package's check and the tests beside the fix. The phone list is not run (no emulator on sloth): it is a `follow-ups.md` row | §9's list run, or each unrun journey named with why and who can run it; `deploy.md`'s S4 slots filled; the dev server stopped and the lock released; DL rows (DL-4970 to DL-4989) |
 | Final catch-up and `main` check | §1, §10 | Immediately before the shipper: `git fetch origin`; merge `origin/main` if it moved (the same checks as S3's first step, that package's check and the tests beside what it touched); then `git ls-remote origin refs/heads/main` equals the merged `origin/main` | A DL row (DL-5010 to DL-5019); no gap between the check and the shipper |
-| Shipper | [`deploy.md`](deploy.md); §12, "The ship's whole-tree check" | With every other thread of the pull idle and no dev server running: `git diff --cached` is empty (§1); `free -g`; then, under `bg_start`, `tools/heavy.sh ship <cap> pnpm ship --merge-only -m "<the PR title>" --summary "<one line on what someone using Loom gets>" --kind noticeable`, on Carl's word. The ship runs the pull's one whole-tree check. If the wrapper refuses or the check is killed for memory: **stop, change nothing, and report**; §8.1 row 1 says what happens next | PR merged, branch deleted. The deploy is Carl's, with `deploy.md` |
+| Shipper | [`deploy.md`](deploy.md); §12, "The ship's whole-tree check" | With every other thread of the pull idle and no dev server running: `git diff --cached` is empty (§1); `free -g`; then, under `bg_start`, `tools/heavy.sh ship <cap> pnpm ship --merge-only -m "<the PR title>" --summary "<one line on what someone using Loom gets>" --kind noticeable`, on Carl's word. The ship runs the pull's one whole-tree check. The cap is at least 12G, so the wrapper needs 13 GiB available and **refuses without running anything when there is less: on 2 Jan sloth had 10 to 11**. If the wrapper refuses or the check is killed for memory: **stop, change nothing, and report**; §8.1 row 1 says what happens next | PR merged, branch deleted. The deploy is Carl's, with `deploy.md` |
 | Post-deploy (a new thread on `main`, **on sloth**; the orchestrator schedules it when the shipper reports the merge, or runs it when Carl says he has deployed) | [`follow-ups.md`](follow-ups.md), §8.3, [`deploy.md`](deploy.md) ("What each machine can confirm afterwards"); "After the merge" in [`../README.md`](../README.md) | What `deploy.md` says happens at and after the switch, read back from **sloth's** install, read-only; an outcome for every `follow-ups.md` row, pull 20's open rows included (its own post-deploy session left no trace: §8.3); everything only the cockpit can read on one issue naming the cockpit as its reader; `recaps/pull-21-post-deploy/recap.mdx` for Carl, as a PR; `~/.cache/loom-pull21/` deleted | Every check has a result or a named owner; no open item is recorded only in the runbook, a thread or a task tree; Carl has the document |
 
 ### Heavy runs: every one the plan contains, and who runs it
 
 | # | Session | Heavy run | Times | Cap to start from |
 | ---: | --- | --- | --- | --- |
-| 1 | S1 lead, opening | `vp i` | 2 (until the lockfile is unchanged) | 4G |
+| 1 | S1 lead, opening | `vp i` | 2 (until the lockfile is unchanged) | 5G |
 | 2 | S1 lead, closing | the first measured pass: `vp run check <package>` for eleven packages and this runbook's `tools/`, saved | 12, once each | 8G |
 | 3 | Integration, server track | `vp run check <package>` after a batch of fixes | at most 3 a package over 7 packages | 8G |
 | 4 | Integration, server track | `vp test run <the test files beside its changes>` | as batches end | 6G, 4 workers |
 | 5 | Integration, client track | `vp run check <package>` after a batch of fixes | at most 3 a package over 4 packages | 8G |
 | 6 | Integration, client track | `vp test run <files>`; `vp run lint:mobile` | as batches end; once | 6G, 4 workers |
-| 7 | S3 | `vp i` | 1 | 4G |
+| 7 | S3 | `vp i` | 1 | 5G |
 | 8 | S3 | the final pass: `vp run check <paths>` over every workspace in groups | 13, once each | 8G |
 | 9 | S3 | `vp run knip:check` | 1 | 6G |
 | 10 | S3 | the deploy's build line | 1 | 6G |
 | 11 | S3 | each test suite, from its package directory | 12 suites, once each | 6G, 4 workers |
 | 12 | S3 | two boots of the built server, and the running release's `migrate-dev-db` for the slice | 3 | 3G |
 | 13 | Eval | `pnpm loom-handback` (`--requests-only`, then the run) | 1 each | 4G |
-| 14 | S4 | `vp run dev` for the live pass | 1, held for the pass | 6G |
+| 14 | S4 | `vp run dev` for the live pass; beside it, by the one `HEAVY_UNDER` exception (§13), a second server that must be refused | 1, held for the pass; 1 short | 6G; 1G |
 | 15 | Final catch-up | the check of the packages a catch-up touched, and the tests beside | 0 unless `main` moved | 8G |
 | 16 | Shipper | `pnpm ship --merge-only` (the whole-tree check, the unmarked-line sweep, the two agent-context tests) | 1 | all that is available, at least 12G |
 

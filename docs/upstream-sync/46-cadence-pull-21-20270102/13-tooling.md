@@ -34,7 +34,26 @@ on 2 Jan, and its swap is full.
   `GOMEMLIMIT` to 80% of the cap, stops anything the command leaves running,
   and appends one line to `~/.cache/loom-pull21/heavy.log`: label, cap, exit
   code, seconds, peak memory, whether it was killed for memory. Exit 137 means
-  killed for memory; 75 means refused or the lock timed out.
+  killed for memory; 75 means refused or the lock timed out; 143 means the
+  wrapper itself was stopped.
+- **Stopping a heavy run is stopping its wrapper.** A `SIGTERM`, `SIGINT` or
+  `SIGHUP` to the wrapper (what stopping a `bg_start` job sends) stops the
+  whole scope first, then writes the log line with the peak so far, then
+  frees the lock: nothing keeps running unlocked. A wrapper killed outright
+  (`SIGKILL`) cannot do that, so the next wrapper to take the lock first
+  stops any `loom-heavy-*.scope` whose wrapper is gone and logs that it did.
+  Never stop a heavy command by killing the command's own process and
+  leaving the wrapper: the wrapper then reports the command's exit code as
+  if it had failed by itself.
+- **The one exception to "one at a time": `HEAVY_UNDER=<label>`.** A short
+  command that has to run *beside* a long one the same session already holds
+  the lock for is started as `HEAVY_UNDER=<the holder's label>
+  $R/tools/heavy.sh <label> <cap> <command…>`. It skips the lock only while a
+  live wrapper with that label holds it, and is otherwise refused (exit 75);
+  the cap, the memory check and the log line are the same. The plan uses it
+  once: S4's check that a second server on the dev server's home is refused
+  (§9 journey 32), beside S4's own `s4-dev`. It is not a way round a lock
+  another session holds.
 - **Why a wrapper and not a habit.** Two things go wrong without it. A
   thread's shell runs in that thread's own systemd scope
   (`t3code-pi-<id>.scope`), whose `OOMPolicy` is `stop`: when the kernel kills
@@ -46,17 +65,23 @@ on 2 Jan, and its swap is full.
   through the wrapper is in a scope of its own (`loom-heavy-<pid>.scope`) with
   a hard cap, and is refused unless the cap fits in what is available: so it
   is killed at its cap, alone, before the machine is short, and the thread
-  that started it is still there to read the result. Tried on 2 Jan: a Python
-  process allocating 600 MB under a 200 MB cap was killed (exit 137, logged)
-  while the calling thread and `loom-home.service` carried on; a second call
-  waited for the first's lock; a 64 GB cap was refused; a process left behind
-  by the command was stopped.
+  that started it is still there to read the result. Tried on 2 Jan, each with
+  a cheap command: a Python process allocating 600 MB under a 200 MB cap was
+  killed (exit 137, logged) while the calling thread and `loom-home.service`
+  carried on; a second call waited for the first's lock; a 64 GB cap was
+  refused; a process left behind by the command was stopped; `SIGTERM` to the
+  wrapper of a running `sleep 60` left the scope inactive, a log line reading
+  "stopped by a signal to the wrapper" with exit 143, and the lock free only
+  after that; after `SIGKILL` to a wrapper its scope stayed active until the
+  next wrapper stopped it and logged so; `HEAVY_UNDER=s4-dev` ran a command
+  at once beside a holder labelled `s4-dev`, and was refused with another
+  label or with no holder.
 - **Caps to start from** (nothing here has been measured on the merged tree;
   the first measured pass, below, replaces these):
 
   | Command | Cap | Note |
   | --- | --- | --- |
-  | `vp i` | `4G` | |
+  | `vp i` | `5G` | |
   | `vp run check <one package>` | `8G` | `apps/server` and `apps/web` are the large ones |
   | `vp run knip:check` | `6G` | once, in S3 |
   | the deploy's build line | `6G` | once, in S3 |
@@ -131,7 +156,7 @@ it, should the directory be gone.
   - `heavy.sh`: above.
   - `proofs.sh`: runs the "Scripted proofs" block of every zone file (or of
     the ones named) on the tree in the current directory and counts `ok`
-    against `BAD`: 364 checks, seconds. Lanes run it on their own zone files,
+    against `BAD`: 365 checks, seconds. Lanes run it on their own zone files,
     the closing lead and Gate 1 on all.
   - `names.cjs`: undeclared names, duplicate declarations and unused imports,
     one file at a time, with the TypeScript compiler borrowed from the
@@ -239,7 +264,8 @@ it, should the directory be gone.
 - **Dev servers and the browser.** `vp run dev` in this worktree uses its own
   port-scoped home under `.t3/dev-instances/`. `Replay (dev)` gives free
   turns. Only S4 starts a dev server, through the wrapper, and stops it by
-  stopping the background job. The browser Loom's preview tools drive runs
+  stopping the background job, which stops the wrapper and, through it, the
+  whole scope (above). The browser Loom's preview tools drive runs
   outside any cap the wrapper sets: one tab, closed when done. Do
   not press the composer's microphone on a dev instance (a 731 MB model
   download).
