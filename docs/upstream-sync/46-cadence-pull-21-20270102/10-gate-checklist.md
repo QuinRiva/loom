@@ -52,11 +52,11 @@ merge" need the merged tree or an install and were not run by S0.
 
 ### Integration tracks
 
-- [ ] **server-clean** · server track: the last saved check of `packages/contracts`, `shared`, `provider-core`, `provider-pi`, `scripts`, `evals` and `apps/server` each exits 0, within three runs a package or with a DL row ·
-- [ ] **composer** · server track: `grep -n 'LoomSessionComposerLive' apps/server/src/orchestration-v2/runtimeLayer.ts` shows the provide between the cleanup provide and `Layer.provideMerge(layerLeaves)` (trial: l.486 between l.482 and l.487), and nowhere else outside tests; `runtimeLayer.loom.test.ts` passes with its assertions unchanged ·
-- [ ] **link** · server track: `src/loom/link/crossing.test.ts` passes (it covers Appendix D's `LoomLinkClient.ts` fix; the first test to run) ·
-- [ ] **sqlite-both-branches** · server track: B.5's new test for the server branch of `Sqlite.ts` written and passing (DL-4610) ·
-- [ ] **budget** · server track: `agentContextBudget.json`'s third value re-measured (DL-4524) and `agentContextLimits.json` not raised above `origin/main`'s ·
+- [x] **server-clean** · server track: the last saved check of `packages/contracts`, `shared`, `provider-core`, `provider-pi`, `scripts`, `evals` and `apps/server` each exits 0, within three runs a package or with a DL row · 0 errors in all seven; `apps/server` on its 2nd check, `provider-pi` rerun once, the other five from the first pass, unedited since (DL-4860)
+- [x] **composer** · server track: `grep -n 'LoomSessionComposerLive' apps/server/src/orchestration-v2/runtimeLayer.ts` shows the provide between the cleanup provide and `Layer.provideMerge(layerLeaves)` (trial: l.486 between l.482 and l.487), and nowhere else outside tests; `runtimeLayer.loom.test.ts` passes with its assertions unchanged · l.486 between l.482 and l.487; the test passes, assertions unchanged
+- [x] **link** · server track: `src/loom/link/crossing.test.ts` passes (it covers Appendix D's `LoomLinkClient.ts` fix; the first test to run) · passes; one expectation gained upstream's `receiverLabel` (DL-4866)
+- [x] **sqlite-both-branches** · server track: B.5's new test for the server branch of `Sqlite.ts` written and passing (DL-4610) · written in S1; passes
+- [x] **budget** · server track: `agentContextBudget.json`'s third value re-measured (DL-4524) and `agentContextLimits.json` not raised above `origin/main`'s · 68,170 (DL-4865); limits unchanged
 - [ ] **client-clean** · client track: the last saved check of `packages/client-runtime`, `apps/web`, `apps/mobile` and `apps/desktop` each exits 0; `vp run lint:mobile` once; `reactCompilerCoverage.test.ts` passes ·
 - [ ] **overlap** · both overlap reviews read `Status: complete`; every DEFECT fixed by its track with a test ·
 - [ ] **production-edits** · `production-edit-review.md` reads `Status: complete`; every production file either track edited has a disposition ·
