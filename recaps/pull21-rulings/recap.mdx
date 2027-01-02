@@ -1,0 +1,134 @@
+---
+kicker: "Decision batch · upstream pull 21 · 3,153 commits to 2 Jan 2027 · 5 decisions"
+reader:
+  who: Carl, Loom's maintainer, ruling alone and between other things on what this week's upstream pull leaves to him
+  knows: Loom and upstream T3 Code as a user and maintainer; that sloth is short of memory; none of the runbook or the week's upstream changes
+  after_first_screen: nothing is waiting on him, leaving an item blank takes the recommendation except for card 1, and card 1 is the one worth answering, because without it the finished merge cannot land from sloth
+---
+
+# Pull 21: may I pause your downloads for the last check?
+
+The merge is starting and **nothing waits on you today**. One of the five decisions below is worth answering early. Landing the merge needs one check of the whole codebase, and sloth doesn't have the memory for it **unless qBittorrent and JDownloader are paused while it runs**.
+
+The other four are small. Leave any of those blank and it takes the recommendation. **Card 1 is the exception: I won't pause anything without your yes.**
+
+<Table
+  density="compact"
+  columns={["#", "Decision", "Recommended", "If you say nothing"]}
+  rows={[
+    { "tone": "warning", "cells": ["1", "Pause downloads on sloth for the final check", "Yes", "The finished merge waits, not landed, until you answer"] },
+    ["2", "Usage data Loom sends to the makers of T3 Code", "Turn it off", "Left at the lowest level that still sends, close to today"],
+    ["3", "Where a file opens when you click it in chat", "Pop-up for files, side panel for documents", "The recommendation"],
+    ["4", "Upstream's new \"captains\", and the four agent tools that came this week", "Leave off and hidden", "The recommendation"],
+    ["5", "Move sloth's Loom to the newer Node, which has security fixes", "Yes, after the deploy", "Sloth stays on the older Node"]
+  ]}
+/>
+
+## 1. The one to answer
+
+<Card
+  id="card-pause-downloads"
+  eyebrow="1 · LANDING THE MERGE FROM SLOTH"
+  heading="May I pause qBittorrent and JDownloader while the final check runs, then start them again?"
+  tone="warning"
+  badge="recommend: yes"
+  meta={["near the end of the pull", "nothing is lost: downloads resume"]}
+>
+  **Recommended: yes.** It is the only option that lands the merge from here with no work for you and no check skipped.
+
+  <Table
+    density="compact"
+    columns={["Fact", "Value", "Source"]}
+    rows={[
+      ["What the check needs", "13 GB free. It peaked at 12.6 GB when it last passed on sloth, on 28 Dec.", "The record of that ship"],
+      ["What sloth has free", "Between 8 and 12 GB through this morning", "Read several times on 2 Jan"],
+      ["What the two downloaders use", "About 2.6 GB: qBittorrent 2.0, JDownloader 0.6", "Docker, 2 Jan"],
+      ["What happens without room", "The check is refused before it starts. Of 12 attempts to ship from sloth since 27 Dec, 8 were killed for memory.", "The pull's runbook; an earlier thread's count"]
+    ]}
+  />
+
+  <Table
+    density="compact"
+    columns={["Option", "What it means for you"]}
+    rows={[
+      [{ "badge": { "label": "recommended", "tone": "success" }, "md": "**Pause the two downloaders**" }, "Downloads stop during the check, then carry on. If memory is still short, I stop and tell you."],
+      ["**Land it from the cockpit**", "I push the branch and you start a thread there to ship it. Sloth can't reach the cockpit, so that step would be yours."],
+      ["**Skip the whole-codebase pass this once**", "Everything will already have been checked one package at a time. It needs a small change to the ship command, and it sets aside a rule every other change follows."]
+    ]}
+  />
+
+  <ReviewChoice itemId="pause-downloads" label="1 · Pause qBittorrent and JDownloader for the final check, then restart them" placeholder="To choose another option, Reject and name it: the cockpit, or skip the pass this once…" />
+</Card>
+
+## 2. The four small ones
+
+<Card
+  id="card-telemetry"
+  eyebrow="2 · USAGE DATA"
+  heading="Should your Loom servers stop sending usage data to the makers of T3 Code?"
+  tone="neutral"
+  badge="recommend: off"
+  meta={["already happening today", "a setting, changeable any time"]}
+>
+  **Recommended: off.** Your servers already send anonymous events to `ingest.t3.codes`: which model ran, how long a turn took, token counts and the app version. Upstream says they never contain messages, file contents or project names. Upstream learns little from a modified app, and no Loom feature depends on it.
+
+  Until now, stopping it meant editing the service file. This pull adds a setting with three levels, **Off**, **Minimal** (the default, close to today) and **Full**, under Settings → General → "Privacy & telemetry".
+
+  **If you accept:** I switch it off on sloth after the deploy. You switch it off on the cockpit.
+
+  <ReviewChoice itemId="telemetry" label="2 · Turn usage data off" placeholder="To keep it, Reject and name the level: Minimal or Full…" />
+</Card>
+
+<Card
+  id="card-file-links"
+  eyebrow="3 · CLICKING A FILE IN CHAT"
+  heading="Should a clicked file open in a pop-up over the chat, or in the side panel as it does today?"
+  tone="neutral"
+  badge="recommend: pop-up for files"
+  meta={["you will notice this one", "a setting, per device"]}
+>
+  **Recommended: take upstream's pop-up for ordinary files, and keep plans and recaps in the side panel.** A quick look at a file then no longer replaces whatever you had open beside the chat. Reading a file side by side takes one more click, "Open in panel". Plans and recaps stay in the panel because you comment on them there.
+
+  You can switch it back under Settings → Chat → "Open file links in".
+
+  <ReviewChoice itemId="file-links" label="3 · Pop-up for files, side panel for plans and recaps" placeholder="Reject to keep everything in the side panel, as today…" />
+</Card>
+
+<Card
+  id="card-captains"
+  eyebrow="4 · UPSTREAM'S CAPTAINS"
+  heading="Upstream can now make one thread the captain that runs your other threads. Leave it off in Loom?"
+  tone="neutral"
+  badge="recommend: leave off"
+  meta={["off and hidden by default", "you see no change"]}
+>
+  **Recommended: leave it off.** It does the job Loom's orchestrator threads already do. In Loom it would also break. The chat shows only what a captain sends through a special tool, and Loom hides that tool from its agents, so the thread would seem to stop answering.
+
+  Four agent tools arrived this week and stay hidden too. Three exist only for captains (`message_user`, `user_status_update`, `t3_captain_thread`). The fourth, `t3_thread_delegation_claims`, is called by another server and not by an agent.
+
+  One idea looks worth borrowing later: an orchestrator keeping a one-line "where things stand" on its sidebar row.
+
+  <ReviewChoice itemId="captains" label="4 · Leave captains off and keep the four tools hidden" placeholder="Reject or Discuss if you want captains working in Loom, or the status line built…" />
+</Card>
+
+<Card
+  id="card-node"
+  eyebrow="5 · NODE ON SLOTH"
+  heading="After the deploy has settled, may I move sloth's Loom to Node 26.15.1?"
+  tone="neutral"
+  badge="recommend: yes"
+  meta={["one restart of Loom on sloth", "separate from the deploy"]}
+>
+  **Recommended: yes, as its own step.** Sloth's Loom runs on Node 26.13.1. Version 26.15.0 fixed four security faults rated high, and upstream now tests only on 26.15.1. The new Loom should run on the old Node, and the pull tests that before shipping, so this doesn't hold up the deploy.
+
+  The restart interrupts whatever is running on sloth, so I'll ask you for a moment first. The cockpit needs the same move.
+
+  <ReviewChoice itemId="node-sloth" label="5 · Move sloth to Node 26.15.1 after the deploy" placeholder="Reject to leave it, or say if you want it before the deploy…" />
+</Card>
+
+## 3. For your information
+
+- **Phone alerts can arrive later.** If you're using Loom on a computer when an agent finishes, your phone waits up to two minutes, and stays quiet if you read the thread in that time. Questions, approvals and failures still alert at once. The switch is Settings → General → "Hold phone alerts while you're at your computer".
+- **Five open pull requests wait until this ships**, because they touch files the merge rewrites: #727 (cutting Loom's own tests), #423 (file downloads), #705 (sidebar row items), #708 (thread deletion) and #681 (dev-server notes).
+- **Twelve Loom changes on `main` aren't running on sloth yet.** They will arrive with this pull's deploy unless you deploy `main` before then.
+- **Last week's after-deploy check left no trace on sloth.** If it ran on the cockpit, tell me. Otherwise this pull's check will cover what sloth can see of it.
