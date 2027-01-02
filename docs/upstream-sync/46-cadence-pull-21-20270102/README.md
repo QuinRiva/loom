@@ -1,6 +1,6 @@
 # 46: Cadence pull 21 (base `a2c6aa2394` → upstream `main` `acf6a7af00`, 2027-01-02)
 
-**Status: S1, both gates, the integration tracks, S3, the hand-back eval and S4's live pass done (2 Jan; `s3-record.md`, `eval-summary.md`, `s4-record.md`). Next: the final catch-up, then the shipper on Carl's word.**
+**Status: S0 to S4 and the eval are done; shipped on Carl's word, 2 Jan 2027. Next: the cockpit deploys, sloth follows, then the post-deploy session.**
 
 This is the runbook for pull 21. It is the first pull run on **sloth**, a
 22 GB machine shared with the house's services, and not on the cockpit VM, so
