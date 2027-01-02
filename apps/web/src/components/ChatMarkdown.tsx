@@ -2887,7 +2887,7 @@ function ChatMarkdown({
     loomReferenceLinks: compileReferenceLinks(referenceLinkRules), // loom: project reference links
     loomProsePaths: !componentState.sourceControlContent, // loom: bare path links in prose (inert while streaming, in ProseFilePath)
   });
-  // loom: a Markdown file's tree was parsed without this component's link flags (#65162).
+  // loom: a Markdown file's tree was parsed without this component's link flags.
   const fileTree = tree && linkFileMarkdown(tree, compileReferenceLinks(referenceLinkRules));
   const linkRevision = fileTree ? recordMarkdownLinkSources(fileTree, text) : 0;
   const sources = fileTree ? (

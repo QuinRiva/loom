@@ -42,11 +42,10 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     layoutControls,
     ...tabs
   } = props;
-  const defaultWidth = useCarriedPanelWidth(widthStorageKey); // loom: right-panel-carry
+  useCarriedPanelWidth(widthStorageKey); // loom: right-panel-carry
   const inlineSize = usePreviewPanelInlineSize({
     container: workspaceLayoutElement,
     widthStorageKey,
-    defaultWidth, // loom: right-panel-carry
   });
   const previewState = useThreadPreviewState(threadRef);
   const resolvePreviewRuntimeTabId = (tabId: string) =>

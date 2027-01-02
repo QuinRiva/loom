@@ -682,7 +682,8 @@ function Toasts({ position }: { position: ToastPosition }) {
   // limit) and sits under the last one that is actually shown.
   const liveToastCount = toasts.filter((toast) => toast.transitionStatus !== "ending").length;
   const shownItems = visibleToastLayout.items.filter(
-    ({ toast }) => toast.transitionStatus !== "ending" && !toast.limited,
+    // Not `limited`, which counts other threads' toasts: the rows below show the first three here.
+    ({ toast, visibleIndex }) => toast.transitionStatus !== "ending" && visibleIndex < TOAST_LIMIT,
   );
   const stackHeight = Math.max(
     0,

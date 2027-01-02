@@ -1267,6 +1267,7 @@ export default function DiffPanel({
     codeViewReveal,
     collapseScopeKey,
     externalRevealKey,
+    queuedExternalRevealRef, // loom: lint asks for it beside Loom's author card; a ref never re-runs this
     rememberExternalReveal,
     revealDiffFile,
     scopedExternalRevealKey,

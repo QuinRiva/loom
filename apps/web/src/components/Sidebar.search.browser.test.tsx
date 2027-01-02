@@ -1,19 +1,39 @@
-import { ProjectId } from "@t3tools/contracts/baseSchemas";
+// loom: + the imports of the search-switch case at the end
+import {
+  BearerConnectionCredential,
+  BearerConnectionProfile,
+  BearerConnectionRegistration,
+  BearerConnectionTarget,
+} from "@t3tools/client-runtime/connection";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  type OrchestrationV2SearchThreadsInput,
+} from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationThreadSearchMatch } from "@t3tools/contracts/threadSearch";
 import type * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
+import { openCommandPalette } from "~/commandPaletteBus";
+import { environmentCatalog } from "~/connection/catalog";
 import * as primaryAuth from "~/environments/primary/auth";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useSearchQueryHistoryStore } from "~/searchQueryHistoryStore";
 import {
+  answerRpc,
   ENVIRONMENT_ID,
   installFakeEnvironment,
+  PROJECT_ID,
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { openApp } from "../../test/openApp";
+import { act } from "../../test/render";
 
 vi.mock("~/environments/primary/auth", { spy: true });
 vi.mock("~/components/ThreadRouteView", () => ({ ThreadRouteView: () => null }));
@@ -194,3 +214,94 @@ it("widens the header icon buttons' touch targets without covering each other", 
   const edge = projects.getBoundingClientRect();
   expect(hit(edge.right - 2, edge.top + edge.height / 2)).toBe(projects);
 });
+
+// loom: Loom's search switches, in the sidebar and the palette, which rank by the same hook.
+it.each(["sidebar", "palette"])(
+  "ranks a slower machine's results afresh when a search switch is flipped after the %s results were touched",
+  async (surface) => {
+    const other = EnvironmentId.make("environment-search-other");
+    const childId = ThreadId.make("search-child");
+    const at = "2026-03-17T19:12:28.000Z";
+    const matchOf = (
+      thread: typeof first,
+      fields: Partial<OrchestrationThreadSearchMatch>,
+    ): OrchestrationThreadSearchMatch => ({
+      threadId: thread.id,
+      projectId: PROJECT_ID,
+      source: "assistant",
+      snippet: "the deploy",
+      messageCreatedAt: at,
+      title: thread.title,
+      archivedAt: null,
+      updatedAt: at,
+      matchedThreadId: null,
+      matchedThreadTitle: null,
+      quality: 1,
+      ...fields,
+    });
+    const slowAnswer = Promise.withResolvers<void>();
+    using _search = answerRpc(
+      ORCHESTRATION_V2_WS_METHODS.searchThreads,
+      (input: OrchestrationV2SearchThreadsInput, environmentId) => {
+        const flipped = input.subThreadRows === true;
+        if (environmentId === ENVIRONMENT_ID) {
+          const snippet = flipped ? "flipped deploy" : "the deploy";
+          return Effect.succeed({ matches: [matchOf(first, { snippet, quality: 0.8 })] });
+        }
+        if (!flipped) return Effect.succeed({ matches: [matchOf(second, {})] });
+        // A heading over its sub-thread's row, with no excerpt of its own.
+        const heading = matchOf(second, {
+          matchedThreadId: childId,
+          matchedThreadTitle: "search-child",
+          subThreads: [
+            {
+              threadId: childId,
+              title: "search-child",
+              source: "assistant",
+              snippet: "the deploy",
+              messageCreatedAt: null,
+              archivedAt: null,
+            },
+          ],
+        });
+        return Effect.promise(() => slowAnswer.promise).pipe(Effect.as({ matches: [heading] }));
+      },
+    );
+    await using cleanup = new AsyncDisposableStack();
+    cleanup.defer(async () => {
+      await runAtomCommand(appAtomRegistry, environmentCatalog.remove, other);
+    });
+    const { app, search } = await openSearchApp();
+    await using _app = app;
+    const connectionId = "bearer:search-other";
+    await runAtomCommand(
+      appAtomRegistry,
+      environmentCatalog.register,
+      new BearerConnectionRegistration({
+        target: new BearerConnectionTarget({ environmentId: other, label: "Other", connectionId }),
+        profile: new BearerConnectionProfile({
+          connectionId,
+          environmentId: other,
+          label: "Other",
+          httpBaseUrl: "http://other.test",
+          wsBaseUrl: "ws://other.test",
+        }),
+        credential: new BearerConnectionCredential({ token: "token" }),
+      }),
+    );
+
+    if (surface === "palette") await act(() => openCommandPalette({ query: "deploy" }));
+    else await userEvent.fill(search, "deploy");
+    const rows = page.getByRole("option", { name: /search-/ });
+    const order = () =>
+      rows.elements().map((row) => /search-(first|second|child)/.exec(row.textContent)?.[1]);
+    await vi.waitFor(() => expect(order()).toEqual(["second", "first"]));
+    await rows.nth(1).hover();
+
+    await userEvent.click(page.getByRole("button", { name: "Sub-threads" }));
+    await expect.element(rows.first()).toMatchTextContent("flipped");
+    expect(order()).toEqual(["first"]);
+    slowAnswer.resolve();
+    await vi.waitFor(() => expect(order()).toEqual(["second", "child", "first"]));
+  },
+);

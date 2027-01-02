@@ -8,7 +8,7 @@ import { useEffect } from "react";
 
 import { useClientSettings, useClientSettingsHydrationStatus } from "../hooks/useSettings";
 import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";
-import { useQuietThreadProjection, useThreadShell } from "../state/entities";
+import { useThreadOutline, useThreadShell } from "../state/entities";
 import { isPiThread } from "./context-viz/contextUsageStore";
 import { useHasLoomChildren } from "./loomChildren";
 import { selectAutoOpenedSurfaces, useWorkstreamUiStore } from "./workstreamUiStore";
@@ -68,7 +68,8 @@ export function useLoomRightPanelSurfaces(
   const shell = useThreadShell(threadRef);
   // A draft has no shell, so no detail subscription for a thread the server lacks; nor with the
   // switches off, when the Context entry is unavailable anyway.
-  const piThread = isPiThread(useQuietThreadProjection(contextPanels && shell ? threadRef : null));
+  // The outline, not the structure: this runs in ChatView, which a tool call must not render.
+  const piThread = isPiThread(useThreadOutline(contextPanels && shell ? threadRef : null));
   const workstreamThread = shell?.source.workstream !== undefined;
   const goalThread = Boolean(shell?.source.workstream?.goalId);
   const workstreamRoot = useHasLoomChildren(threadRef);

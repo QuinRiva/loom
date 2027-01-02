@@ -3839,7 +3839,10 @@ function OpenCommandPaletteDialog(props: {
         <div className="px-3 pt-2">
           <ThreadSearchFilterChips
             filters={threadSearchSwitches.filters}
-            onChange={threadSearchSwitches.setFilters}
+            onChange={(filters) => {
+              threadSearchSwitches.setFilters(filters);
+              setHeldSearch(null); // new results: rank them afresh, as on typing
+            }}
             project={currentProject ? { id: currentProject.id, title: currentProject.title } : null}
           />
         </div>

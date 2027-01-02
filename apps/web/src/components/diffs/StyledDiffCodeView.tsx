@@ -107,10 +107,11 @@ export function StyledDiffCodeView<LAnnotation = undefined>({
           }
           options={{
             ...options,
-            onPostRender: (container, instance, phase) => {
+            // loom: + `context`, whose item the Diff panel's author marks read
+            onPostRender: (container, instance, phase, context) => {
               noteLongLines(container);
               if ("fileDiff" in instance) selection.onPostRender(container, instance, phase);
-              return onPostRender?.(container, instance, phase);
+              return onPostRender?.(container, instance, phase, context); // loom: context
             },
             unsafeCSS: unsafeCSSExtra ? codeViewCss + "\n" + unsafeCSSExtra : codeViewCss,
             itemMetrics: {

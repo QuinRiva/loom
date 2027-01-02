@@ -4208,7 +4208,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             <div className="px-2 pb-1.5">
               <ThreadSearchFilterChips
                 filters={threadSearchSwitches.filters}
-                onChange={threadSearchSwitches.setFilters}
+                onChange={(filters) => {
+                  threadSearchSwitches.setFilters(filters);
+                  // As on typing: a highlight from the old results would lock the new ones' order.
+                  clearSearchHighlight();
+                }}
               />
             </div>
           ) : null}

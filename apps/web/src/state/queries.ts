@@ -123,7 +123,7 @@ export function useDebouncedValue<A>(
 }
 
 // loom: a search key without its environments: a flipped switch starts a fresh shown order, while
-// another environment connecting leaves the rows the user touched in place, as `heldQuery` does.
+// another environment connecting leaves the rows the user touched in place.
 const shownOrderKey = (searchKey: string) => {
   const [, query, scope] = JSON.parse(searchKey) as [unknown, string, ThreadSearchScope?];
   return JSON.stringify([query, scope?.subThreads, scope?.archived, scope?.projectIds]);
@@ -205,9 +205,11 @@ export function useThreadSearch(
   if (settledKey !== null && settledKey !== shownKey) {
     setSettledKey(null);
   }
-  // By query, not key: the key changes when another environment connects, and touched rows stay put.
-  const [heldQuery, setHeldQuery] = useState<string | null>(null);
-  if (heldQuery !== null && heldQuery !== visible.query) setHeldQuery(null);
+  // Not by `shownKey`, which changes when another environment connects: touched rows stay put.
+  // loom: by words and switches, so a flipped switch drops the hold
+  const orderKey = shownKey === null ? "" : shownOrderKey(shownKey);
+  const [heldOrderKey, setHeldOrderKey] = useState<string | null>(null);
+  if (heldOrderKey !== null && heldOrderKey !== orderKey) setHeldOrderKey(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mounts the shown search results' rows into the thread family registry until newer results replace them
   useEffect(() => {
     if (shownKey === null) return;
@@ -245,15 +247,15 @@ export function useThreadSearch(
       window.clearTimeout(timer);
     };
   }, [settleDelayMs, shownKey]);
-  const isHeld = heldQuery === visible.query;
+  const isHeld = heldOrderKey === orderKey; // loom: by words and switches
   const isSettled = isHeld || (shownKey !== null && settledKey === shownKey);
   return {
     matches: visible.matches,
     query: visible.query,
-    key: shownKey === null ? "" : shownOrderKey(shownKey), // loom
+    key: orderKey, // loom
     isPending,
     isSettled,
-    holdOrder: shownKey === null || isHeld ? undefined : () => setHeldQuery(visible.query),
+    holdOrder: shownKey === null || isHeld ? undefined : () => setHeldOrderKey(orderKey),
     failed,
   };
 }
