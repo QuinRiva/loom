@@ -58,8 +58,8 @@ merge" need the merged tree or an install and were not run by S0.
 - [x] **sqlite-both-branches** · server track: B.5's new test for the server branch of `Sqlite.ts` written and passing (DL-4610) · written in S1; passes
 - [x] **budget** · server track: `agentContextBudget.json`'s third value re-measured (DL-4524) and `agentContextLimits.json` not raised above `origin/main`'s · 68,170 (DL-4865); limits unchanged
 - [x] **client-clean** · client track: the last saved check of `packages/client-runtime`, `apps/web`, `apps/mobile` and `apps/desktop` each exits 0; `vp run lint:mobile` once; `reactCompilerCoverage.test.ts` passes · all four exit 0 and the coverage test passes; `lint:mobile` cannot run on sloth (no `ktlint` or `detekt`), CI runs it (DL-4890)
-- [ ] **overlap** · both overlap reviews read `Status: complete`; every DEFECT fixed by its track with a test ·
-- [ ] **production-edits** · `production-edit-review.md` reads `Status: complete`; every production file either track edited has a disposition ·
+- [x] **overlap** · both overlap reviews read `Status: complete`; every DEFECT fixed by its track with a test · three defects, each fixed with a test (DL-4861, DL-4895, DL-4896)
+- [x] **production-edits** · `production-edit-review.md` reads `Status: complete`; every production file either track edited has a disposition · clean; one follow-up (DL-4936)
 
 ### S3, in this order (every heavy step through the wrapper; times and peaks copied from `heavy.log`)
 
