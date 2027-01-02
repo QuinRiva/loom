@@ -67,7 +67,8 @@ export const quiescenceCandidate = (input: {
     return false;
   const lastRun = latestUnheldRun(input.runs);
   // An interrupted run was stopped on purpose (a stop button, `workstream_stop`, `t3_thread_interrupt`):
-  // its stopper knows. A restart leaves `cancelled` and a provider death `failed`, still watched.
+  // its stopper knows. A restart leaves `cancelled` and a provider death `failed`, still watched;
+  // an isolated launch a restart left `interrupted` is the dispatcher's to relaunch.
   if (lastRun?.completedAt == null || lastRun.status === "interrupted") return false;
   // A failure the liveness sweep still owes its one resume is not quiet, whatever the grace: the
   // parent hears of it only if the resumed turn fails too (the sweep's `error` raise).

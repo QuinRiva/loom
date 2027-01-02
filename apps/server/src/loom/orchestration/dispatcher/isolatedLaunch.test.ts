@@ -6,9 +6,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { CommandId, EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -22,6 +21,7 @@ import * as CheckpointStore from "../../../checkpointing/CheckpointStore.ts";
 import * as EventSink from "../../../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../../../orchestration-v2/ProjectionStore.ts";
+import { ProviderRuntimeRecoveryService } from "../../../orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as ThreadLaunchService from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
@@ -42,7 +42,6 @@ import {
   dispatch,
   spawnChild,
   testModelSelection,
-  writeEvents,
 } from "../../testkit/loomOrchestratorLayer.ts";
 import { controlMessage, kickoffCommandId } from "./controlMessage.ts";
 import { HandoffDuplicateJudge } from "../../handoff/handoffDuplicates.ts";
@@ -71,6 +70,7 @@ const GitLayer = GitWorkflowService.layer.pipe(
       Effect.map(GitVcsDriver.GitVcsDriver, (git) =>
         GitManager.GitManager.of({
           createWorktree: git.createWorktree,
+          prepareWorktreeCheckout: git.prepareWorktreeCheckout,
           updateWorktreeSubmodules: () => Effect.void,
           localStatus: () => Effect.succeed({ refName: "main" } as never),
           invalidateLocalStatus: () => Effect.void,
@@ -390,69 +390,6 @@ it.layer(TestLayer)("isolated child launch", (it) => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect(
-    "a launch a restart cancelled is relaunched with its kickoff; a stopped one stays stopped",
-    () =>
-      Effect.gen(function* () {
-        const { repo, remoteHead, run } = yield* makeRepository("restart");
-        const { projectId, root, brief } = yield* seedProject("restart", repo);
-        const [cut, stopped] = ["cut", "stopped"].map((key) =>
-          ThreadId.make(`isolated-restart-${key}`),
-        );
-        for (const [threadId, status] of [
-          [cut!, "cancelled"],
-          [stopped!, "interrupted"],
-        ] as const) {
-          yield* spawnChild({
-            parentThreadId: root,
-            threadId,
-            projectId,
-            isolation: "worktree",
-            kickoffBriefPath: brief,
-          });
-          // The kickoff landed and the server went down before its checkout was begun.
-          yield* dispatch({
-            ...controlMessage({
-              threadId,
-              id: kickoffCommandId(threadId),
-              tier: "steered",
-              origin: "kickoff",
-              text: `Kickoff of ${threadId}`,
-            }),
-            dispatchMode: {
-              type: "defer_start",
-              workspaceStrategy: { type: "worktree", baseRef: "main", startFromOrigin: true },
-            },
-          });
-          const preparing = (yield* projectionOf(threadId)).runs[0]!;
-          assert.equal(preparing.status, "preparing");
-          yield* writeEvents([
-            {
-              id: EventId.make(`event:isolated-restart:${threadId}`),
-              type: "run.updated",
-              threadId,
-              runId: preparing.id,
-              occurredAt: yield* DateTime.now,
-              payload: { ...preparing, status, completedAt: yield* DateTime.now },
-            },
-          ]);
-        }
-        yield* runPass;
-        const relaunched = (yield* projectionOf(cut!)).messages;
-        assert.deepEqual(
-          relaunched.map((message) => message.text),
-          [`Kickoff of ${cut}`, `Kickoff of ${cut}`],
-        );
-        yield* launched(cut!);
-        assert.equal(
-          yield* run((yield* shellOf(cut!)).worktreePath!, ["rev-parse", "HEAD"]),
-          remoteHead,
-        );
-        assert.lengthOf((yield* projectionOf(stopped!)).runs, 1);
-        assert.isNull((yield* shellOf(stopped!)).worktreePath);
-      }).pipe(Effect.scoped),
-  );
-
   it.effect("a launch accepted but never prepared is prepared again a pass later", () =>
     Effect.gen(function* () {
       const { repo, remoteHead, run } = yield* makeRepository("unscheduled");
@@ -559,3 +496,63 @@ it.layer(TestLayer)("isolated child launch", (it) => {
       }).pipe(Effect.scoped),
   );
 });
+
+// Its own server: recovery ends the runs of every thread on one.
+it.effect(
+  "a launch a restart cut is relaunched with its kickoff; a stopped one stays stopped",
+  () =>
+    Effect.gen(function* () {
+      const { repo, remoteHead, run } = yield* makeRepository("restart");
+      const { projectId, root, brief } = yield* seedProject("restart", repo);
+      const [cut, stopped] = ["cut", "stopped"].map((key) =>
+        ThreadId.make(`isolated-restart-${key}`),
+      );
+      for (const threadId of [cut!, stopped!]) {
+        yield* spawnChild({
+          parentThreadId: root,
+          threadId,
+          projectId,
+          isolation: "worktree",
+          kickoffBriefPath: brief,
+        });
+        // The kickoff landed and the server went down before its checkout was begun.
+        yield* dispatch({
+          ...controlMessage({
+            threadId,
+            id: kickoffCommandId(threadId),
+            tier: "steered",
+            origin: "kickoff",
+            text: `Kickoff of ${threadId}`,
+          }),
+          dispatchMode: {
+            type: "defer_start",
+            workspaceStrategy: { type: "worktree", baseRef: "main", startFromOrigin: true },
+          },
+        });
+        assert.equal((yield* projectionOf(threadId)).runs[0]?.status, "preparing");
+      }
+      yield* dispatch({
+        type: "run.interrupt",
+        commandId: CommandId.make("command:isolated-restart-stop"),
+        threadId: stopped!,
+        runId: (yield* projectionOf(stopped!)).runs[0]!.id,
+      });
+      yield* (yield* ProviderRuntimeRecoveryService).reconcile("startup");
+      // Both end alike, so only the Stop's own record tells them apart.
+      for (const threadId of [cut!, stopped!])
+        assert.equal((yield* projectionOf(threadId)).runs[0]?.status, "interrupted");
+      yield* runPass;
+      const relaunched = (yield* projectionOf(cut!)).messages;
+      assert.deepEqual(
+        relaunched.map((message) => message.text),
+        [`Kickoff of ${cut}`, `Kickoff of ${cut}`],
+      );
+      yield* launched(cut!);
+      assert.equal(
+        yield* run((yield* shellOf(cut!)).worktreePath!, ["rev-parse", "HEAD"]),
+        remoteHead,
+      );
+      assert.lengthOf((yield* projectionOf(stopped!)).runs, 1);
+      assert.isNull((yield* shellOf(stopped!)).worktreePath);
+    }).pipe(Effect.scoped, Effect.provide(TestLayer)),
+);

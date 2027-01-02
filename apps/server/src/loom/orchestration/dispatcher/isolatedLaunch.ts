@@ -147,7 +147,7 @@ export const launchIsolated = Effect.fn("loom.dispatcher.launchIsolated")(functi
 
 /**
  * An isolated child's launch after its kickoff: a failed one raises `error` once per run; one a
- * restart cancelled (not a Stop) is relaunched once; one preparing with no preparation in flight a
+ * restart cut (not a Stop) is relaunched once; one preparing with no preparation in flight a
  * minute apart is prepared again. Returns whether a launch started, for the two-at-a-time count.
  */
 export const followUpIsolatedLaunch = Effect.fn("loom.dispatcher.followUpIsolatedLaunch")(
@@ -187,7 +187,9 @@ export const followUpIsolatedLaunch = Effect.fn("loom.dispatcher.followUpIsolate
       });
       return false;
     }
-    if (shell.status !== "cancelled" || !room) return false;
+    // A restart ends a launch `interrupted` while its worktree is unbound, `cancelled` after; a
+    // Stop is also `interrupted`, and leaves the request item looked for below.
+    if ((shell.status !== "cancelled" && shell.status !== "interrupted") || !room) return false;
     const { runs, turnItems } = yield* orchestrator.getThreadRecords(
       row.threadId,
       ["runs", "turnItems"],
